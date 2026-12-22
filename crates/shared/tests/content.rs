@@ -445,7 +445,7 @@ fn fish_live_where_there_is_water_for_them() {
     let mut water: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for m in c().maps.values() {
         for y in 0..m.height { for x in 0..m.width {
-            if m.terrain(x, y).is_swim() && let Some(r) = m.region_at(x, y).map(|r| r.as_str()).or(c().regions.contains_key(&m.id).then_some(&m.id)) {
+            if m.terrain(x, y).is_swim() && let Some(r) = m.fish_region(x, y).map(|r| r.as_str()).or(c().regions.contains_key(&m.id).then_some(&m.id)) {
                 water.entry(r).or_default().insert(m.fish_habitat(x, y).unwrap());
             }
         } }

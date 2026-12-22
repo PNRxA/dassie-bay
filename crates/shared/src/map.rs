@@ -117,6 +117,17 @@ impl WorldMap {
         match self.region[(y * self.width + x) as usize] { 0 => None, i => self.region_ids.get(i as usize - 1) }
     }
 
+    /// The region whose fish live in a water tile: the region itself, except that the icy water
+    /// around the Skerries reaches well past the shore where the region ends.
+    pub fn fish_region(&self, x: i32, y: i32) -> Option<&Id> {
+        const COLD: i32 = 8;
+        let here = self.region_at(x, y);
+        if here.is_none_or(|r| r != "open_sea") { return here; }
+        let icy = |r: &&Id| *r == "seal_skerries";
+        (-COLD..=COLD).flat_map(|dy| (-COLD..=COLD).map(move |dx| (dx, dy))).filter(|(dx, dy)| dx * dx + dy * dy <= COLD * COLD)
+            .find_map(|(dx, dy)| self.region_at(x + dx, y + dy).filter(icy)).or(here)
+    }
+
     /// Fishing habitat of a water tile, as used by `Content::fish` rules; `None` on land.
     pub fn fish_habitat(&self, x: i32, y: i32) -> Option<&'static str> {
         let t = self.terrain(x, y);

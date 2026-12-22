@@ -67,7 +67,7 @@ fn bite(g: &mut Game, p: PlayerId) {
     let (tx, ty) = (x.floor() as i32, y.floor() as i32);
     let place = map.fish_habitat(tx, ty).unwrap_or("shore");
     let (px, py) = pl.tile();
-    let region = super::spawning::region_of(g, map, tx, ty).or_else(|| super::spawning::region_of(g, map, px, py));
+    let region = map.fish_region(tx, ty).or_else(|| super::spawning::region_of(g, map, tx, ty)).or_else(|| super::spawning::region_of(g, map, px, py));
     let hour = g.time().hour();
     let pool = |regional: bool, hour: Option<u32>| -> Vec<(&'static SpawnRule, u32)> {
         g.c.fish.iter().filter(|r| (r.habitat.is_empty() || r.habitat == place)
