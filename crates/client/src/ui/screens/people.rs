@@ -169,7 +169,7 @@ impl Screen for Trade {
             row_of(5, vec![dim("Add pebbles"), money(self.pebbles, false, col::INK), button("-100", |t_: &mut Trade, cx| { t_.pebbles = t_.pebbles.saturating_sub(100); t_.offer(cx); }).off(self.pebbles == 0), button("+100", move |t_: &mut Trade, cx| { t_.pebbles = (t_.pebbles + 100).min(purse); t_.offer(cx); }).off(self.pebbles >= purse), space(), hints(&[("Shift", "one at a time")])]),
             scroll("bag", grid(16, 1, cells)),
             row_of(4, vec![
-                if ready { button("Wait, not yet", |s: &mut Trade, cx| s.offer(cx)) } else { primary("Looks good to me", |_: &mut Trade, cx| cx.send(ClientMsg::TradeAccept(true))) }.key("ok").grow(),
+                if ready { button("Wait, not yet", |s: &mut Trade, cx| s.offer(cx)) } else { primary("Looks good to me", |s: &mut Trade, cx| cx.send(ClientMsg::TradeAgree(s.st.rev))) }.key("ok").grow(),
                 button("Leave it", |s: &mut Trade, cx| s.back(cx)).grow(),
             ]),
         ]);

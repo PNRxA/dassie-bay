@@ -128,7 +128,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("players", |u, _| open(u, Players)),
     ("players_host", |u, _| { u.core.hosting = Some((DEFAULT_PORT, "sunbeam".into())); u.core.trade_asks = vec![(2, "Nia".into())]; open(u, Players); }),
     ("trade_ask", |u, s| { u.core.trade_asks.clear(); msg(u, s, ServerMsg::TradeRequested { from: 2, name: "Maximilian".into() }); }),
-    ("trade", |u, _| open(u, Trade::staged(TradeState { with: "Maximilian".into(), mine: TradeSide { pebbles: 200, items: vec![st("wood", 12), st("turnip", 5)], accepted: false }, theirs: TradeSide { pebbles: 0, items: vec![st("luna_moth", 1), st("moonstone", 2), st("straw_hat", 1)], accepted: true } }, vec![(10, 12), (16, 5)]))),
+    ("trade", |u, _| open(u, Trade::staged(TradeState { with: "Maximilian".into(), mine: TradeSide { pebbles: 200, items: vec![st("wood", 12), st("turnip", 5)], accepted: false }, theirs: TradeSide { pebbles: 0, items: vec![st("luna_moth", 1), st("moonstone", 2), st("straw_hat", 1)], accepted: true }, rev: 1 }, vec![(10, 12), (16, 5)]))),
     ("map", |u, _| open(u, MapScreen::default())),
     ("map_close", |u, _| open(u, MapScreen::close_up())),
     ("travel", |u, _| open(u, TravelScreen::default())),

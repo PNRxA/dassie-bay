@@ -1,11 +1,17 @@
 //! Travel posts: touch one once, then hop between those you know.
 use crate::game::*;
 use dassie_shared::*;
+use std::collections::HashMap;
 
 const OVERWORLD: &str = "overworld";
+/// Between two pops back to the plaza: often enough to rescue anyone, too seldom to travel by.
+const POP_SECONDS: u64 = 120;
 
 #[derive(Default)]
-pub struct State {}
+pub struct State {
+    /// When each player last popped back to the plaza. Outlives their visit, so leaving is no way round the wait.
+    popped: HashMap<PlayerId, u64>,
+}
 
 fn post(g: &Game, idx: ObjectIdx) -> Option<&'static MapObject> {
     let c = g.c;
@@ -28,8 +34,24 @@ pub fn touch(g: &mut Game, p: PlayerId, idx: ObjectIdx) {
     g.send(p, ServerMsg::OpenTravel);
 }
 
-/// Travel.
+/// The way out of anywhere: back to the plaza, whatever is in the way.
+fn pop_back(g: &mut Game, p: PlayerId) {
+    let now = g.tick;
+    if let Some(ready) = g.social.travel.popped.get(&p).map(|t| t + POP_SECONDS * TICK_HZ as u64).filter(|t| now < *t) {
+        let wait = (ready - now).div_ceil(TICK_HZ as u64);
+        return g.notice(p, NoticeKind::Info, format!("You only just did that. Try again in {wait} seconds."));
+    }
+    g.fx_on(p, Fx::Teleport);
+    if g.teleport_spot(p, OVERWORLD, "plaza") || g.teleport_spot(p, OVERWORLD, "spawn") {
+        g.social.travel.popped.insert(p, now);
+        g.fx_on(p, Fx::Teleport);
+        g.notice(p, NoticeKind::Good, "Pop! Back in the plaza, none the worse for it.");
+    }
+}
+
+/// Travel, Unstuck.
 pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
+    if m == ClientMsg::Unstuck { return pop_back(g, p); }
     let ClientMsg::Travel(idx) = m else { return };
     let Some(s) = g.save(p) else { return };
     if s.zone != OVERWORLD || !s.travel.contains(&idx) || !g.near_object(p, |i| *i == Interact::TravelPost) { return; }
@@ -61,6 +83,22 @@ pub fn on_new_day(_g: &mut Game) {}
 mod tests {
     use super::*;
     use crate::testkit::*;
+
+    #[test]
+    fn popping_back_works_anywhere_now_and_then() {
+        let mut g = game();
+        let (p, _rx) = join(&mut g, "Ada");
+        let at = |g: &Game| { let b = g.players[&p].body; (g.save(p).unwrap().zone.clone(), b.x, b.y) };
+        g.teleport_spot(p, "museum", "entry");
+        dispatch(&mut g, p, ClientMsg::Unstuck);
+        assert_eq!(at(&g), ("overworld".into(), 10.5, 9.5));
+        put(&mut g, p, 3.5, 12.5);
+        dispatch(&mut g, p, ClientMsg::Unstuck);
+        assert_eq!(at(&g).1, 3.5, "too soon");
+        g.tick += POP_SECONDS * TICK_HZ as u64;
+        dispatch(&mut g, p, ClientMsg::Unstuck);
+        assert_eq!(at(&g).1, 10.5);
+    }
 
     #[test]
     fn only_between_known_posts() {

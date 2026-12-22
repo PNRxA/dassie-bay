@@ -17,7 +17,20 @@ pub struct State {
     trades: Vec<Trade>,
 }
 
-struct Trade { who: [PlayerId; 2], sides: [Side; 2] }
+struct Trade {
+    who: [PlayerId; 2],
+    sides: [Side; 2],
+    /// Which table this is: moves on with every change, so a yes to an older one can be told apart.
+    rev: u32,
+}
+
+impl Trade {
+    /// Any change needs a fresh yes from both, to what is there now.
+    fn changed(&mut self) {
+        self.rev += 1;
+        for side in &mut self.sides { side.accepted = false; }
+    }
+}
 
 #[derive(Clone, Default)]
 struct Side { pebbles: u32, slots: Vec<(u8, Stack)>, accepted: bool }
@@ -31,16 +44,14 @@ fn together(g: &Game, a: PlayerId, b: PlayerId, dist: f32) -> bool {
     g.is_near(a, &o.save.zone, o.body.x, o.body.y, dist)
 }
 
-/// TradeRequest, TradeOffer, TradeAccept.
+/// TradeRequest, TradeOffer, TradeAccept, TradeAgree.
 pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     match m {
         ClientMsg::TradeRequest(other) => ask(g, p, other),
         ClientMsg::TradeOffer { pebbles, slots } => offer(g, p, pebbles, &slots),
         ClientMsg::TradeAccept(yes) => match (seat(g, p), yes) {
-            (Some((i, s)), true) => {
-                g.social.trade.trades[i].sides[s].accepted = true;
-                if g.social.trade.trades[i].sides.iter().all(|s| s.accepted) { settle(g, i); } else { show(g, i); }
-            }
+            // Says yes, but not to what: show the table again.
+            (Some((i, _)), true) => show(g, i),
             (Some((i, _)), false) => close(g, i, "The trade was called off."),
             // Answering a request without an open trade.
             (None, yes) => {
@@ -50,6 +61,13 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
                 g.notice(from, NoticeKind::Info, format!("{} would rather not trade just now.", g.name(p)));
             }
         },
+        ClientMsg::TradeAgree(rev) => {
+            let Some((i, s)) = seat(g, p) else { return };
+            let t = &mut g.social.trade.trades[i];
+            if rev != t.rev { return show(g, i); }
+            t.sides[s].accepted = true;
+            if t.sides.iter().all(|s| s.accepted) { settle(g, i); } else { show(g, i); }
+        }
         _ => {}
     }
 }
@@ -63,7 +81,7 @@ fn ask(g: &mut Game, p: PlayerId, other: PlayerId) {
     if seat(g, other).is_some() { return g.notice(p, NoticeKind::Info, format!("{} is in the middle of a trade.", g.name(other))); }
     if g.social.trade.asked.get(&other).is_some_and(|(to, _)| *to == p) {
         for w in [p, other] { g.social.trade.asked.remove(&w); }
-        g.social.trade.trades.push(Trade { who: [other, p], sides: Default::default() });
+        g.social.trade.trades.push(Trade { who: [other, p], sides: Default::default(), rev: 1 });
         return show(g, g.social.trade.trades.len() - 1);
     }
     let now = g.tick;
@@ -87,8 +105,7 @@ fn offer(g: &mut Game, p: PlayerId, pebbles: u32, slots: &[(u8, u32)]) {
     if ok {
         let t = &mut g.social.trade.trades[i];
         t.sides[s] = Side { pebbles, slots: items, accepted: false };
-        // Any change needs a fresh yes from both.
-        for side in &mut t.sides { side.accepted = false; }
+        t.changed();
     } else {
         g.notice(p, NoticeKind::Info, "That can't go on the table.");
     }
@@ -99,7 +116,7 @@ fn show(g: &Game, i: usize) {
     let t = &g.social.trade.trades[i];
     let side = |s: &Side| TradeSide { pebbles: s.pebbles, items: s.slots.iter().map(|x| x.1.clone()).collect(), accepted: s.accepted };
     for (me, them) in [(0, 1), (1, 0)] {
-        g.send(t.who[me], ServerMsg::Trade(Some(TradeState { with: g.name(t.who[them]), mine: side(&t.sides[me]), theirs: side(&t.sides[them]) })));
+        g.send(t.who[me], ServerMsg::Trade(Some(TradeState { with: g.name(t.who[them]), mine: side(&t.sides[me]), theirs: side(&t.sides[them]), rev: t.rev })));
     }
 }
 
@@ -153,8 +170,8 @@ fn stale(g: &mut Game, i: usize) {
         let gone = without(g, p, &g.social.trade.trades[i].sides[s]).is_none();
         let side = &mut g.social.trade.trades[i].sides[s];
         if gone { *side = Side::default(); }
-        side.accepted = false;
     }
+    g.social.trade.trades[i].changed();
     show(g, i);
 }
 
@@ -199,7 +216,26 @@ mod tests {
         dispatch(g, b, ClientMsg::TradeRequest(a));
     }
     fn table(g: &mut Game, p: PlayerId, pebbles: u32, slots: &[(u8, u32)]) { dispatch(g, p, ClientMsg::TradeOffer { pebbles, slots: slots.to_vec() }); }
-    fn yes(g: &mut Game, p: PlayerId) { dispatch(g, p, ClientMsg::TradeAccept(true)); }
+    fn rev(g: &Game, p: PlayerId) -> u32 { seat(g, p).map_or(0, |(i, _)| g.social.trade.trades[i].rev) }
+    /// Agrees to the table as it is now.
+    fn yes(g: &mut Game, p: PlayerId) { let rev = rev(g, p); dispatch(g, p, ClientMsg::TradeAgree(rev)); }
+
+    #[test]
+    fn a_yes_to_an_older_table_counts_for_nothing() {
+        let (mut g, a, b) = pair();
+        start(&mut g, a, b);
+        table(&mut g, b, 0, &[(20, 50)]);
+        table(&mut g, a, 200, &[]);
+        let seen = rev(&g, a);
+        // Bo takes the stone back just as Ada's yes is on its way.
+        table(&mut g, b, 0, &[]);
+        dispatch(&mut g, a, ClientMsg::TradeAgree(seen));
+        dispatch(&mut g, a, ClientMsg::TradeAccept(true));
+        yes(&mut g, b);
+        assert_eq!((g.save(a).unwrap().pebbles, g.save(b).unwrap().pebbles), (500, 500));
+        yes(&mut g, a);
+        assert_eq!(g.save(b).unwrap().pebbles, 700);
+    }
 
     #[test]
     fn swaps_both_ways() {

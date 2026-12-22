@@ -93,12 +93,12 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
         M::Donate { .. } => museum::handle(g, p, m),
         M::Contribute { .. } => projects::handle(g, p, m),
         M::ReadMail(_) | M::TakeMail(_) | M::DeleteMail(_) | M::SendMail { .. } => mail::handle(g, p, m),
-        M::TradeRequest(_) | M::TradeOffer { .. } | M::TradeAccept(_) => trade::handle(g, p, m),
+        M::TradeRequest(_) | M::TradeOffer { .. } | M::TradeAccept(_) | M::TradeAgree(_) => trade::handle(g, p, m),
         M::FestivalJoin { .. } => festivals::handle(g, p, m),
         M::StartSong(_) | M::SongResult { .. } => songs::handle(g, p, m),
         M::LayEgg { .. } | M::Hatch | M::Follow(_) | M::NameCompanion { .. } => companions::handle(g, p, m),
         M::Sleep(_) => sleep::handle(g, p, m),
-        M::Travel(_) => travel::handle(g, p, m),
+        M::Travel(_) | M::Unstuck => travel::handle(g, p, m),
         _ => {}
     }
 }

@@ -164,7 +164,7 @@ mod tests {
         let placed = g.placed_in(&zone).choose(r).map_or(0, |f| f.id);
         let entity = g.zones.get(&zone).and_then(|z| { let k: Vec<_> = z.entities.keys().copied().collect(); k.choose(r).copied() }).unwrap_or(0);
         let slots = |r: &mut SmallRng| (0..r.random_range(0..12)).map(|_| (small(r), count(r))).collect::<Vec<_>>();
-        match r.random_range(0..58) {
+        match r.random_range(0..61) {
             0 => M::Chat(["hi", "", "\u{0}\u{202e}", &"é".repeat(999)].choose(r).unwrap().to_string()),
             1 => M::Emote(*[Emote::Wave, Emote::Sit, Emote::Sleepy, Emote::Sing].choose(r).unwrap()),
             2..=5 => M::Interact(Target::Object(r.random_range(0..14))),
@@ -213,6 +213,8 @@ mod tests {
             54 => M::TradeOffer { pebbles: count(r), slots: slots(r) },
             55 => M::TradeAccept(r.random()),
             56 => M::Sleep(r.random()),
+            57 => M::TradeAgree(r.random_range(0..4)),
+            58 => M::Unstuck,
             _ => {
                 *seq = if r.random_range(0..500) == 0 { u32::MAX - 5 } else { seq.wrapping_add(1) };
                 M::Input(MoveInput { seq: *seq, dx: r.random(), dy: r.random(), run: r.random() })

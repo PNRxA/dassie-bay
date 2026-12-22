@@ -77,6 +77,11 @@ pub enum ClientMsg {
     /// Browse the shop named in a `Dialogue.shop` you were just shown. Answered with `ServerMsg::OpenShop`,
     /// or a notice with the opening hours when it is closed.
     OpenShop(Id),
+    /// "Looks good to me" to exactly the table that `TradeState.rev` described. An older `rev` counts for nothing.
+    /// (`TradeAccept(true)` only answers a request; `TradeAccept(false)` declines or calls off.)
+    TradeAgree(u32),
+    /// Stuck? Pop back to the plaza. Works anywhere, now and then.
+    Unstuck,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -193,6 +198,8 @@ pub enum SelfUpdate {
     Region(Id),
     Home { tier: u32, open: bool },
     Appearance(Appearance),
+    /// You gave the museum one of these (`PlayerSave::donated`).
+    Donated(Id),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -310,6 +317,8 @@ pub struct TradeState {
     pub with: String,
     pub mine: TradeSide,
     pub theirs: TradeSide,
+    /// Changes with whatever is on the table; send it back in `TradeAgree`.
+    pub rev: u32,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TradeSide { pub pebbles: u32, pub items: Vec<Stack>, pub accepted: bool }

@@ -146,6 +146,8 @@ pub struct PlayerSave {
     pub festival_done: BTreeMap<Id, u32 /* year */>,
     pub gear: BTreeSet<Id>,
     pub play_seconds: f64,
+    /// Kinds of thing this player has given the museum, on display or for the study drawers. Each counts once.
+    pub donated: BTreeSet<Id>,
 }
 impl Default for PlayerSave {
     fn default() -> Self {
@@ -156,7 +158,7 @@ impl Default for PlayerSave {
             collection: Default::default(), recipes: Default::default(), buffs: vec![], mail: vec![],
             home: Default::default(), nest: Default::default(), travel: Default::default(),
             regions_seen: Default::default(), contributed: Default::default(), project_rewards: Default::default(),
-            festival_done: Default::default(), gear: Default::default(), play_seconds: 0.0,
+            festival_done: Default::default(), gear: Default::default(), play_seconds: 0.0, donated: Default::default(),
         }
     }
 }
@@ -181,6 +183,10 @@ pub struct Soil {
 #[serde(default)]
 pub struct ProjectState { pub pebbles: u32, pub items: BTreeMap<Id, u32>, pub contributors: BTreeSet<PlayerId>, pub done: bool }
 
+/// Something a player put down for anyone to take. At dawn it goes back to them by post.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Dropped { pub id: u32, pub zone: Id, pub x: f32, pub y: f32, pub item: Id, pub count: u32, pub owner: PlayerId }
+
 /// Bay-wide state shared by everyone on the server.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -202,4 +208,5 @@ pub struct WorldSave {
     pub race_board: BTreeMap<Id, Vec<(String, f32)>>,
     pub song_board: BTreeMap<Id, Vec<(String, u32)>>,
     pub next_id: u32,
+    pub dropped: Vec<Dropped>,
 }

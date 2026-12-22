@@ -113,6 +113,7 @@ impl ClientState {
             SelfUpdate::Nest(v) => me.nest = v,
             SelfUpdate::Travel(v) => me.travel = v,
             SelfUpdate::Gear(v) => me.gear = v,
+            SelfUpdate::Donated(v) => { me.donated.insert(v); }
             SelfUpdate::Region(v) => { me.regions_seen.insert(v); }
             SelfUpdate::Home { tier, open } => (me.home.tier, me.home.open) = (tier, open),
             SelfUpdate::Appearance(v) => me.appearance = v,
