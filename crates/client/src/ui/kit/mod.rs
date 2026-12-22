@@ -1,0 +1,128 @@
+//! The in-house widget toolkit: ordinary Godot Controls built by small free
+//! functions, with callbacks typed to the screen that owns them.
+//!
+//! A screen is a struct with a `build` function. Anything that changes marks the
+//! interface dirty and the open screen is rebuilt once at the next `update`,
+//! keeping keyboard focus and scroll positions (see `Ui::rebuild`).
+mod paint;
+mod skin;
+mod widgets;
+
+pub use paint::*;
+pub use skin::*;
+pub use widgets::*;
+
+use super::{Settings, UiAction, book::Book};
+use crate::state::ClientState;
+use dassie_shared::*;
+use godot::classes::{Control, InputEvent};
+use godot::prelude::*;
+use std::any::Any;
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::ops::{Deref, DerefMut};
+use std::rc::Rc;
+
+pub type Callback = Rc<dyn Fn(&mut dyn Any, &mut Cx)>;
+
+/// What widgets put in the queue; signals only ever do that, so nothing is borrowed while Godot is calling us.
+pub enum Queued { Call(Callback), Sfx(&'static str) }
+
+thread_local! {
+    static QUEUE: RefCell<VecDeque<Queued>> = const { RefCell::new(VecDeque::new()) };
+    /// Controls that redraw every frame.
+    static ANIMATED: RefCell<Vec<Gd<Control>>> = const { RefCell::new(Vec::new()) };
+    static CLOCK: Cell<f64> = const { Cell::new(0.0) };
+    /// The last input came from a mouse (hover then moves focus, and focus does not scroll).
+    static MOUSE: Cell<bool> = const { Cell::new(true) };
+}
+
+pub fn push(q: Queued) { QUEUE.with_borrow_mut(|v| v.push_back(q)); }
+pub fn pop() -> Option<Queued> { QUEUE.with_borrow_mut(|v| v.pop_front()) }
+pub fn sfx(name: &'static str) { push(Queued::Sfx(name)); }
+/// Interface time in seconds.
+pub fn now() -> f64 { CLOCK.get() }
+pub fn advance_clock(dt: f64) { CLOCK.set(CLOCK.get() + dt); }
+pub fn mouse_mode() -> bool { MOUSE.get() }
+pub fn set_mouse_mode(on: bool) { MOUSE.set(on); }
+
+pub fn animate(c: &Gd<Control>) { ANIMATED.with_borrow_mut(|v| v.push(c.clone())); }
+pub fn redraw_animated() {
+    ANIMATED.with_borrow_mut(|v| {
+        v.retain(|c| c.is_instance_valid() && !c.is_queued_for_deletion());
+        for c in v { if c.is_visible_in_tree() { c.queue_redraw(); } }
+    });
+}
+pub fn forget_all() {
+    QUEUE.with_borrow_mut(|v| v.clear());
+    ANIMATED.with_borrow_mut(|v| v.clear());
+    skin::forget();
+}
+
+/// Wrap a method of screen `S` so widgets can hold it.
+pub fn call<S: Screen>(f: impl Fn(&mut S, &mut Cx) + 'static) -> Callback {
+    Rc::new(move |s, cx| if let Some(s) = s.downcast_mut::<S>() { f(s, cx) })
+}
+
+/// Interface state that outlives any one screen.
+pub struct Core {
+    pub actions: Vec<UiAction>,
+    pub settings: Settings,
+    pub book: Book,
+    pub nav: Vec<Nav>,
+    pub dirty: bool,
+    /// Set by a callback that did not change what is on screen.
+    pub keep: bool,
+    /// How friends reach us while hosting: port and password.
+    pub hosting: Option<(u16, String)>,
+    /// The last way we tried to get into a bay.
+    pub retry: Option<UiAction>,
+    /// Players who asked to trade and have not been answered.
+    pub trade_asks: Vec<(PlayerId, String)>,
+    /// Round trip to the server in milliseconds.
+    pub ping: Option<u32>,
+}
+
+pub enum Nav {
+    /// Replace whatever is open.
+    Open(Box<dyn Screen>),
+    /// Put a small dialog above the open screen.
+    Over(Box<dyn Screen>),
+    /// Close the topmost.
+    Close,
+    CloseAll,
+}
+
+/// Everything a screen may use while building or reacting.
+pub struct Cx<'a> { pub s: &'a ClientState, pub core: &'a mut Core }
+impl Deref for Cx<'_> { type Target = Core; fn deref(&self) -> &Core { self.core } }
+impl DerefMut for Cx<'_> { fn deref_mut(&mut self) -> &mut Core { self.core } }
+
+impl Cx<'_> {
+    pub fn send(&mut self, m: ClientMsg) { self.core.actions.push(UiAction::Send(m)); }
+    pub fn act(&mut self, a: UiAction) { self.core.actions.push(a); }
+    pub fn sfx(&mut self, s: &'static str) { self.core.actions.push(UiAction::PlaySfx(s)); }
+    pub fn open(&mut self, s: impl Screen) { self.core.nav.push(Nav::Open(Box::new(s))); }
+    pub fn over(&mut self, s: impl Screen) { self.core.nav.push(Nav::Over(Box::new(s))); }
+    pub fn close(&mut self) { self.core.nav.push(Nav::Close); }
+    pub fn close_all(&mut self) { self.core.nav.push(Nav::CloseAll); }
+    /// Nothing visible changed: skip the rebuild.
+    pub fn keep(&mut self) { self.core.keep = true; }
+}
+
+pub trait Screen: Any {
+    fn build(&mut self, cx: &mut Cx) -> Gd<Control>;
+    /// Return true to rebuild. By default anything about you or the bay does.
+    fn msg(&mut self, m: &ServerMsg, _cx: &mut Cx) -> bool { matches!(m, ServerMsg::Me(_) | ServerMsg::World(_)) }
+    fn tick(&mut self, _cx: &mut Cx, _dt: f64) {}
+    fn input(&mut self, _e: &Gd<InputEvent>, _cx: &mut Cx) -> bool { false }
+    /// Escape / B.
+    fn back(&mut self, cx: &mut Cx) { cx.close(); }
+    /// The page of the satchel menu this is, for the tab strip.
+    fn page(&self) -> Option<super::screens::Page> { None }
+    /// Dim the world behind.
+    fn dims(&self) -> bool { true }
+    /// Keep the HUD visible behind.
+    fn hud(&self) -> bool { false }
+    fn quiet(&self) -> bool { false }
+}

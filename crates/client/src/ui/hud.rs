@@ -1,0 +1,598 @@
+//! Everything drawn over the world while playing: clock, purse, hotbar, tracked
+//! quest, prompts, toasts, banners, chat, race and sleeping status.
+//! Drawn from scratch every frame on one Control; only the chat box is a widget.
+use super::kit::*;
+use super::text;
+use super::UiAction;
+use crate::state::ClientState;
+use dassie_shared::*;
+use godot::classes::{Control, InputEvent, InputEventMouseButton, LineEdit};
+use godot::obj::NewAlloc;
+use godot::prelude::*;
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::rc::Rc;
+
+const TOAST_TIME: f64 = 5.0;
+const FANFARE_TIME: f64 = 4.2;
+
+struct Toast { icon: Option<String>, text: String, colour: Color, born: f64 }
+
+/// A big moment: one at a time, top centre.
+pub struct Fanfare { pub icon: String, pub over: String, pub title: String, pub sub: String, pub rewards: Vec<(String, String)>, pub portrait: bool, pub sfx: &'static str }
+
+#[derive(Default)]
+struct Race { course: Id, countdown: Option<(f64, u32)>, started: Option<f64>, passed: (u32, u32), split: Option<(f64, f32)> }
+
+struct Gain { item: Id, count: u32, at: f64 }
+
+struct Shown {
+    s: Snapshot,
+    toasts: Vec<Toast>,
+    fanfares: VecDeque<Fanfare>,
+    fanfare_at: f64,
+    gains: Vec<Gain>,
+    /// Region banner: name, since.
+    region: Option<(String, f64)>,
+    race: Option<Race>,
+    sleeping: Option<(u32, u32)>,
+    chat_at: f64,
+    chat_open: bool,
+    casting: bool,
+    held_at: f64,
+    stalled: bool,
+    hover_slot: Option<usize>,
+}
+
+/// The parts of the game state the HUD draws, copied once per frame.
+#[derive(Default, Clone)]
+struct Snapshot {
+    time: f64, weather: Weather, pebbles: u32, sunstones: u32, hotbar: Vec<Option<Stack>>, held: usize, prompt: Option<String>, mail: usize,
+    quest: Option<Tracked>, buffs: Vec<Buff>, chat: Vec<(String, String)>, festival: Option<String>,
+}
+
+pub struct Hud {
+    pub stalled: bool,
+    face: Gd<Control>,
+    entry: Gd<LineEdit>,
+    st: Rc<RefCell<Shown>>,
+    last_region: Option<Id>,
+    last_held: (u8, Option<Id>),
+    /// Region already greeted at the last visit, to avoid flicker at borders.
+    region_left: f64,
+    /// Chat waiting to be sent.
+    said: Option<String>,
+}
+
+impl Hud {
+    pub fn new(root: &mut Gd<Control>) -> Hud {
+        let st = Rc::new(RefCell::new(Shown {
+            s: Default::default(), toasts: vec![], fanfares: VecDeque::new(), fanfare_at: 0.0, gains: vec![], region: None, race: None, sleeping: None,
+            chat_at: -99.0, chat_open: false, casting: false, held_at: -99.0, stalled: false, hover_slot: None,
+        }));
+        let me = st.clone();
+        let mut face = full(paint(0.0, 0.0, move |p| draw(p, &me.borrow())));
+        face.set_visible(false);
+        root.add_child(&face);
+        let mut entry = LineEdit::new_alloc();
+        entry.set_max_length(200);
+        entry.set_placeholder("Say something nice…");
+        entry.set_context_menu_enabled(false);
+        entry.set_visible(false);
+        entry.set_keep_editing_on_text_submit(false);
+        root.add_child(&entry);
+        Hud { stalled: false, face, entry, st, last_region: None, last_held: (0, None), region_left: 0.0, said: None }
+    }
+
+    pub fn reset(&mut self) {
+        let mut s = self.st.borrow_mut();
+        (s.toasts, s.gains, s.region, s.race, s.sleeping, s.casting) = (vec![], vec![], None, None, None, false);
+        s.fanfares.clear();
+        drop(s);
+        self.last_region = None;
+    }
+
+    pub fn captures(&self) -> bool { let s = self.st.borrow(); s.chat_open || s.casting }
+
+    // ---- chat ----
+
+    fn open_chat(&mut self) {
+        self.st.borrow_mut().chat_open = true;
+        let h = self.face.get_size().y;
+        self.entry.set_position(v(6.0, h - 24.0));
+        self.entry.set_size(v(190.0, 17.0));
+        self.entry.set_text("");
+        self.entry.set_visible(true);
+        self.entry.grab_focus();
+        self.entry.edit();
+    }
+    fn close_chat(&mut self) {
+        let mut s = self.st.borrow_mut();
+        s.chat_open = false;
+        s.chat_at = now();
+        drop(s);
+        self.entry.release_focus();
+        self.entry.set_visible(false);
+    }
+    /// Keys while the chat box is open. Typing itself is left to the LineEdit.
+    pub fn chat_input(&mut self, e: &Gd<InputEvent>) -> bool {
+        if !self.st.borrow().chat_open { return false; }
+        if e.is_action_pressed("ui_cancel") { self.close_chat(); return true; }
+        if e.is_action_pressed("ui_text_submit") {
+            let t = clean_text(&self.entry.get_text().to_string(), 200);
+            if !t.is_empty() { push(Queued::Sfx("ui_click")); self.said = Some(t); }
+            self.close_chat();
+            return true;
+        }
+        false
+    }
+
+    pub fn input(&mut self, e: &Gd<InputEvent>, cx: &mut Cx) -> bool {
+        if self.st.borrow().casting {
+            let stop = ["interact", "use_tool", "cancel", "move_left", "move_right", "move_up", "move_down"].iter().any(|a| godot::classes::InputMap::singleton().has_action(*a) && e.is_action_pressed(*a))
+                || e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed());
+            if stop { self.st.borrow_mut().casting = false; cx.send(ClientMsg::CancelFishing); return true; }
+            return false;
+        }
+        if e.is_action_pressed("chat") { self.open_chat(); return true; }
+        if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>() {
+            let at = b.get_position();
+            if let Some(i) = slot_at(self.face.get_size(), at) {
+                if b.is_pressed() && b.get_button_index() == godot::global::MouseButton::LEFT { cx.act(UiAction::SetHeldSlot(i as u8)); cx.sfx("ui_hover"); }
+                return true;
+            }
+        }
+        false
+    }
+
+    // ---- messages ----
+
+    pub fn toast(&self, icon: Option<String>, text: impl Into<String>, colour: Color) {
+        let mut s = self.st.borrow_mut();
+        let text = text.into();
+        s.toasts.retain(|t| t.text != text);
+        s.toasts.push(Toast { icon, text, colour, born: now() });
+        if s.toasts.len() > 4 { s.toasts.remove(0); }
+    }
+    pub fn fanfare(&self, f: Fanfare) {
+        let mut s = self.st.borrow_mut();
+        if s.fanfares.is_empty() { s.fanfare_at = now(); push(Queued::Sfx(f.sfx)); }
+        s.fanfares.push_back(f);
+    }
+
+    pub fn on_msg(&mut self, m: &ServerMsg, s: &ClientState) {
+        let c = content();
+        match m {
+            ServerMsg::Welcome { .. } => self.reset(),
+            ServerMsg::Notice { kind, text, icon } => {
+                let (colour, sound) = match kind { NoticeKind::Info => (col::BLUE, ""), NoticeKind::Good => (col::GREEN, "coin"), NoticeKind::Warn => (col::RED, "ui_error"), NoticeKind::Social => (col::PURPLE, "") };
+                if !sound.is_empty() { push(Queued::Sfx(sound)); }
+                self.toast(icon.clone(), text.clone(), colour);
+            }
+            ServerMsg::Chat { .. } => self.st.borrow_mut().chat_at = now(),
+            ServerMsg::Gained(list) => {
+                let mut st = self.st.borrow_mut();
+                for (id, n) in list {
+                    match st.gains.iter_mut().find(|g| g.item == *id) { Some(g) => { g.count += n; g.at = now(); } None => st.gains.push(Gain { item: id.clone(), count: *n, at: now() }) }
+                }
+                let extra = st.gains.len().saturating_sub(5);
+                st.gains.drain(..extra);
+            }
+            ServerMsg::Me(SelfUpdate::Found { item, times: 1, .. }) => if c.wing(item).is_some() {
+                self.toast(Some(item.clone()), format!("New in your collection: {}", text::item_name(item)), col::ORANGE);
+            },
+            ServerMsg::Me(SelfUpdate::Mail(_)) if s.me.mail.iter().any(|l| !l.read) && s.me.mail.iter().filter(|l| !l.read).count() > self.st.borrow().s.mail => {
+                push(Queued::Sfx("mail"));
+                self.toast(Some("icon_mail".into()), "You've got post!", col::BLUE);
+            }
+            ServerMsg::QuestDone { quest, reward } => self.fanfare(Fanfare { icon: "marker_done".into(), over: "Quest complete".into(), title: text::quest_name(quest), sub: String::new(), rewards: text::reward(reward), portrait: false, sfx: "quest_done" }),
+            ServerMsg::LevelUp { skill, level, recipes } => self.fanfare(Fanfare {
+                icon: text::skill_key(*skill).into(), over: "Getting better all the time".into(), title: format!("{} level {level}", text::skill_name(*skill)),
+                sub: if recipes.is_empty() { String::new() } else { "New recipes:".into() },
+                rewards: recipes.iter().filter_map(|r| c.recipes.get(r)).map(|r| (r.output.clone(), text::item_name(&r.output))).collect(), portrait: false, sfx: "level_up",
+            }),
+            ServerMsg::FriendLevel { npc, level, reward } => self.fanfare(Fanfare {
+                icon: npc.clone(), over: format!("Friendship level {level}"), title: text::npc_name(npc), sub: String::new(), rewards: text::reward(reward), portrait: true, sfx: "level_up",
+            }),
+            ServerMsg::Achievement(id) => if let Some(a) = c.achievements.get(id) {
+                self.fanfare(Fanfare { icon: "medal_gold".into(), over: "Achievement".into(), title: a.name.clone(), sub: a.desc.clone(), rewards: text::reward(&a.reward), portrait: false, sfx: "achievement" });
+            },
+            ServerMsg::ProjectDone(id) => self.fanfare(Fanfare {
+                icon: "icon_home".into(), over: "The whole bay did it!".into(), title: text::project_name(id), sub: c.projects.get(id).map_or(String::new(), |p| p.effect.clone()), rewards: vec![], portrait: false, sfx: "achievement",
+            }),
+            ServerMsg::FishCast { .. } => self.st.borrow_mut().casting = true,
+            ServerMsg::Bite { .. } => self.st.borrow_mut().casting = false,
+            ServerMsg::FishEnd { item, size, record } => {
+                self.st.borrow_mut().casting = false;
+                match item {
+                    Some(i) => {
+                        let cm = if *size > 0.0 { format!("{size:.1} cm") } else { String::new() };
+                        self.fanfare(Fanfare {
+                            icon: i.clone(), over: if *record { "Your biggest yet!".into() } else { "Caught one!".into() }, title: text::item_name(i),
+                            sub: cm, rewards: vec![], portrait: false, sfx: "catch",
+                        });
+                    }
+                    None => { push(Queued::Sfx("escape")); self.toast(Some("icon_fish".into()), "It slipped away. Plenty more in the bay.", col::BLUE); }
+                }
+            }
+            ServerMsg::Sleeping { asleep, total } => self.st.borrow_mut().sleeping = (*asleep > 0).then_some((*asleep, *total)),
+            ServerMsg::Race(r) => self.race(r),
+            _ => {}
+        }
+    }
+
+    fn race(&mut self, r: &RaceMsg) {
+        match r {
+            RaceMsg::Countdown { course, seconds, .. } => {
+                push(Queued::Sfx("countdown"));
+                self.st.borrow_mut().race = Some(Race { course: course.clone(), countdown: Some((now(), *seconds)), ..Default::default() });
+            }
+            RaceMsg::Go { course } => {
+                push(Queued::Sfx("race_go"));
+                self.st.borrow_mut().race = Some(Race { course: course.clone(), started: Some(now()), ..Default::default() });
+            }
+            RaceMsg::Checkpoint { index, total, seconds } => {
+                push(Queued::Sfx("coin"));
+                if let Some(r) = &mut self.st.borrow_mut().race { r.passed = (*index, *total); r.split = Some((now(), *seconds)); }
+            }
+            RaceMsg::Finish { course, seconds, place, medal, best } => {
+                self.st.borrow_mut().race = None;
+                let name = content().courses.get(course).map_or_else(|| text::pretty(course), |c| c.name.clone());
+                self.fanfare(Fanfare {
+                    icon: match medal { 3 => "medal_gold", 2 => "medal_silver", 1 => "medal_bronze", _ => "star" }.into(), over: name, title: format!("{} in {}", text::ordinal(*place), text::seconds(*seconds)),
+                    sub: if *best { "A new personal best!".into() } else { "Well run!".into() }, rewards: vec![], portrait: false, sfx: "quest_done",
+                });
+            }
+            RaceMsg::Cancelled => { self.st.borrow_mut().race = None; self.toast(None, "Race called off. Another time!", col::BLUE); }
+        }
+    }
+
+    // ---- per frame ----
+
+    pub fn update(&mut self, s: &ClientState, core: &mut Core, dt: f64, visible: bool, playing: bool) {
+        if let Some(t) = self.said.take() { core.actions.push(UiAction::Send(ClientMsg::Chat(t))); }
+        self.face.set_visible(playing);
+        if !playing { return; }
+        let mut st = self.st.borrow_mut();
+        let t = now();
+        st.toasts.retain(|x| t - x.born < TOAST_TIME);
+        st.gains.retain(|g| t - g.at < 3.0);
+        // The next fanfare waits for its turn, and all of them for menus to close.
+        if !visible { st.fanfare_at += dt; }
+        if !st.fanfares.is_empty() && t - st.fanfare_at > FANFARE_TIME {
+            st.fanfares.pop_front();
+            st.fanfare_at = t;
+            if let Some(f) = st.fanfares.front() { push(Queued::Sfx(f.sfx)); }
+        }
+        if let Some(r) = &mut st.race && let Some((at, n)) = r.countdown && n > 1 && t - at >= 1.0 { r.countdown = Some((at + 1.0, n - 1)); push(Queued::Sfx("countdown")); }
+        let held = (s.held_slot, s.held().map(|h| h.item.clone()));
+        if held != self.last_held { self.last_held = held; st.held_at = t; }
+        if s.region != self.last_region {
+            self.region_left += dt;
+            if self.region_left > 0.6 {
+                self.last_region = s.region.clone();
+                if let Some(r) = &s.region && content().regions.contains_key(r) { st.region = Some((text::region_name(r), t)); }
+            }
+        } else { self.region_left = 0.0; }
+        st.stalled = self.stalled;
+        let mouse = self.face.get_local_mouse_position();
+        st.hover_slot = if visible && mouse_mode() { slot_at(self.face.get_size(), mouse) } else { None };
+        st.s = Snapshot {
+            time: s.world.time, weather: s.world.weather, pebbles: s.me.pebbles, sunstones: s.me.sunstones, hotbar: s.me.inventory.slots.iter().take(10).cloned().collect(), held: s.held_slot as usize,
+            prompt: if visible { s.prompt.clone() } else { None }, mail: s.me.mail.iter().filter(|l| !l.read).count(), quest: tracked(s), buffs: s.me.buffs.clone(),
+            chat: s.chat.iter().rev().take(6).rev().cloned().collect(), festival: s.world.festival.as_ref().and_then(|f| content().festivals.get(f)).map(|f| f.name.clone()),
+        };
+        drop(st);
+        self.face.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, if visible { 1.0 } else { 0.0 }));
+        self.face.queue_redraw();
+    }
+}
+
+/// Name, step, count, ready.
+type Tracked = (String, String, Option<(u32, u32)>, bool);
+/// The quest being followed.
+fn tracked(s: &ClientState) -> Option<Tracked> {
+    let q = &s.me.quests;
+    let id = q.tracked.as_ref().filter(|t| q.active.contains_key(*t))?;
+    let d = content().quests.get(id)?;
+    let p = q.active.get(id)?;
+    let (step, n) = text::quest_step(d, p);
+    Some((d.name.clone(), step, n, p.ready))
+}
+
+// ---- drawing ----
+
+fn hotbar_origin(size: Vector2) -> (f32, f32) { (((size.x - 10.0 * (SLOT + 1.0) - 7.0) / 2.0).floor(), size.y - SLOT - 11.0) }
+fn slot_at(size: Vector2, m: Vector2) -> Option<usize> {
+    let (x, y) = hotbar_origin(size);
+    let i = ((m.x - x - 4.0) / (SLOT + 1.0)).floor();
+    (m.y >= y + 4.0 && m.y < y + 4.0 + SLOT && (0.0..10.0).contains(&i)).then_some(i as usize)
+}
+
+/// Ease that pops in and slides out: 0..=1.
+fn presence(age: f64, life: f64) -> f32 {
+    let i = (age / 0.18).min(1.0);
+    let o = ((life - age) / 0.25).clamp(0.0, 1.0);
+    let k = (1.0 - (1.0 - i) * (1.0 - i)).min(o);
+    k as f32
+}
+
+const GLASS: Color = Color::from_rgba(0.169, 0.141, 0.22, 0.72);
+fn glass(p: &mut Painter, q: Rect2, a: f32) { p.boxed(q, fade(GLASS, a), fade(GLASS, a * 0.6), 3); }
+
+fn draw(p: &mut Painter, st: &Shown) {
+    let (w, h) = (p.size.x, p.size.y);
+    clock(p, st);
+    if let Some(q) = &st.s.quest && st.race.is_none() { quest(p, w, q); }
+    if let Some(r) = &st.race { race(p, w, h, r); }
+    hotbar(p, st, w, h);
+    toasts(p, st, w);
+    gains(p, st, w, h);
+    chat(p, st, h);
+    region(p, st, w);
+    if let Some(f) = st.fanfares.front() { fanfare(p, w, f, now() - st.fanfare_at); }
+    if let Some((a, t)) = st.sleeping {
+        let s = if a >= t { "Everyone is asleep…".into() } else { format!("{a} of {t} asleep") };
+        let tw = width(&s) + 32.0;
+        let x = ((w - tw) / 2.0).floor();
+        glass(p, r(x, 6.0, tw, 20.0), 1.0);
+        p.ui("emote_sleepy", x + 5.0, 8.0);
+        p.text(x + 25.0, 13.0, &s, col::CREAM);
+    }
+}
+
+fn clock(p: &mut Painter, st: &Shown) {
+    let t = GameTime(st.s.time);
+    let (icon, weather) = text::weather_info(st.s.weather);
+    p.nine("panel", r(5.0, 5.0, 104.0, 36.0));
+    p.ui(text::season_key(t.season()), 11.0, 11.0);
+    let time = text::clock(t.minute_of_day() / 10 * 10);
+    p.title(30.0, 11.0, &time, col::WOOD);
+    p.ui(icon, 86.0, 11.0);
+    p.text(12.0, 28.0, &format!("{} {}", t.season().name(), t.day_of_season()), col::SOFT);
+    if width(weather) < 45.0 { p.text_r(102.0, 28.0, weather, col::SOFT); }
+    // purse
+    let (a, b) = (text::commas(st.s.pebbles), text::commas(st.s.sunstones));
+    let pw = 25.0 + width(&a);
+    glass(p, r(6.0, 44.0, pw, 15.0), 1.0);
+    p.ui("icon_pebble", 7.0, 43.0);
+    p.text(24.0, 48.0, &a, col::CREAM);
+    let mut x = 6.0 + pw + 3.0;
+    if st.s.sunstones > 0 {
+        let sw = 25.0 + width(&b);
+        glass(p, r(x, 44.0, sw, 15.0), 1.0);
+        p.ui("icon_sunstone", x + 1.0, 43.0);
+        p.text(x + 18.0, 48.0, &b, col::CREAM);
+        x += sw + 3.0;
+    }
+    if st.s.mail > 0 {
+        let bob = if (now() * 2.0) as i64 % 4 == 0 { -1.0 } else { 0.0 };
+        glass(p, r(x, 44.0, 28.0, 15.0), 1.0);
+        p.ui("icon_mail", x + 2.0, 43.0 + bob);
+        p.text(x + 20.0, 48.0, &st.s.mail.min(9).to_string(), col::GOLD);
+    }
+    let mut y = 63.0;
+    if let Some(f) = &st.s.festival {
+        let fw = width(f) + 25.0;
+        glass(p, r(6.0, y, fw, 16.0), 1.0);
+        p.ui("icon_party", 7.0, y);
+        p.text(24.0, y + 5.0, f, col::GOLD);
+        y += 19.0;
+    }
+    for (i, b) in st.s.buffs.iter().take(6).enumerate() {
+        let (key, ..) = text::buff_info(b.kind);
+        let bx = 6.0 + i as f32 * 25.0;
+        glass(p, r(bx, y, 22.0, 27.0), 1.0);
+        p.ui(key, bx + 3.0, y + 1.0);
+        p.text_c(bx + 11.0, y + 18.0, &text::left(b.seconds), col::CREAM);
+    }
+    if st.stalled {
+        p.disc(116.0, 12.0, 4.0, if (now() * 2.0) as i64 % 2 == 0 { col::CORAL } else { col::RED });
+        p.text_o(123.0, 9.0, "Waiting for the bay…", col::CREAM, col::DARK);
+    }
+}
+
+fn quest(p: &mut Painter, w: f32, (name, step, n, ready): &Tracked) {
+    let bw = 150.0;
+    let x = w - bw - 5.0;
+    let count = n.map(|(a, b)| format!("{}/{}", text::commas(a), text::commas(b)));
+    let lines = text::wrap(step, bw - 14.0, &width);
+    let lines = &lines[..lines.len().min(3)];
+    let bh = 20.0 + lines.len() as f32 * 11.0 + if count.is_some() { 11.0 } else { 0.0 };
+    glass(p, r(x, 5.0, bw, bh), 1.0);
+    if !p.ui(if *ready { "marker_done" } else { "marker_quest" }, x + 6.0, 6.0) { p.text(x + 6.0, 10.0, "!", col::GOLD); }
+    p.text_fit(x + 21.0, 10.0, bw - 28.0, name, col::GOLD);
+    for (i, l) in lines.iter().enumerate() { p.text(x + 7.0, 22.0 + i as f32 * 11.0, l, col::CREAM); }
+    if let (Some(c), Some((a, b))) = (count, n) {
+        let y = 23.0 + lines.len() as f32 * 11.0;
+        let cw = width(&c);
+        p.bar(r(x + 7.0, y, bw - 21.0 - cw, 6.0), *a as f32 / (*b).max(1) as f32, col::LEAF);
+        p.text_r(x + bw - 6.0, y - 1.0, &c, col::CREAM);
+    }
+}
+
+fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
+    let (x, y) = hotbar_origin(p.size);
+    p.nine("panel_dark", r(x, y, 10.0 * (SLOT + 1.0) + 7.0, SLOT + 8.0));
+    for i in 0..10 {
+        let sx = x + 4.0 + i as f32 * (SLOT + 1.0);
+        let on = i == st.s.held;
+        p.nine(if on { "slot_selected" } else if st.hover_slot == Some(i) { "slot_hover" } else { "slot" }, r(sx, y + 4.0, SLOT, SLOT));
+        draw_slot(p, sx, y + 4.0 - if on { 1.0 } else { 0.0 }, &Look::stack(st.s.hotbar.get(i).and_then(|s| s.as_ref())));
+    }
+    let mut line = y - 13.0;
+    let shown = st.hover_slot.or((now() - st.held_at < 2.5).then_some(st.s.held));
+    if let Some(s) = shown.and_then(|i| st.s.hotbar.get(i)).and_then(|s| s.as_ref()) {
+        p.text_oc(w / 2.0, line, &text::item_name(&s.item), col::CREAM, col::DARK);
+        line -= 14.0;
+    }
+    if st.casting {
+        let dots = ".".repeat((now() * 2.0) as usize % 4);
+        let s = "Waiting for a bite";
+        let tw = width(s) + 20.0;
+        glass(p, r(((w - tw) / 2.0).floor(), line - 8.0, tw, 17.0), 1.0);
+        p.text((w - tw) / 2.0 + 7.0, line - 3.0, &format!("{s}{dots}"), col::CREAM);
+    } else if let Some(s) = &st.s.prompt {
+        let k = if mouse_mode() || !pad() { "E" } else { "A" };
+        let tw = width(s) + 27.0;
+        let px = ((w - tw) / 2.0).floor();
+        let py = (h * 0.72).min(line - 8.0).floor();
+        glass(p, r(px, py, tw, 19.0), 1.0);
+        p.key(px + 4.0, py + 3.0, k);
+        p.text(px + 20.0, py + 6.0, s, col::CREAM);
+    }
+}
+/// Is a gamepad connected and in use?
+pub fn pad() -> bool { !mouse_mode() && !godot::classes::Input::singleton().get_connected_joypads().is_empty() }
+
+fn toasts(p: &mut Painter, st: &Shown, w: f32) {
+    let mut y = if st.s.quest.is_some() || st.race.is_some() { 72.0 } else { 8.0 };
+    for t in &st.toasts {
+        let k = presence(now() - t.born, TOAST_TIME);
+        let ix = if t.icon.is_some() { 20.0 } else { 0.0 };
+        let lines = text::wrap(&t.text, 150.0 - ix, &width);
+        let tw = lines.iter().map(|l| width(l)).fold(0.0, f32::max) + ix + 15.0;
+        let th = (lines.len() as f32 * 11.0 + 9.0).max(if ix > 0.0 { 22.0 } else { 0.0 });
+        let x = (w - (tw + 5.0) * k).round();
+        p.boxed(r(x, y, tw, th), col::CREAM, t.colour, 3);
+        p.rect(r(x + 1.0, y + 3.0, 2.0, th - 6.0), t.colour);
+        if let Some(i) = &t.icon && !p.ui(i, x + 6.0, y + (th - 16.0) / 2.0) { p.item(i, x + 6.0, y + ((th - 16.0) / 2.0).floor()); }
+        let ty = y + ((th - lines.len() as f32 * 11.0) / 2.0).floor() + 2.0;
+        for (i, l) in lines.iter().enumerate() { p.text(x + ix + 8.0, ty + i as f32 * 11.0, l, col::INK); }
+        y += (th + 3.0) * k;
+    }
+}
+
+fn gains(p: &mut Painter, st: &Shown, w: f32, h: f32) {
+    let mut y = h - 28.0;
+    for g in st.gains.iter().rev() {
+        let k = presence(now() - g.at, 3.0);
+        let s = format!("+{} {}", g.count, text::item_name(&g.item));
+        let tw = width(&s) + 27.0;
+        let x = w - tw - 6.0 + (1.0 - k) * 20.0;
+        glass(p, r(x.round(), y, tw, 18.0), k);
+        p.item_x(&g.item, x.round() + 3.0, y + 1.0, 1.0, Color::from_rgba(1.0, 1.0, 1.0, k));
+        p.text(x + 22.0, y + 6.0, &s, fade(col::CREAM, k));
+        y -= 20.0;
+    }
+}
+
+fn chat(p: &mut Painter, st: &Shown, h: f32) {
+    let age = now() - st.chat_at;
+    let a = if st.chat_open { 1.0 } else { ((9.0 - age) / 1.0).clamp(0.0, 1.0) as f32 };
+    if a <= 0.0 || st.s.chat.is_empty() { return; }
+    let cw = 190.0;
+    // Newest at the bottom, whole messages only, clear of the hotbar.
+    let mut lines: Vec<(Option<String>, String)> = vec![];
+    for (from, t) in &st.s.chat {
+        let head = if from.is_empty() { String::new() } else { format!("{}: ", text::ellipsize(from, 70.0, &width)) };
+        for (i, l) in text::wrap(&format!("{head}{t}"), cw - 12.0, &width).into_iter().enumerate() {
+            lines.push(if i == 0 && !head.is_empty() { (Some(head.trim_end().to_string()), l) } else { (None, l) });
+        }
+    }
+    let cut = lines.len().saturating_sub(7);
+    let lines = &lines[cut..];
+    let bh = lines.len() as f32 * 11.0 + 8.0;
+    let y = h - 43.0 - bh;
+    glass(p, r(6.0, y, cw, bh), a);
+    for (i, (from, l)) in lines.iter().enumerate() {
+        let ly = y + 6.0 + i as f32 * 11.0;
+        p.text(12.0, ly, l, fade(col::CREAM, a));
+        if let Some(f) = from { p.text(12.0, ly, f, fade(col::GOLD, a)); }
+    }
+}
+
+fn region(p: &mut Painter, st: &Shown, w: f32) {
+    let Some((name, at)) = &st.region else { return };
+    let age = now() - at;
+    if age > 3.4 || !st.fanfares.is_empty() { return; }
+    let a = ((age / 0.4).min(1.0) * ((3.4 - age) / 0.6).min(1.0)) as f32;
+    let y = 52.0 - (1.0 - a) * 4.0;
+    let tw = title_width(name);
+    let half = tw / 2.0 + 14.0;
+    p.title_oc(w / 2.0, y.round(), name, fade(col::CREAM, a), fade(col::BARK, a));
+    for s in [-1.0, 1.0] {
+        let x = (w / 2.0 + s * half).round();
+        p.rect(r(x - if s < 0.0 { 24.0 } else { 0.0 }, y.round() + 6.0, 24.0, 1.0), fade(col::CREAM, a * 0.9));
+        p.rect(r(x - if s < 0.0 { 24.0 } else { 0.0 }, y.round() + 7.0, 24.0, 1.0), fade(col::BARK, a * 0.6));
+    }
+}
+
+fn fanfare(p: &mut Painter, w: f32, f: &Fanfare, age: f64) {
+    let k = presence(age, FANFARE_TIME);
+    if k <= 0.0 { return; }
+    let sub = if f.sub.is_empty() { vec![] } else { text::wrap(&f.sub, 190.0, &width) };
+    let rewards: Vec<_> = f.rewards.iter().take(6).collect();
+    let icon_w = if f.portrait { 52.0 } else { 40.0 };
+    let title = text::ellipsize(&f.title, 230.0, &title_width);
+    // rewards run in rows of at most 230 px
+    let mut rows: Vec<Vec<(&String, String, f32)>> = vec![vec![]];
+    let mut rw = 0.0;
+    for (icon, s) in rewards {
+        let s = text::ellipsize(s, 110.0, &width);
+        let iw = 18.0 + width(&s) + 6.0;
+        if rw + iw > 220.0 && !rows.last().expect("one row").is_empty() { rows.push(vec![]); rw = 0.0; }
+        rw += iw;
+        rows.last_mut().expect("one row").push((icon, s, iw));
+    }
+    rows.retain(|r| !r.is_empty());
+    let row_w = rows.iter().map(|r| r.iter().map(|x| x.2).sum::<f32>()).fold(0.0, f32::max);
+    let inner = [title_width(&title), width(&f.over), sub.iter().map(|l| width(l)).fold(0.0, f32::max), row_w].into_iter().fold(0.0, f32::max);
+    let bw = inner + icon_w + 26.0;
+    let bh = (37.0 + sub.len() as f32 * 11.0 + rows.len() as f32 * 18.0).max(if f.portrait { 60.0 } else { 42.0 });
+    let x = ((w - bw) / 2.0).floor();
+    let y = (30.0 * k - (1.0 - k) * (bh + 4.0)).round();
+    // twinkles
+    for i in 0..8 {
+        let a = i as f32 * 0.785 + age as f32 * 0.4;
+        let d = 6.0 + ((age as f32 * 3.0 + i as f32).sin() + 1.0) * 4.0;
+        let (sx, sy) = (x + bw / 2.0 + a.cos() * (bw / 2.0 + d), y + bh / 2.0 + a.sin() * (bh / 2.0 + d));
+        let c = fade(if i % 2 == 0 { col::GOLD } else { col::CREAM }, k * (0.5 + 0.5 * (age as f32 * 5.0 + i as f32 * 2.0).sin().abs()));
+        p.rect(r(sx.round() - 1.0, sy.round(), 3.0, 1.0), c);
+        p.rect(r(sx.round(), sy.round() - 1.0, 1.0, 3.0), c);
+    }
+    p.nine("panel", r(x, y, bw, bh));
+    if f.portrait { p.portrait(&f.icon, 1, x + 8.0, y + ((bh - 48.0) / 2.0).floor(), 1.0); }
+    else {
+        let cy = y + (bh / 2.0).floor();
+        p.disc(x + 26.0, cy, 15.0, hex(0xf6dfa8));
+        if !p.sprite("ui", &f.icon, 0, x + 18.0, cy - 8.0, 1.0, Color::WHITE) { p.item(&f.icon, x + 18.0, cy - 8.0); }
+    }
+    let tx = x + icon_w + 12.0;
+    p.text(tx, y + 8.0, &f.over, col::ORANGE);
+    p.title(tx, y + 19.0, &title, col::WOOD);
+    let mut ty = y + 34.0;
+    for l in &sub { p.text(tx, ty, l, col::SOFT); ty += 11.0; }
+    for row in rows {
+        let mut rx = tx;
+        for (icon, s, iw) in row {
+            if !p.ui(icon, rx, ty - 1.0) { p.item(icon, rx, ty - 1.0); }
+            p.text(rx + 18.0, ty + 4.0, &s, col::INK);
+            rx += iw;
+        }
+        ty += 18.0;
+    }
+}
+
+fn race(p: &mut Painter, w: f32, h: f32, r_: &Race) {
+    let name = content().courses.get(&r_.course).map_or_else(|| text::pretty(&r_.course), |c| c.name.clone());
+    let x = w - 135.0;
+    p.nine("panel", r(x, 5.0, 130.0, 48.0));
+    p.text_fit(x + 9.0, 13.0, 112.0, &name, col::ORANGE);
+    let t = r_.started.map_or(0.0, |s| now() - s) as f32;
+    p.title(x + 9.0, 24.0, &text::seconds(t), col::WOOD);
+    if r_.passed.1 > 0 { p.text_r(x + 121.0, 27.0, &format!("{}/{}", r_.passed.0, r_.passed.1), col::INK); }
+    p.bar(r(x + 9.0, 39.0, 112.0, 6.0), if r_.passed.1 == 0 { 0.0 } else { r_.passed.0 as f32 / r_.passed.1 as f32 }, col::AMBER);
+    if let Some((at, s)) = r_.split && now() - at < 1.6 { p.title_oc(w / 2.0, h * 0.3, &text::seconds(s), col::GOLD, col::BARK); }
+    if let Some((at, n)) = r_.countdown {
+        let k = (now() - at) as f32;
+        p.disc(w / 2.0, h * 0.36, 25.0 - k.min(1.0) * 4.0, fade(col::DARK, 0.6));
+        p.title_oc(w / 2.0, (h * 0.36 - 6.0).round(), &n.to_string(), col::GOLD, col::BARK);
+        p.text_oc(w / 2.0, h * 0.36 + 32.0, "Ready…", col::CREAM, col::DARK);
+    } else if t < 1.0 && r_.started.is_some() { p.title_oc(w / 2.0, (h * 0.36 - 6.0).round(), "Go!", col::GOLD, col::BARK); }
+}
+
+/// Used by the players screen.
+pub fn ping_word(ms: Option<u32>) -> (String, Color) {
+    match ms { None => ("Connected".into(), col::SOFT), Some(m) if m < 90 => (format!("{m} ms"), col::GREEN), Some(m) if m < 220 => (format!("{m} ms"), col::ORANGE), Some(m) => (format!("{m} ms"), col::RED) }
+}

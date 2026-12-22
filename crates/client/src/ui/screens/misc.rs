@@ -1,0 +1,221 @@
+//! Pause, settings, credits, emotes, signs, sleeping and song choice.
+use super::*;
+use crate::ui::{Settings, UiAction, text};
+use godot::classes::InputEventKey;
+
+pub struct Pause;
+impl Screen for Pause {
+    fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
+        let big = |icon: &str, s: &str, f: fn(&mut Pause, &mut Cx)| {
+            let (icon, s) = (icon.to_string(), s.to_string());
+            on_draw(button("", f).min(150.0, 20.0).key(&s), move |p| { p.ui_c(&icon, 16.0, 10.0); p.text(31.0, 6.0, &s, col::BARK); })
+        };
+        let left = col_of(3, vec![
+            big("icon_play", "Back to the bay", |_, cx| cx.close()).first(),
+            big("icon_bag", "Bag and journal", |_, cx| cx.open(Bag::default())),
+            big("icon_friends", "Visitors", |_, cx| cx.open(Players)),
+            big("icon_camera", "Take a photo", |_, cx| { cx.close(); cx.act(UiAction::TakePhoto); }),
+            big("icon_settings", "Settings", |_, cx| cx.over(SettingsScreen::default())),
+            big("icon_quest", "Controls", |_, cx| cx.over(SettingsScreen { controls: true })),
+            big("icon_travel", "Leave the bay", |_, cx| cx.over(Confirm::new("Leave the bay?", "Everything is saved as you go. The bay will wait for you.", "Set sail", call(|_: &mut Pause, cx| cx.act(UiAction::Leave))))),
+        ]);
+        let s = cx.s;
+        let time = s.time();
+        let mut card_: Kids = vec![hc(&s.bay, col::WOOD).center(), dim(&format!("{} {}, year {}", time.season().name(), time.day_of_season(), time.year())).center()];
+        if let Some((port, pw)) = &cx.hosting {
+            let ip = if cx.book.fake { "192.168.1.24".into() } else { crate::ui::book::local_addresses().first().cloned().unwrap_or_default() };
+            card_.push(tc("Open to friends", col::GREEN).center());
+            card_.push(t(&format!("{ip}:{port}")).center());
+            if !pw.is_empty() { card_.push(dim(&format!("Password: {pw}")).center()); }
+        }
+        let tip = TIPS[(time.day_index() as usize) % TIPS.len()];
+        card_.push(plain().tall());
+        card_.push(para_c(tip, 138.0, col::SOFT));
+        centred(window::<Pause>(330.0, 0.0, "season_summer", "A little break", vec![], row_of(8, vec![left, card(col_of(4, card_)).grow()])))
+    }
+}
+const TIPS: [&str; 10] = [
+    "Hyraxes sunbathe in piles. It really is warmer with friends.", "Neighbours tell you what they like if you chat often.", "Watering a friend's crops helps you both.",
+    "Ripples on the water mean the fish are biting.", "A sparkle in the ground? Fetch your shovel.", "Some fish only come out in the rain.",
+    "Birthday gifts count three times over.", "The museum shows where everything you're missing likes to hide.", "Touch every travel post you pass.", "Nothing here is urgent. Not even the turnips.",
+];
+
+pub struct Confirm { title: String, words: String, yes: String, then: Callback }
+impl Confirm { pub fn new(title: &str, words: &str, yes: &str, then: Callback) -> Confirm { Confirm { title: title.into(), words: words.into(), yes: yes.into(), then } } }
+impl Screen for Confirm {
+    fn build(&mut self, _: &mut Cx) -> Gd<Control> {
+        let then = self.then.clone();
+        centred(boxed("panel", margin(6, 4, col_of(6, vec![
+            hc(&self.title, col::WOOD).center(), para_c(&self.words, 200.0, col::INK),
+            row_of(4, vec![primary(&self.yes, move |_: &mut Confirm, cx| { cx.close(); push(Queued::Call(then.clone())); }).grow(), button("Stay", |s: &mut Confirm, cx| s.back(cx)).grow().first()]),
+        ]))))
+    }
+}
+
+#[derive(Default)]
+pub struct SettingsScreen { pub controls: bool }
+const CONTROLS: [(&str, &str, &str); 18] = [
+    ("Walk", "WASD / arrows", "Left stick"), ("Run", "Shift", "LT / L3"), ("Talk, pick up, open", "E", "A"), ("Use what you hold", "Space / click", "X"), ("Eat, wear, plant", "Q", "Y"),
+    ("Choose from hotbar", "1–0, Z X, wheel", "LB RB"), ("Turn furniture", "R", "RT"), ("Bag", "Tab / I", "Back"), ("Crafting", "C", ""), ("Quests", "J", ""), ("Map", "M", "D-pad up"), ("Neighbours", "F", ""), ("Collection", "K", ""),
+    ("Emotes", "G", "D-pad down"), ("Chat", "Enter / T", ""), ("Photo", "P / F12", "D-pad right"), ("Flip menu pages", "Z X", "LB RB"), ("Pause, back", "Esc", "Start / B"),
+];
+impl Screen for SettingsScreen {
+    fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
+        let tabs = row_of(2, vec![chip("Settings", !self.controls, |s: &mut SettingsScreen, _| s.controls = false), chip("Controls", self.controls, |s: &mut SettingsScreen, _| s.controls = true), space()]);
+        let body = if self.controls {
+            let rows: Kids = CONTROLS.iter().enumerate().map(|(i, (what, key, pad))| paint(330.0, 14.0, move |p| {
+                if i % 2 == 0 { p.rect(r(0.0, 0.0, 330.0, 14.0), hex(0xf6e4b8)); }
+                p.text(5.0, 4.0, what, col::INK);
+                p.text(140.0, 4.0, key, col::WOOD);
+                p.text(250.0, 4.0, pad, col::SOFT);
+            })).collect();
+            let mut all: Kids = vec![paint(330.0, 12.0, |p| { p.text(140.0, 2.0, "Keyboard", col::ORANGE); p.text(250.0, 2.0, "Gamepad", col::ORANGE); })];
+            all.extend(rows);
+            let mut s = scroll("keys", col_of(0, all));
+            s.set_focus_mode(godot::classes::control::FocusMode::ALL);
+            s
+        } else {
+            let s = cx.settings.clone();
+            let level = |name: &str, v_: f32, set: fn(&mut Settings, f32)| row_of(8, vec![t(name).min(90.0, 0.0).mid(), slider(v_, move |_: &mut SettingsScreen, cx, x| change(cx, |s| set(s, x))).key(name).grow()]);
+            let flip = |name: &str, note: &str, on: bool, set: fn(&mut Settings)| row_of(8, vec![toggle(on, move |_: &mut SettingsScreen, cx| change(cx, set)).key(name).mid(), t(name).mid(), cut(note, col::SOFT).mid()]);
+            col_of(6, vec![
+                level("Music", s.music, |s, v_| s.music = v_), level("Sounds", s.sfx, |s, v_| s.sfx = v_), level("Waves and wind", s.ambience, |s, v_| s.ambience = v_),
+                flip("Fullscreen", "or press F11", s.fullscreen, |s| s.fullscreen = !s.fullscreen),
+                flip("Always run", "Shift then walks", s.always_run, |s| s.always_run = !s.always_run),
+                flip("Screen shake", "a little wobble when trees fall", s.screen_shake, |s| s.screen_shake = !s.screen_shake),
+                flip("Gentle minigames", "slower fish, kinder songs", s.gentle_minigames, |s| s.gentle_minigames = !s.gentle_minigames),
+            ])
+        };
+        centred(window::<SettingsScreen>(364.0, 204.0, "icon_settings", if self.controls { "Controls" } else { "Settings" }, vec![], col_of(6, vec![tabs, body.tall()])))
+    }
+    fn msg(&mut self, _: &ServerMsg, _: &mut Cx) -> bool { false }
+}
+fn change(cx: &mut Cx, f: impl Fn(&mut Settings)) { f(&mut cx.settings); let s = cx.settings.clone(); cx.act(UiAction::SettingsChanged(s)); }
+
+pub struct Credits;
+impl Screen for Credits {
+    fn build(&mut self, _: &mut Cx) -> Gd<Control> {
+        let lines = [
+            ("Dassie Bay", true), ("A small bay for dinosaurs, seals and hyraxes", false), ("", false), ("Made with", true), ("Godot Engine and godot-rust", false), ("and a server written in Rust", false), ("", false),
+            ("Pictures, music, words and sea air", true), ("made from scratch for this bay", false), ("", false), ("With thanks to", true), ("every rock hyrax who ever sang at 3am,", false), ("every seal who ever flopped,", false), ("and every dinosaur, for trying their best.", false), ("", false),
+            ("Fun fact", true), ("A hyrax's closest living relatives", false), ("really are elephants and sea cows.", false),
+        ];
+        let kids = lines.iter().map(|(s, head)| if *head { hc(s, col::WOOD).center() } else { t(s).center() }).collect();
+        let mut s = scroll("credits", col_of(2, kids));
+        s.set_focus_mode(godot::classes::control::FocusMode::ALL);
+        centred(window::<Credits>(300.0, 220.0, "star", "Credits", vec![], s))
+    }
+}
+
+pub struct Emotes;
+impl Screen for Emotes {
+    fn build(&mut self, _: &mut Cx) -> Gd<Control> {
+        let mut c = plain();
+        let mut kids: Kids = vec![];
+        for (i, (e, icon, name)) in text::EMOTES.into_iter().enumerate() {
+            let a = i as f32 / 12.0 * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
+            let (x, y) = (120.0 + a.cos() * 80.0, 100.0 + a.sin() * 72.0);
+            let b = slot(Look::default(), None, move |_: &mut Emotes, cx| { cx.send(ClientMsg::Emote(e)); cx.close(); }).at((x - 15.0).round(), (y - 15.0).round(), 30.0, 30.0).key(name);
+            let b = on_draw(b, move |p| { p.ui(icon, 7.0, 7.0); });
+            let mut me = b.clone();
+            b.clone().signals().focus_entered().connect(move || { me.set_z_index(0); push(Queued::Sfx("ui_hover")); });
+            kids.push(if i == 0 { b.first() } else { b });
+        }
+        let me = c.clone();
+        let label = anim(240.0, 200.0, move |p| {
+            p.disc(120.0, 100.0, 112.0, fade(col::DARK, 0.42));
+            p.disc(120.0, 100.0, 44.0, fade(col::DARK, 0.5));
+            let name = me.get_viewport().and_then(|v| v.gui_get_focus_owner()).filter(|f| f.has_meta("k")).map_or(String::new(), |f| f.get_meta("k").to_string());
+            p.title_oc(120.0, 95.0, &name, col::CREAM, col::BARK);
+        });
+        let mut all = vec![label];
+        all.extend(kids);
+        c.add_child(&centred(canvas(240.0, 200.0, all)));
+        c
+    }
+    fn input(&mut self, e: &Gd<InputEvent>, cx: &mut Cx) -> bool {
+        if e.is_action_pressed("menu_emotes") { cx.close(); return true; }
+        // Number keys pick the first ten straight away.
+        if let Ok(k) = e.clone().try_cast::<InputEventKey>() && k.is_pressed() {
+            for i in 0..10usize { if e.is_action_pressed(&format!("hotbar_{}", i + 1)) { cx.send(ClientMsg::Emote(text::EMOTES[i].0)); cx.close(); return true; } }
+        }
+        false
+    }
+    fn dims(&self) -> bool { false }
+    fn hud(&self) -> bool { true }
+}
+
+pub struct Sign { pub text: String }
+impl Screen for Sign {
+    fn build(&mut self, _: &mut Cx) -> Gd<Control> {
+        centred(boxed("panel", margin(12, 8, col_of(8, vec![para_c(&self.text, 220.0, col::WOOD), button("Right you are", |_: &mut Sign, cx| cx.close()).center()]))))
+    }
+    fn dims(&self) -> bool { false }
+}
+
+pub struct Asleep { pub since: f64 }
+impl Screen for Asleep {
+    fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
+        let since = self.since;
+        let players = cx.s.world.players.len();
+        let shade = full(anim(0.0, 0.0, move |p| {
+            let (s, t_) = (p.size, (now() - since) as f32);
+            p.rect(r(0.0, 0.0, s.x, s.y), Color::from_rgba(0.1, 0.09, 0.2, (t_ / 1.2).min(1.0) * 0.72));
+            for i in 0..40 { let (x, y) = (((i * 97) % 480) as f32 / 480.0 * s.x, ((i * 53) % 190) as f32 / 270.0 * s.y); let a = ((t_ * 1.3 + i as f32).sin() * 0.5 + 0.5) * (t_ / 1.5).min(1.0); p.rect(r(x.round(), y.round(), 1.0, 1.0), fade(col::CREAM, a)); }
+            for i in 0..3 { let k = (t_ * 0.35 + i as f32 / 3.0).fract(); p.title_oc(s.x / 2.0 + 10.0 + k * 26.0 + (k * 7.0).sin() * 4.0, s.y / 2.0 - 34.0 - k * 34.0, "z", fade(hex(0xcbaee0), 1.0 - k), fade(col::DARK, 0.6 * (1.0 - k))); }
+            p.title_oc(s.x / 2.0, s.y / 2.0 + 28.0, "Sweet dreams", col::CREAM, col::DARK);
+            if players > 1 { p.text_oc(s.x / 2.0, s.y / 2.0 + 48.0, "Morning comes when everyone is in bed.", hex(0xcbaee0), col::DARK); }
+        }));
+        let mut c = plain();
+        c.add_child(&shade);
+        let mut b = button("Get up", |s: &mut Asleep, cx| s.back(cx));
+        b.set_anchors_and_offsets_preset(godot::classes::control::LayoutPreset::CENTER_BOTTOM);
+        for (side, v_) in [(godot::builtin::Side::TOP, -72.0), (godot::builtin::Side::BOTTOM, -52.0), (godot::builtin::Side::LEFT, -30.0), (godot::builtin::Side::RIGHT, 30.0)] { b.set_offset(side, v_); }
+        c.add_child(&b);
+        c
+    }
+    fn tick(&mut self, cx: &mut Cx, _: f64) {
+        // Morning, or somebody shook us awake.
+        if now() - self.since > 1.0 && !cx.s.entities.get(&cx.s.my_entity).is_some_and(|e| e.anim == Anim::Sleep) { cx.close(); }
+    }
+    fn msg(&mut self, m: &ServerMsg, _: &mut Cx) -> bool { matches!(m, ServerMsg::World(_)) }
+    fn back(&mut self, cx: &mut Cx) { cx.send(ClientMsg::Sleep(false)); cx.close(); }
+    fn dims(&self) -> bool { false }
+    fn quiet(&self) -> bool { true }
+}
+
+/// Which song shall we sing?
+#[derive(Default)]
+pub struct SongPicker { sel: Option<Id> }
+impl Screen for SongPicker {
+    fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
+        let mut songs: Vec<&SongDef> = content().songs.values().collect();
+        songs.sort_by_key(|s| (s.difficulty, s.name.clone()));
+        if self.sel.is_none() { self.sel = songs.first().map(|s| s.id.clone()); }
+        let rows: Kids = songs.iter().map(|d| {
+            let (id, id2, name, hard) = (d.id.clone(), d.id.clone(), d.name.clone(), d.difficulty.min(5));
+            let best = cx.s.me.collection.song_best.get(&d.id).copied();
+            line(24.0, self.sel.as_ref() == Some(&d.id), move |p| {
+                let w = p.size.x;
+                p.ui("emote_sing", 5.0, 4.0);
+                p.text_fit(26.0, 4.0, w - 60.0, &name, col::INK);
+                p.text(26.0, 14.0, &format!("{}{}", "♪".repeat(hard as usize), if hard > 3 { " tricky" } else { "" }), col::LILAC);
+                p.text_r(w - 7.0, 9.0, &best.map_or("New".into(), |b| format!("{b}%")), if best.is_some() { col::GREEN } else { col::ORANGE });
+            }, Some(call(move |s: &mut SongPicker, cx| if s.sel.as_ref() == Some(&id) { cx.keep() } else { s.sel = Some(id.clone()) })), move |s: &mut SongPicker, cx| if mouse_mode() { s.sel = Some(id2.clone()) } else { sing(&id2, cx) }).key(&format!("s {}", d.id))
+        }).collect();
+        let mut side: Kids = vec![portrait("yowl", 1, 1.0).center()];
+        if let Some(d) = self.sel.as_ref().and_then(|s| content().songs.get(s)) {
+            side.push(para_c(&d.name, 150.0, col::WOOD));
+            let secs = d.notes.iter().map(|n| n.0 + n.2).fold(0.0, f32::max) * 60.0 / d.bpm.max(1) as f32;
+            side.push(para_c(&format!("{} beats a minute, {} long", d.bpm, text::clock_len(secs)), 150.0, col::SOFT));
+            for (i, (n, s)) in cx.s.world.song_board.get(&d.id).into_iter().flatten().take(3).enumerate() { side.push(row_of(4, vec![dim(&format!("{}.", i + 1)), cut(n, col::INK), dim(&format!("{s}%"))])); }
+            side.push(plain().tall());
+            let id = d.id.clone();
+            side.push(primary("Sing it", move |_: &mut SongPicker, cx| sing(&id, cx)).key("sing"));
+            side.push(para_c("Friends by the stage join in.", 150.0, col::SOFT));
+        }
+        let list = if rows.is_empty() { nothing("The songbook is being copied out. Come back soon!", 180.0) } else { scroll("songs", col_of(1, rows)) };
+        centred(window::<SongPicker>(390.0, 210.0, "emote_sing", "What shall we sing?", vec![], row_of(8, vec![list, card(col_of(4, side)).min(164.0, 0.0)])))
+    }
+}
+fn sing(id: &Id, cx: &mut Cx) { cx.send(ClientMsg::StartSong(id.clone())); cx.close(); }

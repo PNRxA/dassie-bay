@@ -1,0 +1,319 @@
+//! Title screen, character creator, hosting and joining, and connection states.
+use super::kit::*;
+use super::{Profile, UiAction, book, scene, screens, text};
+use dassie_shared::*;
+use godot::classes::Control;
+use godot::prelude::*;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+pub const HATS: [&str; 8] = ["", "straw_hat", "sun_bonnet", "sailor_cap", "beanie", "explorer_hat", "leaf_hat", "bow_red"];
+
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub enum Mode { #[default] Main, Bays, NewBay, Host, Join, Creator }
+
+/// What to do once the creator is finished.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Then { #[default] Back, Bays, Host, Join }
+
+#[derive(Default)]
+pub struct Title {
+    pub mode: Mode,
+    then: Then,
+    bay: String,
+    port: Option<String>,
+    password: Option<String>,
+    address: Option<String>,
+    join_password: String,
+    error: String,
+    look: Option<Profile>,
+    delete: Option<usize>,
+}
+
+fn overlay(cast: Vec<Appearance>, top: Kids) -> Gd<Control> {
+    let mut c = plain();
+    c.add_child(&scene::bay(cast));
+    for k in top { c.add_child(&k); }
+    c
+}
+fn logo() -> Gd<Control> {
+    let (w, h_) = ui_frame("logo").map_or((240.0, 60.0), |f| (f.w as f32, f.h as f32));
+    anim(w, h_, |p| {
+        let bob = (now() * 1.1).sin().round() as f32;
+        if !p.ui("logo", 0.0, bob) { let w = p.size.x; p.title_oc(w / 2.0, 24.0, "Dassie Bay", col::GOLD, col::BARK); }
+    }).center()
+}
+fn label_row(name: &str, field: Gd<Control>) -> Gd<Control> { row_of(6, vec![t(name).min(62.0, 0.0).mid(), field]) }
+
+impl Title {
+    pub fn at(mode: Mode) -> Title { Title { mode, ..Default::default() } }
+
+    fn go(&mut self, mode: Mode) { self.mode = mode; self.error.clear(); self.delete = None; }
+    /// Everyone makes a character before their first bay.
+    fn play(&mut self, then: Then, cx: &mut Cx) {
+        if cx.book.created { self.go(match then { Then::Bays => Mode::Bays, Then::Host => Mode::Host, Then::Join => Mode::Join, Then::Back => Mode::Main }); }
+        else { self.then = then; self.look = None; self.go(Mode::Creator); }
+    }
+    fn start(&mut self, bay: &str, public: bool, cx: &mut Cx) {
+        let bay = clean_text(bay, 24);
+        if bay.is_empty() { self.error = "Every bay needs a name.".into(); return; }
+        let profile = cx.book.profile.clone();
+        let (mut port, mut password) = (0, String::new());
+        if public {
+            let p = self.port.clone().unwrap_or_else(|| cx.book.host_port.to_string());
+            port = match p.trim().parse::<u16>() { Ok(n) if n >= 1024 => n, _ => { self.error = "Pick a port between 1024 and 65535.".into(); return; } };
+            password = self.password.clone().unwrap_or_else(|| cx.book.host_password.clone()).trim().to_string();
+            (cx.book.host_port, cx.book.host_password) = (port, password.clone());
+        }
+        cx.hosting = public.then(|| (port, password.clone()));
+        cx.book.played_bay(&bay);
+        let a = UiAction::StartLocal { bay, public, port, password, profile };
+        cx.retry = Some(a.clone());
+        cx.act(a);
+    }
+    fn join(&mut self, address: String, password: String, cx: &mut Cx) {
+        let address = address.trim().to_string();
+        if address.is_empty() { self.error = "Ask your friend for their address, then type it here.".into(); return; }
+        cx.hosting = None;
+        cx.book.joined(&address, &password);
+        let a = UiAction::Join { address, password, profile: cx.book.profile.clone() };
+        cx.retry = Some(a.clone());
+        cx.act(a);
+    }
+
+    fn main(&mut self, cx: &mut Cx) -> Gd<Control> {
+        let mut b: Kids = vec![];
+        if let Some(bay) = cx.book.bays.first().cloned() && cx.book.created {
+            let name = text::ellipsize(&bay.name, 90.0, &width);
+            b.push(primary(&format!("Continue {name}"), move |s: &mut Title, cx| s.start(&bay.name, false, cx)).first());
+            b.push(button("Your bays", |s: &mut Title, cx| s.play(Then::Bays, cx)));
+        } else { b.push(primary("Start a new bay", |s: &mut Title, cx| s.play(Then::Bays, cx)).first()); }
+        b.push(button("Host with friends", |s: &mut Title, cx| s.play(Then::Host, cx)));
+        b.push(button("Join friends", |s: &mut Title, cx| s.play(Then::Join, cx)));
+        b.push(row_of(3, vec![
+            button(if cx.book.created { "Your look" } else { "Create" }, |s: &mut Title, _| { s.then = Then::Back; s.look = None; s.go(Mode::Creator); }).grow(),
+            button("Settings", |_: &mut Title, cx| cx.over(screens::SettingsScreen::default())).grow(),
+        ]));
+        b.push(row_of(3, vec![button("Credits", |_: &mut Title, cx| cx.over(screens::Credits)).grow(), button("Quit", |_: &mut Title, cx| cx.act(UiAction::Quit)).grow()]));
+        centred(col_of(8, vec![logo(), col_of(3, b).min(150.0, 0.0).center()]))
+    }
+
+    fn bays(&mut self, cx: &mut Cx) -> Gd<Control> {
+        let now_ = book::unix_now();
+        let mut rows: Kids = vec![];
+        for (i, b) in cx.book.bays.clone().into_iter().enumerate() {
+            let (name, ago) = (b.name.clone(), book::ago(now_, b.played));
+            let open = b.name.clone();
+            let row = line(24.0, false, move |p| {
+                let w = p.size.x;
+                p.ui("icon_home", 5.0, 4.0);
+                p.text_fit(26.0, 9.0, w - 40.0 - width(&ago), &name, col::INK);
+                p.text_r(w - 7.0, 9.0, &ago, col::SOFT);
+            }, None, move |s: &mut Title, cx| s.start(&open, false, cx)).key(&format!("bay {i}"));
+            rows.push(row);
+        }
+        if rows.is_empty() { rows.push(gap(0.0, 20.0)); rows.push(para_c("No bays yet. Every good story starts with a ferry ride.", 220.0, col::SOFT).center()); }
+        let body = col_of(5, vec![scroll("bays", col_of(3, rows)), row_of(4, vec![primary("New bay", |s: &mut Title, _| s.go(Mode::NewBay)).grow(), button("Back", |s: &mut Title, _| s.go(Mode::Main)).grow()])]);
+        centred(window::<Title>(270.0, 180.0, "icon_home", "Your bays", vec![], body))
+    }
+
+    fn new_bay(&mut self, _cx: &mut Cx) -> Gd<Control> {
+        if self.bay.is_empty() { self.bay = "Dassie Bay".into(); }
+        let body = col_of(7, vec![
+            para("What shall we call it? Your friends will see this name when they visit.", 230.0, col::SOFT),
+            entry_with(&self.bay, "Bay name", 24, false, |s: &mut Title, v| s.bay = v, |s: &mut Title, cx| { let b = s.bay.clone(); s.start(&b, false, cx); }).first(),
+            self.error_line(),
+            row_of(4, vec![primary("Set sail", |s: &mut Title, cx| { let b = s.bay.clone(); s.start(&b, false, cx); }).grow(), button("Back", |s: &mut Title, _| s.go(Mode::Bays)).grow()]),
+        ]);
+        centred(window::<Title>(250.0, 0.0, "icon_travel", "A new bay", vec![], body))
+    }
+    fn error_line(&self) -> Gd<Control> { if self.error.is_empty() { gap(0.0, 0.0) } else { para(&self.error, 240.0, col::RED) } }
+
+    fn host(&mut self, cx: &mut Cx) -> Gd<Control> {
+        if self.bay.is_empty() { self.bay = cx.book.bays.first().map_or_else(|| "Dassie Bay".into(), |b| b.name.clone()); }
+        let port = self.port.clone().unwrap_or_else(|| cx.book.host_port.to_string());
+        let pw = self.password.clone().unwrap_or_else(|| cx.book.host_password.clone());
+        let ips = if cx.book.fake { vec!["192.168.1.24".to_string()] } else { book::local_addresses() };
+        let shown = ips.first().cloned().unwrap_or_else(|| "this computer".into());
+        let body = col_of(5, vec![
+            label_row("Bay", entry(&self.bay, "Bay name", 24, |s: &mut Title, v| s.bay = v).first()),
+            label_row("Password", entry(&pw, "None: anyone with the address may visit", 32, |s: &mut Title, v| s.password = Some(v))),
+            label_row("Port", row_of(6, vec![entry(&port, "7777", 5, |s: &mut Title, v| s.port = Some(v)), space()])),
+            card(col_of(3, vec![
+                row_of(5, vec![dim("At home, friends join"), tc(&format!("{shown}:{port}"), col::ORANGE), space()]),
+                para("From further away, open this port on your router and share your public address. The bay is open while you are playing.", 270.0, col::SOFT),
+            ])),
+            self.error_line(),
+            plain().tall(),
+            row_of(4, vec![primary("Open the bay", |s: &mut Title, cx| { let b = s.bay.clone(); s.start(&b, true, cx); }).grow(), button("Back", |s: &mut Title, _| s.go(Mode::Main)).grow()]),
+        ]);
+        centred(window::<Title>(310.0, 200.0, "icon_friends", "Host with friends", vec![], body))
+    }
+
+    fn join_page(&mut self, cx: &mut Cx) -> Gd<Control> {
+        let now_ = book::unix_now();
+        let recent = cx.book.servers.clone();
+        if self.address.is_none() { self.address = Some(recent.first().map_or(String::new(), |s| s.address.clone())); self.join_password = recent.first().map_or(String::new(), |s| s.password.clone()); }
+        let addr = self.address.clone().unwrap_or_default();
+        let go = |s: &mut Title, cx: &mut Cx| { let (a, p) = (s.address.clone().unwrap_or_default(), s.join_password.clone()); s.join(a, p, cx); };
+        let mut rows: Kids = vec![];
+        for (i, b) in recent.into_iter().enumerate() {
+            let (name, ago) = (b.address.clone(), book::ago(now_, b.played));
+            rows.push(line(18.0, false, move |p| {
+                let w = p.size.x;
+                p.text_fit(7.0, 6.0, w - 20.0 - width(&ago), &name, col::INK);
+                p.text_r(w - 7.0, 6.0, &ago, col::SOFT);
+            }, None, move |s: &mut Title, cx| s.join(b.address.clone(), b.password.clone(), cx)).key(&format!("server {i}")));
+        }
+        let empty = rows.is_empty();
+        let body = col_of(5, vec![
+            label_row("Address", entry_with(&addr, "play.example.org or 192.168.1.24", 100, false, |s: &mut Title, v| s.address = Some(v), go).first()),
+            label_row("Password", entry_with(&self.join_password, "If they set one", 32, true, |s: &mut Title, v| s.join_password = v, go)),
+            self.error_line(),
+            dim(if empty { "" } else { "Visited before" }),
+            scroll("servers", col_of(2, rows)),
+            row_of(4, vec![primary("Visit", go).grow(), button("Back", |s: &mut Title, _| s.go(Mode::Main)).grow()]),
+        ]);
+        centred(window::<Title>(300.0, 200.0, "icon_travel", "Join friends", vec![], body))
+    }
+
+    fn creator(&mut self, cx: &mut Cx) -> Gd<Control> {
+        if self.look.is_none() {
+            let mut p = cx.book.profile.clone();
+            if !cx.book.created && p.appearance.wearing.is_empty() { p.appearance.wearing.insert(WearSlot::Head, "straw_hat".into()); }
+            self.look = Some(p);
+        }
+        let me = self.look.clone().expect("set above");
+        let a = me.appearance.clone();
+        let mut species: Kids = vec![];
+        for (sp, name) in [(Species::Dinosaur, "Dinosaur"), (Species::Seal, "Seal"), (Species::Hyrax, "Hyrax")] {
+            species.push(chip(name, a.species == sp, move |s: &mut Title, _| if let Some(l) = &mut s.look { l.appearance.species = sp; }).min(0.0, 17.0).grow());
+        }
+        let perk = match a.species {
+            Species::Dinosaur => "Digs and chops with one hit fewer. Not extinct at all.",
+            Species::Seal => "Swims a good deal faster. Excellent at lying down.",
+            Species::Hyrax => "Quick on land, warms up fast. Cousin of the elephant.",
+        };
+        let sw: Kids = (0..8u8).map(|i| {
+            let ap = Appearance { species: a.species, palette: i, wearing: Default::default() };
+            slot(Look { on: a.palette == i, ..Default::default() }, None, move |s: &mut Title, _| if let Some(l) = &mut s.look { l.appearance.palette = i; }).min(27.0, 27.0).key(&format!("pal {i}"))
+                .also(move |c| on_draw(c, move |p| p.doll(&ap, Row::Down, 0, 13.0, 25.0, 1.0)))
+        }).collect();
+        let hats: Kids = HATS.iter().map(|h_| {
+            let on = a.wearing.get(&WearSlot::Head).map_or("", |s| s.as_str()) == *h_;
+            slot(Look { on, item: (!h_.is_empty()).then(|| h_.to_string()), ..Default::default() }, None, move |s: &mut Title, _| if let Some(l) = &mut s.look {
+                if h_.is_empty() { l.appearance.wearing.remove(&WearSlot::Head); } else { l.appearance.wearing.insert(WearSlot::Head, h_.to_string()); }
+            }).min(23.0, 23.0).key(&format!("hat {h_}")).tip(if h_.is_empty() { "No hat" } else { "" })
+                .also(|c| if h_.is_empty() { on_draw(c, |p| p.text_c(12.0, 8.0, "–", col::FAINT)) } else { c })
+        }).collect();
+        let spin = Rc::new(RefCell::new(a.clone()));
+        let preview = anim(104.0, 118.0, move |p| {
+            let w = p.size.x;
+            let t = now();
+            p.disc(w / 2.0, 64.0, 46.0, hex(0xf6dfa8));
+            p.disc(w / 2.0, 64.0, 38.0, hex(0xfae9be));
+            // stand, look round, walk a bit, cheer
+            let (row, column) = match (t * 0.4) as i32 % 6 { 0 | 1 => (Row::Down, (t * 1.8) as i32 % 2), 2 => (Row::Side, 2 + (t * 7.0) as i32 % 4), 3 => (Row::Up, (t * 1.8) as i32 % 2), 4 => (Row::Down, 2 + (t * 7.0) as i32 % 4), _ => (Row::Down, 15) };
+            p.sprite("fx", "shadow", 0, w / 2.0 - 24.0, 96.0, 3.0, Color::WHITE);
+            p.doll(&spin.borrow(), row, column, w / 2.0, 106.0, 3.0);
+        });
+        let then = self.then;
+        let done = move |s: &mut Title, cx: &mut Cx| {
+            let Some(mut l) = s.look.clone() else { return };
+            l.name = clean_text(&l.name, 16);
+            if l.name.is_empty() { s.error = "What should everyone call you?".into(); return; }
+            cx.book.profile = l;
+            cx.book.created = true;
+            cx.book.save();
+            s.look = None;
+            s.go(match then { Then::Back => Mode::Main, Then::Bays => if cx.book.bays.is_empty() { Mode::NewBay } else { Mode::Bays }, Then::Host => Mode::Host, Then::Join => Mode::Join });
+        };
+        let body = row_of(10, vec![
+            col_of(4, vec![preview, para_c(perk, 110.0, col::SOFT), plain().tall()]).min(112.0, 0.0),
+            col_of(4, vec![
+                dim("Your name"),
+                entry_with(&me.name, "Name", 16, false, |s: &mut Title, v| if let Some(l) = &mut s.look { l.name = v; }, done).first(),
+                self.error_line(),
+                dim("You are a…"),
+                row_of(3, species),
+                grid(8, 1, sw),
+                dim("Something for your head"),
+                grid(8, 5, hats),
+                plain().tall(),
+                row_of(4, vec![primary("That's me!", done).grow(), button("Back", |s: &mut Title, _| { s.look = None; s.go(Mode::Main); }).grow()]),
+            ]).grow(),
+        ]);
+        centred(window::<Title>(372.0, 216.0, "icon_wardrobe", "Who are you?", vec![], body))
+    }
+}
+
+impl Screen for Title {
+    fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
+        let front = match self.mode {
+            Mode::Main => self.main(cx), Mode::Bays => self.bays(cx), Mode::NewBay => self.new_bay(cx), Mode::Host => self.host(cx), Mode::Join => self.join_page(cx), Mode::Creator => self.creator(cx),
+        };
+        let me = cx.book.created.then_some(&cx.book.profile.appearance);
+        let version = paint(0.0, 0.0, |p| { let s = p.size; p.text_o(s.x - width(env!("CARGO_PKG_VERSION")) - 12.0, s.y - 13.0, concat!("v", env!("CARGO_PKG_VERSION")), col::CREAM, col::BARK); });
+        overlay(if self.mode == Mode::Creator { vec![] } else { scene::starter_cast(me) }, vec![full(version), front])
+    }
+    fn back(&mut self, _cx: &mut Cx) { let m = match self.mode { Mode::Main => return, Mode::NewBay => Mode::Bays, _ => Mode::Main }; self.look = None; self.go(m); _cx.dirty = true; }
+    fn msg(&mut self, _: &ServerMsg, _: &mut Cx) -> bool { false }
+    fn dims(&self) -> bool { false }
+    fn quiet(&self) -> bool { true }
+}
+
+fn swimmer(w: f32) -> Gd<Control> {
+    let mut c = anim(w, 40.0, move |p| {
+        let t = now() as f32;
+        let x = (t * 26.0) % (w + 40.0) - 20.0;
+        for i in 0..(w as i32 / 6) {
+            let y = 31.0 + ((t * 2.0 + i as f32 * 0.7).sin() * 1.4).round();
+            p.rect(r(i as f32 * 6.0, y, 6.0, 2.0), hex(0x74cbd2));
+            p.rect(r(i as f32 * 6.0, y + 2.0, 6.0, 5.0), hex(0x479fbf));
+        }
+        let a = Appearance { species: Species::Seal, palette: 1, wearing: Default::default() };
+        p.doll(&a, Row::Side, 6 + (t * 6.0) as i32 % 4, x, 35.0, 1.0);
+    });
+    c.set_clip_contents(true);
+    c
+}
+
+pub struct Connecting { pub what: String }
+impl Screen for Connecting {
+    fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
+        let body = col_of(8, vec![hc(&self.what, col::WOOD).center(), swimmer(180.0).center(), button("Never mind", |s: &mut Connecting, cx| s.back(cx)).center()]);
+        overlay(scene::starter_cast(cx.book.created.then_some(&cx.book.profile.appearance)), vec![centred(boxed("panel", margin(10, 6, body)))])
+    }
+    fn back(&mut self, cx: &mut Cx) { cx.act(UiAction::Leave); }
+    fn msg(&mut self, _: &ServerMsg, _: &mut Cx) -> bool { false }
+    fn dims(&self) -> bool { false }
+    fn quiet(&self) -> bool { true }
+}
+
+pub struct Reconnecting { pub attempt: u32 }
+impl Screen for Reconnecting {
+    fn build(&mut self, _cx: &mut Cx) -> Gd<Control> {
+        let words = if self.attempt < 2 { "Lost sight of the bay. Paddling back…".to_string() } else { format!("Still paddling back… (try {})", self.attempt) };
+        centred(boxed("panel", margin(10, 6, col_of(8, vec![
+            hc("Just a moment", col::WOOD).center(), para_c(&words, 190.0, col::INK).center(), swimmer(180.0).center(),
+            dim("Your things are safe.").center(), button("Back to the title", |s: &mut Reconnecting, cx| s.back(cx)).center(),
+        ]))))
+    }
+    fn back(&mut self, cx: &mut Cx) { cx.act(UiAction::Leave); }
+    fn hud(&self) -> bool { true }
+    fn quiet(&self) -> bool { true }
+}
+
+pub struct Failed { pub why: String }
+impl Screen for Failed {
+    fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
+        let mut b: Kids = vec![];
+        if cx.retry.is_some() { b.push(primary("Try again", |_: &mut Failed, cx| if let Some(a) = cx.retry.clone() { cx.act(a); }).grow().first()); }
+        b.push(button("Back to the title", |s: &mut Failed, cx| s.back(cx)).grow());
+        let body = col_of(8, vec![hc("The ferry turned back", col::WOOD).center(), para_c(&self.why, 230.0, col::INK).center(), row_of(4, b)]);
+        overlay(scene::starter_cast(cx.book.created.then_some(&cx.book.profile.appearance)), vec![centred(boxed("panel", margin(10, 6, body)))])
+    }
+    fn back(&mut self, cx: &mut Cx) { cx.act(UiAction::Leave); }
+    fn msg(&mut self, _: &ServerMsg, _: &mut Cx) -> bool { false }
+    fn dims(&self) -> bool { false }
+}

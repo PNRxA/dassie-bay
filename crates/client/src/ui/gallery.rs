@@ -1,0 +1,237 @@
+//! Debug builds only. Photographs every screen with made-up data, for looking at and for docs:
+//! `godot --path game res://ui_gallery.tscn -- --ui-gallery <dir> [name part]`
+use super::kit::{Callback, Nav, Screen};
+use super::screens::*;
+use super::{Settings, Ui, book, choir, dialogue, fishing, text, title};
+use crate::state::ClientState;
+use crate::world::World;
+use dassie_shared::*;
+use godot::classes::{CanvasLayer, DirAccess, Node, Node2D, Os};
+use godot::prelude::*;
+use std::collections::BTreeMap;
+
+type Setup = fn(&mut Ui, &mut ClientState);
+
+#[derive(GodotClass)]
+#[class(base=Node)]
+struct UiGallery {
+    base: Base<Node>,
+    ui: Option<Ui>,
+    world: Option<World>,
+    state: ClientState,
+    shots: Vec<(&'static str, Setup)>,
+    at: usize,
+    frame: u32,
+    dir: String,
+}
+
+#[godot_api]
+impl INode for UiGallery {
+    fn init(base: Base<Node>) -> Self { UiGallery { base, ui: None, world: None, state: ClientState::default(), shots: vec![], at: 0, frame: 0, dir: "user://gallery".into() } }
+    fn ready(&mut self) {
+        let args: Vec<String> = Os::singleton().get_cmdline_user_args().as_slice().iter().map(|a| a.to_string()).collect();
+        let mut only = String::new();
+        if let Some(i) = args.iter().position(|a| a == "--ui-gallery") {
+            if let Some(d) = args.get(i + 1) { self.dir = d.clone(); }
+            only = args.get(i + 2).cloned().unwrap_or_default();
+        }
+        DirAccess::make_dir_recursive_absolute(&self.dir);
+        self.shots = SHOTS.iter().copied().filter(|s| only.split(',').any(|o| s.0.contains(o))).collect();
+        let root = Node2D::new_alloc();
+        let mut layer = CanvasLayer::new_alloc();
+        layer.set_layer(10);
+        self.base_mut().add_child(&root);
+        self.base_mut().add_child(&layer);
+        let settings = Settings::default();
+        self.world = Some(World::new(&root, &settings));
+        self.ui = Some(Ui::with_book(layer, settings, sample_book()));
+    }
+    fn process(&mut self, _: f64) {
+        // Fixed steps, so slow software rendering sees the same moment.
+        let dt = 0.06;
+        let Some((name, setup)) = self.shots.get(self.at).copied() else { self.base().get_tree().quit(); return };
+        let (Some(ui), Some(world)) = (&mut self.ui, &mut self.world) else { return };
+        if self.frame == 0 {
+            self.state = sample();
+            ui.phase = super::Phase::Playing;
+            ui.core.nav.push(Nav::CloseAll);
+            ui.core.hosting = None;
+            ui.core.ping = Some(24);
+            ui.hud.reset();
+            ui.update(&self.state, dt);
+            ui.take_actions();
+            let zone = ServerMsg::EnterZone(Box::new(self.state.zone.clone()));
+            world.on_msg(&zone, &mut self.state);
+            setup(ui, &mut self.state);
+        }
+        self.frame += 1;
+        world.frame(&mut self.state, dt, false, true);
+        if name == "hud" { self.state.prompt = Some("Talk to Tilly".into()); }
+        ui.update(&self.state, dt);
+        ui.take_actions();
+        if self.frame == 16 {
+            let path = format!("{}/{name}.png", self.dir);
+            if let Some(im) = self.base().get_viewport().and_then(|v| v.get_texture()).and_then(|t| t.get_image()) { im.save_png(&path); }
+            self.at += 1;
+            self.frame = 0;
+        }
+    }
+    fn exit_tree(&mut self) { self.ui = None; self.world = None; crate::atlas::clear(); }
+}
+
+fn open(ui: &mut Ui, s: impl Screen) { ui.core.nav.push(Nav::Open(Box::new(s))); }
+fn msg(ui: &mut Ui, s: &mut ClientState, m: ServerMsg) { s.apply(&m); ui.on_msg(&m, s); }
+fn at_title(ui: &mut Ui, m: title::Mode) { ui.phase = super::Phase::Title; open(ui, title::Title::at(m)); }
+
+const SHOTS: &[(&str, Setup)] = &[
+    ("title_main", |u, _| at_title(u, title::Mode::Main)),
+    ("title_bays", |u, _| at_title(u, title::Mode::Bays)),
+    ("title_new", |u, _| at_title(u, title::Mode::NewBay)),
+    ("title_host", |u, _| at_title(u, title::Mode::Host)),
+    ("title_join", |u, _| at_title(u, title::Mode::Join)),
+    ("title_creator", |u, _| at_title(u, title::Mode::Creator)),
+    ("connecting", |u, _| { u.phase = super::Phase::Title; open(u, title::Connecting { what: "Rowing across to Dassie Bay".into() }); }),
+    ("reconnecting", |u, _| open(u, title::Reconnecting { attempt: 3 })),
+    ("failed", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: "This bay has a different version of the game. Ask your friend which one they are playing.".into() }); }),
+    ("hud", |u, s| { msg(u, s, ServerMsg::Chat { from: "Juniper".into(), entity: Some(1), text: "turnip soup at mine tonight?".into() }); u.hud.toast(Some("mackerel".into()), "New in your collection: Mackerel", super::kit::col::GOLD); u.on_msg(&ServerMsg::Gained(vec![("wood".into(), 3), ("sardine".into(), 1)]), s); }),
+    ("hud_region", |_, s| s.region = Some("fern_vale".into())),
+    ("hud_toasts", |u, s| {
+        for (k, t, i) in [(NoticeKind::Info, "The bakery opens at 8 am.", None), (NoticeKind::Good, "Friends helped finish the old wooden bridge over the river!", Some("wood")), (NoticeKind::Warn, "Your bag is full.", None), (NoticeKind::Social, "Maximilian has joined the bay.", None)] { msg(u, s, ServerMsg::Notice { kind: k, text: t.into(), icon: i.map(Into::into) }); }
+    }),
+    ("hud_level", |u, s| msg(u, s, ServerMsg::LevelUp { skill: Skill::Fishing, level: 4, recipes: content().recipes.keys().take(2).cloned().collect() })),
+    ("hud_friend", |u, s| { let reward = content().npcs["tilly"].rewards.values().next().cloned().unwrap_or_default(); msg(u, s, ServerMsg::FriendLevel { npc: "tilly".into(), level: 3, reward }); }),
+    ("hud_achievement", |u, s| msg(u, s, ServerMsg::Achievement("hooked".into()))),
+    ("hud_race", |u, s| { msg(u, s, ServerMsg::Race(RaceMsg::Go { course: "belly_slide".into() })); msg(u, s, ServerMsg::Race(RaceMsg::Checkpoint { index: 3, total: 8, seconds: 21.4 })); }),
+    ("hud_race_finish", |u, s| msg(u, s, ServerMsg::Race(RaceMsg::Finish { course: "belly_slide".into(), seconds: 41.27, place: 1, medal: 3, best: true }))),
+    ("hud_race_count", |u, s| msg(u, s, ServerMsg::Race(RaceMsg::Countdown { course: "belly_slide".into(), seconds: 3, racers: vec!["Juniper".into(), "Nia".into()] }))),
+    ("hud_storm", |u, s| { s.world.weather = Weather::Storm; msg(u, s, ServerMsg::Sleeping { asleep: 1, total: 3 }); }),
+    ("bag", |u, _| open(u, Bag::on(12))),
+    ("bag_carry", |u, _| open(u, Bag::holding(16, 6))),
+    ("bag_big", |u, s| { s.me.inventory.slots.resize(60, None); open(u, Bag::on(22)); }),
+    ("storage", |u, _| open(u, Storage::default())),
+    ("gift", |u, _| open(u, GiftPicker::on("tilly", 14))),
+    ("craft", |u, _| open(u, CraftScreen::new(Station::Hand))),
+    ("craft_kitchen", |u, _| open(u, CraftScreen::new(Station::Kitchen))),
+    ("craft_bench", |u, _| open(u, CraftScreen::new(Station::Workbench))),
+    ("craft_locked", |u, s| { s.me.recipes.clear(); let r = content().recipes.values().find(|r| r.station == Station::Kitchen && r.unlock != Unlock::Start).map(|r| r.id.clone()).unwrap_or_default(); open(u, CraftScreen::on(Station::Kitchen, &r)); }),
+    ("shop_buy", |u, _| open(u, Shop::new("general_store".into(), stock("general_store")))),
+    ("shop_tailor", |u, _| open(u, Shop::new("tailor".into(), stock("tailor")))),
+    ("shop_sell", |u, _| open(u, Shop::new("bait_shop".into(), stock("bait_shop")).selling(13))),
+    ("collection", |u, _| open(u, Collected::at(0, Some("mackerel")))),
+    ("collection_hint", |u, _| open(u, Collected::at(1, Some("luna_moth")))),
+    ("museum", |u, _| open(u, Desk::default())),
+    ("quests", |u, _| open(u, QuestLog::default())),
+    ("dailies", |u, _| open(u, Dailies)),
+    ("project", |u, s| { let id = content().projects.keys().next().cloned().unwrap_or("bridge".into()); if let Some(p) = content().projects.get(&id) { let st = ProjectState { pebbles: p.pebbles / 3, items: p.items.iter().map(|(i, n)| (i.clone(), n / 2)).collect(), contributors: [1, 2].into(), done: false }; s.world.projects.insert(id.clone(), st); } open(u, ProjectBoard::new(id)); }),
+    ("neighbours", |u, _| open(u, Neighbours::on("tilly"))),
+    ("neighbours_unmet", |u, _| open(u, Neighbours::on("rexford"))),
+    ("players", |u, _| open(u, Players)),
+    ("players_host", |u, _| { u.core.hosting = Some((7777, "sunbeam".into())); u.core.trade_asks = vec![(2, "Nia".into())]; open(u, Players); }),
+    ("trade_ask", |u, s| { u.core.trade_asks.clear(); msg(u, s, ServerMsg::TradeRequested { from: 2, name: "Maximilian".into() }); }),
+    ("trade", |u, _| open(u, Trade::staged(TradeState { with: "Maximilian".into(), mine: TradeSide { pebbles: 200, items: vec![st("wood", 12), st("turnip", 5)], accepted: false }, theirs: TradeSide { pebbles: 0, items: vec![st("luna_moth", 1), st("moonstone", 2), st("straw_hat", 1)], accepted: true } }, vec![(10, 12), (16, 5)]))),
+    ("map", |u, _| open(u, MapScreen::default())),
+    ("map_close", |u, _| open(u, MapScreen::close_up())),
+    ("travel", |u, _| open(u, TravelScreen::default())),
+    ("mail", |u, _| open(u, MailBox::on(3))),
+    ("mail_write", |u, _| open(u, Compose::staged())),
+    ("homes", |u, _| open(u, Homes { list: vec![home(1, "Juniper", true, true), home(2, "Maximilian", true, true), home(3, "Nia", false, true), home(4, "Bo", false, false)] })),
+    ("upgrade", |u, _| open(u, Upgrade { tier: Some(2), pebbles: 5000, items: vec![("wood".into(), 60), ("stone".into(), 40), ("clay".into(), 20)] })),
+    ("nest", |u, _| open(u, NestScreen::default())),
+    ("nest_empty", |u, s| { s.me.nest = Nest::default(); open(u, NestScreen::default()); }),
+    ("wardrobe", |u, _| open(u, Wardrobe)),
+    ("journal_skills", |u, _| open(u, Journal::at(0))),
+    ("journal_achievements", |u, _| open(u, Journal::at(1))),
+    ("journal_calendar", |u, _| open(u, Journal::at(2))),
+    ("journal_records", |u, _| open(u, Journal::at(3))),
+    ("pause", |u, _| open(u, Pause)),
+    ("confirm", |u, _| { let yes: Callback = std::rc::Rc::new(|_, _| {}); open(u, Confirm::new("Leave the bay?", "Everything is saved as you go. The bay will wait for you.", "Set sail", yes)); }),
+    ("settings", |u, _| open(u, SettingsScreen::default())),
+    ("controls", |u, _| open(u, SettingsScreen { controls: true })),
+    ("credits", |u, _| open(u, Credits)),
+    ("emotes", |u, _| open(u, Emotes)),
+    ("sign", |u, _| open(u, Sign { text: "Fern Vale\nMind the ferns. They were here first.".into() })),
+    ("asleep", |u, s| { if let Some(e) = s.entities.get_mut(&s.my_entity) { e.anim = Anim::Sleep; } s.zone.entities.iter_mut().for_each(|e| if e.id == 1 { e.anim = Anim::Sleep }); open(u, Asleep { since: super::kit::now() - 3.0 }); }),
+    ("song_picker", |u, _| open(u, SongPicker::default())),
+    ("dialogue_typing", |u, _| open(u, dialogue::DialogueBox::new(talk(vec!["Morning, poppet! The turnips came up overnight, every last one of them, and I haven't got enough aprons to carry them home in."])))),
+    ("dialogue_choices", |u, _| { open(u, dialogue::DialogueBox::new(talk(vec!["Lovely day for it, whatever it is."])).staged(None)); }),
+    ("dialogue_offer", |u, _| if let Some(q) = content().quests.values().find(|q| q.giver == "tilly") { open(u, dialogue::DialogueBox::new(talk(vec![""])).staged(Some(q.id.clone()))); }),
+    ("dialogue_seal", |u, _| { let d = dialogue::DialogueBox::new(Dialogue { npc: "nerida".into(), pages: vec!["The tide brought something odd in last night. It hummed. I hummed back.".into()], shop: Some("bait_shop".into()), can_gift: true, mood: 1, ..Default::default() }).staged(None); open(u, d); }),
+    ("fishing", |u, _| open(u, fishing::Fishing::staged())),
+    ("choir", |u, _| if let Some(d) = content().songs.get("pebble_shuffle") { open(u, choir::Choir::staged(d, 9.3)); }),
+    ("choir_results", |u, _| open(u, choir::Choir::staged_results(vec![("Juniper".into(), 94), ("Maximilian".into(), 88), ("Nia".into(), 61)]))),
+];
+
+fn st(i: &str, n: u32) -> Stack { Stack { item: i.into(), count: n } }
+fn home(id: u32, name: &str, online: bool, open: bool) -> HomeEntry { HomeEntry { id, name: name.into(), online, open } }
+fn talk(pages: Vec<&str>) -> Dialogue {
+    Dialogue { npc: "tilly".into(), entity: None, pages: pages.into_iter().map(Into::into).collect(), mood: 1, offers: content().quests.values().filter(|q| q.giver == "tilly").take(1).map(|q| q.id.clone()).collect(), shop: Some("seed_stall".into()), can_gift: true }
+}
+fn stock(shop: &str) -> Vec<StockLine> {
+    let Some(d) = content().shops.get(shop) else { return vec![] };
+    d.stock.iter().chain(&d.rotating).take(14).enumerate().map(|(i, l)| StockLine { item: l.item.clone(), price: l.price.max(10), currency: l.currency, locked: (i == 3).then(|| "Needs level 3 friendship with Nibbles".into()) }).collect()
+}
+fn sample_book() -> book::Book {
+    let now = book::unix_now();
+    book::Book {
+        profile: super::Profile { name: "Juniper".into(), appearance: look(Species::Hyrax, 2, &[(WearSlot::Head, "straw_hat")]), token: String::new() }, created: true,
+        bays: vec![book::Bay { name: "Dassie Bay".into(), played: now - 3600 }, book::Bay { name: "Turnip Cove".into(), played: now - 86400 * 3 }],
+        servers: vec![book::Server { address: "192.168.1.24:7777".into(), password: String::new(), played: now - 7200 }, book::Server { address: "bay.example.org".into(), password: "sunbeam".into(), played: now - 86400 * 9 }],
+        host_port: 7777, host_password: "sunbeam".into(), fake: true,
+    }
+}
+fn look(species: Species, palette: u8, wear: &[(WearSlot, &str)]) -> Appearance { Appearance { species, palette, wearing: wear.iter().map(|(s, i)| (*s, i.to_string())).collect() } }
+
+/// A bay in full swing, a few weeks in.
+fn sample() -> ClientState {
+    let c = content();
+    let mut slots: Vec<Option<Stack>> = [("axe_2", 1), ("pickaxe_1", 1), ("hoe_1", 1), ("watering_can_1", 1), ("fishing_rod_1", 1), ("net_1", 1), ("shovel_1", 1), ("turnip_seeds", 14), ("fruit_salad", 3)].into_iter().map(|(i, n)| c.items.contains_key(i).then(|| st(i, n))).collect();
+    slots.push(None);
+    slots.extend([("wood", 48), ("stone", 31), ("wooden_chair", 2), ("mackerel", 4), ("daisy", 7), ("luna_moth", 1), ("turnip", 12), ("strawberry", 9), ("conch", 3), ("amethyst", 2), ("recipe_strawberry_cake", 1), ("straw_hat", 1), ("sushi_roll", 2), ("wall_leaf", 1), ("ammonite", 1), ("speckled_egg", 1), ("flower_bouquet", 1), ("copper_bar", 5), ("coal", 22), ("sea_bream", 1), ("trilobite", 1), ("clay", 17), ("sailor_cap", 1)].map(|(i, n)| c.items.contains_key(i).then(|| st(i, n))));
+    slots.resize(40, None);
+    let mut storage = vec![None; 60];
+    for (i, d) in c.items.values().filter(|d| matches!(d.kind, ItemKind::Furniture { .. } | ItemKind::Mineral)).take(34).enumerate() { storage[i + i / 9] = Some(st(&d.id, 1 + (i as u32 * 7) % 9)); }
+    let look_me = look(Species::Hyrax, 2, &[(WearSlot::Head, "straw_hat")]);
+    let friends: BTreeMap<Id, Friend> = c.npcs.keys().enumerate().filter(|(_, n)| *n != "rexford").take(17).chain(c.npcs.keys().enumerate().filter(|(_, n)| *n == "tilly")).map(|(i, n)| (n.clone(), Friend { points: if n == "tilly" { 362 } else { (i as u32 * 157) % 1010 }, met: true, talked_day: Some(16), gifted_day: None, rewards_claimed: Default::default() })).collect();
+    let quests = Quests { active: c.quests.keys().take(4).enumerate().map(|(i, q)| (q.clone(), QuestProgress { step: 0, count: i as u32, ready: i == 2 })).collect(), done: c.quests.keys().skip(4).take(5).cloned().collect(), tracked: c.quests.keys().next().cloned() };
+    let found: BTreeMap<Id, (u32, f32)> = c.items.values().enumerate().filter(|(i, d)| c.wing(&d.id).is_some() && (i % 3 != 1 || d.id == "mackerel") && d.id != "luna_moth").map(|(i, d)| (d.id.clone(), (1 + i as u32 % 9, if matches!(d.kind, ItemKind::Fish) { 24.0 + (i % 40) as f32 * 1.3 } else { 0.0 }))).collect();
+    let museum = found.keys().enumerate().filter(|(i, _)| i % 2 == 0).map(|(i, k)| (k.clone(), ["Juniper", "Maximilian", "Nia"][i % 3].to_string())).filter(|(k, _)| !["ammonite", "trilobite", "conch", "amethyst", "sea_bream", "mackerel"].contains(&k.as_str())).collect();
+    let m = c.maps.get("overworld");
+    let spot = m.and_then(|m| m.spots.get("plaza").or(m.spots.get("spawn")).or(m.spots.values().next())).map_or((80.0, 80.0), |p| (p.x, p.y));
+    let time = GameTime((17.0 + 15.6 / 24.0) * MINUTES_PER_DAY as f64);
+    let me = PlayerSave {
+        id: 1, name: "Juniper".into(), appearance: look_me.clone(), pebbles: 12480, sunstones: 17, inventory: Inventory { slots }, friends, quests,
+        skills: text::SKILLS.iter().enumerate().map(|(i, s)| (*s, [340, 1210, 90, 5000, 620, 15, 260, 760, 130, 420][i % 10])).collect(),
+        dailies: c.dailies.keys().take(3).enumerate().map(|(i, d)| DailyTask { id: d.clone(), count: [2, 99, 99][i], claimed: i == 2 }).collect(),
+        collection: Collection { found, achievements: c.achievements.keys().take(9).cloned().collect(), progress: c.achievements.keys().enumerate().map(|(i, k)| (k.clone(), i as u32 * 3)).collect(), titles: vec!["Fishwhisperer".into(), "Early Riser".into(), "Friend of Rocks".into()], title: Some("Fishwhisperer".into()), race_best: [("belly_slide".to_string(), 44.2), ("bay_swim".to_string(), 73.9)].into(), song_best: [("pebble_shuffle".to_string(), 88)].into() },
+        recipes: c.recipes.keys().enumerate().filter(|(i, _)| i % 3 != 0).map(|(_, r)| r.clone()).collect(),
+        buffs: vec![Buff { kind: BuffKind::Speed, power: 1, seconds: 213.0 }, Buff { kind: BuffKind::FishBite, power: 1, seconds: 48.0 }],
+        mail: vec![
+            Letter { id: 3, from: "Tilly".into(), subject: "Turnips, again".into(), body: "Dear Juniper,\n\nYou will not believe the size of this year's crop. I have had to borrow a second wheelbarrow, and the first one has asked for a holiday.\n\nPlease take these before they take over.".into(), attached: vec![st("turnip", 6), st("turnip_seeds", 10)], read: true, day: 16 },
+            Letter { id: 4, from: "Maximilian".into(), subject: "Race you to the skerries on Sunday?".into(), body: "Loser buys the sardines.".into(), attached: vec![], read: false, day: 16 },
+            Letter { id: 2, from: "Professor Dassington".into(), subject: "Your ammonite".into(), body: "It is magnificent.".into(), attached: vec![], read: true, day: 14 },
+        ],
+        home: Home { storage: Inventory { slots: storage }, ..Default::default() },
+        nest: Nest { egg: Some("speckled_egg".into()), laid_day: 15, companions: [("baby_trike".to_string(), "Biscuit".to_string()), ("seal_pup".to_string(), String::new()), ("star_sprite".to_string(), "Twinkle".to_string())].into(), following: Some("baby_trike".into()) },
+        travel: m.map_or(Default::default(), |m| m.objects.iter().enumerate().filter(|(_, o)| o.kind.contains("travel")).map(|(i, _)| i as u32).enumerate().filter(|(n, _)| n % 3 != 2).map(|(_, i)| i).collect()),
+        regions_seen: c.regions.keys().filter(|r| !["moonlit_lagoon", "ember_caves", "emberpeak"].contains(&r.as_str())).cloned().collect(),
+        gear: ["flippers".to_string(), "lantern".to_string()].into(), play_seconds: 51234.0, ..Default::default()
+    };
+    let max = look(Species::Dinosaur, 4, &[(WearSlot::Head, "sailor_cap")]);
+    let nia = look(Species::Seal, 1, &[]);
+    let player = |id: u32, name: &str, a: &Appearance, dx: f32, dy: f32| EntityInfo { id, kind: EntityKind::Player { id, name: name.into(), appearance: a.clone(), held: None, title: None }, x: spot.0 + dx, y: spot.1 + dy, facing: Facing::Down, anim: Anim::Idle };
+    let entities = vec![player(1, "Juniper", &look_me, 0.0, 0.0), player(2, "Maximilian", &max, 3.0, 1.0), player(3, "Nia", &nia, -3.0, 2.0),
+        EntityInfo { id: 50, kind: EntityKind::Npc { id: "tilly".into(), marker: Marker::QuestOffer }, x: spot.0 + 1.6, y: spot.1 - 1.4, facing: Facing::Down, anim: Anim::Idle }];
+    let info = |id, name: &str, a: &Appearance, zone: &str, title: Option<&str>| PlayerInfo { id, name: name.into(), appearance: a.clone(), zone: zone.into(), title: title.map(Into::into) };
+    ClientState {
+        connected: true, my_id: 1, my_entity: 1, bay: "Dassie Bay".into(), me, pos: spot,
+        zone: ZoneState { zone: "overworld".into(), template: "overworld".into(), x: spot.0, y: spot.1, entities: entities.clone(), ..Default::default() },
+        entities: entities.into_iter().map(|e| (e.id, e)).collect(),
+        world: WorldInfo {
+            time: time.0, weather: Weather::Sunny, museum, players: vec![info(1, "Juniper", &look_me, "overworld", Some("Fishwhisperer")), info(2, "Maximilian", &max, "overworld", None), info(3, "Nia", &nia, "museum", Some("Early Riser"))],
+            race_board: [("belly_slide".to_string(), vec![("Maximilian".to_string(), 42.18), ("Juniper".to_string(), 44.2), ("Nia".to_string(), 51.0)])].into(),
+            song_board: [("pebble_shuffle".to_string(), vec![("Nia".to_string(), 97), ("Juniper".to_string(), 88)])].into(), ..Default::default()
+        },
+        held_slot: 4, region: Some("pebble_village".into()),
+        chat: vec![("Maximilian".into(), "who left 40 turnips on my doorstep".into()), ("Nia".into(), "it was a gift!! from all of us".into()), ("Maximilian".into(), "I love them".into())], ..Default::default()
+    }
+}

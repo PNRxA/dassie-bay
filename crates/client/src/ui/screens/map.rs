@@ -1,0 +1,231 @@
+//! The bay map, drawn from the real terrain, and the travel post network.
+use super::*;
+use crate::ui::text;
+use godot::classes::{Image, ImageTexture, image};
+use std::cell::RefCell;
+
+thread_local!(static CHART: RefCell<Option<(usize, Gd<ImageTexture>)>> = const { RefCell::new(None) });
+pub fn forget_chart() { CHART.with_borrow_mut(|c| *c = None); }
+
+fn terrain_colour(t_: Terrain) -> u32 {
+    use Terrain::*;
+    match t_ {
+        Void => 0x2b4a78, Deep => 0x35719e, Water => 0x74cbd2, HotSpring => 0x9adbb8, Sand => 0xf8e8c0, Dirt => 0xd3a878, Grass => 0x97cb6c, Meadow => 0xcbe68a, Jungle => 0x3f8f5c, Forest => 0x5a8f68,
+        Rock => 0xc3c8cf, Basalt => 0x625f75, Snow => 0xeefaf8, Ice => 0xc0e0ec, Path => 0xecce9b, Plank => 0xc98f62, Cliff => 0xb98f6c, Vines => 0x6fb866, Floor => 0xe8bf8a, Wall => 0xa0664a, CaveFloor => 0x8a8798, Lava => 0xee9a4d,
+    }
+}
+
+/// One pixel per tile: terrain with ink shores, shaded cliffs, trees and roofs.
+fn chart(s: &ClientState) -> Option<Gd<ImageTexture>> {
+    let done = s.world.projects.values().filter(|p| p.done).count();
+    if let Some((n, t_)) = CHART.with_borrow(|c| c.clone()) && n == done { return Some(t_); }
+    let m = content().maps.get("overworld")?;
+    let mut im = Image::create(m.width, m.height, false, image::Format::RGBA8)?;
+    let sea = |t_: Terrain| matches!(t_, Terrain::Deep | Terrain::Water | Terrain::Void);
+    for y in 0..m.height { for x in 0..m.width {
+        let g = m.terrain(x, y);
+        let mut c = hex(terrain_colour(g));
+        let around = [(1, 0), (-1, 0), (0, 1), (0, -1)].map(|(dx, dy)| m.terrain(x + dx, y + dy));
+        if !sea(g) && around.iter().any(|n| sea(*n)) { c = c.lerp(hex(0x8f6552), 0.55); }
+        else if g == Terrain::Water && (x + y * 2) % 7 == 0 { c = c.lightened(0.12); }
+        else if g == Terrain::Cliff && m.terrain(x, y + 1) != Terrain::Cliff { c = hex(0x8f6552); }
+        else if !sea(g) && (x * 7 + y * 13) % 11 == 0 { c = c.darkened(0.045); }
+        im.set_pixel(x, y, c);
+    } }
+    let has = |p: &str| s.project_done(p);
+    for o in m.objects.iter().filter(|o| object_present(o, &has)) {
+        let k = o.kind.as_str();
+        let mut dot = |x: i32, y: i32, c: u32| if x >= 0 && y >= 0 && x < m.width && y < m.height { im.set_pixel(x, y, hex(c)); };
+        if k.ends_with("_tree") || k == "coconut_palm" || k == "baobab_small" || k == "bamboo_clump" { dot(o.x, o.y, 0x2f5d50); dot(o.x, o.y - 1, 0x43835a); dot(o.x + 1, o.y - 1, 0x43835a); }
+        else if k.starts_with("house_") || k.starts_with("cottage_") || k == "farm_barn" || k == "igloo" || k == "great_baobab" || k.starts_with("ruin_") {
+            let (w, h) = content().objects.get(k).map_or((3, 2), |d| d.solid);
+            let roof = match k { "igloo" => 0xc0e0ec, "great_baobab" => 0x43835a, k if k.starts_with("ruin_") => 0x9a90a8, k if k.starts_with("cottage_") => 0xd95d5b, _ => 0xa83c4b };
+            for dx in 0..w.max(2) as i32 { for dy in 0..(h.max(2) + 1) as i32 { dot(o.x + dx, o.y - dy, if dy == 0 { 0x75463a } else { roof }); } }
+        }
+    }
+    let t_ = ImageTexture::create_from_image(&im)?;
+    CHART.with_borrow_mut(|c| *c = Some((done, t_.clone())));
+    Some(t_)
+}
+use crate::state::ClientState;
+
+#[derive(Clone)]
+struct Pin { x: f32, y: f32, what: What }
+#[derive(Clone)]
+enum What { Me(Appearance), Friend(Appearance, String), Post(bool), Quest(String), Shop(&'static str) }
+
+fn region_centres(m: &WorldMap) -> Vec<(Id, f32, f32)> {
+    let mut sum: Vec<(f64, f64, f64)> = vec![(0.0, 0.0, 0.0); m.region_ids.len() + 1];
+    for (i, k) in m.region.iter().enumerate() {
+        // Labels belong on land.
+        if *k == 0 || (matches!(m.ground[i], Terrain::Deep | Terrain::Water) && m.region_ids[*k as usize - 1] != "open_sea") { continue; }
+        let s = &mut sum[*k as usize];
+        *s = (s.0 + (i as i32 % m.width) as f64, s.1 + (i as i32 / m.width) as f64, s.2 + 1.0);
+    }
+    m.region_ids.iter().enumerate().filter(|(i, _)| sum[i + 1].2 > 0.0).map(|(i, id)| (id.clone(), (sum[i + 1].0 / sum[i + 1].2) as f32, (sum[i + 1].1 / sum[i + 1].2) as f32)).collect()
+}
+/// Where in the overworld a neighbour is right now by their diary.
+fn npc_spot(npc: &str, s: &ClientState) -> Option<(f32, f32)> {
+    if s.zone.zone == "overworld" && let Some(e) = s.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id, .. } if id == npc)) { return Some((e.x, e.y)); }
+    let (c, n, m) = (content(), content().npcs.get(npc)?, content().maps.get("overworld")?);
+    let _ = c;
+    let wet = matches!(s.world.weather, Weather::Rain | Weather::Storm | Weather::Snow) && !n.rainy_schedule.is_empty();
+    let day = if wet { &n.rainy_schedule } else { &n.schedule };
+    let h = s.time().hour();
+    let e = day.iter().rfind(|e| e.hour <= h).or(day.last())?;
+    let spot = if e.zone == "overworld" { e.spot.clone() } else { format!("door_{}", e.zone) };
+    m.spots.get(&spot).map(|p| (p.x, p.y))
+}
+
+/// The chart in a frame, with pins. `scale` pixels per tile; `view` = top-left tile.
+fn chart_view(cx: &Cx, w: f32, h: f32, scale: f32, middle: (f32, f32), pins: Vec<Pin>, chosen: Option<(f32, f32)>) -> Gd<Control> {
+    let Some(m) = content().maps.get("overworld") else { return nothing("The map is still being drawn.", 200.0) };
+    let tex = chart(cx.s);
+    let (mw, mh) = (m.width as f32, m.height as f32);
+    let seen: Vec<(String, f32, f32)> = region_centres(m).into_iter().map(|(id, x, y)| (if cx.s.me.regions_seen.contains(&id) { text::region_name(&id) } else { "?".into() }, x, y)).collect();
+    let mut c = anim(w, h, move |p| {
+        let (w, h) = (p.size.x, p.size.y);
+        let (vw, vh) = (w / scale, h / scale);
+        let clamp = |c: f32, v: f32, m: f32| if m <= v { (m - v) / 2.0 } else { (c - v / 2.0).clamp(0.0, m - v) };
+        let (ox, oy) = (clamp(middle.0, vw, mw).round(), clamp(middle.1, vh, mh).round());
+        p.rect(r(0.0, 0.0, w, h), hex(0x35719e));
+        if let Some(t_) = &tex {
+            let to = r(((-ox).max(0.0) * scale).round(), ((-oy).max(0.0) * scale).round(), (mw.min(vw) * scale).round(), (mh.min(vh) * scale).round());
+            p.tex(&t_.clone().upcast(), to, r(ox.max(0.0), oy.max(0.0), mw.min(vw), mh.min(vh)), Color::WHITE);
+        }
+        let at = |x: f32, y: f32| (((x - ox) * scale).round(), ((y - oy) * scale).round());
+        for (n, x, y) in &seen {
+            let (px, mut py) = at(*x, *y);
+            // Step out from under whoever is standing there.
+            if pins.iter().any(|q| { let (x, y) = at(q.x, q.y); !matches!(q.what, What::Shop(_)) && (x - px).abs() < width(n) / 2.0 + 6.0 && (y - py - 3.0).abs() < 12.0 }) { py += 15.0; }
+            if n == "?" { p.text_oc(px, py, "?", fade(col::CREAM, 0.8), fade(col::DARK, 0.6)); continue; }
+            let half = width(n) / 2.0 + 3.0;
+            if py > 4.0 && py < h - 8.0 && px > -half && px < w + half { p.text_oc(px.clamp(half, w - half), py, n, col::CREAM, hex(0x4d2f2e)); }
+        }
+        let mut names: Vec<(f32, f32)> = vec![];
+        for pin in &pins {
+            let (x, y) = at(pin.x, pin.y);
+            // Friends beyond the edge wait at the border.
+            let edge = !(0.0..=w).contains(&x) || !(0.0..=h).contains(&y);
+            if edge && !matches!(pin.what, What::Friend(..) | What::Quest(_)) { continue; }
+            let (x, y) = (x.clamp(8.0, w - 8.0), y.clamp(12.0, h - 6.0));
+            match &pin.what {
+                What::Post(open) => { p.disc(x, y, 5.0, col::DARK); p.disc(x, y, 4.0, if *open { col::GOLD } else { col::GREY }); p.rect(r(x - 1.0, y - 2.0, 2.0, 4.0), if *open { col::WOOD } else { col::CREAM }); }
+                What::Shop(icon) => { p.ui_c(icon, x, y); }
+                What::Quest(n) => { let b = ((now() * 3.0).sin() * 2.0).round() as f32; p.ui_c("marker_quest", x, y - 9.0 + b); p.text_oc(x, y + 2.0, n, col::GOLD, col::DARK); }
+                What::Friend(a, n) => { p.doll(a, Row::Down, (now() * 1.6) as i32 % 2, x, y + 4.0, 1.0); if names.iter().any(|q| (q.0 - x).abs() < 40.0 && (q.1 - y).abs() < 10.0) { continue; } names.push((x, y)); p.text_oc(x, y - 30.0, &text::ellipsize(n, 60.0, &width), hex(0xb9ecdf), col::DARK); }
+                What::Me(a) => {
+                    let k = (now() * 1.2).fract() as f32;
+                    p.ring(x, y, 6.0 + k * 12.0, fade(col::CREAM, 1.0 - k), 26, 0.0);
+                    p.doll(a, Row::Down, (now() * 1.6) as i32 % 2, x, y + 4.0, 1.0);
+                }
+            }
+        }
+        if let Some((x, y)) = chosen { let (x, y) = at(x, y); p.ring(x, y, 9.0, col::CREAM, 28, now() as f32); p.ring(x, y, 10.0, col::ORANGE, 30, now() as f32); }
+    });
+    c.set_clip_contents(true);
+    let mut f = godot::classes::PanelContainer::new_alloc();
+    f.add_theme_stylebox_override("panel", &flat(col::NAVY, hex(0x75463a), [2; 4], 3, (2.0, 2.0)));
+    f.add_child(&c);
+    f.set_h_size_flags(godot::classes::control::SizeFlags::SHRINK_CENTER);
+    f.upcast()
+}
+use godot::obj::NewAlloc;
+
+fn posts() -> Vec<(u32, &'static MapObject)> {
+    content().maps.get("overworld").map_or(vec![], |m| m.objects.iter().enumerate().filter(|(_, o)| matches!(content().objects.get(&o.kind).map(|d| &d.interact), Some(Interact::TravelPost))).map(|(i, o)| (i as u32, o)).collect())
+}
+/// The region it stands in, with a compass word when it has company there.
+pub fn post_name(o: &MapObject) -> String {
+    if let Some(t_) = o.text.as_ref().filter(|t_| !t_.is_empty()) { return t_.clone(); }
+    let Some(m) = content().maps.get("overworld") else { return String::new() };
+    let Some(region) = m.region_at(o.x, o.y) else { return "Travel post".into() };
+    let name = text::region_name(region);
+    match posts().iter().map(|p| p.1).find(|p| (p.x, p.y) != (o.x, o.y) && m.region_at(p.x, p.y) == Some(region)) {
+        Some(p) if (p.x - o.x).abs() > (p.y - o.y).abs() => format!("{name}, {}", if o.x > p.x { "east" } else { "west" }),
+        Some(p) => format!("{name}, {}", if o.y > p.y { "south" } else { "north" }),
+        None => name,
+    }
+}
+/// Your spot on the overworld: indoors, the door you went in by.
+fn my_place(s: &ClientState) -> Option<(f32, f32)> {
+    if s.zone.zone == "overworld" || s.zone.zone.is_empty() { return Some(s.pos); }
+    let m = content().maps.get("overworld")?;
+    let spot = if s.zone.zone.starts_with("home:") { "baobab".to_string() } else { format!("door_{}", s.zone.zone) };
+    m.spots.get(&spot).map(|p| (p.x, p.y))
+}
+
+#[derive(Default)]
+pub struct MapScreen { zoom: bool, look: Option<(f32, f32)> }
+impl MapScreen { pub fn close_up() -> MapScreen { MapScreen { zoom: true, look: None } } }
+impl Screen for MapScreen {
+    fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
+        let s = cx.s;
+        let mut pins: Vec<Pin> = posts().into_iter().map(|(i, o)| Pin { x: o.x as f32 + 0.5, y: o.y as f32, what: What::Post(s.me.travel.contains(&i)) }).collect();
+        if let Some(m) = content().maps.get("overworld") && self.zoom {
+            for (spot, icon) in [("door_museum", "icon_museum"), ("door_post_office", "icon_mail"), ("door_general_store", "icon_buy"), ("door_bakery", "skill_cooking"), ("door_tailor", "icon_wardrobe"), ("door_workshop", "icon_craft"), ("door_choir_hall", "emote_sing"), ("baobab", "icon_home"), ("farm_gate", "skill_farming"), ("dock", "icon_fish")] {
+                if let Some(p) = m.spots.get(spot) { pins.push(Pin { x: p.x, y: p.y - 2.0, what: What::Shop(icon) }); }
+            }
+        }
+        for e in s.entities.values() { if let EntityKind::Player { id, name, appearance, .. } = &e.kind && *id != s.my_id && s.zone.zone == "overworld" { pins.push(Pin { x: e.x, y: e.y, what: What::Friend(appearance.clone(), name.clone()) }); } }
+        let q = &s.me.quests;
+        let quest = q.tracked.as_ref().and_then(|t_| Some((content().quests.get(t_)?, q.active.get(t_)?)));
+        let mut note = "Follow a quest and its neighbour shows up here.".to_string();
+        if let Some((d, p)) = quest {
+            note = format!("{}: {}", d.name, text::quest_step(d, p).0);
+            if let Some(n) = text::quest_npc(d, p) && let Some((x, y)) = npc_spot(&n, s) { pins.push(Pin { x, y, what: What::Quest(text::npc_name(&n)) }); }
+        }
+        let me = my_place(s);
+        if let Some((x, y)) = me { pins.push(Pin { x, y, what: What::Me(s.me.appearance.clone()) }); }
+        let (w, h) = (426.0, 160.0);
+        let (mw, mh) = content().maps.get("overworld").map_or((256.0, 192.0), |m| (m.width as f32, m.height as f32));
+        let middle = self.look.or(me).unwrap_or((mw / 2.0, mh / 2.0));
+        self.look = Some(middle);
+        let view = chart_view(cx, w, h, if self.zoom { 3.0 } else { 1.0 }, middle, pins, None);
+        let foot = row_of(6, vec![button(if self.zoom { "Whole bay" } else { "Closer" }, |s: &mut MapScreen, _| s.zoom = !s.zoom).key("zoom"), cut(&note, col::SOFT).mid(), hints(&[("WASD", "look around")])]);
+        let seen = s.me.regions_seen.len();
+        page_window::<MapScreen>(Page::Map, &if s.bay.is_empty() { "The bay".to_string() } else { s.bay.clone() }, vec![dim(&format!("{seen} places found "))], col_of(4, vec![view, foot]))
+    }
+    fn tick(&mut self, cx: &mut Cx, dt: f64) {
+        let i = godot::classes::Input::singleton();
+        let (dx, dy) = (i.get_axis("ui_left", "ui_right"), i.get_axis("ui_up", "ui_down"));
+        if (dx, dy) == (0.0, 0.0) { return; }
+        if let (Some((x, y)), Some(m)) = (&mut self.look, content().maps.get("overworld")) {
+            let k = dt as f32 * if self.zoom { 60.0 } else { 120.0 };
+            *x = (*x + dx * k).clamp(0.0, m.width as f32);
+            *y = (*y + dy * k).clamp(0.0, m.height as f32);
+            cx.dirty = true;
+        }
+    }
+    fn page(&self) -> Option<Page> { Some(Page::Map) }
+}
+
+#[derive(Default)]
+pub struct TravelScreen { sel: Option<u32> }
+impl Screen for TravelScreen {
+    fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
+        let all = posts();
+        let me = my_place(cx.s).unwrap_or_default();
+        let here = all.iter().min_by(|a, b| { let d = |o: &MapObject| (o.x as f32 - me.0).hypot(o.y as f32 - me.1); d(a.1).total_cmp(&d(b.1)) }).map(|a| a.0);
+        if self.sel.is_none() { self.sel = all.iter().map(|a| a.0).find(|i| Some(*i) != here && cx.s.me.travel.contains(i)); }
+        let rows: Kids = all.iter().map(|(i, o)| {
+            let (i, open, here) = (*i, cx.s.me.travel.contains(i), Some(*i) == here);
+            let name = if open { post_name(o) } else { "Not found yet".into() };
+            line(20.0, self.sel == Some(i), move |p| {
+                let w = p.size.x;
+                p.ui_c(if open { "icon_travel" } else { "icon_lock" }, 12.0, 10.0);
+                p.text_fit(25.0, 7.0, w - if here { 62.0 } else { 30.0 }, &name, if open { col::INK } else { col::FAINT.darkened(0.1) });
+                if here { p.text_r(w - 5.0, 7.0, "Here", col::ORANGE); }
+            }, Some(call(move |s: &mut TravelScreen, cx| if s.sel == Some(i) { cx.keep() } else { s.sel = Some(i) })), move |_: &mut TravelScreen, cx| go(i, open && !here, cx)).key(&format!("p{i}"))
+        }).collect();
+        let pins = all.iter().map(|(i, o)| Pin { x: o.x as f32 + 0.5, y: o.y as f32, what: What::Post(cx.s.me.travel.contains(i)) }).collect();
+        let chosen = self.sel.and_then(|s| all.iter().find(|a| a.0 == s)).map(|(_, o)| (o.x as f32 + 0.5, o.y as f32));
+        let view = chart_view(cx, 236.0, 158.0, 1.0, chosen.unwrap_or(me), pins, chosen);
+        let list = if rows.is_empty() { nothing("No travel posts yet.", 130.0) } else { scroll("posts", col_of(1, rows)) };
+        let can = self.sel.is_some_and(|s| Some(s) != here && cx.s.me.travel.contains(&s));
+        let sel = self.sel.unwrap_or(0);
+        let left = col_of(4, vec![list, primary("Off we go", move |_: &mut TravelScreen, cx| go(sel, true, cx)).key("go").off(!can)]).min(156.0, 0.0);
+        centred(window::<TravelScreen>(428.0, 206.0, "icon_travel", "Where to?", vec![dim("Touch a travel post once to add it ")], row_of(8, vec![left, view])))
+    }
+}
+fn go(i: u32, ok: bool, cx: &mut Cx) { if ok { cx.send(ClientMsg::Travel(i)); cx.close(); } else { cx.sfx("ui_error"); cx.keep(); } }
