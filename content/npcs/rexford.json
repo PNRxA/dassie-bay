@@ -7,7 +7,7 @@
   "bio": "Once the most feared villain on the touring stage, now the most tender hand with a croissant. The arms are small. The gestures are not. Rexford bakes as if every bun has a closing scene.",
   "birthday": ["autumn", 2],
   "loves": ["strawberry_cake", "cherry_tart", "strawberry", "wheat", "chef_toque"],
-  "likes": ["tag:sweet", "tag:fruit", "wild_honey", "tag:flower", "poetry_book"],
+  "likes": ["tag:sweet", "tag:fruit", "tag:fruity", "wild_honey", "tag:flower", "tag:floral", "poetry_book"],
   "dislikes": ["dino_nuggets", "seaweed", "tag:relic"],
   "schedule": [
    {"hour": 5, "spot": "counter", "zone": "bakery", "activity": "work"},

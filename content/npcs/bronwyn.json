@@ -7,7 +7,7 @@
   "bio": "Mayor for thirty-one years and at least four since she last found her glasses. Bronwyn labels everything so she will not lose it, writes letters to people she has never met, and has never once forgotten to be kind.",
   "birthday": ["spring", 10],
   "loves": ["blackberry", "apple_pie", "flower_bouquet", "bluebell", "painting_bay"],
-  "likes": ["tag:flower", "tag:fruit", "rooibos_tea", "paper", "garden_salad"],
+  "likes": ["tag:flower", "tag:floral", "tag:fruit", "tag:fruity", "rooibos_tea", "paper", "garden_salad"],
   "dislikes": ["truffle", "spicy_ramen", "tag:mineral"],
   "schedule": [
    {"hour": 7, "spot": "plaza", "activity": "wander"},

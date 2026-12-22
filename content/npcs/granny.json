@@ -7,7 +7,7 @@
   "bio": "Ninety-one, and knits like it is a contact sport. Granny Kopje has raised half the bay and is matchmaking the other half. Her scarf has one row for every day since the storm, and it now goes twice round the house.",
   "birthday": ["autumn", 5],
   "loves": ["wool_tuft", "rooibos_tea", "red_scarf", "honey_toast", "rooibos"],
-  "likes": ["tag:flower", "tag:sweet", "yam", "plush_hyrax", "fabric", "tag:cute"],
+  "likes": ["tag:flower", "tag:floral", "tag:sweet", "yam", "plush_hyrax", "fabric", "tag:cute"],
   "dislikes": ["headphones", "swordfish", "squid", "spicy_ramen"],
   "schedule": [
    {"hour": 7, "spot": "kopje_sunrock2", "activity": "sit"},

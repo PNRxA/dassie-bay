@@ -7,7 +7,7 @@
   "bio": "Keeper of the hot springs, master of the long pause. Moss speaks in gentle riddles that now and then turn, without warning, into sound financial advice. Nobody has asked what Moss did before. Moss is grateful.",
   "birthday": ["winter", 4],
   "loves": ["aloe_flower", "moonlight_tea", "bonsai", "koi", "scented_candle"],
-  "likes": ["rooibos_tea", "tag:flower", "polished_pebble", "moss", "moonstone"],
+  "likes": ["rooibos_tea", "tag:flower", "tag:floral", "polished_pebble", "moss", "moonstone"],
   "dislikes": ["paper", "wall_clock", "spicy_ramen"],
   "schedule": [
    {"hour": 6, "spot": "ember_springs", "activity": "sit"},

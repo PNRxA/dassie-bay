@@ -7,7 +7,7 @@
   "bio": "Certified coach in competitive lying down. Sunny brings a whistle, a towel and enormous belief in your ability to do nothing at all. Up before dawn every day to claim the best rock, and does not seem to sleep much. \"Rest is a journey!\"",
   "birthday": ["summer", 1],
   "loves": ["sun_rock_sandwich", "mango", "sunflower", "sun_lounger", "topaz"],
-  "likes": ["tag:fruit", "fruit_salad", "mango_smoothie", "aloe_flower", "sun_bonnet", "beach_towel"],
+  "likes": ["tag:fruit", "tag:fruity", "fruit_salad", "mango_smoothie", "aloe_flower", "sun_bonnet", "beach_towel"],
   "dislikes": ["tag:cold", "moonlight_tea", "ice_shard", "snow_cone", "frost_mushroom"],
   "schedule": [
    {"hour": 5, "spot": "kopje_sunrock", "activity": "work"},

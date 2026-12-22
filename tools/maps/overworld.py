@@ -350,6 +350,10 @@ def burrow_lane(m):
     m.building("great_baobab", 157, 57, "home")
     m.g[m.rect(154, 58, 166, 61) & m.is_("gfm")] = "p"; m.keep |= m.rect(153, 58, 168, 62)
     m.put("project_grand_baobab", 154, 60); m.put("mailbox", 165, 58); m.put("bench", 166, 61); m.put("lamp_post", 156, 62); m.put("lamp_post", 165, 62)
+    # Once she is mended: lights and flowers all round the roots.
+    for p in ((154, 58), (166, 58), (155, 55), (165, 55)): m.put("lamp_post", *p, only="grand_baobab")
+    for p in ((155, 58), (155, 57), (156, 57), (156, 56), (164, 57), (164, 56), (165, 57), (164, 58), (154, 57), (166, 57), (156, 54), (164, 54)):
+        m.put("flower_patch", *p, only="grand_baobab")
     m.building("house_choir_hall", 124, 67, "choir_hall", ruin="ruin_choir_hall", project="rebuild_choir_hall")
     link(m, 128, 68, 3); m.put("project_rebuild_choir_hall", 134, 69)
     cottage(m, "granny", "hyrax", 137, 71); cottage(m, "nibbles", "hyrax", 131, 88)

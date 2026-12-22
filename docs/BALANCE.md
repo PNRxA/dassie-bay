@@ -21,21 +21,21 @@ the rest on neighbours, quests, decorating and lying on rocks.
 | Fishing | 123 | 163 | 295 | 476 |
 | Bugs | 48 | 80 | 85 | 121 |
 | Digging | 75 | 128 | 112 | 139 |
-| Trees and bushes | 94 | 93 | 81 | 46 |
-| Mining | 19 | 109 | 566 | 1391 |
+| Trees and bushes | 95 | 93 | 81 | 46 |
+| Mining | 21 | 111 | 487 | 1393 |
 | Crops, after seeds | 99 | 236 | 518 | 854 |
 | Cooking | 0 | 27 | 93 | 192 |
 | Daily tasks | 148 | 148 | 148 | 148 |
-| **Total** | **743** | **1105** | **2028** | **3500** |
-| Without crops or dailies | 496 | 694 | 1268 | 2306 |
+| **Total** | **745** | **1107** | **1951** | **3502** |
+| Without crops or dailies | 498 | 696 | 1191 | 2308 |
 
 | Days of income for | Week 1 | Weeks 2-3 | Weeks 4-7 | Week 8 on |
 |---|---:|---:|---:|---:|
 | a tier 2 tool (2,000) | 2.7 | 1.8 | 1.0 | 0.6 |
 | home tier 2 (3,000) | 4.0 | 2.7 | 1.5 | 0.9 |
-| a tier 3 tool (8,000) | 10.8 | 7.2 | 3.9 | 2.3 |
-| home tier 3 (12,000) | 16.1 | 10.9 | 5.9 | 3.4 |
-| home tier 4 (40,000) | 53.8 | 36.2 | 19.7 | 11.4 |
+| a tier 3 tool (8,000) | 10.7 | 7.2 | 4.1 | 2.3 |
+| home tier 3 (12,000) | 16.1 | 10.8 | 6.2 | 3.4 |
+| home tier 4 (40,000) | 53.7 | 36.1 | 20.5 | 11.4 |
 
 | Crop | Seed | Sells | Days | Again after | Profit per plot per day |
 |---|---:|---:|---:|---:|---:|
