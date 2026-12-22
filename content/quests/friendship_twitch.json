@@ -124,11 +124,7 @@
     "say": ["I've been dreading him asking. Nothing for five weeks. But there was a bottle on the beach this morning, all barnacles.", "Somebody's stamped it with a... is that a BEETLE? Take it. RUN."]
    },
    {
-    "text": "Look for more bottles on Sunrise Beach",
-    "goal": {"type": "gather", "what": "message_bottle", "count": 1}
-   },
-   {
-    "text": "Ask Saltwick if the ferry could go out past the Skerries",
+    "text": "Show Saltwick the bottle. Could the ferry go out past the Skerries?",
     "goal": {"type": "talk", "npc": "saltwick"},
     "say": ["Two map makers and a broken mast, on an island shaped like a bean? I know it. I know the VERY rock.", "Tell the boy to get his cold socks on. We sail in ten minutes. I'm not even joking."]
    },

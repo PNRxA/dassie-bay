@@ -17,8 +17,8 @@
     "say": ["Good and sticky. Now go and see to your own patch while I mix. Don't watch. It's a family recipe, and also it's horrible."]
    },
    {
-    "text": "Water crops six times",
-    "goal": {"type": "water", "count": 6}
+    "text": "Plant four more seeds on your own patch",
+    "goal": {"type": "plant", "what": "", "count": 4}
    },
    {
     "text": "Bring Tilly four handfuls of moss",
@@ -29,7 +29,7 @@
   "complete": [
    "Best mud in the bay, that. Mum'd come in black to the elbows, looking like she'd won something.",
    "She used to say it's the only thing you can't hurry or fake.",
-   "Here. It's a proper bit of kit. Second best shovel's got her initials on. That one's mine. Don't ask."
+   "Here. You'll be hungry, after that. Second best shovel's got her initials on. That one's mine. Don't ask."
   ],
   "reward": {
    "pebbles": 300,

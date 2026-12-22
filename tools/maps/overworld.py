@@ -292,7 +292,7 @@ def link(m, x, y, width=1.7):
 def travel(m, x, y, only=None): m.put("travel_post", x, y, only=only); m.low[y:y + 4, x - 1:x + 2] = True; m.keep[y:y + 3, x - 1:x + 2] = True
 
 
-def sign(m, x, y, text): m.put("signpost", x, y, text=text); m.keep[y + 1, x] = True; m.low[y:y + 4, x] = True
+def sign(m, x, y, text, **when): m.put("signpost", x, y, text=text, **when); m.keep[y + 1, x] = True; m.low[y:y + 4, x] = True
 
 
 # --- places -------------------------------------------------------------------
@@ -343,7 +343,8 @@ def village(m):
               (160, 133), (164, 142), (160, 142), (156, 150)])
     sign(m, 157, 120, "PEBBLE VILLAGE. Harbour: south. Baobab: north. Bakery: follow your nose.")
     sign(m, 147, 117, "WEST: Clover Meadow. EAST: Fern Vale. If you get lost, sit down. Someone will bring a snack.")
-    sign(m, 200, 98, "DANGER: BRIDGE MOSTLY MISSING. The remaining bits are excellent. Signed, Ankie.")
+    sign(m, 200, 98, "DANGER: BRIDGE MOSTLY MISSING. The remaining bits are excellent. Signed, Ankie.", unless="repair_bridge")
+    sign(m, 200, 98, "THE VALE BRIDGE. Built by everybody. Jumped on by Ankie. Fern Vale: straight across.", only="repair_bridge", force=True)
     m.put("project_repair_bridge", 198, 97)
     m.g[99:102, 203:214] = "k"; m.keep[98:103, 200:217] = True
     m.put("bridge_broken", 210, 101, unless="repair_bridge")
@@ -397,7 +398,7 @@ def beach(m):
     m.spot("swim_1", 223, 177); m.spot("swim_2", 208, 172); m.spot("swim_3", 190, 162); m.spot("swim_4", 172, 170); m.spot("swim_5", 188, 184); m.spot("swim_6", 214, 187)
     m.put("flag_bay_swim", 226, 172)
     lamps(m, [(215, 144), (230, 154), (244, 175), (250, 186), (254, 199), (260, 206)])
-    sign(m, 214, 150, "SUNRISE BEACH. Lifeguard on duty: Pip (age 4). Lighthouse: keep going until you run out of land.")
+    sign(m, 214, 150, "SUNRISE BEACH. Lifeguard on duty: Pip (seven and three quarters). Lighthouse: keep going until you run out of land.")
     sign(m, 283, 139, "TIDE CAVES. Dark, damp, delightful. Bring a lantern and an indoor voice.")
     sign(m, 252, 212, "Lighthouse. Visitors welcome. Seagulls are not visitors, they are a situation.")
     # Secret: a message-bottle nook on the sandbar and the far islet.
@@ -475,7 +476,8 @@ def kopje(m):
     travel(m, 34, 74)
     lamps(m, [(101, 90), (94, 74), (34, 81), (64, 48), (106, 44), (58, 30)])
     sign(m, 104, 97, "KOPJE HIGHLANDS. Sunbathing in progress. Do not disturb the pile.")
-    sign(m, 92, 40, "OLD MINE. Closed due to rocks. Boulder says it was not him, and he is a hyrax.")
+    sign(m, 92, 40, "OLD MINE. Closed due to rocks. Boulder says it was not him, and he is a hyrax.", unless="clear_mine")
+    sign(m, 92, 40, "OLD MINE. Open. Mind your head. If you hear a sigh, ask it what's wrong. Signed, Boulder.", only="clear_mine", force=True)
     sign(m, 40, 16, "LOOKOUT. On a clear day you can see the Skerries. On a foggy day you can see the fog.")
     sign(m, 57, 50, "Up: more kopje. Up again: suspiciously even more kopje.")
 

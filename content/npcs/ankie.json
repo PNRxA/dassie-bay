@@ -27,7 +27,7 @@
    {"text": "Hi! Hello! I'm Ankie, I build things! Don't stand behind me! Sorry! That was a nice pot! Was it yours? It can be a mosaic!", "intro": true},
    {"text": "Need a bigger burrow? I can do bigger. I can do smaller too, but that's usually by accident."},
    {"text": "My tail's got its own opinions about furniture. Mostly it thinks there's too much of it."},
-   {"text": "That fence at Tilly's, it, um, keeps coming loose. So strange. I'd better check it again. Daily."},
+   {"text": "That fence at Tilly's, it, um, keeps coming loose. So strange. I'd better check it again. Daily.", "until_quest": "ankie_3"},
    {"text": "Everything's level if you tilt your head! That's a joke. I do use a spirit level. I'm on my ninth."},
    {"text": "Stig says less talking, more sanding. But I can do both! Watch! Ow!"},
    {"text": "I always hide a tiny carved acorn in whatever I build. Now you'll be looking for them. Good!", "min_level": 2},
@@ -37,9 +37,9 @@
     "text": "Tilly said my mitre joints were \"all right\". ALL RIGHT, {name}! I've been humming since Monday.",
     "min_level": 4
    },
-   {"text": "I plan every sentence before I say it to Tilly. Then I say \"good mud\". Every time. \"Good mud.\"", "min_level": 6},
+   {"text": "I plan every sentence before I say it to Tilly. Then I say \"good mud\". Every time. \"Good mud.\"", "until_quest": "ankie_3", "min_level": 6},
    {"text": "I don't like it when they say \"good as new\". Mended's better. Mended means somebody bothered.", "min_level": 6},
-   {"text": "There's a job I got wrong once. A big one. I still go and stand by it and measure it in my head.", "min_level": 8},
+   {"text": "There's a job I got wrong once. A big one. I still go and stand by it and measure it in my head.", "until_quest": "the_night_in_the_logbook", "min_level": 8},
    {"text": "You've never flinched when I turn round quickly. Most people do. I noticed. Thanks.", "min_level": 8},
    {"text": "I carved two acorns in the last thing I made you. One's me and one's you. They're the same size. I checked.", "min_level": 10},
    {"text": "I used to think I was a person who broke things. Turns out I'm a person who stays and fixes them. Big difference!", "min_level": 10},
@@ -53,6 +53,7 @@
    {"text": "I walked into my own scaffolding. It's good scaffolding!", "weather": "fog"},
    {
     "text": "I'm just passing the farm. I pass it every morning. It's on the way to, um. The morning.",
+    "until_quest": "ankie_3",
     "hours": [5, 9]
    },
    {
@@ -62,9 +63,11 @@
    {"text": "Got a tail? Then you understand! You UNDERSTAND! We need wider doors!", "player_species": "dinosaur"},
    {"text": "I'm designing a sofa for people who arrive wet. What do you think about drainage?", "player_species": "seal"},
    {"text": "I did your ladders extra narrow! Rung every four inches! I love doing hyrax ladders, they're so sweet!", "player_species": "hyrax"},
-   {"text": "I walk over that bridge three times a day just to feel it not fall down.", "after_quest": "bridge_to_the_vale"},
+   {"text": "I walk over that bridge three times a day just to feel it not fall down.", "after_project": "repair_bridge"},
    {"text": "We had tea. She said I had sawdust on my nose. She... she got it off. I haven't washed since.", "after_quest": "ankie_3"},
-   {"text": "I put my ear on the brace under the baobab. It's holding. It's actually really holding.", "after_quest": "roof_over_root"},
+   {"text": "I put my ear on the brace under the baobab. It's holding. It's actually really holding.", "after_project": "grand_baobab"},
+   {"text": "I still pass the farm every morning. I just go in now. There's a hook for my hat. I haven't GOT a hat.", "after_quest": "ankie_3", "min_level": 6},
+   {"text": "It was a good shelf, {name}. It held up four Pearls and it only wobbled a BIT. I've decided to be proud of it.", "after_quest": "the_night_in_the_logbook"},
    {"text": "I built the table! Nobody lean on the... no, it's fine! Lean! LEAN! See? It's a good table!", "festival": "harvest_potluck"},
    {"text": "I've been told to stand very still in the middle of the field until everybody's found all the eggs.", "festival": "egg_hunt"},
    {"text": "Tilly's here. In a hat. I need to sit down on something I haven't built.", "festival": "blossom_picnic"}

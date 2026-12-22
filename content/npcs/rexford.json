@@ -31,7 +31,7 @@
    {"text": "I cannot clap, you know. I pat my own chest rapidly. It is considered a standing ovation."},
    {"text": "Sunny calls carbohydrates \"horizontal fuel\". I do not understand that hyrax, but I admire the reviews."},
    {"text": "Never trust a silent oven. A good oven mutters."},
-   {"text": "The top shelf and I are not on speaking terms.", "min_level": 2},
+   {"text": "The top shelf and I are not on speaking terms.", "until_quest": "rexford_1", "min_level": 2},
    {"text": "I weep at weddings, harvests, and correctly laminated dough. Bring an umbrella.", "min_level": 2},
    {"text": "Veloria sewed me an apron with the strings already tied. She said nothing. She winked. I had to sit down.", "min_level": 4},
    {"text": "Tilly's wheat has CHARACTER. You can taste her disapproving of the weather.", "min_level": 4},

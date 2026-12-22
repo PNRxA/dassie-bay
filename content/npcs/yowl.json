@@ -37,10 +37,10 @@
    {"text": "They write to me, you know. \"Dear Loud One.\" FAN mail! From every house on the lane!", "min_level": 2},
    {"text": "Bristle has the best ear in the bay. He hums, and he thinks I don't hear. I hear EVERYTHING. I am mostly EAR.", "min_level": 4},
    {"text": "The rests are as important as the notes. (Rest.) There. That was some of my best work.", "min_level": 4},
-   {"text": "My sister lives in the woods. We don't sing together at present. It's a... it is a long fermata.", "min_level": 6},
-   {"text": "There is a note. The top one. I don't take it now. It's a stylistic choice, it's quite usual, who's ASKING?", "min_level": 6},
+   {"text": "My sister lives in the woods. We don't sing together at present. It's a... it is a long fermata.", "until_quest": "clementine_3", "min_level": 6},
+   {"text": "There is a note. The top one. I don't take it now. It's a stylistic choice, it's quite usual, who's ASKING?", "until_quest": "yowl_2", "min_level": 6},
    {"text": "(Quietly) Do you know what's at the end of a very loud song? A great deal of quiet. I have never got used to it.", "min_level": 8},
-   {"text": "I sang the night it went to sleep. My debut. I hit the high note, and out went the world. One draws conclusions.", "min_level": 8},
+   {"text": "I sang the night it went to sleep. My debut. I hit the high note, and out went the world. One draws conclusions.", "until_quest": "yowl_2", "min_level": 8},
    {
     "text": "You're not in the second row, {name}. I moved you weeks ago. You are the reason I look up from the music.",
     "min_level": 10
@@ -51,7 +51,7 @@
    {"text": "Rust! Gold! Woodsmoke! ADAGIO! Somebody fetch me a scarf I can fling!", "season": "autumn"},
    {"text": "Scarves on! Throats covered! One cough in the altos, and I'll have you all in WOOL!", "season": "winter"},
    {"text": "The rain is in four-four! At last, a section that can COUNT!", "weather": "rain"},
-   {"text": "I... do not perform in this. The strings are out of tune. Sit. Sit closer. Hum something. Something small.", "weather": "storm"},
+   {"text": "I... do not perform in this. The strings are out of tune. Sit. Sit closer. Hum something. Something small.", "until_quest": "yowl_2", "weather": "storm"},
    {"text": "The wind's come in on MY entrance! Put your arm DOWN! I'M conducting!", "weather": "windy"},
    {"text": "(Muffled forte) I'M OVER HERE!", "weather": "fog"},
    {
@@ -67,6 +67,8 @@
    {"text": "Fellow YOWLER! Have you done the midnight scream yet? Has nobody TAUGHT you? Oh, we'll wake this VALLEY!", "player_species": "hyrax"},
    {"text": "Page forty-one was in a BIRD'S NEST! The chicks had improved it! We're keeping the changes!", "after_quest": "the_missing_note"},
    {"text": "I took the high note on Thursday, in the bath. Nothing fell asleep! A soap dish broke. I have never been so HAPPY.", "after_quest": "yowl_2"},
+   {"text": "(Mezzo forte) Thunder! On the OFF beat! I sing straight back at it now! We are working on a DUET!", "after_quest": "yowl_2", "weather": "storm"},
+   {"text": "(Tenderly) It was not me who put her to sleep. I was the LULLABY. Do you know what a review like that does for a hyrax?", "after_quest": "the_night_in_the_logbook"},
    {"text": "Did you HEAR her? Did you hear my SISTER? I came in soft. ME! So that nobody would miss it.", "after_quest": "clementine_3"},
    {"text": "TONIGHT! It is TONIGHT! Nobody speak! Everybody SING! Why is nobody CRYING yet?", "festival": "long_night_choir"},
    {"text": "(Pianissimo) For this one, I'll whisper. Only this one.", "festival": "lantern_night"},

@@ -31,13 +31,13 @@
    {"text": "I must ask you not to touch the pottery. I must also ask you to look VERY closely at the pottery."},
    {"text": "Dr. Nerida insists the sea wing needs \"actual water\". Scientists!"},
    {"text": "Hyraxes have small tusks. SMALL, yes. So does a small elephant.", "min_level": 2},
-   {"text": "I wrote to the elephants, you know. A formal letter of kinship. One awaits the reply.", "min_level": 2},
+   {"text": "I wrote to the elephants, you know. A formal letter of kinship. One awaits the reply.", "until_quest": "dassington_1", "min_level": 2},
    {"text": "Granny Kopje calls me \"Dassie\". In front of visitors. I've a forty-page objection to it, which I have never sent.", "min_level": 4},
    {"text": "Coprolite is fossilised dung. It is also the only exhibit Twitch has ever described as \"beautiful\". I agreed with him.", "min_level": 4},
-   {"text": "Do you ever feel you've been handed the wrong coat, and it fits, and so you say nothing? Purely a scholarly question.", "min_level": 6},
+   {"text": "Do you ever feel you've been handed the wrong coat, and it fits, and so you say nothing? Purely a scholarly question.", "until_quest": "dassington_3", "min_level": 6},
    {"text": "I grew up in the packing room. Fifty crates of books, one small lamp. I read them in the order they'd fit under the door.", "min_level": 6},
-   {"text": "You've never once asked where I studied. People don't. I do wish they would, and I do hope they won't.", "min_level": 8},
-   {"text": "A museum's only a way of saying \"somebody was here, and we noticed\". I should like to be noticed one day. Accurately.", "min_level": 8},
+   {"text": "You've never once asked where I studied. People don't. I do wish they would, and I do hope they won't.", "until_quest": "dassington_3", "min_level": 8},
+   {"text": "A museum's only a way of saying \"somebody was here, and we noticed\". I should like to be noticed one day. Accurately.", "until_quest": "dassington_3", "min_level": 8},
    {
     "text": "My dear {name}. I've revised the family tree. Hyrax, elephant, manatee... and I've taken a liberty with the last branch. It's you.",
     "min_level": 10
@@ -67,6 +67,7 @@
    {"text": "Your donation's by the door, where the light comes in. I've straightened the label twice today. Habit.", "after_quest": "small_wonders"},
    {"text": "Granny knew all along, of course. She gave me the title when I was six. She says it was never a joke.", "after_quest": "dassington_2"},
    {"text": "\"Professor, by unanimous vote.\" It's on the brass plate. I polish it in the evenings. I go round the word \"unanimous\" twice.", "after_quest": "dassington_3"},
+   {"text": "Do ask me where I studied. Go on. In the packing room, with one small lamp! I tell everybody. They can't get past me.", "after_quest": "dassington_3"},
    {"text": "Ghosts are merely history with the labels fallen off. Boo, incidentally.", "festival": "spooky_kopje"},
    {"text": "The yam! An underrated tuber! I've brought nine! And notes!", "festival": "harvest_potluck"},
    {"text": "A plea! If any egg appears to be over sixty million years old, do NOT put it in the basket!", "festival": "egg_hunt"}

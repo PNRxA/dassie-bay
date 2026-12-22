@@ -37,10 +37,11 @@
    {"text": "Peace is not an empty column. It is a column that adds up.", "min_level": 4},
    {
     "text": "I was not always calm, {name}. I once shouted at a filing cabinet until it was taken away. Then they took me on holiday.",
+    "until_quest": "moss_2",
     "min_level": 6
    },
    {"text": "People think I have let go of the world. I just put it down where I can see it.", "min_level": 6},
-   {"text": "I own one thing from before. It is in a tin under the third stone. Some evenings I check that I am not checking on it.", "min_level": 8},
+   {"text": "I own one thing from before. It is in a tin under the third stone. Some evenings I check that I am not checking on it.", "until_quest": "moss_3", "min_level": 8},
    {"text": "You soak without asking what it's for. That took me nine years.", "min_level": 8},
    {"text": "I have a ledger with no numbers in it. Just mornings. You are in a great many of them.", "min_level": 10},
    {"text": "If the spring ran dry tomorrow I would still sit here, as long as you came by. I find that is my whole philosophy.", "min_level": 10},
@@ -63,7 +64,7 @@
    {"text": "Large friend, enter slowly. We have a tide line now, and it is because of enthusiasm.", "player_species": "dinosaur"},
    {"text": "A cousin of the water. You remember how to float. It's the same thing as trust, only wetter.", "player_species": "seal"},
    {"text": "Hyraxes pile up when they rest. I have read many scrolls that say this less well.", "player_species": "hyrax"},
-   {"text": "Listen to it run. For a long time there was only a cough down there. Now it's telling the whole story.", "after_quest": "still_water"},
+   {"text": "Listen to it run. For a long time there was only a cough down there. Now it's telling the whole story.", "after_project": "restore_springs"},
    {"text": "Nibbles brought me his accounts again. We sat in the pool with them. It is the first audit I've enjoyed.", "after_quest": "moss_2"},
    {"text": "The stapler is a flowerpot now. It holds one very small fern. Nothing has ever been so firmly attached.", "after_quest": "moss_3"},
    {"text": "I wrote a worry on my lantern. Then I noticed how small a worry has to be to fit.", "festival": "lantern_night"},

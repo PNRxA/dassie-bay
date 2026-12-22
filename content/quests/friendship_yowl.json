@@ -115,7 +115,7 @@
    {
     "text": "Ask Sunny to come and try it out",
     "goal": {"type": "talk", "npc": "sunny"},
-    "say": ["A lullaby? From YOWL? Is that SAFE? Okay! I'm in! I'll bring the blankets!", "I probably won't drop off, I never do, but I'll do some really GREAT lying there!"]
+    "say": ["A lullaby? From YOWL? Is that SAFE? Okay! I'm in! I'll bring the blankets!", "I might not drop off! That's okay! I'll do some really GREAT lying there!"]
    },
    {
     "text": "Bring Yowl two candles for the hall",

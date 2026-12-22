@@ -34,6 +34,42 @@
   }
  },
  {
+  "id": "side_first_song",
+  "name": "A Very Small Audience",
+  "kind": "side",
+  "giver": "parker",
+  "summary": "Parker plays on the plaza stage at sundown, to nobody in particular. He would like to swap places, just for one song.",
+  "requires": [
+   {"type": "quest", "quest": "welcome_to_the_bay"}
+  ],
+  "offer": [
+   "Hey, new note. See that stage? It's everybody's. You step up, pick a tune, and hit the notes as they come by. Or near them. Near's nice.",
+   "Doesn't matter how it comes out. I've played to that bench for years, and it's never once complained. Go on. I'll be the bench."
+  ],
+  "steps": [
+   {
+    "text": "Sing any song on the choir stage in the plaza. Any score will do",
+    "goal": {"type": "sing", "song": "", "min_score": 1}
+   }
+  ],
+  "complete": [
+   "Mmm. See that window, up on the left? Somebody opened it. That's the best review this town gives.",
+   "Stage is there all day, all night. Any time you've got a thing to say and it hasn't got words yet."
+  ],
+  "reward": {
+   "pebbles": 100,
+   "items": [
+    ["honey_toast", 1]
+   ],
+   "friendship": [
+    ["parker", 40]
+   ],
+   "xp": [
+    ["friendship", 10]
+   ]
+  }
+ },
+ {
   "id": "side_noise_complaint",
   "name": "A Noise Complaint",
   "kind": "side",
@@ -534,17 +570,17 @@
   "giver": "clementine",
   "summary": "Clementine has found an egg under a fern. She has sat with it for a day, and thinks it would prefer somebody warmer.",
   "requires": [
-   {"type": "quest", "quest": "into_the_ferns"}
+   {"type": "quest", "quest": "soil_and_sunshine"}
   ],
   "offer": ["There's an egg. It isn't mine. I asked. It was under Gerald's cousin. I've been sitting by it, but I'm not, um. I'm not a very hot person."],
   "steps": [
    {
-    "text": "Bring Clementine three handfuls of moss for the journey",
+    "text": "Bring Clementine three handfuls of moss. It grows all over Whisper Woods",
     "goal": {"type": "deliver", "npc": "clementine", "what": "moss", "count": 3},
     "say": ["I've tucked it all round. You can take it, in a minute. I just want to tell it who you are.", "... \"This one's kind. They walk softly. You'll like the hands.\""]
    }
   ],
-  "complete": ["Here. Put it in the nest, at home. I've told it all about you.", "If it's a bit shy, when it comes out, that's my fault. I might have told it about me, as well."],
+  "complete": ["Here. Put it in the nest, in your burrow. It wants a few mornings. I've told it all about you.", "If it's a bit shy, when it comes out, that's my fault. I might have told it about me, as well."],
   "reward": {
    "pebbles": 200,
    "items": [
@@ -562,13 +598,12 @@
   "giver": "clementine",
   "summary": "Clementine would like to hear all about whoever came out of the egg.",
   "requires": [
-   {"type": "quest", "quest": "side_first_egg"},
-   {"type": "quest", "quest": "a_warm_place"}
+   {"type": "quest", "quest": "side_first_egg"}
   ],
   "offer": ["Is it... did it...? You don't have to tell me now. Only, when it does. If there's a face. I'd like to know about the face."],
   "steps": [
    {
-    "text": "Hatch an egg in your nest at home",
+    "text": "Have an egg hatch in your nest at home",
     "goal": {"type": "hatch", "count": 1}
    }
   ],

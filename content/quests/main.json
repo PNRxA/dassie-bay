@@ -8,20 +8,20 @@
   "requires": [],
   "offer": [
    "You got my letter! I send one every week, dear. \"To Whoever Needs A Place.\" I had begun to think the ink was invisible.",
-   "We're a bit run-down, I'm afraid. The fountain's dry, the bridge is out, and I've misplaced the welcome speech. But you ARE welcome.",
+   "We're a bit crooked in places, I'm afraid, and I've misplaced the welcome speech. It was a good one. But you ARE welcome.",
    "Would you say hello to a few of us? Nibbles has the general store, and Granny Kopje is by the baobab, just north. Tell them I sent you!"
   ],
   "steps": [
    {
-    "text": "Say hello to Nibbles, at the general store or market",
+    "text": "Say hello to Nibbles in the general store, just west of the plaza",
     "goal": {"type": "talk", "npc": "nibbles"},
     "say": [
      "Bronwyn sent you? A NEW CUSTOMER! I mean a new neighbour! I mean both! Here, a welcome discount: it's this bun. The bun is free.",
-     "If you ever need anything, my door's got a bell on it. Go on up to Granny next. She'll want to look at your face."
+     "Pat the travel post on the plaza! Pat another one later and you can hop between them! Now go on up to Granny! She'll want to look at your face!"
     ]
    },
    {
-    "text": "Say hello to Granny Kopje, near the baobab",
+    "text": "Meet Granny Kopje by the baobab, north of here. Your map shows her",
     "goal": {"type": "talk", "npc": "granny"},
     "say": [
      "So you're the one. Come here where I can get hold of you. Hm. Cold hands, good ears. You'll stay, I think.",
@@ -62,13 +62,14 @@
   ],
   "steps": [
    {
-    "text": "Go through the baobab door and place two things at home",
+    "text": "Go in at the round door in the baobab. Place two things from your bag",
     "goal": {"type": "place", "count": 2}
    }
   ],
   "complete": [
    "There! I heard you shuffling furniture from here. Lovely sound. Seven years that door's been shut.",
-   "When I was small, the tree used to hum of an evening, and you'd feel it in your pillow. You sleep well, now. She'd want you to."
+   "When I was small, the tree used to hum of an evening, and you'd feel it in your pillow. She'd want you to sleep well.",
+   "So when it's gone dark and the doors are shut, get into that bed. Next thing you know, it's morning. No sense sitting up with nobody about."
   ],
   "reward": {
    "pebbles": 100,
@@ -93,25 +94,26 @@
   "requires": [
    {"type": "quest", "quest": "room_in_the_roots"}
   ],
-  "offer": ["Hm. You've got an axe. You're holding it like a fish.", "Chop some trees. Oak, pine, whatever's near. They grow back. Then come in here, use my workbench, and make something. Anything."],
+  "offer": ["Hm. You've got an axe. You're holding it like a fish.", "Chop some trees. Oak, pine, whatever's near. They grow back. Then use my workbench. Make something. A stool. A fence. Anything."],
   "steps": [
    {
-    "text": "Chop down three trees",
+    "text": "Chop down three trees. There are plenty along Burrow Lane",
     "goal": {"type": "chop", "count": 3}
    },
    {
-    "text": "Craft something. Stig's workshop has a workbench",
+    "text": "Craft anything. There's a workbench in Stig's workshop, east of the plaza",
     "goal": {"type": "craft", "what": "", "count": 1}
    }
   ],
-  "complete": ["You made that? Hm. Wonky. Joint's sound, though.", "First thing I ever made was a spoon with a hole in it. Mum ate soup with it for a year. Never said a word. Keep going."],
+  "complete": ["You made that? Hm. Wonky. Joint's sound, though.", "First thing I ever made was a spoon with a hole in it. Mum ate soup with it for a year. Never said a word. Keep going.",
+   "Here. How to make a rock you can sit on. My best work. And Parker plays on the plaza stage at sundown. Go and make a noise. It's allowed."],
   "reward": {
    "pebbles": 150,
    "items": [
     ["plank", 6],
     ["stone", 10]
    ],
-   "recipes": ["wooden_shelf"],
+   "recipes": ["kopje_seat"],
    "friendship": [
     ["stig", 40]
    ],
@@ -131,27 +133,25 @@
   ],
   "offer": [
    "Got some ground going begging, just by the farm. Thought of you. You look like you'd talk to a carrot.",
-   "Hoe it. Seed it. Water it. Turnip seeds only like spring, mind.",
-   "If it's not spring, my stall's got what suits. Then leave it alone. That's the hard part."
+   "Hoe a bit, pop a seed in, give it a drink. Three'll do to start. Turnip seeds only like spring, mind.",
+   "If it's not spring, my stall's got what suits. If it's raining, the sky's done the watering. Then leave it alone. That's the hard part."
   ],
   "steps": [
    {
-    "text": "Plant three seeds. Tilly's stall sells what's in season",
+    "text": "Hoe three patches by Tilly's farm, plant a seed in each and water them",
     "goal": {"type": "plant", "what": "", "count": 3}
-   },
-   {
-    "text": "Water crops three times",
-    "goal": {"type": "water", "count": 3}
    }
   ],
   "complete": [
    "That'll do nicely. Water 'em each morning, and one day there'll be dinner. Never gets old, that.",
-   "Whole bay used to eat off these fields. Then folk drifted. It's good to have somebody wobbling about with a watering can again."
+   "Whole bay used to eat off these fields. Then folk drifted. It's good to have somebody wobbling about with a watering can again.",
+   "Here's some carrots to be going on with. And look in on Clementine, up in the woods past the baobab. She's sat with something small."
   ],
   "reward": {
    "pebbles": 200,
    "items": [
-    ["corn_bread", 2]
+    ["corn_bread", 2],
+    ["carrot_seeds", 5]
    ],
    "friendship": [
     ["tilly", 40]
@@ -176,21 +176,23 @@
   ],
   "steps": [
    {
-    "text": "Catch three fish",
+    "text": "Catch three fish off the dock, south of the plaza",
     "goal": {"type": "catch", "what": "tag:fish", "count": 3}
    }
   ],
   "complete": [
    "Three. And you didn't fall in. I had a pebble on it. I'll be paying Pip.",
-   "Here. They're my old flippers. Deep water won't trouble you now. I don't need them, I've got the ones I came with. Don't be grateful at me."
+   "Here. They're my old flippers. Deep water won't trouble you now. I don't need them, I've got the ones I came with. Don't be grateful at me.",
+   "And that's supper. Three sardines, a bit of parsley, any campfire. There's one on Burrow Lane. That's all cooking is."
   ],
   "reward": {
    "pebbles": 150,
    "items": [
     ["flippers", 1],
-    ["sardine", 3]
+    ["sardine", 3],
+    ["parsley", 1]
    ],
-   "recipes": ["fish_skewer"],
+   "recipes": ["grilled_sardines"],
    "friendship": [
     ["coralie", 50]
    ],
@@ -204,25 +206,25 @@
   "name": "Small Wonders",
   "kind": "main",
   "giver": "dassington",
-  "summary": "Professor Dassington's museum has more shelves than exhibits. He would like you to help him with the ratio.",
+  "summary": "Professor Dassington's museum always has room for one more label. He would very much like to write one with your name on it.",
   "requires": [
    {"type": "quest", "quest": "something_fishy"}
   ],
   "offer": [
-   "Ah! A fellow scholar, I can tell by the mud! The museum is, strictly speaking, magnificent. It is also, strictly speaking, empty.",
+   "Ah! A fellow scholar, I can tell by the mud! The museum is, strictly speaking, magnificent. It is also, strictly speaking, unfinished.",
    "Bugs, fossils, shells, fish, minerals, relics! One of each, that is all I ask of the world! Swing a net, and dig wherever the ground sparkles."
   ],
   "steps": [
    {
-    "text": "Catch two bugs with your net",
+    "text": "Catch two bugs with your net. Look in the grass and on tree trunks",
     "goal": {"type": "catch", "what": "tag:bug", "count": 2}
    },
    {
-    "text": "Dig up something from a sparkling spot",
+    "text": "Dig where the ground sparkles",
     "goal": {"type": "dig", "count": 1}
    },
    {
-    "text": "Donate two things at the museum desk",
+    "text": "Donate two finds at the museum desk, north-east of the plaza",
     "goal": {"type": "donate", "count": 2}
    }
   ],
@@ -252,13 +254,19 @@
   "name": "The Dry Fountain",
   "kind": "main",
   "giver": "bronwyn",
-  "summary": "The plaza fountain has been dry for seven years. Bronwyn has a plan, and she has only lost it twice.",
+  "summary": "The plaza fountain ran dry the night of the storm, seven years ago. Bronwyn made a plan, and has only lost it twice.",
   "requires": [
    {"type": "quest", "quest": "small_wonders"}
   ],
   "offer": [
    "There's a board beside the fountain, dear. I've written \"HELP\" on it, and then I thought that looked desperate, so I drew a duck.",
-   "Everyone puts in what they can spare. Pebbles, stone, whatever's needed. No one has to do it all. That's rather the point of a village."
+   "Everyone puts in what they can spare. Pebbles, stone, whatever's needed. No one has to do it all. That's rather the point of a village.",
+   "There's wood and stone lying about everywhere, and Nibbles sells both, and clay, by the armful. Do leave him his shelves."
+  ],
+  "offer_if_done": [
+   "Come and sit on the edge, dear. Feet in, that's right. This was dry for seven years, and then folk put in what they could spare. Now listen to it.",
+   "I've kept the old board. It's got all their names on, and a duck. I should like to put you next to the duck. You live by this water now.",
+   "So say yes, and hold still. I draw slowly, and I will talk."
   ],
   "steps": [
    {
@@ -269,6 +277,10 @@
   "complete": [
    "You put something in! Do you know, that's the first new name on a project board since the storm. I've drawn you next to the duck.",
    "When it's full, we'll have water in the plaza again. After that, go and see Granny. She's got a story, and it's time somebody new had it."
+  ],
+  "complete_if_done": [
+   "There! That's you, by the duck. Everyone on this board gave what they had to hand, and you've brought the thing we were short of. Somebody new.",
+   "Now go and see Granny. She's a story to tell about this bay, and it's no use telling us. We're all in it."
   ],
   "reward": {
    "pebbles": 250,
@@ -291,21 +303,21 @@
    {"type": "project", "project": "fix_fountain"}
   ],
   "offer": [
-   "You hear that water? That's the first thing in this village to wake up in seven years. So, sit. This one isn't about a goat.",
+   "You hear that water? After seven years asleep, that was the first thing in this village to wake up. So, sit. This one isn't about a goat.",
    "Four Pearls hung in the baobab's hollow. Tide, Sun, Ember, Frost. The founders put them there: a seal, a hyrax, a dinosaur, and one between them.",
    "While she had them, she hummed. Then came the storm, the Big Blow. In the morning the Pearls were gone, and she was asleep.",
    "Folk say she's dead wood. But young Parker swears he hears something. Go and ask him, would you? You've got the ears for it."
   ],
   "steps": [
    {
-    "text": "Rest on Burrow Lane, under the great tree",
+    "text": "Go and stand under the great tree on Burrow Lane",
     "goal": {"type": "visit", "region": "burrow_lane"}
    },
    {
     "text": "Ask Professor Dassington about the four Pearls",
     "goal": {"type": "talk", "npc": "dassington"},
     "say": [
-     "The Pearls? Ah! Mineral? Organic? Folk memory? There IS a carving, in the ruins of Fern Vale. Sadly, the bridge to the Vale is in the river.",
+     "The Pearls? Ah! Mineral? Organic? Folk memory? There IS a carving, over the river in Fern Vale. Sadly, it is up a wall, and I am not.",
      "Speak to Parker about the humming. I'd dismiss it as wind, but he is, anatomically, the bay's largest ear."
     ]
    }
@@ -332,7 +344,7 @@
   "name": "Bridge to the Vale",
   "kind": "main",
   "giver": "ankie",
-  "summary": "The only road to Fern Vale is a rope, two planks and a sign saying \"Sorry\". Ankie wrote the sign.",
+  "summary": "The only road to Fern Vale is Ankie's bridge. The river has had it once already. Ankie still has the sign that says \"Sorry\".",
   "requires": [
    {"type": "quest", "quest": "the_sleeping_tree"}
   ],
@@ -341,9 +353,13 @@
    "It wants good timber, and a lot of it. If you could fell a few trees and put something in at the board by the river, I'll do the clever bits!",
    "It'll be safe, I promise. I'm going to jump on it. A lot. I'll jump on it until I've stopped worrying."
   ],
+  "offer_if_done": [
+   "You're off to the Vale? Over MY bridge? It's UP! Everybody put timber in! It's level! I jumped on it for a whole afternoon!",
+   "But people will DANCE on it. It eats planks. Would you fell me some spares? Then there'd be a bit of you in there as well!"
+  ],
   "steps": [
    {
-    "text": "Chop down five trees for timber",
+    "text": "Chop down five trees, for timber",
     "goal": {"type": "chop", "count": 5}
    },
    {
@@ -354,6 +370,10 @@
   "complete": [
    "Look at it! Look at the LOG you brought, it's got such a nice grain! I'm putting that one in the middle, where people will stop to look at the river.",
    "As soon as there's enough, it goes up. Clementine wants to be first across, but she only told me by looking at it. Talk to her when it's done!"
+  ],
+  "complete_if_done": [
+   "Oh, that's LOVELY grain! I've already swapped it in! Third board from the middle, where you stop to look at the river! That one's yours now!",
+   "Clementine's only been as far as the first fern. She'd like company, but she told me by looking at her feet. Go and see her!"
   ],
   "reward": {
    "pebbles": 350,
@@ -379,7 +399,7 @@
    {"type": "project", "project": "repair_bridge"}
   ],
   "offer": [
-   "You did it. You did the bridge. I've been standing here since five. I thought... would you go first? You've got a more confident sort of foot.",
+   "Look at it. All those different planks. I've been standing here since five. I thought... would you go first? You've got a more confident sort of foot.",
    "The ferns in there are older than any of us. Go in gently, and ask for a few fronds. They don't mind, if you ask.",
    "And, um, look up at the ruins. There are vines, and you'd need claws. Veloria's got claws. She's very... fast. I'll be here. With Gerald."
   ],
@@ -565,7 +585,7 @@
   ],
   "steps": [
    {
-    "text": "Keep an egg in your nest at home until it hatches",
+    "text": "Keep an egg in your nest at home until somebody hatches",
     "goal": {"type": "hatch", "count": 1}
    }
   ],
@@ -597,7 +617,7 @@
    {"type": "quest", "quest": "the_sun_pearl"}
   ],
   "offer": [
-   "You're after the Pearls, then. If the sea has one, you'll want light on the water. The lighthouse has been dark since the Blow.",
+   "You're after the Pearls, then. If the sea has one, you'll want a good light on the water. That's the lighthouse. It's not been right since the Blow.",
    "Old Bristle's up there still. I'd go myself, only I... it's the tides. You go. Take him something hot. He won't ask for it.",
    "... That's it. No kraken. Off you go, before I put one in."
   ],
@@ -609,9 +629,9 @@
    }
   ],
   "complete": [
-   "You want the lamp lit. Aye. So do I. I've wanted it every night for seven years.",
+   "You've come about the lamp. Aye. I've thought about that lamp every night for seven years.",
    "The night of the Big Blow, the light went out. It was my watch. I've no memory of it. Only that I woke up, and it was dark, and the tree was asleep.",
-   "If there'd been a light... well. There wasn't. The lens is cracked through. You'd need glass. A lot of it. But I suppose you could ask."
+   "If there'd been a light... well. There wasn't. And her old lens is cracked through. You'd need glass. A lot of it. But I suppose you could ask."
   ],
   "reward": {
    "pebbles": 350,
@@ -679,7 +699,7 @@
   "name": "First Light",
   "kind": "main",
   "giver": "bristle",
-  "summary": "You have the lens. The tower still needs mending, and Old Bristle is going to need some help believing it.",
+  "summary": "You have the lens. Old Bristle has the stairs, the lamp and a great many doubts, and is going to need some help with all three.",
   "requires": [
    {"type": "quest", "quest": "sand_into_glass"}
   ],
@@ -687,6 +707,11 @@
    "Would you look at that. He's cut it finer than the old one. And he said... sound? He said that? ... Give me a moment. It's the dust.",
    "The lens goes in last. First the tower wants making good. There's a board at the bottom.",
    "I'd not put it up. Bronwyn did, years back. It's got a duck on."
+  ],
+  "offer_if_done": [
+   "That's a finer cut than the one she's got. And he said the bracket was sound? Stig did? ... Give me a moment. It's only dust.",
+   "Folk mended the tower. She's been turning on the cracked lens ever since, and I was glad of it. But the light's had a limp.",
+   "You carry the new one up. The ones who saw to the tower are all in the book. There's a line left at the bottom of the page."
   ],
   "steps": [
    {
@@ -703,6 +728,11 @@
    "They're putting things in, you know. All of them. Nibbles sent up nails.",
    "Somebody left a pie. I'd thought they... well. It doesn't matter what I thought.",
    "When she's ready to turn, I'll ring the bell. Then you come and tell me if it reaches the water. My eyes aren't what they were. They're mostly wet."
+  ],
+  "complete_if_done": [
+   "There. No limp. You can see it touch the far side of the water, and come back.",
+   "I've put you in the book. \"New lens. Brought by hand, up all the stairs.\" It's the best thing on that page, and there's a pie on that page.",
+   "Go and stand on the rocks, and then tell me how far it reaches. My eyes aren't what they were. They're mostly wet, just now."
   ],
   "reward": {
    "pebbles": 500,
@@ -725,7 +755,7 @@
    {"type": "project", "project": "relight_lighthouse"}
   ],
   "offer": [
-   "Saw the light last night. Stood in the road like a fool. ... Anyway.",
+   "Good light, that. Stood in the road looking at it, like a fool. ... Anyway.",
    "There's a cave showing, over by the rocks. You'll want to go in it. You're the type.",
    "Can't carry a lighthouse. Can carry a lantern. Bring me coal and a bit of beeswax. The hives by the farm have it."
   ],
@@ -763,15 +793,20 @@
   "name": "The Missing Note",
   "kind": "main",
   "giver": "yowl",
-  "summary": "Maestro Yowl knows a song that once woke the tide. He is missing one page, one hall and one alto.",
+  "summary": "Maestro Yowl knows a song that once woke the tide. He is missing one page, one trombone and one alto.",
   "requires": [
    {"type": "quest", "quest": "first_light"},
    {"type": "project", "project": "relight_lighthouse"}
   ],
   "offer": [
-   "(Allegro!) YOU! You lit the lamp! I conducted the whole thing from a ROCK! Now: the sea is lit, but is it AWAKE? No! It wants a SONG!",
+   "(Allegro!) YOU! The lamp is LIT! I conduct it every night from a ROCK! Now: the sea is lit, but is it AWAKE? No! It wants a SONG!",
    "The choir hall is a RUIN! The music's all over the bay! And page forty-one is GONE! It has the good bit! It has the best bit OF the good bit!",
    "Clementine may know where it blew to. She's my... she is a botanist. Ask her QUIETLY. I would, but I haven't got one."
+  ],
+  "offer_if_done": [
+   "(Allegro!) YOU! Have you SEEN my hall? It has a ROOF! It has an ECHO! It has everything but page FORTY-ONE!",
+   "The storm took it! It has the best bit OF the good bit! Every concert, we get as far as page forty, and then we all just stand there and HUM!",
+   "Clementine may know where it blew to. She's my... she is a botanist. Ask her QUIETLY. I would go, but I arrive before I get there."
   ],
   "steps": [
    {
@@ -905,7 +940,7 @@
   ],
   "offer": [
    "Two Pearls! It's all over the sorting room. Now, I've a delivery problem. Emberpeak's been smoking, and I like a mountain to stay in its lane.",
-   "Look at this envelope. Toasted. Boulder's mine used to run right in under there, till it shut. He never says why. He never says anything.",
+   "Look at this envelope. Toasted. Boulder's mine runs right in under there. He shut it, after the storm, and never says why. He never says anything.",
    "Would you go and look at the peak for me? It's through the Vale, and up. I'd fly over it, only... regulations."
   ],
   "steps": [
@@ -914,7 +949,7 @@
     "goal": {"type": "visit", "region": "emberpeak"}
    }
   ],
-  "complete": ["You went up. See the smoke? Mm.", "It's not angry. It's stuck. Something warm's down there with nowhere to go.", "Mine's the way in. Mine's shut. ... I'll have to think. Come back."],
+  "complete": ["You went up. See the smoke? Mm.", "It's not angry. It's stuck. Something warm's down there with nowhere to go.", "Mine's the way in. I shut it, that night. ... I'll have to think how to say this. Come back."],
   "reward": {
    "pebbles": 450,
    "items": [
@@ -942,6 +977,11 @@
    "Morning came, and the tree was asleep. Her roots go down that far. I thought I'd dug into something I shouldn't. So I shut the door on it.",
    "... That's the most I've said in a year. Break some rock with me. I think better."
   ],
+  "offer_if_done": [
+   "Mine's open. Folk dug it out while I stood there. Kind of them. ... Not one asked why I'd shut it. You've got an asking sort of face.",
+   "That night. I was down there, digging. Heard it under the rock. One big slow sigh. Then all the lamps went.",
+   "Next morning the tree was asleep. Her roots go that deep. I thought it was me. ... Still do. Break some rock with me. It helps."
+  ],
   "steps": [
    {
     "text": "Break six rocks or ore seams with your pickaxe",
@@ -953,6 +993,10 @@
    }
   ],
   "complete": ["Good. Steady hands. The rock didn't mind you.", "We'll open it. Together. If it sighs again, we'll ask it what's wrong, this time. Should've done that first."],
+  "complete_if_done": [
+   "Good. You one side, me the other. That's how a prop works.",
+   "I've been going in on my own since it opened. Counting every step. Won't count tomorrow. If it sighs again, we'll ask it what's wrong."
+  ],
   "reward": {
    "pebbles": 600,
    "items": [
@@ -993,7 +1037,7 @@
   ],
   "complete": [
    "Ah. You've been under the mountain, and it's followed you out, on your boots.",
-   "This dust should flow up with the water. But the spring only coughs. I thought it was a phase. It was a blockage. So often the way.",
+   "This dust should come up with the water. It has not, for seven years. I thought it was a phase. It was a blockage. So often the way.",
    "Something small and very hot is sitting in the pipe of the world. We must not pull it. We must make it want to leave. Rest first. Then plumbing."
   ],
   "reward": {
@@ -1016,13 +1060,18 @@
   "name": "Still Water",
   "kind": "main",
   "giver": "moss",
-  "summary": "The hot springs of Emberpeak have been a trickle for seven years. Moss has been keeping them company, but company is not plumbing.",
+  "summary": "Seven years ago the hot springs of Emberpeak fell to a trickle. Moss has kept them company ever since, but company is not plumbing.",
   "requires": [
    {"type": "quest", "quest": "under_the_mountain"}
   ],
   "offer": [
    "A pool does not fill by being looked at. I have tested this. Seven years. I kept notes, and then I let go of the notes.",
    "There is a board. There are materials. I have costed it, purely as an exercise. It comes in under budget. Forgive me. That gave me a small thrill."
+  ],
+  "offer_if_done": [
+   "The pools are full again. Many hands, one bath. I had costed it beforehand, purely as an exercise. It came in under budget. I had a small thrill.",
+   "And yet the mountain is holding something back. The water has learned to run. It has not yet learned to rest. I know the feeling.",
+   "So. You will show it how. This is not a small job. I was nine years at it."
   ],
   "steps": [
    {
@@ -1037,6 +1086,10 @@
   "complete": [
    "You are warm right through. Good. The spring will know you as one of its own.",
    "When the pools are full, go to the bakery. Yes. The bakery. Rexford's oven was lit from this mountain. An old fire always knows where its mother is."
+  ],
+  "complete_if_done": [
+   "You are warm to the middle. Good. The water went a little quieter when you came in. That is how it says a name.",
+   "Next, the bakery. Yes. I know how that sounds. Rexford's oven was lit from this mountain, and an old fire always knows where its mother is."
   ],
   "reward": {
    "pebbles": 700,
@@ -1103,7 +1156,7 @@
   "name": "A Ferry with Ambitions",
   "kind": "main",
   "giver": "saltwick",
-  "summary": "Three Pearls down, one to go, and it is out on the ice at Seal Skerries. Captain Saltwick's ferry has not been further than the harbour in years.",
+  "summary": "Three Pearls down, one to go, and it is out on the ice at Seal Skerries. Captain Saltwick's ferry was built to go that far. So was Captain Saltwick.",
   "requires": [
    {"type": "quest", "quest": "the_ember_pearl"}
   ],
@@ -1111,6 +1164,11 @@
    "The last one's Frost, is it? Then it's the Skerries. North and out. The old barge hasn't done it since... in a while. She's got a hole.",
    "It's a small hole. It was a big hole, but I put a barrel in it. She needs proper timber, proper bolts. There's a board at the end of the dock.",
    "You CAN swim it, in those flippers. But I'd like... I'd like to be able to take people across again. That's all. Kraken's optional."
+  ],
+  "offer_if_done": [
+   "The last one's Frost, is it? Then it's the Skerries. North and out. And the old barge can DO it! New hull! New bolts! Hardly a barrel in her!",
+   "Every soul in the bay gave her something. I went round to say thank you, and I ran out of hat to take off.",
+   "But there's been no luck put in her yet. That's for the newest hand aboard. It's the law of the sea. Fetch us a bit of driftwood, would you?"
   ],
   "steps": [
    {
@@ -1126,6 +1184,10 @@
   "complete": [
    "That's got her smiling. When she's patched, there'll be a proper pier out at the Skerries, and I'll take you over like royalty.",
    "Dr. Nerida will want a word before you go. She's been measuring that ice for years. From here. With a telescope."
+  ],
+  "complete_if_done": [
+   "Under the wheel, both bits. She's riding easier already! That's you in her now, the same as every nail. No fare, ever, for crew.",
+   "Dr. Nerida wants a word before we sail. Years, she's been measuring that ice. From here. With a telescope."
   ],
   "reward": {
    "pebbles": 900,
@@ -1286,6 +1348,11 @@
    "The Gate is on the lagoon, and it's been shut since my grandmother's grandmother's day. It wants mending before it will open. Even doors get stiff.",
    "Come at night and pick a moonflower for it. They only open for the honest hours."
   ],
+  "offer_if_done": [
+   "I know that writing by heart. \"What was hung here was only lent. What woke her was never a stone. Ask at the Moon Gate, where we first sang.\"",
+   "The Gate stands open now. So many hands did that. I counted them from the water. But nobody has told it yet what we came to ask.",
+   "Go at night, and pick a moonflower to bring. One doesn't call on a very old door without flowers."
+  ],
   "steps": [
    {
     "text": "Pick a moonflower by the Moonlit Lagoon, at night",
@@ -1300,6 +1367,10 @@
    "There. It's warm to the touch. It knows somebody's asking.",
    "My family were the seals in the carving, you know. We were meant to look after the words.",
    "I've been looking after them so hard that nobody could hear them."
+  ],
+  "complete_if_done": [
+   "There. Feel the stone? It was only open, before. Now it's expecting you.",
+   "The seals in that carving were my family. We were given the words to mind. I minded them so well that nobody ever heard them."
   ],
   "reward": {
    "pebbles": 1200,
@@ -1474,6 +1545,11 @@
    "So we'll do for her what she did for us. Brace her roots, mend her bark, hang lights in every branch.",
    "There's a board. I haven't lost it. I'm wearing it."
   ],
+  "offer_if_done": [
+   "She held every one of us, all that night. And she sent her Pearls out to mind the places she couldn't reach. An egg. A spring. The ice. The sea.",
+   "Folk have braced her roots, and mended her bark, and hung a light in every branch. We did it because she looked cold. Now you've told us why she was.",
+   "There's one job nobody has dared to do. The shelf, in the hollow. Ankie walks round it. Would you take her some planks, dear? She'd do it for you."
+  ],
   "steps": [
    {
     "text": "Give something to the Great Baobab, at her board",
@@ -1482,6 +1558,10 @@
    {
     "text": "Bring Ankie four planks for the new shelf",
     "goal": {"type": "deliver", "npc": "ankie", "what": "plank", "count": 4},
+    "say_if_done": [
+     "Planks? For the... for THAT shelf? I did all the other bits. I did that bit with my eyes shut. I mean I didn't do it. I walked past it.",
+     "Okay. Okay! Hold the other end! It's going to be the levellest shelf in the WORLD, and you're going to be the one who says so!"
+    ],
     "say": [
      "For... for the shelf? They want ME to do the shelf? The same shelf? ...",
      "It's going to be SO level, {name}. It's going to be the levellest shelf there's ever been."
@@ -1491,6 +1571,10 @@
   "complete": [
    "Everyone's come. Look at them, dear, all up ladders. Stig is hanging lanterns and pretending it's structural.",
    "When she's all tucked up, we'll sing. Not to wake her. Just so she knows we're here. If she wakes, she wakes. Find me when it's ready."
+  ],
+  "complete_if_done": [
+   "It's up. I put a marble on it, and the marble just sat there. Ankie cried. We're keeping the marble.",
+   "That was the last thing she needed, and it was you who brought it. So now we'll sing. Not to wake her. Only so she knows. Find me when you're ready."
   ],
   "reward": {
    "pebbles": 2000,

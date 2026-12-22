@@ -35,7 +35,7 @@
    {"text": "Boulder tapped his foot once. Just the once. I think about it a lot.", "min_level": 2},
    {"text": "Some sounds are so low you don't hear them. You just feel a bit better and don't know why.", "min_level": 4},
    {"text": "Yowl says I'm always late. I'm not late, I'm swung.", "min_level": 4},
-   {"text": "There's a hum, evenings, down by the baobab. I told folks. They said it was my own head. Fair guess, with this head.", "min_level": 6},
+   {"text": "There's a hum, evenings, down by the baobab. I told folks. They said it was my own head. Fair guess, with this head.", "until_quest": "parker_2", "min_level": 6},
    {"text": "People think I'm calm. I'm just listening to something else at the same time.", "min_level": 6},
    {"text": "My herd used to call across the valley, sundown. One goes, then the next one. You always knew who was home.", "min_level": 8},
    {"text": "So I play a note at sundown, and I wait. Used to be nobody. Then it was you, wandering up. That'll do me.", "min_level": 8},

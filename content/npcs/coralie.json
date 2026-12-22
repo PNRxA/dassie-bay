@@ -36,8 +36,8 @@
    {"text": "You're getting better. I'd say it louder, but the fish listen.", "min_level": 4},
    {"text": "I never planned on a pup. I'd planned on a quiet flat and a second kettle. Life's got rotten aim, sometimes.", "min_level": 6},
    {"text": "Leopard seals live alone. That's what the books say. I've stopped lending out that book.", "min_level": 6},
-   {"text": "If you hold a thing too tight, it slips. True of eels. I tell myself it's only true of eels.", "min_level": 8},
-   {"text": "I've a form in a drawer. I've sharpened the pencil for it eleven times. It's getting to be a very short pencil.", "min_level": 8},
+   {"text": "If you hold a thing too tight, it slips. True of eels. I tell myself it's only true of eels.", "until_quest": "pip_3", "min_level": 8},
+   {"text": "I've a form in a drawer. I've sharpened the pencil for it eleven times. It's getting to be a very short pencil.", "until_quest": "pip_3", "min_level": 8},
    {
     "text": "You're all right, {name}. Don't let it go to your head. There's a hat in the way.",
     "min_level": 10
@@ -64,6 +64,7 @@
    {"text": "A hyrax by the sea. Have you told your family, or are we saying it's a phase?", "player_species": "hyrax"},
    {"text": "Flippers holding up? They were my old pair. I've been further than you'd think in those.", "after_quest": "something_fishy"},
    {"text": "It's on the wall, that form. In a frame. There's a crab on it. Legally, the crab stands.", "after_quest": "coralie_3"},
+   {"text": "Pip calls me Mum in the shop now. In front of customers. I've had to start keeping a hanky with the hooks.", "after_quest": "pip_3"},
    {"text": "So Selkie had it. Hm. You can't scold a person for loving the sea. I did try.", "after_quest": "the_tide_pearl"},
    {"text": "I'm the judge. I can't be bribed. I can be brought a hot drink.", "festival": "fish_derby"},
    {"text": "I'm having a lovely time. This is what it looks like.", "festival": "blossom_picnic"},

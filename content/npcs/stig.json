@@ -35,7 +35,7 @@
    {"text": "Somebody left a mended kite on Pip's step. No idea. Don't look at me.", "min_level": 4},
    {"text": "My dad made horseshoes for a place with no horses. Said it's the making. Took me forty years to see what he meant.", "min_level": 6},
    {"text": "World's loud. You're not. Stay for a cuppa.", "min_level": 6},
-   {"text": "Made that bracket up the lighthouse. Bristle's lamp. Checked it nine times since the storm. It was sound. It was.", "min_level": 8},
+   {"text": "Made that bracket up the lighthouse. Bristle's lamp. Checked it nine times since the storm. It was sound. It was.", "until_quest": "the_night_in_the_logbook", "min_level": 8},
    {"text": "You break fewer tools than you did. Shame. Means you come in less.", "min_level": 8},
    {"text": "Got a drawer here with your name on. It's empty. That's not the point. It's yours.", "min_level": 10},
    {"text": "If I had a kid. Well. I'd want them to stand like you do. Bit crooked. But standing.", "min_level": 10},
@@ -59,7 +59,8 @@
    {"text": "You lot climb my shelves. Stop climbing my shelves.", "player_species": "hyrax"},
    {"text": "That lantern holding up? Course it is. I made it. Still. Is it?", "after_quest": "a_lamp_for_small_places"},
    {"text": "Cart's on the windowsill. The little one. Morning sun gets it about nine.", "after_quest": "stig_3"},
-   {"text": "Saw the beam go round last night. Bracket held. Slept like a stone.", "after_quest": "first_light"},
+   {"text": "Saw the beam go round last night. Bracket held. Slept like a stone.", "after_project": "relight_lighthouse"},
+   {"text": "Lightning. That's what it was. Not the bracket. Told the bracket. It took it well.", "after_quest": "the_night_in_the_logbook"},
    {"text": "Pups wanted a monster. I stood still in the dark for an hour. Best festival we do.", "festival": "spooky_kopje"},
    {"text": "Made two hundred of those lantern frames. Hands hurt. Worth it. Look at it.", "festival": "lantern_night"},
    {"text": "Not sliding. I've got spikes. Think it through.", "festival": "belly_slide_cup"}

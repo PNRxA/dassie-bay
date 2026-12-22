@@ -35,9 +35,9 @@
    {"text": "You close the gate behind you. The beehives noticed. They notice manners.", "min_level": 2},
    {"text": "Yowl's my brother. Same tree. Same nest, even. I used to put acorn caps in my ears.", "min_level": 4},
    {"text": "Tilly thinks I'm soft on weeds. I just think they're flowers nobody was introduced to.", "min_level": 4},
-   {"text": "Nobody's ever said I was too quiet. They just start talking over the top. It's all right. You get used to being the ground.", "min_level": 6},
+   {"text": "Nobody's ever said I was too quiet. They just start talking over the top. It's all right. You get used to being the ground.", "until_quest": "clementine_2", "min_level": 6},
    {"text": "I do sing, sometimes. To the moonflowers. They haven't complained, but then they do close.", "min_level": 6},
-   {"text": "My brother and I used to have one song between us. He'd start it. I'd finish it. We haven't got to the end in years.", "min_level": 8},
+   {"text": "My brother and I used to have one song between us. He'd start it. I'd finish it. We haven't got to the end in years.", "until_quest": "clementine_3", "min_level": 8},
    {"text": "I like that you lean in. You could say \"speak up\". You always lean in.", "min_level": 8},
    {
     "text": "I've bred a new flower. It opens when someone kind walks past. It's only opened for you, so I've named it, um. {name}.",
