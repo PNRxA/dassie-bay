@@ -264,6 +264,8 @@ pub struct LineDef {
     #[serde(default)] pub after_quest: Option<Id>,
     /// No longer said to a player once they have finished this quest.
     #[serde(default)] pub until_quest: Option<Id>,
+    /// Only to a player who saw this scene and chose this option in it.
+    #[serde(default)] pub after_scene: Option<(Id, u8)>,
     /// Only said once this project is complete.
     #[serde(default)] pub after_project: Option<Id>,
     #[serde(default)] pub festival: Option<Id>,

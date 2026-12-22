@@ -202,6 +202,7 @@ fn conditions(g: &Game, s: &PlayerSave, l: &LineDef) -> Option<u32> {
         l.player_species.map(|x| x == s.appearance.species),
         l.after_quest.as_ref().map(|q| s.quests.done.contains(q)),
         l.until_quest.as_ref().map(|q| !s.quests.done.contains(q)),
+        l.after_scene.as_ref().map(|(x, choice)| s.scenes.get(x) == Some(choice)),
         l.after_project.as_ref().map(|x| g.project_done(x)),
         l.festival.as_ref().map(|f| festivals::current(g).as_ref() == Some(f)),
     ];
