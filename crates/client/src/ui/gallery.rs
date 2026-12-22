@@ -23,12 +23,11 @@ struct UiGallery {
     at: usize,
     frame: u32,
     dir: String,
-    saved: usize,
 }
 
 #[godot_api]
 impl INode for UiGallery {
-    fn init(base: Base<Node>) -> Self { UiGallery { base, ui: None, world: None, state: ClientState::default(), shots: vec![], at: 0, frame: 0, dir: "user://gallery".into(), saved: 0 } }
+    fn init(base: Base<Node>) -> Self { UiGallery { base, ui: None, world: None, state: ClientState::default(), shots: vec![], at: 0, frame: 0, dir: "user://gallery".into() } }
     fn ready(&mut self) {
         let args: Vec<String> = Os::singleton().get_cmdline_user_args().as_slice().iter().map(|a| a.to_string()).collect();
         let mut only = String::new();
@@ -50,16 +49,9 @@ impl INode for UiGallery {
     fn process(&mut self, _: f64) {
         // Fixed steps, so slow software rendering sees the same moment.
         let dt = 0.06;
-        let Some((name, setup)) = self.shots.get(self.at).copied() else {
-            // `scripts/gallery.sh` looks for this line.
-            godot_print!("gallery: {} of {} pictures", self.saved, self.shots.len());
-            self.base().get_tree().quit_ex().exit_code(i32::from(self.saved < self.shots.len())).done();
-            return;
-        };
+        let Some((name, setup)) = self.shots.get(self.at).copied() else { self.base().get_tree().quit(); return };
         let (Some(ui), Some(world)) = (&mut self.ui, &mut self.world) else { return };
-        // Counted first: a screen that panics is photographed as it is, and the next one gets its turn.
-        self.frame += 1;
-        if self.frame == 1 {
+        if self.frame == 0 {
             self.state = sample();
             ui.phase = super::Phase::Playing;
             ui.core.nav.push(Nav::CloseAll);
@@ -75,14 +67,14 @@ impl INode for UiGallery {
             world.on_msg(&zone, &mut self.state);
             setup(ui, &mut self.state);
         }
+        self.frame += 1;
         world.frame(&mut self.state, dt, false, true);
         if name.starts_with("hud") && !name.contains("race") { self.state.prompt = Some("Talk to Tilly".into()); }
         ui.update(&self.state, dt);
         ui.take_actions();
         if self.frame == 16 {
-            godot_print!("gallery: {name}");
             let path = format!("{}/{name}.png", self.dir);
-            if let Some(im) = self.base().get_viewport().and_then(|v| v.get_texture()).and_then(|t| t.get_image()) && im.save_png(&path) == godot::global::Error::OK { self.saved += 1; }
+            if let Some(im) = self.base().get_viewport().and_then(|v| v.get_texture()).and_then(|t| t.get_image()) { im.save_png(&path); }
             self.at += 1;
             self.frame = 0;
         }

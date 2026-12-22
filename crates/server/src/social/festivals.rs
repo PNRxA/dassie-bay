@@ -78,7 +78,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
             if !pay(g, p, f) { g.notice(p, NoticeKind::Good, "Ooooh! Aaaah!"); }
             return;
         }
-        FestivalActivity::Hunt { item, count } => format!("Find {} hidden around here.", bag::words(c, item, *count)),
+        FestivalActivity::Hunt { item, count } => format!("{count} of these are for you, hidden around here: {}. Happy hunting!", bag::words(c, item, 1)),
         FestivalActivity::Race { course } => format!("Finish the {} while the festival is on.", c.courses.get(course).map_or("race", |x| &x.name)),
         FestivalActivity::Choir { song } => format!("Sing \u{201c}{}\u{201d} at a choir stage.", c.songs.get(song).map_or("a song", |x| &x.name)),
         FestivalActivity::FishDerby => format!("Catch {DERBY_CATCHES} fish, any fish, anywhere. Most fish wins."),
@@ -114,7 +114,7 @@ fn pay(g: &mut Game, p: PlayerId, f: &FestivalDef) -> bool {
     if s.festival_done.insert(f.id.clone(), year) == Some(year) { return false; }
     rewards::grant(g, p, &f.reward);
     g.fx_on(p, Fx::Sparkle);
-    g.notice(p, NoticeKind::Good, format!("A happy {}! There's a little something for you.", f.name));
+    g.notice(p, NoticeKind::Good, format!("Happy {}! There's a little something for you.", f.name.trim_start_matches("The ")));
     true
 }
 

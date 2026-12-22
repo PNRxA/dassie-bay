@@ -20,7 +20,6 @@ fn press<S: Moves>(s: &mut S, r: SlotRef, cx: &mut Cx) {
     }
     let me = &cx.s.me;
     if let Some((from, to, count)) = s.mover().press(r, half, mouse_mode(), |r| at(r, me).map_or(0, |s| s.count)) { cx.send(ClientMsg::MoveStack { from, to, count }); }
-    s.mover().show(&cx.s.me);
 }
 
 /// The bag or chest slot under the pointer.
@@ -50,25 +49,18 @@ fn cells<S: Moves>(s: &mut S, slots: &[Option<Stack>], make: fn(u8) -> SlotRef, 
     grid(columns, 1, kids)
 }
 
-impl Mover {
-    fn show(&self, me: &PlayerSave) {
-        *self.shown.borrow_mut() = self.carry.map(|(from, n)| { let mut look = Look::stack(at(from, me)); if n > 0 { look.count = n; } look });
-    }
-}
-
 /// The stack in hand, following the pointer or the focused slot.
 fn in_hand(m: &Mover, me: &PlayerSave) -> Gd<Control> {
-    m.show(me);
-    let shown = m.shown.clone();
+    let Some((from, n)) = m.carry else { return full(plain()) };
+    let mut look = Look::stack(at(from, me));
+    if n > 0 { look.count = n; }
     let mut c = full(anim(0.0, 0.0, move |p| {
-        let look = shown.borrow();
-        let Some(look) = look.as_ref() else { return };
         let pos = if mouse_mode() { p.c.get_local_mouse_position() + v(-6.0, -6.0) } else {
             let f = p.c.get_viewport().and_then(|v| v.gui_get_focus_owner()).map_or(Vector2::ZERO, |f| f.get_global_position());
             f - p.c.get_global_position() + v(5.0, -7.0 + (now() * 6.0).sin().round() as f32)
         };
         p.sprite("fx", "shadow", 0, pos.x + 2.0, pos.y + 14.0, 1.0, Color::WHITE);
-        draw_slot(p, pos.x.round(), pos.y.round(), look);
+        draw_slot(p, pos.x.round(), pos.y.round(), &look);
     }));
     c.set_z_index(5);
     c

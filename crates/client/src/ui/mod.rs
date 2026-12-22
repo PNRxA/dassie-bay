@@ -105,9 +105,6 @@ pub struct Ui {
     /// Since when pointer or focus has been off the list they were in.
     off: Option<f64>,
     in_list: bool,
-    gone: bool,
-    /// The pointer has moved since the last layout. Until then Godot does not know what is under it.
-    moved: bool,
     bed: Bedtime,
 }
 
@@ -148,7 +145,7 @@ impl Ui {
         let screens = kit::full(kit::plain());
         root.add_child(&screens);
         let core = Core { actions: vec![], settings, book, nav: vec![], dirty: false, focus: None, keep: false, hosting: None, retry: None, trade_asks: vec![], draft: None, ping: None };
-        let mut ui = Ui { core, root, screens, stack: vec![], hud, phase: Phase::Playing, deaf: 0.0, ping: Ping::default(), off: None, in_list: false, gone: false, moved: false, bed: Bedtime::default() };
+        let mut ui = Ui { core, root, screens, stack: vec![], hud, phase: Phase::Playing, deaf: 0.0, ping: Ping::default(), off: None, in_list: false, bed: Bedtime::default() };
         ui.set_phase(Phase::Title);
         ui
     }
@@ -223,7 +220,6 @@ impl Ui {
 
     /// Tells the screen when pointer or focus leave the slots and rows it shows details of.
     fn watch_lists(&mut self) {
-        if kit::mouse_mode() && !self.moved { return; }
         let at = if kit::mouse_mode() { kit::hovered() } else { self.root.get_viewport().and_then(|v| v.gui_get_focus_owner()) };
         if at.as_ref().is_some_and(|c| c.has_meta("pick")) { (self.in_list, self.off) = (true, None); return; }
         if !self.in_list { return; }
@@ -231,7 +227,7 @@ impl Ui {
         let gone = at.as_ref().is_some_and(focusable) || kit::now() - *self.off.get_or_insert(kit::now()) > 0.06;
         if !gone { return; }
         self.in_list = false;
-        if let Some(o) = self.stack.last_mut() && o.screen.left() { (self.core.dirty, self.gone) = (true, true); }
+        if let Some(o) = self.stack.last_mut() && o.screen.left() { self.core.dirty = true; }
     }
 
     fn measure(&mut self, dt: f64) {
@@ -303,9 +299,7 @@ impl Ui {
 
     /// Build the top screen again, putting focus, caret and scroll back where they were.
     fn rebuild(&mut self, s: &ClientState) {
-        (self.core.dirty, self.moved, self.off) = (false, false, None);
-        // The pointer left the list: the outline goes back to what is chosen.
-        let gone = std::mem::take(&mut self.gone) && kit::mouse_mode();
+        self.core.dirty = false;
         let Some(o) = self.stack.last_mut() else { return };
         let mut at = None;
         let mut scrolls = vec![];
@@ -317,7 +311,7 @@ impl Ui {
                     scrolls.push((meta(c, "scroll"), b.get_value(), b.get_max(), b.get_page()));
                 }
                 if !focusable(c) { return; }
-                if c.has_focus() && !(gone && c.has_meta("pick")) {
+                if c.has_focus() {
                     let caret = c.clone().try_cast::<LineEdit>().ok().map(|e| (e.get_caret_column(), 0))
                         .or_else(|| c.clone().try_cast::<TextEdit>().ok().map(|e| (e.get_caret_column(), e.get_caret_line())));
                     at = Some((meta(c, "k"), n, caret));
@@ -385,7 +379,7 @@ impl Ui {
     /// First refusal on input events (unhandled ones reach the world). True = consumed.
     pub fn input(&mut self, e: &Gd<InputEvent>, s: &ClientState) -> bool {
         let by_mouse = kit::mouse_mode();
-        if e.clone().try_cast::<InputEventMouse>().is_ok() { kit::set_mouse_mode(true); self.moved = true; }
+        if e.clone().try_cast::<InputEventMouse>().is_ok() { kit::set_mouse_mode(true); }
         else if e.is_pressed() { kit::set_mouse_mode(false); if keys::touched(e) || by_mouse && keys::pad() { self.core.dirty = true; } }
         // Waiting to hear which key an action should have.
         if let Some(o) = self.stack.last_mut() && o.screen.listening() { return o.screen.input(e, &mut Cx { s, core: &mut self.core }); }

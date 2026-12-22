@@ -128,15 +128,25 @@ pub fn on_new_day(_g: &mut Game) {}
 /// The schedule entry in force at an hour: the last one that has started, or yesterday's last.
 fn entry(s: &[ScheduleDef], hour: u32) -> Option<&ScheduleDef> { s.iter().rev().find(|e| e.hour <= hour).or(s.last()) }
 
+/// Places round a festival's middle, nearest first and evenly spread, on ground anyone can
+/// stand on. The middle itself stays free for whatever the festival is about.
+fn crowd(g: &Game, x: f32, y: f32) -> impl Iterator<Item = (f32, f32)> {
+    (0..240).map(move |k| {
+        let (r, turn) = ((13.0 + 2.3 * k as f32).sqrt(), k as f32 * 2.399_963);
+        (x + r * turn.cos(), y + 0.8 * r * turn.sin())
+    }).filter(|(x, y)| {
+        let (x, y) = (x.floor() as i32, y.floor() as i32);
+        zones::walkable(g, OVERWORLD, &MoveCaps::default(), x, y) && g.c.map(OVERWORLD).is_some_and(|m| !m.terrain(x, y).is_swim())
+    })
+}
+
 fn plan(g: &Game, id: &str) -> Option<Plan> {
     let n = g.c.npcs.get(id)?;
     if let Some(f) = festivals::current(g).and_then(|f| g.c.festivals.get(&f)) && let Some((x, y)) = g.spot(OVERWORLD, &f.spot) {
-        // A ring round the spot, in a fixed order, everyone facing in.
         let i = g.c.npcs.keys().position(|k| k == id)?;
-        let r = 3.0 + (i % 3) as f32 * 1.6;
-        let turn = i as f32 * 2.399_963;
+        let at = crowd(g, x, y).nth(i).unwrap_or((x, y));
         return Some(Plan {
-            zone: OVERWORLD.into(), spot: format!("festival:{}", f.id), x: x + r * turn.cos(), y: y + 0.7 * r * turn.sin(),
+            zone: OVERWORLD.into(), spot: format!("festival:{}", f.id), x: at.0, y: at.1,
             activity: NpcActivity::Idle, look: Some((x, y)),
         });
     }
@@ -746,5 +756,23 @@ pub mod tests {
         run(&mut g, 60);
         let [a, b] = ["stig", "stig2"].map(|i| g.social.npc.actors[i].tile());
         assert_ne!(a, b);
+    }
+
+    /// Every festival has room for the whole bay, with nobody in a wall, in the sea or on the table.
+    #[test]
+    fn festivals_have_room_for_everyone() {
+        let mut g = Game::new(WorldSave::default());
+        zones::ensure(&mut g, OVERWORLD);
+        let n = g.c.npcs.len();
+        for f in g.c.festivals.values() {
+            let (x, y) = g.spot(OVERWORLD, &f.spot).unwrap();
+            let at: Vec<_> = crowd(&g, x, y).take(n).collect();
+            assert_eq!(at.len(), n, "{}", f.id);
+            for (i, a) in at.iter().enumerate() {
+                let d = (a.0 - x).hypot(a.1 - y);
+                assert!((2.5..15.0).contains(&d), "{}: {d}", f.id);
+                assert!(at[..i].iter().all(|b| (a.0 - b.0).hypot(a.1 - b.1) > 1.2), "{}", f.id);
+            }
+        }
     }
 }

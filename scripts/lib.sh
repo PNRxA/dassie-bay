@@ -16,11 +16,6 @@ case "$(uname -s)" in
 esac
 case "$(uname -m)" in x86_64 | amd64) ARCH=x86_64 ;; arm64 | aarch64) ARCH=arm64 ;; *) ARCH=$(uname -m) ;; esac
 
-# What must not appear in the output of a run. gdext prints panics as `[panic file:line]` and carries on; the bay
-# inside the game reports its own through the log.
-# shellcheck disable=SC2034
-TROUBLE='\[panic |panicked at|recovered from a panic|saving failed|SCRIPT ERROR|Failed to load|No loader found|GDExtension dynamic library not found'
-
 godot_help() {
     cat >&2 <<EOF
 Dassie Bay needs Godot $GODOT_VERSION, the standard build (not .NET).

@@ -22,8 +22,6 @@ pub struct Drive {
     walking: bool,
     /// Buttons to let go of next frame.
     release: Vec<Gd<godot::classes::InputEvent>>,
-    /// The left button, while it is held for a drag.
-    drag: Option<Gd<godot::classes::InputEvent>>,
 }
 
 impl Drive {
@@ -71,7 +69,6 @@ impl App {
     fn mouse(&mut self, to: Vector2) {
         self.script.drive.mouse = to;
         let mut e = InputEventMouseMotion::new_gd();
-        if self.script.drive.drag.is_some() { e.set_button_mask(MouseButtonMask::LEFT); }
         e.set_position(to);
         e.set_global_position(to);
         send(e);
@@ -116,7 +113,7 @@ impl App {
                     let name = f.clone().try_cast::<godot::classes::Button>().map_or(String::new(), |b| b.get_text().to_string());
                     godot_print!("focus {name} #{}", if f.has_meta("k") { f.get_meta("k").to_string() } else { String::new() });
                 }
-                godot_print!("ui end"); }
+                if self.ui().captures_input() && self.ui().words().is_empty() { godot_print!("ui 0,0 (talking)"); } godot_print!("ui end"); }
             "prompt" => godot_print!("prompt {:?}", self.state.prompt),
             "dump" => {
                 let s = &self.state;
@@ -127,13 +124,6 @@ impl App {
             "mouse" => { let p = pair(arg); self.mouse(Vector2::new(p.0, p.1) * scale); }
             "click" => self.click(MouseButton::LEFT),
             "rclick" => self.click(MouseButton::RIGHT),
-            // `hold` presses the left button and `drop` lets it go: a drag, with `mouse:` in between.
-            "hold" => { self.click(MouseButton::LEFT); self.script.drive.drag = self.script.drive.release.pop(); }
-            "drop" => if let Some(mut e) = self.script.drive.drag.take() {
-                let at = self.script.drive.mouse;
-                if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>().as_mut() { b.set_position(at); b.set_global_position(at); }
-                Input::singleton().parse_input_event(&e);
-            },
             "wheel" => self.click(if arg == "up" { MouseButton::WHEEL_UP } else { MouseButton::WHEEL_DOWN }),
             // Click the first control showing these words.
             "press" => {

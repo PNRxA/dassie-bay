@@ -270,12 +270,6 @@ impl App {
 
     fn start_cli(&mut self) {
         let c = self.cli.clone();
-        if let Some(to) = c.godot_notices {
-            let done = crate::notices::godot().and_then(|t| std::fs::write(&to, t).map_err(|e| format!("{to}: {e}")));
-            if let Err(e) = &done { godot_error!("{e}"); }
-            if let Some(mut t) = self.base().get_tree_or_null() { t.quit_ex().exit_code(i32::from(done.is_err())).done(); }
-            return;
-        }
         let mut p = self.profile.clone();
         if let Some(n) = c.name { p.name = n; }
         if let Some(s) = c.species { p.appearance.species = s; }

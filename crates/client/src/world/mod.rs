@@ -7,6 +7,7 @@ mod actor;
 mod auto;
 pub mod audio;
 mod fx;
+mod festival;
 mod interact;
 mod light;
 mod paint;
@@ -565,6 +566,7 @@ impl World {
         let hour = s.time().minute_of_day() as f32 / 60.0;
         self.draw_objects(map, area, me, t, dt, hour, &mut list);
         self.draw_furniture(s, area, t, &mut list);
+        self.draw_festival(map, s, area, &mut list);
         self.draw_entities(map, s, me, t, area, &mut list);
         self.draw_fishing(s, me, t);
         self.draw_race(map, me, area, t);

@@ -8,9 +8,9 @@ use godot::global::MouseButton;
 use godot::prelude::*;
 
 /// The best thing in reach.
-pub struct Aim { pub at: Vector2, pub label: String, act: Act }
+pub struct Aim { pub at: Vector2, pub label: String, pub(super) act: Act }
 #[derive(Clone)]
-enum Act { Send(ClientMsg), Tool(u8, i32, i32), Item(u8, i32, i32), Door(ClientMsg), Move(u32) }
+pub(super) enum Act { Send(ClientMsg), Tool(u8, i32, i32), Item(u8, i32, i32), Door(ClientMsg), Move(u32) }
 
 /// Furniture being placed or moved.
 pub struct Ghost { /** hotbar slot in hand when it began */ held: u8, pub item: Id, slot: Option<u8>, pub moving: Option<u32>, x: i32, y: i32, rot: u8, ok: bool }
@@ -187,7 +187,7 @@ impl World {
         let c = content();
         let me = v2(self.pred.body.x, self.pred.body.y);
         let look = dir(self.facing);
-        let mut out = vec![];
+        let mut out: Vec<(f32, Aim)> = self.festival_aim(map, s).into_iter().collect();
         // `near` is the closest point of the thing, tiles; `at` is where the marker goes, px.
         let mut add = |near: Vector2, at: Vector2, bonus: f32, reach: f32, label: String, act: Act| {
             let d = near - me;

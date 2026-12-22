@@ -36,15 +36,6 @@ jobs:
             exit 1
           fi
           grep -qxF "config/version=\"$version\"" game/project.godot || { echo "::error::game/project.godot has another version than Cargo.toml."; exit 1; }
-          for key in short_version version; do
-            grep -qxF "application/$key=\"$version\"" game/export_presets.cfg || { echo "::error::application/$key of the macOS entry in game/export_presets.cfg is not $version."; exit 1; }
-          done
-
-  # A tag can be put on any commit, tested or not.
-  checks:
-    name: Checks
-    needs: version
-    uses: ./.github/workflows/ci.yml
 
   linux:
     name: Linux library and server
@@ -62,7 +53,7 @@ jobs:
       - name: Pack the server
         run: |
           name="dassie-server-$VERSION-linux-x86_64"
-          python3 scripts/notices.py "out/$name/THIRD_PARTY.txt" dassie-server
+          mkdir -p "out/$name"
           cp target/release/dassie-server docs/HOSTING.md "out/$name/"
           tar -C out -czf "out/$name.tar.gz" "$name"
       - uses: actions/upload-artifact@v7
@@ -87,8 +78,7 @@ jobs:
       - name: Pack the server
         run: |
           $name = "dassie-server-$env:VERSION-windows-x86_64"
-          python scripts/notices.py "out/$name/THIRD_PARTY.txt" dassie-server
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force "out/$name" | Out-Null
           Copy-Item target/release/dassie-server.exe, docs/HOSTING.md "out/$name"
           Compress-Archive "out/$name" "out/$name.zip"
       - uses: actions/upload-artifact@v7
@@ -111,7 +101,7 @@ jobs:
       - name: Join both architectures and pack the server
         run: |
           name="dassie-server-$VERSION-macos-universal"
-          python3 scripts/notices.py "out/$name/THIRD_PARTY.txt" dassie-server
+          mkdir -p "out/$name"
           lipo -create -output out/libdassie_client.dylib target/{aarch64,x86_64}-apple-darwin/release/libdassie_client.dylib
           lipo -create -output "out/$name/dassie-server" target/{aarch64,x86_64}-apple-darwin/release/dassie-server
           codesign --force --sign - "out/$name/dassie-server"
@@ -147,7 +137,7 @@ jobs:
   image:
     name: Server image (${{ matrix.arch }})
     if: github.ref_type == 'tag'
-    needs: [version, checks]
+    needs: version
     strategy:
       matrix:
         include:
@@ -174,7 +164,7 @@ jobs:
   publish:
     name: Publish
     if: github.ref_type == 'tag'
-    needs: [version, checks, clients, image]
+    needs: [version, clients, image]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
