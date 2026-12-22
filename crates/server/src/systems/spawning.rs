@@ -14,11 +14,13 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 type Tile = (i32, i32);
+/// Tiles by region.
+type Land = Arc<Vec<(Id, Vec<Tile>)>>;
 
 #[derive(Default)]
 pub struct State {
     /// Reachable natural ground by region, per map template.
-    land: HashMap<Id, Arc<Vec<(Id, Vec<Tile>)>>>,
+    land: HashMap<Id, Land>,
     plans: HashMap<Id, Vec<Planned>>,
     /// Live entity -> (zone, index into its plan).
     planned: HashMap<EntityId, (Id, usize)>,
@@ -84,7 +86,7 @@ fn natural(t: Terrain) -> bool {
 
 /// Ground worth hiding things on: natural and connected to where players arrive,
 /// for someone with all gear and every project done.
-fn land(g: &mut Game, map: &'static WorldMap) -> Arc<Vec<(Id, Vec<Tile>)>> {
+fn land(g: &mut Game, map: &'static WorldMap) -> Land {
     if let Some(l) = g.spawner.land.get(&map.id) { return l.clone(); }
     let blocked = Blocked::build(g.c, map, &|_| true, &|_| false, []);
     let caps = MoveCaps { deep: true, climb: true, ..Default::default() };
@@ -284,7 +286,7 @@ fn restock(g: &mut Game) {
         for _ in 0..4 {
             // Mostly off screen (a view is 30x17 tiles), so little pops into being.
             let (dx, dy) = (g.rng.random_range(-23..=23), g.rng.random_range(-19..=19));
-            let hidden = dx < -16 || dx > 16 || !(-10..=10).contains(&dy);
+            let hidden = !(-16..=16).contains(&dx) || !(-10..=10).contains(&dy);
             if dx * dx + dy * dy < 36 || (!hidden && g.rng.random_range(0..5) > 0) { continue; }
             let (x, y) = (bx as i32 + dx, by as i32 + dy);
             let t = map.terrain(x, y);

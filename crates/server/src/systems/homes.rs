@@ -25,7 +25,7 @@ pub fn door(g: &mut Game, p: PlayerId, zone: &str, spot: &str) {
 fn open_homes(g: &mut Game, p: PlayerId) {
     let mut list: Vec<HomeEntry> = g.players.values().map(|pl| (&pl.save, true)).chain(g.offline.values().map(|s| (s, false)))
         .map(|(s, online)| HomeEntry { id: s.id, name: s.name.clone(), online, open: s.home.open || s.id == p }).collect();
-    list.sort_by(|a, b| (a.id != p, !a.online, !a.open, a.name.to_lowercase()).cmp(&(b.id != p, !b.online, !b.open, b.name.to_lowercase())));
+    list.sort_by_key(|h| (h.id != p, !h.online, !h.open, h.name.to_lowercase()));
     list.truncate(100);
     g.send(p, ServerMsg::OpenHomes(list));
 }

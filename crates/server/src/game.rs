@@ -28,6 +28,8 @@ pub struct Game {
     pub events: VecDeque<(PlayerId, GameEvent)>,
     /// Ask the server loop to write a save soon.
     pub save_now: bool,
+    /// The clock stops while nobody is online.
+    pub pause_when_empty: bool,
 }
 
 /// A player's bounded outgoing queue. A client that cannot keep up is
@@ -170,7 +172,7 @@ impl Game {
         let rng = SmallRng::seed_from_u64(world.seed ^ world.time as u64);
         Game {
             c, world, players: HashMap::new(), offline: BTreeMap::new(), offline_dirty: BTreeSet::new(),
-            social: Default::default(), spawner: Default::default(), zones: HashMap::new(), rng, tick: 0, next_entity: 1, events: VecDeque::new(), save_now: false,
+            social: Default::default(), spawner: Default::default(), zones: HashMap::new(), rng, tick: 0, next_entity: 1, events: VecDeque::new(), save_now: false, pause_when_empty: true,
         }
     }
 

@@ -29,6 +29,7 @@ pub fn new_player(g: &mut Game, name: String, mut appearance: Appearance) -> Pla
 pub fn join(g: &mut Game, p: PlayerId, out: Outbox) -> bool {
     let resumed = g.players.contains_key(&p);
     if let Some(pl) = g.players.get_mut(&p) {
+        pl.out.send(ServerMsg::Refused { reason: "You joined from somewhere else.".into(), retry: false });
         pl.out.close();
         pl.out = out;
         pl.lingering = None;
@@ -103,6 +104,14 @@ pub fn world_info(g: &Game) -> WorldInfo {
         time: w.time, weather: w.weather, festival: social::festivals::current(g), projects: w.projects.clone(),
         museum: w.museum.clone(), players: g.player_infos(), race_board: w.race_board.clone(), song_board: w.song_board.clone(),
     }
+}
+
+/// A returning player chose another name: use it if it's free.
+pub fn rename(g: &mut Game, p: PlayerId, wanted: &str) {
+    let name = clean_text(wanted, 16);
+    if name.is_empty() || g.name(p) == name || g.find_player(&name).is_some_and(|o| o != p) { return; }
+    if let Some(s) = g.any_save_mut(p) { s.name = name; }
+    if let Some(pl) = g.players.get(&p) { g.entity_changed(pl.entity); }
 }
 
 /// A clean name nobody else in this bay uses.

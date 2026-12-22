@@ -1,7 +1,19 @@
 //! The authoritative bay. `dassie-server` runs it standalone; the client embeds
-//! it for solo play and hosting (see `Server`).
+//! it for solo play and hosting:
+//!
+//! ```no_run
+//! # use dassie_server::*;
+//! let server = start(ServerConfig { db_path: Some("bay.db".into()), ..Default::default() }).unwrap();
+//! let url = format!("ws://{}", server.addr()); // connect like any other client
+//! server.shutdown(); // or just drop it: saves everything
+//! ```
+mod db;
 pub mod game;
+mod net;
+mod server;
 pub mod social;
 pub mod systems;
 #[doc(hidden)]
 pub mod testkit;
+
+pub use server::{ServerConfig, ServerHandle, check_content, start, start_with};

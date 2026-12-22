@@ -56,7 +56,7 @@ pub fn dispatch(g: &mut Game, p: PlayerId, m: ClientMsg) {
 /// One fixed step. The bay sleeps while nobody is online.
 pub fn tick(g: &mut Game) {
     g.tick += 1;
-    if g.players.is_empty() { return; }
+    if g.players.is_empty() && g.pause_when_empty { return; }
     session::tick(g);
     items::tick(g);
     movement::tick(g);
