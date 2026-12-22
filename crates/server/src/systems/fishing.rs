@@ -2,7 +2,6 @@
 use crate::game::*;
 use dassie_shared::*;
 use rand::{Rng, seq::IndexedRandom};
-use std::collections::{HashSet, VecDeque};
 
 pub const CAST_RANGE: f32 = 7.5;
 /// Reeling faster than this isn't the minigame.
@@ -66,7 +65,7 @@ fn bite(g: &mut Game, p: PlayerId) {
     let big = shadow.and_then(|s| g.entity(&zone, s)).map(|e| matches!(e.kind, EntityKind::FishShadow { big: true }));
     let luck = g.has_buff(p, BuffKind::Luck).min(3) + tier.saturating_sub(1) + match big { Some(true) => 4, Some(false) => 1, None => 0 };
     let (tx, ty) = (x.floor() as i32, y.floor() as i32);
-    let place = water_kind(map, tx, ty);
+    let place = map.fish_habitat(tx, ty).unwrap_or("shore");
     let (px, py) = pl.tile();
     let region = super::spawning::region_of(g, map, tx, ty).or_else(|| super::spawning::region_of(g, map, px, py));
     let hour = g.time().hour();
@@ -120,31 +119,6 @@ pub fn walked(g: &mut Game, p: PlayerId) {
     if g.players.get(&p).and_then(|pl| pl.fishing.as_ref()).is_some_and(|c| g.tick > c.since + GRACE) { cancel(g, p); }
 }
 
-/// Habitat name for a water tile. Sea near open water is `shore`; other water
-/// is a `river` if it is large or runs to the sea, else a `pond`.
-pub fn water_kind(map: &WorldMap, x: i32, y: i32) -> &'static str {
-    match map.terrain(x, y) {
-        Terrain::HotSpring => return "hot_spring",
-        _ if map.dark || map.id.contains("cave") || map.id == "crystal_grotto" => return "cave",
-        Terrain::Deep => return "deep",
-        _ => {}
-    }
-    if (-10..=10).any(|dy| (-10..=10).any(|dx| map.terrain(x + dx, y + dy) == Terrain::Deep)) { return "shore"; }
-    let mut seen = HashSet::from([(x, y)]);
-    let mut queue = VecDeque::from([(x, y)]);
-    while let Some((x, y)) = queue.pop_front() {
-        if seen.len() > 220 { return "river"; }
-        for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
-            match map.terrain(n.0, n.1) {
-                Terrain::Deep => return "river",
-                Terrain::Water if seen.insert(n) => queue.push_back(n),
-                _ => {}
-            }
-        }
-    }
-    "pond"
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -158,13 +132,6 @@ mod tests {
     fn wait_bite(g: &mut Game, rx: &mut tokio::sync::mpsc::Receiver<ServerMsg>) {
         for _ in 0..400 { run(g, 1); if drain(rx).iter().any(|m| matches!(m, ServerMsg::Bite { .. })) { return; } }
         panic!("no bite");
-    }
-
-    #[test]
-    fn waters_have_kinds() {
-        let g = game();
-        let m = g.c.map("overworld").unwrap();
-        assert_eq!((water_kind(m, 13, 15), water_kind(m, 30, 5), water_kind(m, 37, 5)), ("pond", "shore", "deep"));
     }
 
     #[test]

@@ -21,7 +21,8 @@ pub fn till(g: &mut Game, p: PlayerId, zone: &str, x: i32, y: i32) {
     let Some(z) = g.zones.get(zone) else { return };
     let farmable = z.template.region_at(x, y).and_then(|r| g.c.regions.get(r)).is_some_and(|r| r.farmable);
     let clear = z.template.terrain(x, y).is_tillable() && !z.blocked.0.contains(&(x, y))
-        && !z.template.objects.iter().any(|o| (o.x, o.y) == (x, y) && object_present(o, &|id| g.project_done(id)))
+        && !z.at.get(&(x, y)).is_some_and(|v| v.iter().any(|i| object_present(&z.template.objects[*i as usize], &|id| g.project_done(id))
+            && z.objects.get(i) != Some(&ObjectState::Depleted)))
         && !super::placement::covered(g, zone, x, y)
         && !z.entities.values().any(|e| matches!(e.kind, EntityKind::Pickup { .. } | EntityKind::DigSpot) && (e.x.floor() as i32, e.y.floor() as i32) == (x, y));
     if !farmable || !clear {
