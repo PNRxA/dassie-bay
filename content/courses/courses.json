@@ -1,0 +1,7 @@
+[
+  {"id": "belly_slide", "name": "The Belly Slide", "desc": "Down the skerries on your tummy, arms optional. Flop holds the record and will tell you about it.", "checkpoints": ["slide_1", "slide_2", "slide_3", "slide_4", "slide_5", "slide_6"], "medals": [16.0, 21.0, 30.0]},
+  {"id": "village_dash", "name": "Village Dash", "desc": "Once round Pebble Village before the kettle boils. Mind Rexford's cooling pies.", "checkpoints": ["dash_1", "dash_2", "dash_3", "dash_4", "dash_5", "dash_6", "dash_7"], "medals": [24.0, 31.0, 42.0]},
+  {"id": "bay_swim", "name": "Bay Swim", "desc": "Out to the buoys and home again. The seals will be polite about your front crawl.", "checkpoints": ["swim_1", "swim_2", "swim_3", "swim_4", "swim_5", "swim_6"], "medals": [28.0, 37.0, 50.0]},
+  {"id": "kopje_scramble", "name": "Kopje Scramble", "desc": "Bottom to top, rock to rock, no stopping for a sunbathe. That's the difficult part.", "checkpoints": ["climb_1", "climb_2", "climb_3", "climb_4", "climb_5", "climb_6"], "medals": [22.0, 29.0, 40.0]},
+  {"id": "vale_run", "name": "Vale Run", "desc": "Through the ferns with your knees up, just as the raptors used to do it. They'd say 'nice form'.", "checkpoints": ["jungle_1", "jungle_2", "jungle_3", "jungle_4", "jungle_5", "jungle_6", "jungle_7"], "medals": [26.0, 34.0, 46.0]}
+]

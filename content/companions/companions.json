@@ -1,0 +1,10 @@
+[
+  {"id": "baby_raptor", "name": "Baby Raptor", "desc": "Runs in circles round you, then round everyone else. Has learned to open doors and is very proud of it.", "egg": "mossy_egg", "perk": "speed", "flies": false},
+  {"id": "baby_trike", "name": "Baby Trike", "desc": "Headbutts carrots out of the ground and then looks at you for a review.", "egg": "speckled_egg", "perk": "harvest", "flies": false},
+  {"id": "baby_ptero", "name": "Baby Ptero", "desc": "Flaps very hard and gets quite high, considering. Carries one sock at all times.", "egg": "sandy_egg", "perk": "fish_bite", "flies": true},
+  {"id": "seal_pup", "name": "Seal Pup", "desc": "Enormous eyes, zero bones. Gallumphs along behind you going 'arf' at the waves.", "egg": "coral_egg", "perk": "swim", "flies": false},
+  {"id": "snow_pup", "name": "Snow Pup", "desc": "Round, white and always slightly chilly. Naps on your feet, which is lovely, then very cold.", "egg": "frosty_egg", "perk": "toasty", "flies": false},
+  {"id": "hyrax_pup", "name": "Hyrax Pup", "desc": "A potato with opinions. Will only be carried if it's the pup's idea.", "egg": "golden_egg", "perk": "friendship", "flies": false},
+  {"id": "ember_newt", "name": "Ember Newt", "desc": "Toasts marshmallows by looking at them. Hiccups sparks when happy, so stand back a bit when happy.", "egg": "ember_egg", "perk": "harvest", "flies": false},
+  {"id": "star_sprite", "name": "Star Sprite", "desc": "A small piece of night that followed you home. It giggles when you find four-leaf clovers.", "egg": "starry_egg", "perk": "luck", "flies": true}
+]

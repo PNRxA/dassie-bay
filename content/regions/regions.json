@@ -1,0 +1,16 @@
+[
+  {"id": "pebble_village", "name": "Pebble Village", "desc": "Crooked chimneys, a fountain and a noticeboard with far too much on it. Somebody will wave before you reach the corner.", "music": "village", "farmable": false, "decoratable": true},
+  {"id": "burrow_lane", "name": "Burrow Lane", "desc": "Little front doors tucked round the roots of the Great Baobab. One of them has your name on it.", "music": "village", "farmable": true, "decoratable": true},
+  {"id": "sunrise_beach", "name": "Sunrise Beach", "desc": "Warm sand, cold toes and the best tidepools in the bay. The sun comes up here first, out of habit.", "music": "beach", "farmable": false, "decoratable": true},
+  {"id": "clover_meadow", "name": "Clover Meadow", "desc": "Knee-high clover, humming bees and good dark soil. Bring seeds. Bring sandwiches.", "music": "meadow", "farmable": true, "decoratable": true},
+  {"id": "kopje_highlands", "name": "Kopje Highlands", "desc": "Great heaps of sun-baked boulders with a hyrax on every one. Please don't step on the residents.", "music": "kopje", "farmable": false, "decoratable": true},
+  {"id": "fern_vale", "name": "Fern Vale", "desc": "Ferns as tall as houses, mist until lunchtime and footprints you could bathe in. It's been busy here since the Jurassic.", "music": "jungle", "farmable": false, "decoratable": true},
+  {"id": "whisper_woods", "name": "Whisper Woods", "desc": "The trees gossip here, but kindly. Look under things; the woods love it when you look under things.", "music": "woods", "farmable": false, "decoratable": true},
+  {"id": "seal_skerries", "name": "Seal Skerries", "desc": "A scatter of ice and islets where winter comes to put its feet up. Flop has slid down all of it.", "music": "ice", "farmable": false, "decoratable": true},
+  {"id": "emberpeak", "name": "Emberpeak", "desc": "A volcano with a snore and very good hot springs. It hasn't been cross in centuries.", "music": "ember", "farmable": false, "decoratable": true},
+  {"id": "moonlit_lagoon", "name": "Moonlit Lagoon", "desc": "The water glows, the fireflies answer and nobody here raises their voice. Best after dark.", "music": "lagoon", "farmable": false, "decoratable": true},
+  {"id": "open_sea", "name": "The Open Sea", "desc": "Deep, blue and in no hurry at all. Something very large says hello, slowly, from below.", "music": "beach", "farmable": false, "decoratable": false},
+  {"id": "tide_caves", "name": "Tide Caves", "desc": "The sea carved these out while humming to itself, and the hum is still in here.", "music": "cave", "farmable": false, "decoratable": false},
+  {"id": "ember_caves", "name": "Ember Caves", "desc": "Warm walls, copper freckles and Boulder's lunch tin, hung on a stalactite.", "music": "cave", "farmable": false, "decoratable": false},
+  {"id": "crystal_grotto", "name": "Crystal Grotto", "desc": "Every wall is a hundred small mirrors, and in each one the moon is up.", "music": "cave", "farmable": false, "decoratable": false}
+]
