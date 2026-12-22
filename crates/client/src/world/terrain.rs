@@ -26,6 +26,18 @@ fn animated(t: Terrain) -> bool { matches!(t, Terrain::Deep | Terrain::Water | T
 fn seasonal(t: Terrain) -> bool { matches!(t, Terrain::Grass | Terrain::Meadow | Terrain::Forest | Terrain::Jungle) }
 fn cliffy(t: Terrain) -> bool { matches!(t, Terrain::Cliff | Terrain::Vines) }
 
+/// Where in `cliff_face` a cliff tile's rock comes from (pixels from the top), `None` for the flat top.
+/// The two southern tiles show the face. A narrow run has no top to speak of, so it is rock all the
+/// way up: otherwise cliffs running north to south would look like a strip of sand.
+fn face_row(cliff: impl Fn(i32, i32) -> bool) -> Option<f32> {
+    if !cliff(0, 1) { return Some(PX); }
+    if !cliff(0, 2) { return Some(0.0); }
+    let run = 1 + (1..3).take_while(|d| cliff(-d, 0)).count() + (1..3).take_while(|d| cliff(*d, 0)).count();
+    if run > 2 { return None; }
+    // The lip at the very top, then the middle of the sheet, which repeats.
+    Some(if cliff(0, -1) { PX / 2.0 } else { 0.0 })
+}
+
 /// Mask of `layer` in the cell with corners [TL, TR, BL, BR], or 0 when the
 /// terrain itself is absent. Lower terrains extend under upper ones.
 pub fn mask(corners: [Terrain; 4], layer: Terrain) -> u8 {
@@ -146,13 +158,17 @@ impl Terrains {
         }
         for (x, y) in cells() {
             if !cliffy(at(x, y)) { continue; }
-            if let Some(tex) = &face
-                && let Some(row) = if !cliffy(at(x, y + 1)) { Some(1) } else if !cliffy(at(x, y + 2)) { Some(0) } else { None }
-            {
+            if let Some(tex) = &face && let Some(v) = face_row(|dx, dy| cliffy(at(x + dx, y + dy))) {
                 let (left, right) = (cliffy(at(x - 1, y)), cliffy(at(x + 1, y)));
                 let col = match (left, right) { (false, true) => 0.0, (true, false) => 2.0, _ => 1.0 };
                 let dst = Rect2::new(v2(x as f32 * PX, y as f32 * PX), v2(PX, PX));
-                p.tex(detail, tex.rid, dst, Rect2::new(v2(col * PX, row as f32 * PX), v2(PX, PX)), WHITE);
+                p.tex(detail, tex.rid, dst, Rect2::new(v2(col * PX, v), v2(PX, PX)), WHITE);
+                // One tile wide: both sides are edges.
+                if !left && !right {
+                    for (sx, dx) in [(0.0, 0.0), (2.5 * PX, PX / 2.0)] {
+                        p.tex(detail, tex.rid, Rect2::new(dst.position + v2(dx, 0.0), v2(PX / 2.0, PX)), Rect2::new(v2(sx, v), v2(PX / 2.0, PX)), WHITE);
+                    }
+                }
             }
             if at(x, y) == Terrain::Vines {
                 let dst = Rect2::new(v2(x as f32 * PX, y as f32 * PX), v2(PX, PX));
@@ -237,6 +253,16 @@ fn fallback(t: Terrain) -> godot::builtin::Color {
 mod tests {
     use super::*;
     use Terrain::*;
+
+    #[test]
+    fn narrow_cliffs_are_rock_and_wide_ones_have_tops() {
+        let column = |dx: i32, _: i32| dx == 0;
+        assert_eq!(face_row(column), Some(PX / 2.0));
+        assert_eq!(face_row(|dx, dy| dx == 0 && dy >= 0), Some(0.0));
+        assert_eq!(face_row(|dx, dy| dx.abs() < 5 && dy <= 0), Some(PX));
+        assert_eq!(face_row(|dx, dy| dx.abs() < 5 && dy <= 1), Some(0.0));
+        assert_eq!(face_row(|_, _| true), None);
+    }
 
     #[test]
     fn dual_grid_masks() {

@@ -13,7 +13,7 @@ pub struct Aim { pub at: Vector2, pub label: String, act: Act }
 enum Act { Send(ClientMsg), Tool(u8, i32, i32), Item(u8, i32, i32), Door(ClientMsg), Move(u32) }
 
 /// Furniture being placed or moved.
-pub struct Ghost { pub item: Id, slot: Option<u8>, pub moving: Option<u32>, x: i32, y: i32, rot: u8, ok: bool }
+pub struct Ghost { /** hotbar slot in hand when it began */ held: u8, pub item: Id, slot: Option<u8>, pub moving: Option<u32>, x: i32, y: i32, rot: u8, ok: bool }
 
 const ROD_RANGE: i32 = 5;
 
@@ -32,7 +32,7 @@ impl World {
     pub fn begin_place(&mut self, slot: u8, s: &ClientState) {
         let Some(st) = s.me.inventory.slots.get(slot as usize).and_then(|x| x.as_ref()) else { return };
         if !matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. })) { return; }
-        self.ghost = Some(Ghost { item: st.item.clone(), slot: Some(slot), moving: None, x: 0, y: 0, rot: 0, ok: false });
+        self.ghost = Some(Ghost { held: s.held_slot, item: st.item.clone(), slot: Some(slot), moving: None, x: 0, y: 0, rot: 0, ok: false });
     }
 
     fn mouse_world(&self) -> Vector2 { self.root.get_global_mouse_position() + self.snapped() }
@@ -360,13 +360,15 @@ impl World {
 
     fn start_move(&mut self, id: u32, s: &ClientState) {
         let Some(q) = s.zone.placed.iter().find(|q| q.id == id) else { return };
-        self.ghost = Some(Ghost { item: q.item.clone(), slot: None, moving: Some(id), x: q.x, y: q.y, rot: q.rot, ok: true });
+        self.ghost = Some(Ghost { held: s.held_slot, item: q.item.clone(), slot: None, moving: Some(id), x: q.x, y: q.y, rot: q.rot, ok: true });
         self.audio.ui("pickup");
     }
 
     fn ghost_event(&mut self, e: &Gd<InputEvent>, click: Option<MouseButton>, s: &ClientState) {
         let Some(g) = &mut self.ghost else { return };
-        if e.is_action_pressed("rotate") || matches!(click, Some(MouseButton::WHEEL_UP | MouseButton::WHEEL_DOWN)) {
+        // Things on walls only face one way.
+        let turns = !matches!(content().item(&g.item).map(|d| &d.kind), Some(ItemKind::Furniture { placement: Placement::Wall, .. }));
+        if turns && (e.is_action_pressed("rotate") || matches!(click, Some(MouseButton::WHEEL_UP | MouseButton::WHEEL_DOWN))) {
             g.rot = (g.rot + if click == Some(MouseButton::WHEEL_UP) { 3 } else { 1 }) % 4;
             self.audio.ui("ui_hover");
         } else if e.is_action_pressed("cancel") || click == Some(MouseButton::RIGHT) {
@@ -392,6 +394,8 @@ impl World {
     }
 
     fn update_ghost(&mut self, map: &WorldMap, s: &ClientState) {
+        // Taking something else in hand swaps the ghost, or puts it away.
+        if self.ghost.as_ref().is_some_and(|g| g.moving.is_none() && g.held != s.held_slot) { self.ghost = None; self.begin_place(s.held_slot, s); }
         let Some(g) = &self.ghost else { return };
         let c = content();
         let Some(ItemKind::Furniture { placement, size, .. }) = c.item(&g.item).map(|d| d.kind.clone()) else { self.ghost = None; return };

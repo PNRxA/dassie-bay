@@ -70,10 +70,15 @@ fn apply(g: &mut Game, p: PlayerId, o: &Overrides) {
         dassie_server::systems::movement::refresh_caps(g, p);
     }
     for (id, s) in g.world.projects.clone() { g.send(p, ServerMsg::World(WorldUpdate::Project(id, s))); }
-    let zone = o.zone.clone().unwrap_or_else(|| "overworld".into());
+    let mut zone = o.zone.clone().unwrap_or_else(|| "overworld".into());
+    // `home_2`: the player's own burrow, that size.
+    if let Some(tier) = zone.strip_prefix("home_").and_then(|t| t.parse::<u32>().ok()) {
+        if let Some(s) = g.save_mut(p) { s.home.tier = tier.clamp(1, 4); }
+        zone = dassie_server::systems::zones::home_zone(p);
+    }
     if let Some((x, y)) = o.at { g.teleport(p, &zone, x, y); }
     else if let Some(spot) = &o.spot { g.teleport_spot(p, &zone, spot); }
-    else if o.zone.is_some() { g.teleport_spot(p, &zone, "entry"); }
+    else if o.zone.is_some() && !g.teleport_spot(p, &zone, "entry") { tracing::warn!("no way into {zone}"); }
     dassie_server::systems::clock::sync(g);
 }
 
