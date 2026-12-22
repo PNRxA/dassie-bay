@@ -28,6 +28,8 @@ pub struct State {
     actors: BTreeMap<Id, Actor>,
     /// What each player was last told about each neighbour they can see.
     markers: HashMap<(PlayerId, EntityId), Marker>,
+    /// Interiors with a door standing in the overworld, as of this many finished projects.
+    open: Option<(usize, HashSet<Id>)>,
 }
 
 struct Actor {
@@ -68,6 +70,10 @@ pub fn whereabouts(g: &Game, npc: &str) -> Option<(Id, EntityId, f32, f32)> {
     let a = g.social.npc.actors.get(npc)?;
     Some((a.zone.clone(), a.entity?, a.x, a.y))
 }
+
+/// Zone and position, loaded or not.
+#[cfg(test)]
+pub fn place(g: &Game, npc: &str) -> Option<(Id, f32, f32)> { g.social.npc.actors.get(npc).filter(|a| !a.hidden()).map(|a| (a.zone.clone(), a.x, a.y)) }
 
 pub fn near(g: &Game, p: PlayerId, npc: &str, dist: f32) -> bool {
     whereabouts(g, npc).is_some_and(|(zone, _, x, y)| g.is_near(p, &zone, x, y, dist))
@@ -127,12 +133,37 @@ fn plan(g: &Game, id: &str) -> Option<Plan> {
     let wet = matches!(g.world.weather, Weather::Rain | Weather::Storm | Weather::Snow);
     let s = if wet && !n.rainy_schedule.is_empty() { &n.rainy_schedule } else { &n.schedule };
     let e = entry(s, g.time().hour())?;
+    if e.zone != OVERWORLD && !g.social.npc.open.as_ref().is_some_and(|(_, open)| open.contains(&e.zone)) {
+        // Not built yet: keep an eye on the site instead.
+        let (x, y) = g.spot(OVERWORLD, &format!("door_{}", e.zone)).or_else(|| g.spot(OVERWORLD, "plaza"))?;
+        let activity = if e.activity == NpcActivity::Sing { NpcActivity::Sing } else { NpcActivity::Wander };
+        return Some(Plan { zone: OVERWORLD.into(), spot: format!("outside:{}", e.zone), x, y, activity, look: None });
+    }
     let (x, y) = g.spot(&e.zone, &e.spot)?;
     Some(Plan { zone: e.zone.clone(), spot: e.spot.clone(), x, y, activity: e.activity, look: None })
 }
 
+/// Notices finished projects: doors open, ways clear, and everybody thinks again about where to go.
+fn look_around(g: &mut Game) {
+    let done = g.world.projects.values().filter(|p| p.done).count();
+    if g.social.npc.open.as_ref().is_some_and(|o| o.0 == done) { return; }
+    let c = g.c;
+    let open = c.map(OVERWORLD).map_or(HashSet::new(), |m| m.objects.iter().filter(|o| object_present(o, &|id| g.project_done(id)))
+        .filter_map(|o| match &c.objects.get(&o.kind)?.interact { Interact::Door { zone, .. } => Some(zone.clone()), _ => None }).collect());
+    g.social.npc.open = Some((done, open));
+    let stuck: Vec<Id> = g.social.npc.actors.iter().filter(|(_, a)| g.zones.contains_key(&a.zone) && !a.hidden() && !zones::walkable(g, &a.zone, &CAPS, a.tile().0, a.tile().1))
+        .map(|(id, _)| id.clone()).collect();
+    for (id, a) in &mut g.social.npc.actors {
+        a.path.clear();
+        a.think_at = 0;
+        // Forgetting the plan makes them settle somewhere that isn't inside the new building.
+        if stuck.contains(id) { a.plan.spot.clear(); }
+    }
+}
+
 /// Creates everyone at their scheduled place, the first time it matters.
 fn cast(g: &mut Game) {
+    look_around(g);
     if g.social.npc.actors.len() == g.c.npcs.len() { return; }
     for id in g.c.npcs.keys() {
         if g.social.npc.actors.contains_key(id) { continue; }
@@ -393,7 +424,8 @@ fn find_path(g: &Game, zone: &str, from: Tile, to: Tile, max: usize) -> Option<V
     let at = |t: Tile| (t.1 * w + t.0) as usize;
     let guess = |t: Tile| {
         let (dx, dy) = ((t.0 - to.0).unsigned_abs(), (t.1 - to.1).unsigned_abs());
-        10 * dx.max(dy) + 4 * dx.min(dy)
+        // A little eager: a slightly longer walk is fine, looking at the whole map is not.
+        13 * dx.max(dy) + 5 * dx.min(dy)
     };
     let mut best = vec![u32::MAX; (w * h) as usize];
     let mut came = vec![u32::MAX; (w * h) as usize];
@@ -414,10 +446,11 @@ fn find_path(g: &Game, zone: &str, from: Tile, to: Tile, max: usize) -> Option<V
         if visits > max { return None; }
         for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
             let n = (t.0 + dx, t.1 + dy);
-            if !open(n) || (dx != 0 && dy != 0 && !(open((t.0 + dx, t.1)) && open((t.0, t.1 + dy)))) { continue; }
+            if !inside(n) { continue; }
             let c = cost(z.template.terrain(n.0, n.1));
             let total = so_far + if dx != 0 && dy != 0 { c * 7 / 5 } else { c };
-            if total < best[at(n)] {
+            // Cheap test first: most neighbours are known already.
+            if total < best[at(n)] && open(n) && (dx == 0 || dy == 0 || open((t.0 + dx, t.1)) && open((t.0, t.1 + dy))) {
                 best[at(n)] = total;
                 came[at(n)] = at(t) as u32;
                 heap.push((std::cmp::Reverse(total + guess(n)), n));
@@ -521,6 +554,63 @@ pub mod tests {
         put(&mut g, p, 20.0, 20.0);
         run(&mut g, 120);
         assert_ne!(npc_entity(&g, "overworld", "tilly").map(|e| (e.x, e.y)), Some((10.5, 9.5)));
+    }
+
+    #[test]
+    fn waits_outside_until_the_place_is_built() {
+        let mut c = bay();
+        for o in &mut c.maps.get_mut("overworld").unwrap().objects { if o.kind == "door_museum" { o.if_project = Some("repair_bridge".into()); } }
+        let mut g = game_with(c);
+        at(&mut g, 11.0);
+        let _p = join(&mut g, "Ada");
+        run(&mut g, 90);
+        let a = &g.social.npc.actors["tilly"];
+        assert!(a.zone == "overworld" && (a.x - 5.5).hypot(a.y - 3.5) < 6.0, "{} {} {}", a.zone, a.x, a.y);
+        g.world.projects.entry("repair_bridge".into()).or_default().done = true;
+        g.projects_changed();
+        run(&mut g, 30 * 15);
+        assert_eq!(g.social.npc.actors["tilly"].zone, "museum");
+    }
+
+    /// Everyone's day in the real bay, before and after every project: always somewhere sensible, never slow.
+    #[test]
+    fn real_schedules_work_out() {
+        let c = content();
+        if c.npcs.is_empty() || c.maps.is_empty() { return; }
+        for built in [false, true] {
+            let mut world = WorldSave { seed: 3, ..Default::default() };
+            if built { for id in c.projects.keys() { world.projects.insert(id.clone(), ProjectState { done: true, ..Default::default() }); } }
+            let mut g = Game::with_content(c, world);
+            let (p, mut rx) = join(&mut g, "Ada");
+            g.teleport_spot(p, "overworld", "plaza");
+            for (id, n) in &c.npcs {
+                for e in n.schedule.iter().chain(&n.rainy_schedule) { assert!(g.spot(&e.zone, &e.spot).is_some(), "{id}: no spot {} in {}", e.spot, e.zone); }
+            }
+            let (mut worst, mut jumps) = (std::time::Duration::ZERO, 0);
+            let mut last: HashMap<Id, (EntityId, f32, f32)> = HashMap::new();
+            // A whole day, from the middle of the village.
+            for _ in 0..24 * 60 * TICK_HZ {
+                g.world.weather = Weather::Sunny;
+                let t = std::time::Instant::now();
+                super::tick(&mut g);
+                worst = worst.max(t.elapsed());
+                g.tick += 1;
+                g.world.time += TICK_DT as f64;
+                for (id, a) in &g.social.npc.actors {
+                    let Some(e) = a.entity else { last.remove(id); continue };
+                    let seen = a.zone == "overworld" && (a.x - g.players[&p].body.x).abs().max((a.y - g.players[&p].body.y).abs()) < VIEW_RADIUS;
+                    if let Some((le, x, y)) = last.insert(id.clone(), (e, a.x, a.y)) && le == e && seen && (a.x - x).hypot(a.y - y) > 0.5 { jumps += 1; }
+                }
+                if g.tick.is_multiple_of(60) { while rx.try_recv().is_ok() {} }
+            }
+            println!("built {built}: slowest tick {worst:?}, {jumps} jumps in view");
+            assert_eq!(jumps, 0);
+            // Finding the way right across the bay, the longest search there is.
+            let t = std::time::Instant::now();
+            let (a, b) = (g.spot("overworld", "ember_rim").unwrap(), g.spot("overworld", "lagoon_shore").unwrap());
+            let path = find_path(&g, "overworld", tile(a.0, a.1), tile(b.0, b.1), MAX_VISITS);
+            println!("  {:?} steps in {:?}", path.map(|p| p.len()), t.elapsed());
+        }
     }
 
     #[test]

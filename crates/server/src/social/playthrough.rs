@@ -1,0 +1,346 @@
+//! Plays the whole story against the real content: one player, from nothing, only ever using what the bay can
+//! give them at that point. Fails with the list of quests that can never be offered or finished.
+use super::*;
+use crate::systems::pump;
+use crate::testkit::*;
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
+
+type Tile = (i32, i32);
+
+/// Everywhere a player can walk to right now, through every door.
+struct Reach { tiles: BTreeMap<Id, HashSet<Tile>>, regions: BTreeSet<Id> }
+
+impl Reach {
+    fn near(&self, zone: &str, x: i32, y: i32, d: i32) -> bool {
+        self.tiles.get(zone).is_some_and(|t| (-d..=d).any(|dx| (-d..=d).any(|dy| t.contains(&(x + dx, y + dy)))))
+    }
+}
+
+fn explore(g: &Game, p: PlayerId) -> Reach {
+    let c = g.c;
+    let caps = crate::systems::movement::caps_of(g, p);
+    let (sx, sy) = g.spot("overworld", "spawn").unwrap();
+    let mut todo = vec![("overworld".to_string(), sx as i32, sy as i32)];
+    let mut tiles: BTreeMap<Id, HashSet<Tile>> = BTreeMap::new();
+    let mut regions = BTreeSet::new();
+    while let Some((zone, x, y)) = todo.pop() {
+        if tiles.get(&zone).is_some_and(|t| t.contains(&(x, y))) { continue; }
+        let map = c.map(&zone).unwrap_or_else(|| panic!("no map {zone}"));
+        let done = |id: &str| g.project_done(id);
+        // Trees and rocks can be cleared; everything else stays put.
+        let node = |i: u32| c.objects.get(&map.objects[i as usize].kind).is_some_and(|d| matches!(d.interact, Interact::Node { .. }));
+        let blocked = Blocked::build(c, map, &done, &node, []);
+        let seen = tiles.entry(zone.clone()).or_default();
+        let mut queue = VecDeque::from([(x, y)]);
+        seen.insert((x, y));
+        while let Some((x, y)) = queue.pop_front() {
+            if let Some(r) = map.region_at(x, y) { regions.insert(r.clone()); }
+            for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+                if passable(map, &blocked, &caps, n.0, n.1) && seen.insert(n) { queue.push_back(n); }
+            }
+        }
+        let here = &tiles[&zone];
+        for o in map.objects.iter().filter(|o| object_present(o, &done)) {
+            let Some(Interact::Door { zone: to, spot }) = c.objects.get(&o.kind).map(|d| &d.interact) else { continue };
+            if !(-1..=1).any(|dx| (-1..=2).any(|dy| here.contains(&(o.x + dx, o.y + dy)))) { continue; }
+            let to = if to == "home" { "home_1".to_string() } else { to.clone() };
+            let Some((x, y)) = g.spot(&to, spot) else { panic!("{zone}: {} leads to missing {to}/{spot}", o.kind) };
+            todo.push((to, x as i32, y as i32));
+        }
+    }
+    Reach { tiles, regions }
+}
+
+struct Run { g: Game, p: PlayerId, reach: Reach, items: BTreeSet<Id>, rx: tokio::sync::mpsc::Receiver<ServerMsg> }
+
+impl Run {
+    /// A present, reachable map object.
+    fn object(&self, want: impl Fn(&Interact) -> bool) -> Option<(Id, u32)> {
+        let c = self.g.c;
+        c.maps.iter().find_map(|(z, m)| m.objects.iter().enumerate()
+            .find(|(_, o)| object_present(o, &|id| self.g.project_done(id)) && c.objects.get(&o.kind).is_some_and(|d| want(&d.interact)) && self.reach.near(z, o.x, o.y, 2))
+            .map(|(i, _)| (z.clone(), i as u32)))
+    }
+    /// Requirements met now, or by waiting for the season.
+    fn ok(&self, r: &Requirement) -> bool { matches!(r, Requirement::Season { .. }) || self.g.meets(self.p, r) }
+    fn station(&self, s: Station) -> bool {
+        s == Station::Hand || self.object(|i| matches!(i, Interact::Craft { station } if *station == s)).is_some()
+            || self.items.iter().any(|i| matches!(self.g.c.item(i).map(|d| &d.kind), Some(ItemKind::Furniture { station: Some(x), .. }) if *x == s))
+    }
+    fn has(&self, what: &str) -> bool { self.items.iter().any(|i| self.g.c.matches(what, i)) }
+    fn me(&self) -> &PlayerSave { self.g.save(self.p).expect("online") }
+
+    /// Everything that can be had again and again, some day of the year, from here.
+    fn restock(&mut self) {
+        self.reach = explore(&self.g, self.p);
+        let c = self.g.c;
+        self.items.clear();
+        for r in [&c.fish, &c.bugs, &c.forage, &c.digs].into_iter().flatten() {
+            if r.regions.is_empty() || r.regions.iter().any(|x| self.reach.regions.contains(x)) { self.items.insert(r.item.clone()); }
+        }
+        loop {
+            let before = self.items.len();
+            let tier = |s: &Self, k: ToolKind| s.items.iter().chain(s.me().inventory.slots.iter().flatten().map(|s| &s.item))
+                .filter_map(|i| match c.item(i)?.kind { ItemKind::Tool { tool, tier } if tool == k => Some(tier), _ => None }).max().unwrap_or(0);
+            for (z, m) in &c.maps {
+                for o in m.objects.iter().filter(|o| object_present(o, &|id| self.g.project_done(id)) && self.reach.near(z, o.x, o.y, 2)) {
+                    let drops = match c.objects.get(&o.kind).map(|d| &d.interact) {
+                        Some(Interact::Node { tool, tier: t, drops, .. }) if tier(self, *tool) >= *t => drops,
+                        Some(Interact::Pick { drops, .. }) => drops,
+                        _ => continue,
+                    };
+                    self.items.extend(drops.iter().map(|d| d.item.clone()));
+                }
+            }
+            for s in c.shops.values() {
+                if !self.meet(&s.npc) && self.object(|i| matches!(i, Interact::Shop { shop } if *shop == s.id)).is_none() { continue; }
+                for l in s.stock.iter().chain(&s.rotating) { if l.requires.as_ref().is_none_or(|r| self.ok(r)) { self.items.insert(l.item.clone()); } }
+            }
+            for d in c.crops.values() { if self.items.contains(&d.seed) { self.items.insert(d.produce.clone()); } }
+            for r in c.recipes.values() {
+                let known = self.me().recipes.contains(&r.id)
+                    || self.items.iter().any(|i| matches!(c.item(i).map(|d| &d.kind), Some(ItemKind::RecipeCard { recipe }) if *recipe == r.id));
+                if known && self.station(r.station) && r.inputs.iter().all(|(w, _)| self.has(w)) { self.items.insert(r.output.clone()); }
+            }
+            if self.items.len() == before { return; }
+        }
+    }
+
+    /// Can this neighbour be found somewhere on an ordinary day?
+    fn meet(&self, npc: &str) -> bool {
+        self.g.c.npcs.get(npc).is_some_and(|n| n.schedule.iter().any(|e| e.activity != NpcActivity::Sleep
+            && self.g.spot(&e.zone, &e.spot).is_some_and(|(x, y)| self.reach.near(&e.zone, x as i32, y as i32, 3))))
+    }
+
+    /// Goes and stands next to a neighbour, whenever they are up. `None` if there is no such moment.
+    fn go_to(&mut self, npc: &str) -> Option<EntityId> {
+        let (p, c) = (self.p, self.g.c);
+        let home = format!("home:{p}");
+        let festive = |t: GameTime| c.festivals.values().any(|f| f.season == t.season() && f.day == t.day_of_season());
+        for hour in [10, 13, 16, 19, 21, 23, 1, 7] {
+            let mut day = (self.g.world.time / 1440.0).floor();
+            while festive(GameTime(day * 1440.0)) || festive(GameTime((day + 1.0) * 1440.0)) { day += 1.0; }
+            self.g.world.time = day * 1440.0 + hour as f64 * 60.0 + 5.0;
+            self.g.world.weather = Weather::Cloudy;
+            // Look away, so that everybody is where they should be when we get there.
+            self.g.teleport_spot(p, &home, "entry");
+            for _ in 0..20 { self.g.tick += 1; npc::tick(&mut self.g); }
+            let e = c.npcs.get(npc)?.schedule.iter().rev().find(|e| e.hour <= hour).or(c.npcs[npc].schedule.last())?;
+            if e.activity == NpcActivity::Sleep { continue; }
+            let Some(outside) = npc::place(&self.g, npc) else { continue };
+            if !self.reach.near(&outside.0, outside.1 as i32, outside.2 as i32, 3) { continue; }
+            self.g.teleport(p, &outside.0, outside.1, outside.2);
+            let Some((zone, id, x, y)) = npc::whereabouts(&self.g, npc) else { continue };
+            self.g.teleport(p, &zone, x, y);
+            if self.g.in_reach(p, x, y) { return Some(id); }
+        }
+        None
+    }
+    fn talk(&mut self, npc: &str) -> bool {
+        let Some(e) = self.go_to(npc) else { return false };
+        dispatch(&mut self.g, self.p, ClientMsg::Interact(Target::Entity(e)));
+        true
+    }
+    /// Empty the post box into the bag and drop whatever can be had again.
+    fn tidy(&mut self) {
+        let (p, c) = (self.p, self.g.c);
+        for _ in 0..2 {
+            let items = &self.items;
+            for s in self.g.save_mut(p).expect("online").inventory.slots.iter_mut() {
+                if s.as_ref().is_some_and(|s| items.contains(&s.item) && !c.item(&s.item).is_some_and(|d| matches!(d.kind, ItemKind::Tool { .. }))) { *s = None; }
+            }
+            for id in self.me().mail.iter().filter(|l| !l.attached.is_empty()).map(|l| l.id).collect::<Vec<_>>() { dispatch(&mut self.g, p, ClientMsg::TakeMail(id)); }
+        }
+    }
+    fn fetch(&mut self, what: &str, count: u32) -> Result<(), String> {
+        self.tidy();
+        let c = self.g.c;
+        if bag::spare(c, &self.me().inventory, what) >= count || self.me().gear.iter().any(|i| i == what) { return Ok(()); }
+        let item = self.items.iter().find(|i| c.matches(what, i) && (what == i.as_str() || !bag::keepsake(c, i))).cloned().ok_or(format!("cannot get {what}"))?;
+        assert_eq!(self.g.give(self.p, &item, count), 0, "room for {item}");
+        pump(&mut self.g);
+        Ok(())
+    }
+
+    /// Does what one goal asks, if it can be done from here.
+    fn attempt(&mut self, goal: &Goal) -> Result<(), String> {
+        use GameEvent as E;
+        let (p, c) = (self.p, self.g.c);
+        let need = |ok: bool, why: &str| if ok { Ok(()) } else { Err(why.to_string()) };
+        let wild = |s: &Self, rules: &[SpawnRule], what: &str| rules.iter().find(|r| c.matches(what, &r.item)
+            && (r.regions.is_empty() || r.regions.iter().any(|x| s.reach.regions.contains(x)))).map(|r| r.item.clone());
+        let seeds = |s: &Self, what: &str| c.crops.values().find(|d| (what.is_empty() || d.id == what || c.matches(what, &d.seed) || c.matches(what, &d.produce)) && s.items.contains(&d.seed));
+        let mut events: Vec<E> = vec![];
+        let mut many = |n: u32, e: E| events.resize(n as usize, e);
+        match goal {
+            Goal::Have { what, count } => return self.fetch(what, *count),
+            Goal::Deliver { npc, what, count } => {
+                self.fetch(what, *count)?;
+                let e = self.go_to(npc).ok_or(format!("cannot find {npc}"))?;
+                dispatch(&mut self.g, p, ClientMsg::Interact(Target::Entity(e)));
+            }
+            Goal::Talk { npc } => need(self.talk(npc), &format!("cannot find {npc}"))?,
+            Goal::Emote { near_npc } => {
+                need(near_npc.is_empty() || self.go_to(near_npc).is_some(), &format!("cannot find {near_npc}"))?;
+                self.g.tick += 200;
+                dispatch(&mut self.g, p, ClientMsg::Emote(Emote::Wave));
+            }
+            Goal::Gift { npc, count } => for _ in 0..*count {
+                self.fetch("daisy", 1)?;
+                need(self.go_to(npc).is_some(), &format!("cannot find {npc}"))?;
+                if let Some(f) = self.g.save_mut(p).expect("online").friends.get_mut(npc) { f.gifted_day = None; }
+                let slot = slot_of(&mut self.g, p, "daisy");
+                dispatch(&mut self.g, p, ClientMsg::Gift { npc: npc.clone(), slot });
+            },
+            Goal::Visit { region } => { need(self.reach.regions.contains(region), &format!("cannot get to {region}"))?; many(1, E::Visited { region: region.clone() }) }
+            Goal::Catch { what, count } => {
+                let item = wild(self, &c.fish, what).or(wild(self, &c.bugs, what)).ok_or(format!("cannot catch {what}"))?;
+                many(*count, E::Caught { item, size: 10.0 });
+            }
+            Goal::Gather { what, count } => {
+                let node = self.object(|i| matches!(i, Interact::Node { drops, .. } | Interact::Pick { drops, .. } if drops.iter().any(|d| c.matches(what, &d.item) && self.items.contains(&d.item))));
+                let item = wild(self, &c.forage, what).or(wild(self, &c.digs, what)).or(node.and_then(|_| self.items.iter().find(|i| c.matches(what, i)).cloned())).ok_or(format!("cannot gather {what}"))?;
+                many(1, E::Gathered { item, count: *count });
+            }
+            Goal::Harvest { what, count } => { let d = seeds(self, what).ok_or(format!("cannot grow {what}"))?; many(1, E::Harvested { item: d.produce.clone(), count: *count }) }
+            Goal::Plant { what, count } => { let d = seeds(self, what).ok_or(format!("cannot plant {what}"))?; many(*count, E::Planted { crop: d.id.clone() }) }
+            Goal::Craft { what, count } => {
+                let r = c.recipes.values().find(|r| c.matches(what, &r.output) && self.me().recipes.contains(&r.id) && self.station(r.station) && r.inputs.iter().all(|i| self.has(&i.0)))
+                    .ok_or(format!("no known recipe for {what} that can be made here"))?;
+                many(1, E::Crafted { item: r.output.clone(), count: *count, station: r.station });
+            }
+            Goal::Race { course, count } => {
+                let d = c.courses.get(course).ok_or("no such course")?;
+                let flag = self.object(|i| matches!(i, Interact::RaceFlag { course: x } if x == course)).ok_or("cannot reach the flag")?;
+                let spots: Vec<(f32, f32)> = d.checkpoints.iter().filter_map(|s| self.g.spot("overworld", s)).collect();
+                need(spots.len() == d.checkpoints.len() && spots.iter().all(|(x, y)| self.reach.near("overworld", *x as i32, *y as i32, 2)), "cannot run the whole course")?;
+                let f = &c.map(&flag.0).unwrap().objects[flag.1 as usize];
+                assert!((f.x as f32 - spots[0].0).hypot(f.y as f32 - spots[0].1) < 7.0, "{course}: the flag is too far from the start");
+                many(*count, E::Raced { course: course.clone(), seconds: 60.0 });
+            }
+            Goal::Sing { song, min_score } => {
+                need(self.object(|i| *i == Interact::ChoirStage).is_some() && (song.is_empty() || c.songs.contains_key(song)), "nowhere to sing it")?;
+                many(1, E::Sang { song: song.clone(), score: *min_score as u8 });
+            }
+            Goal::Sunbathe { seconds } => { need(self.object(|i| *i == Interact::SunRock).is_some(), "no sun rock in reach")?; many(1, E::Sunbathed { seconds: *seconds }) }
+            Goal::Contribute { project, .. } => self.give_to(project, 1)?,
+            Goal::Donate { count } => for _ in 0..*count { self.donate()?; },
+            Goal::Hatch { .. } => { need(self.object(|i| *i == Interact::Nest).is_some() && self.has("tag:egg"), "no egg or nest")?; many(1, E::Hatched { companion: "x".into() }) }
+            Goal::Friendship { .. } => return Err("needs more friendship".into()),
+            Goal::Place { count } => { need(self.has("tag:furniture"), "nothing to place")?; many(*count, E::Placed { item: "x".into() }) }
+            Goal::Eat { count } => { need(self.has("tag:food"), "nothing to eat")?; many(*count, E::Ate { item: "x".into() }) }
+            Goal::Water { count } | Goal::HelpWater { count } => many(*count, E::Watered { helped: true }),
+            Goal::Chop { count } => { need(self.has("wood"), "no trees")?; many(*count, E::Chopped) }
+            Goal::Mine { count } => { need(self.has("stone"), "no rocks")?; many(*count, E::Mined) }
+            Goal::Dig { count } => many(*count, E::Dug { item: "clay".into() }),
+            Goal::Sell { pebbles } => many(1, E::Sold { pebbles: *pebbles }),
+        }
+        for e in events { self.g.emit(p, e); }
+        pump(&mut self.g);
+        Ok(())
+    }
+
+    fn donate(&mut self) -> Result<(), String> {
+        let c = self.g.c;
+        let item = self.items.iter().find(|i| c.wing(i).is_some() && !self.g.world.museum.contains_key(*i)).cloned().ok_or("nothing left to donate")?;
+        let (zone, idx) = self.object(|i| *i == Interact::MuseumDesk).ok_or("no museum desk in reach")?;
+        self.tidy();
+        self.stand_by(&zone, idx);
+        let slot = slot_of(&mut self.g, self.p, &item);
+        dispatch(&mut self.g, self.p, ClientMsg::Donate { slot });
+        assert!(self.g.world.museum.contains_key(&item), "donated {item}");
+        Ok(())
+    }
+    fn stand_by(&mut self, zone: &str, idx: u32) {
+        let o = &self.g.c.map(zone).unwrap().objects[idx as usize];
+        self.g.teleport(self.p, zone, o.x as f32 + 0.5, o.y as f32 + 1.5);
+        assert!(self.g.object_in_reach(self.p, idx), "standing by {} in {zone}", o.kind);
+    }
+
+    /// Hands a project a little, or all (`share` = 0) of what it needs.
+    fn give_to(&mut self, project: &str, share: u32) -> Result<(), String> {
+        let (p, def) = (self.p, self.g.c.projects.get(project).ok_or(format!("no project {project}"))?);
+        if let Some(r) = def.requires.iter().find(|r| !self.ok(r)) { return Err(format!("{project} needs {r:?}")); }
+        let (zone, idx) = self.object(|i| matches!(i, Interact::ProjectBoard { project: x } if x == project)).ok_or(format!("cannot reach the {project} board"))?;
+        let give = |g: &mut Game, pebbles, items| dispatch(g, p, ClientMsg::Contribute { project: project.into(), pebbles, items });
+        if share > 0 { self.stand_by(&zone, idx); give(&mut self.g, share, vec![]); return Ok(()); }
+        if let Some((i, _)) = def.items.iter().find(|(i, _)| !self.has(i)) { return Err(format!("cannot get {i} for {project}")); }
+        self.g.earn(p, def.pebbles, 0);
+        self.stand_by(&zone, idx);
+        give(&mut self.g, def.pebbles, vec![]);
+        for (i, n) in &def.items { self.tidy(); self.g.give(p, i, *n); give(&mut self.g, 0, vec![(i.clone(), *n)]); }
+        assert!(self.g.project_done(project), "{project} finished");
+        Ok(())
+    }
+
+    /// Takes every quest on offer and does every step that can be done. True if anything moved.
+    fn round(&mut self, stuck: &mut BTreeMap<Id, String>) -> bool {
+        let (p, c) = (self.p, self.g.c);
+        self.restock();
+        stuck.clear();
+        let mut moved = false;
+        for q in c.quests.values() {
+            while self.rx.try_recv().is_ok() {}
+            if self.me().quests.done.contains(&q.id) { continue; }
+            if !self.me().quests.active.contains_key(&q.id) {
+                let asks: Vec<_> = q.requires.iter().filter(|r| !self.ok(r)).map(|r| format!("{r:?}")).collect();
+                if !asks.is_empty() { stuck.insert(q.id.clone(), format!("not offered: {}", asks.join(", "))); continue; }
+                if !self.talk(&q.giver) { stuck.insert(q.id.clone(), format!("cannot find {}", q.giver)); continue; }
+                dispatch(&mut self.g, p, ClientMsg::AcceptQuest(q.id.clone()));
+                assert!(self.me().quests.active.contains_key(&q.id), "accepted {}", q.id);
+                moved = true;
+            }
+            while let Some(pr) = self.me().quests.active.get(&q.id).cloned() {
+                if pr.ready {
+                    let who = q.turn_in.as_ref().unwrap_or(&q.giver);
+                    if !self.talk(who) { stuck.insert(q.id.clone(), format!("cannot find {who} to turn in")); break; }
+                    assert!(self.me().quests.done.contains(&q.id), "{} turned in", q.id);
+                } else {
+                    let step = &q.steps[pr.step];
+                    if let Err(why) = self.attempt(&step.goal) { stuck.insert(q.id.clone(), format!("step {}: {why}", pr.step)); break; }
+                    // Another conversation may have turned it in already.
+                    let now = self.me().quests.active.get(&q.id);
+                    if now.is_some_and(|n| n.step == pr.step && !n.ready) { stuck.insert(q.id.clone(), format!("step {} does not advance: {:?}, {now:?}", pr.step, step.goal)); break; }
+                }
+                moved = true;
+            }
+        }
+        moved
+    }
+
+    /// Friendships, skills and exhibits, which grow with time.
+    fn standing(&self) -> u32 {
+        let s = self.me();
+        s.friends.values().map(|f| f.level()).sum::<u32>() + s.skills.values().map(|x| level_for_xp(*x)).sum::<u32>() + self.g.world.museum.len() as u32
+    }
+}
+
+#[test]
+fn every_quest_can_be_finished_from_nothing() {
+    let c = content();
+    if c.quests.is_empty() || c.maps.is_empty() { return; }
+    let mut g = Game::with_content(c, WorldSave { seed: 11, bay_name: "Test".into(), ..Default::default() });
+    let (p, rx) = join(&mut g, "Ada");
+    let reach = explore(&g, p);
+    let mut r = Run { g, p, reach, items: BTreeSet::new(), rx };
+    let mut stuck = BTreeMap::new();
+    for round in 0.. {
+        let moved = r.round(&mut stuck);
+        let done = r.me().quests.done.len();
+        println!("round {round}: {done}/{} done, {} things, {} regions", c.quests.len(), r.items.len(), r.reach.regions.len());
+        if done == c.quests.len() { return; }
+        if moved { continue; }
+        // Only the long game left: restore something, or spend some weeks with friends and hobbies.
+        let todo: Vec<Id> = c.projects.keys().filter(|id| !r.g.project_done(id)).cloned().collect();
+        let next: Vec<Result<(), String>> = todo.iter().map(|id| r.give_to(id, 0)).collect();
+        if next.iter().any(|n| n.is_ok()) { continue; }
+        let before = r.standing();
+        for n in c.npcs.keys() { if r.meet(n) { dialogue::befriend(&mut r.g, p, n, 100); } }
+        for s in [Skill::Farming, Skill::Fishing, Skill::Foraging, Skill::Mining, Skill::Bugs, Skill::Cooking, Skill::Crafting, Skill::Friendship] { achievements::add_xp(&mut r.g, p, s, 400); }
+        for _ in 0..20 { if r.donate().is_err() { break; } }
+        if r.standing() == before {
+            let left: Vec<String> = next.into_iter().filter_map(|n| n.err()).chain(stuck.iter().map(|(q, why)| format!("{q}: {why}"))).collect();
+            panic!("{done} of {} quests done, then stuck:\n{}", c.quests.len(), left.join("\n"));
+        }
+    }
+}

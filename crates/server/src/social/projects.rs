@@ -52,7 +52,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
 fn finish(g: &mut Game, def: &ProjectDef, state: &ProjectState) {
     g.projects_changed();
     g.send_all(ServerMsg::ProjectDone(def.id.clone()));
-    for p in g.player_ids() { g.fx_on(p, Fx::Firework); }
+    for p in g.player_ids() { g.fx_on(p, Fx::Firework); super::travel::unlock_built(g, p); }
     let from = g.c.npcs.get("bronwyn").map_or("The Mayor", |n| n.name.as_str());
     for p in &state.contributors {
         let Some(s) = g.any_save_mut(*p) else { continue };

@@ -32,6 +32,8 @@ pub mod companions;
 pub mod buffs;
 pub mod sleep;
 pub mod travel;
+#[cfg(test)]
+mod playthrough;
 
 #[derive(Default)]
 pub struct State {
