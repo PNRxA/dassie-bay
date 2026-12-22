@@ -1,0 +1,230 @@
+//! One-shot effects: sprite animations, pixel particles, floating text and bubbles.
+use super::paint::*;
+use dassie_shared::*;
+use godot::prelude::*;
+use std::f32::consts::TAU;
+
+struct Particle { pos: Vector2, vel: Vector2, gravity: f32, life: f32, max: f32, size: f32, color: Color, /** Ground line for bounces, world px. */ floor: f32, light: bool }
+struct Once { key: &'static str, pos: Vector2, t: f32, y: f32 }
+struct Popup { item: Option<Id>, text: String, t: f32, color: Color, slot: i32 }
+struct Shell { pos: Vector2, t: f32, hue: u32, rise: f32 }
+struct LanternUp { pos: Vector2, t: f32, seed: f32, on_water: bool }
+pub struct Bubble { pub emote: Option<Emote>, pub lines: Vec<String>, pub t: f32, pub max: f32 }
+
+pub struct Effects {
+    rng: Rng, parts: Vec<Particle>, once: Vec<Once>, popups: Vec<Popup>, shells: Vec<Shell>, lanterns: Vec<LanternUp>,
+    pub bubbles: std::collections::HashMap<EntityId, Bubble>,
+}
+
+pub fn fx_name(f: Fx) -> &'static str {
+    match f {
+        Fx::Chop => "chop", Fx::TreeFall => "tree_fall", Fx::Mine => "mine", Fx::RockBreak => "rock_break", Fx::Dig => "dig", Fx::Till => "till",
+        Fx::Water => "water", Fx::Plant => "plant", Fx::Harvest => "harvest", Fx::Splash => "splash", Fx::Shake => "shake", Fx::Swing => "swing",
+        Fx::Pickup => "pickup", Fx::Place => "place", Fx::Eat => "eat", Fx::Hearts => "hearts", Fx::Sparkle => "sparkle", Fx::LevelUp => "level_up",
+        Fx::Firework => "firework", Fx::Lantern => "lantern", Fx::Poof => "poof", Fx::Note => "note", Fx::Teleport => "teleport",
+    }
+}
+pub fn emote_name(e: Emote) -> &'static str {
+    match e {
+        Emote::Wave => "wave", Emote::Dance => "dance", Emote::Laugh => "laugh", Emote::Heart => "heart", Emote::Cry => "cry", Emote::Sleepy => "sleepy",
+        Emote::Sing => "sing", Emote::Sit => "sit", Emote::Cheer => "cheer", Emote::Surprise => "surprise", Emote::Bellyflop => "bellyflop", Emote::Roar => "roar",
+    }
+}
+const BURST: [u32; 6] = [0xff9eb5, 0xffd27a, 0x9fe0c4, 0xa9c8ff, 0xd9b3ff, 0xfff3c4];
+
+impl Effects {
+    pub fn new() -> Effects { Effects { rng: Rng(0x5eed_1234), parts: vec![], once: vec![], popups: vec![], shells: vec![], lanterns: vec![], bubbles: Default::default() } }
+    pub fn clear(&mut self) { *self = Effects { rng: Rng(self.rng.0), ..Effects::new() }; }
+
+    #[allow(clippy::too_many_arguments)]
+    fn burst(&mut self, pos: Vector2, n: usize, colors: &[u32], speed: f32, up: f32, gravity: f32, life: f32, light: bool) {
+        for _ in 0..n {
+            let a = self.rng.range(0.0, TAU);
+            let s = speed * self.rng.range(0.4, 1.0);
+            let c = colors[(self.rng.f() * colors.len() as f32) as usize % colors.len()];
+            let max = life * self.rng.range(0.6, 1.0);
+            let size = if self.rng.f() > 0.6 { 2.0 } else { 1.0 };
+            self.parts.push(Particle { pos: pos + v2(a.cos() * 3.0, a.sin() * 2.0), vel: v2(a.cos() * s, a.sin() * s * 0.6 - up), gravity, life: max, max, size, color: rgba(c, 1.0), floor: if gravity > 0.0 { pos.y + 5.0 + self.rng.range(0.0, 4.0) } else { f32::MAX }, light });
+        }
+        if self.parts.len() > 900 { self.parts.drain(..200); }
+    }
+
+    /// `pos` in world px on the ground.
+    pub fn play(&mut self, fx: Fx, pos: Vector2) {
+        let up = |d: f32| pos - v2(0.0, d);
+        let key = fx_name(fx);
+        let lift = match fx { Fx::Hearts | Fx::Note | Fx::LevelUp | Fx::Eat => 26.0, Fx::Chop | Fx::Mine | Fx::Shake | Fx::Swing | Fx::Sparkle | Fx::Pickup | Fx::Harvest => 8.0, _ => 2.0 };
+        if !matches!(fx, Fx::Firework | Fx::Lantern) { self.once.push(Once { key, pos: up(lift), t: 0.0, y: pos.y + 6.0 }); }
+        match fx {
+            Fx::Chop => self.burst(up(10.0), 7, &[0xc99a66, 0xa87a4f, 0xe5c08e], 45.0, 45.0, 260.0, 0.6, false),
+            Fx::TreeFall => { self.burst(up(8.0), 18, &[0x7fae5a, 0x9fc46b, 0xc99a66], 70.0, 50.0, 200.0, 0.9, false); self.burst(up(2.0), 10, &[0xe8dcc8], 50.0, 8.0, 0.0, 0.7, false); }
+            Fx::Mine => self.burst(up(7.0), 7, &[0xb9b0a8, 0x8f8790, 0xfff3c4], 55.0, 45.0, 280.0, 0.5, false),
+            Fx::RockBreak => { self.burst(up(6.0), 18, &[0xb9b0a8, 0x8f8790, 0x6f6876], 75.0, 60.0, 280.0, 0.8, false); self.burst(up(2.0), 8, &[0xe8dcc8], 40.0, 8.0, 0.0, 0.6, false); }
+            Fx::Dig | Fx::Till => self.burst(up(2.0), 10, &[0x8a6244, 0x6e4c38, 0xb08256], 40.0, 60.0, 280.0, 0.6, false),
+            Fx::Water => self.burst(up(8.0), 10, &[0x9fd8f0, 0xcfeefa, 0x6fb6dc], 25.0, 10.0, 220.0, 0.5, false),
+            Fx::Splash => self.burst(up(1.0), 14, &[0xcfeefa, 0x9fd8f0, 0xffffff], 45.0, 65.0, 300.0, 0.6, false),
+            Fx::Plant => self.burst(up(3.0), 6, &[0x8fc46b, 0x6e4c38], 25.0, 35.0, 220.0, 0.5, false),
+            Fx::Harvest | Fx::Shake => self.burst(up(12.0), 10, &[0x8fc46b, 0xb6d97a, 0xf0d070], 40.0, 30.0, 150.0, 0.8, false),
+            Fx::Pickup | Fx::Sparkle => self.burst(up(8.0), 8, &[0xfff3c4, 0xffffff, 0xffe08a], 22.0, 18.0, 0.0, 0.7, true),
+            Fx::Place | Fx::Poof => self.burst(up(2.0), 10, &[0xf3eadc, 0xe0d2c0], 42.0, 6.0, 0.0, 0.5, false),
+            Fx::Eat => self.burst(up(16.0), 6, &[0xe9b872, 0xf6d9a0], 20.0, 20.0, 200.0, 0.5, false),
+            Fx::Hearts => self.burst(up(24.0), 6, &[0xff8fa8, 0xffb8c8], 16.0, 22.0, 0.0, 0.9, false),
+            Fx::LevelUp => self.burst(up(14.0), 26, &BURST, 60.0, 45.0, 60.0, 1.2, true),
+            Fx::Note => self.burst(up(24.0), 4, &[0xd9b3ff, 0xa9c8ff], 14.0, 20.0, 0.0, 0.9, true),
+            Fx::Teleport => self.burst(up(10.0), 24, &[0xbfe8ff, 0xffffff, 0xd9c8ff], 30.0, 40.0, -20.0, 1.0, true),
+            Fx::Firework => { let (h, r) = ((self.rng.f() * 6.0) as u32, self.rng.range(85.0, 130.0)); self.shells.push(Shell { pos, t: 0.0, hue: h, rise: r }); }
+            Fx::Lantern => { let s = self.rng.f(); self.lanterns.push(LanternUp { pos, t: 0.0, seed: s, on_water: true }); }
+            Fx::Swing => {}
+        }
+    }
+
+    pub fn dust(&mut self, pos: Vector2, colors: &[u32]) { self.burst(pos, 2, colors, 12.0, 7.0, 0.0, 0.35, false); }
+    pub fn ripple(&mut self, pos: Vector2) { self.burst(pos, 2, &[0xdff4fb], 14.0, 2.0, 0.0, 0.5, false); }
+    pub fn lantern_adrift(&mut self, pos: Vector2, on_water: bool) { if self.lanterns.len() < 40 { let s = self.rng.f(); self.lanterns.push(LanternUp { pos, t: 0.0, seed: s, on_water }); } }
+
+    pub fn gained(&mut self, items: &[(Id, u32)]) {
+        for (id, n) in items {
+            let name = content().item(id).map_or(id.as_str(), |d| d.name.as_str());
+            let slot = self.popups.iter().filter(|p| p.t < 0.5).count() as i32;
+            self.popups.push(Popup { item: Some(id.clone()), text: if *n > 1 { format!("{name} x{n}") } else { name.to_string() }, t: 0.0, color: WHITE, slot });
+        }
+    }
+
+    pub fn update(&mut self, dt: f32) {
+        for p in &mut self.parts {
+            p.life -= dt;
+            p.vel.y += p.gravity * dt;
+            if p.gravity <= 0.0 { p.vel *= (-dt * 3.0).exp(); }
+            p.pos += p.vel * dt;
+            if p.pos.y > p.floor && p.vel.y > 0.0 { p.pos.y = p.floor; p.vel = v2(p.vel.x * 0.4, -p.vel.y * 0.25); }
+        }
+        self.parts.retain(|p| p.life > 0.0);
+        for o in &mut self.once { o.t += dt; }
+        for p in &mut self.popups { p.t += dt; }
+        self.popups.retain(|p| p.t < 2.2);
+        for b in self.bubbles.values_mut() { b.t += dt; }
+        self.bubbles.retain(|_, b| b.t < b.max);
+        for l in &mut self.lanterns { l.t += dt; }
+        self.lanterns.retain(|l| l.t < 45.0);
+        let mut pops = vec![];
+        for s in &mut self.shells { let before = s.t; s.t += dt; if before < 0.9 && s.t >= 0.9 { pops.push((s.pos - v2(0.0, s.rise), s.hue)); } }
+        self.shells.retain(|s| s.t < 2.4);
+        for (at, hue) in pops {
+            let cols = [BURST[hue as usize % 6], BURST[(hue as usize + 2) % 6], 0xffffff];
+            for ring in 0..2 {
+                let n = 26 - ring * 8;
+                for i in 0..n {
+                    let a = i as f32 / n as f32 * TAU;
+                    let s = (95.0 - ring as f32 * 35.0) * self.rng.range(0.9, 1.05);
+                    let max = self.rng.range(1.0, 1.5);
+                    self.parts.push(Particle { pos: at, vel: v2(a.cos() * s, a.sin() * s), gravity: 26.0, life: max, max, size: 2.0, color: rgba(cols[(i + ring) as usize % 3], 1.0), floor: f32::MAX, light: true });
+                }
+            }
+        }
+    }
+
+    /// Sprites and particles, in world px. `light` receives (pos, tiles, colour).
+    pub fn draw(&mut self, p: &mut Painter, art: &mut Art, l: Layer, glow: Layer, light: &mut dyn FnMut(Vector2, f32, Color)) {
+        self.once.retain(|o| {
+            let Some(f) = art.frame("fx", o.key) else { return false };
+            let i = (o.t * if f.1.fps > 0.0 { f.1.fps } else { 14.0 }) as i32;
+            if i >= f.1.n.max(1) { return false; }
+            let s = sprite(f, i, o.pos.round(), false, WHITE);
+            p.tex(l, s.tex, s.dst, s.src, s.color);
+            let _ = o.y;
+            true
+        });
+        for q in &self.parts {
+            let a = (q.life / q.max * 2.0).min(1.0);
+            let c = Color { a, ..q.color };
+            p.rect(if q.light { glow } else { l }, q.pos.x.round(), q.pos.y.round(), q.size, q.size, c);
+        }
+        for s in &self.shells {
+            if s.t < 0.9 {
+                let k = 1.0 - (1.0 - s.t / 0.9).powi(2);
+                let at = s.pos - v2((s.t * 9.0).sin() * 1.5, s.rise * k);
+                for j in 0..6 { p.rect(glow, at.x.round(), (at.y + j as f32 * 3.0).round(), 1.0, 2.0, rgba(0xffe6a8, 1.0 - j as f32 / 6.0)); }
+                light(at, 2.0, rgba(0xffd9a0, 0.6));
+            } else { light(s.pos - v2(0.0, s.rise), 11.0, Color { a: (1.0 - (s.t - 0.9) / 1.5).max(0.0), ..rgba(BURST[s.hue as usize % 6], 1.0) }); }
+        }
+        for q in &self.lanterns {
+            let t = q.t;
+            let drift = v2((t * 0.5 + q.seed * 9.0).sin() * 5.0 + t * (1.5 + q.seed), if q.on_water { (t * 1.3 + q.seed * 7.0).sin() * 1.2 + t * 0.6 } else { -t * (7.0 + 4.0 * q.seed) });
+            let at = q.pos + drift;
+            let a = (t * 1.5).min(1.0) * ((45.0 - t) / 6.0).clamp(0.0, 1.0);
+            if let Some(f) = art.frame("fx", "lantern") { let s = sprite(f, anim_i(f.1, t + q.seed), at.round(), false, Color { a, ..WHITE }); p.tex(l, s.tex, s.dst, s.src, s.color); }
+            else { p.rect(l, (at.x - 3.0).round(), (at.y - 8.0).round(), 6.0, 7.0, rgba(0xffc56b, a)); }
+            if q.on_water { p.rect(l, (at.x - 5.0).round(), (at.y + 2.0).round(), 10.0, 1.0, rgba(0xffe0a0, a * 0.5)); }
+            light(at - v2(0.0, 5.0), 3.2, rgba(0xffb35c, a * (0.8 + 0.12 * (t * 7.0 + q.seed * 20.0).sin())));
+        }
+    }
+
+    /// Item popups over our head. `at` = top of the head in world px.
+    pub fn draw_popups(&mut self, p: &mut Painter, art: &mut Art, l: Layer, at: Vector2) {
+        for q in &self.popups {
+            let k = 1.0 - (1.0 - (q.t / 0.4).min(1.0)).powi(3);
+            let a = ((2.2 - q.t) / 0.5).min(1.0);
+            let y = at.y - 8.0 - 12.0 * k - q.slot as f32 * 15.0 - q.t * 2.0;
+            let w = p.text_w(&q.text) + 18.0;
+            let x = (at.x - w / 2.0).round();
+            if let Some(id) = &q.item && let Some(f) = art.frame("items", id).or_else(|| art.frame("items", "unknown")) {
+                p.tex(l, f.0, Rect2::new(v2(x, y.round()), v2(16.0, 16.0)), crate::atlas::Atlas::rect(f.1, 0), Color { a, ..WHITE });
+            }
+            let h = p.line_h();
+            p.text(l, x + 18.0 + (w - 18.0) / 2.0, y + 8.0 - h / 2.0, &q.text, Color { a, ..q.color }, Some(rgba(0x3a2c40, a)));
+        }
+    }
+
+    pub fn emote(&mut self, e: EntityId, emote: Emote) { self.bubbles.insert(e, Bubble { emote: Some(emote), lines: vec![], t: 0.0, max: 2.6 }); }
+    pub fn say(&mut self, e: EntityId, text: &str) {
+        let mut lines = vec![String::new()];
+        for w in text.split_whitespace() {
+            let last = lines.last_mut().expect("starts with one");
+            if !last.is_empty() && last.chars().count() + w.chars().count() > 24 { lines.push(w.to_string()); } else { if !last.is_empty() { last.push(' '); } last.push_str(w); }
+        }
+        if lines.len() > 4 { lines.truncate(4); lines[3].push('…'); }
+        let max = 2.5 + text.chars().count() as f32 * 0.06;
+        self.bubbles.insert(e, Bubble { emote: None, lines, t: 0.0, max: max.min(9.0) });
+    }
+
+    /// Speech or emote bubble with its tail at `at`.
+    pub fn draw_bubble(&self, p: &mut Painter, art: &mut Art, l: Layer, id: EntityId, at: Vector2) -> bool {
+        let Some(b) = self.bubbles.get(&id) else { return false };
+        let pop = (b.t / 0.12).min(1.0);
+        let a = ((b.max - b.t) / 0.25).min(1.0) * pop;
+        let c = Color { a, ..WHITE };
+        let y = at.y - 2.0 + (1.0 - pop) * 5.0;
+        if let Some(e) = b.emote {
+            let icon = art.frame("ui", &format!("emote_{}", emote_name(e)));
+            let (w, h) = icon.map_or((16.0, 16.0), |f| (f.1.w as f32, f.1.h as f32));
+            let r = Rect2::new(v2((at.x - w / 2.0 - 4.0).round(), (y - h - 8.0).round()), v2(w + 8.0, h + 8.0));
+            self.panel(p, art, l, r, a);
+            let bob = if b.t % 0.6 < 0.3 { 0.0 } else { 1.0 };
+            if let Some(f) = icon { p.tex(l, f.0, Rect2::new(r.position + v2(4.0, 4.0 - bob), v2(w, h)), crate::atlas::Atlas::rect(f.1, 0), c); }
+        } else {
+            let lh = p.line_h();
+            let w = b.lines.iter().map(|s| p.text_w(s)).fold(0.0, f32::max) + 12.0;
+            let h = lh * b.lines.len() as f32 + 7.0;
+            let r = Rect2::new(v2((at.x - w / 2.0).round(), (y - h).round()), v2(w.round(), h.round()));
+            self.panel(p, art, l, r, a);
+            for (i, s) in b.lines.iter().enumerate() { p.text(l, at.x, r.position.y + 3.0 + i as f32 * lh, s, rgba(0x4a3640, a), None); }
+        }
+        true
+    }
+
+    fn panel(&self, p: &mut Painter, art: &mut Art, l: Layer, r: Rect2, a: f32) {
+        // Hand-drawn round corners: works at any size and always matches the tail.
+        let (x, y, w, h) = (r.position.x, r.position.y, r.size.x, r.size.y);
+        let (ink, paper) = (rgba(0x6d5468, a), rgba(0xfff8ea, a));
+        let _ = art;
+        p.rect(l, x + 2.0, y - 1.0, w - 4.0, h + 2.0, ink);
+        p.rect(l, x - 1.0, y + 2.0, w + 2.0, h - 4.0, ink);
+        p.rect(l, x, y, w, h, ink);
+        p.rect(l, x + 2.0, y, w - 4.0, h, paper);
+        p.rect(l, x, y + 2.0, w, h - 4.0, paper);
+        p.rect(l, x + 1.0, y + 1.0, w - 2.0, h - 2.0, paper);
+        let tx = (x + w / 2.0).round();
+        p.rect(l, tx - 3.0, y + h, 6.0, 1.0, paper);
+        for i in 0..3 { let i = i as f32; p.rect(l, tx - 3.0 + i, y + h + i, 1.0, 1.0, ink); p.rect(l, tx + 2.0 - i, y + h + i, 1.0, 1.0, ink); p.rect(l, tx - 2.0 + i, y + h + i, (4.0 - 2.0 * i).max(0.0), 1.0, paper); }
+    }
+}
