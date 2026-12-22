@@ -242,7 +242,7 @@
  {
   "id": "grand_baobab",
   "name": "The Great Baobab",
-  "desc": "She kept the whole bay warm for a night, and it wore her out. Brace her roots, mend her bark, build her a level shelf and hang a light in every branch. It is our turn.",
+  "desc": "The oldest tree in the bay is tired right down to the roots. Brace them, mend her bark, put a level shelf in the hollow and hang a light in every branch. She would do it for you.",
   "requires": [
    {"type": "project", "project": "moon_gate"}
   ],

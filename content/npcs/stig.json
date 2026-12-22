@@ -10,8 +10,8 @@
   "likes": ["tag:mineral", "tag:metal", "hardwood", "veggie_stew", "rooibos_tea"],
   "dislikes": ["lace_ruff", "tag:cute", "flower_lei"],
   "schedule": [
-   {"hour": 6, "spot": "ember_forge", "activity": "work"},
-   {"hour": 8, "spot": "counter", "zone": "workshop", "activity": "work"},
+   {"hour": 5, "spot": "ember_forge", "activity": "work"},
+   {"hour": 7, "spot": "counter", "zone": "workshop", "activity": "work"},
    {"hour": 18, "spot": "plaza_bench", "activity": "sit"},
    {"hour": 20, "spot": "beach_fire", "activity": "sit"},
    {"hour": 23, "spot": "home_stig", "activity": "sleep"}

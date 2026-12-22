@@ -11,7 +11,7 @@
   "dislikes": ["tag:loud", "drum_kit", "bronze_bell", "wood", "hardwood"],
   "schedule": [
    {"hour": 6, "spot": "woods_glade", "activity": "work"},
-   {"hour": 11, "spot": "vale_gate", "activity": "work"},
+   {"hour": 11, "spot": "woods_pond", "activity": "work"},
    {"hour": 14, "spot": "woods_pond", "activity": "sit"},
    {"hour": 17, "spot": "beehives", "activity": "work"},
    {"hour": 20, "spot": "woods_hollow", "activity": "idle"},

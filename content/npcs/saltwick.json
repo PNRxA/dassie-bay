@@ -62,7 +62,7 @@
    {"text": "You held the rail the whole way, little hyrax. White knuckles. Didn't complain once. I saw.", "player_species": "hyrax"},
    {"text": "Hear that engine? That's not a rattle, that's a purr! The other one's a rattle.", "after_project": "mend_ferry"},
    {"text": "I told it plain, start to end, and he poured me a tea. Seven years, and all it wanted was a tea.", "after_quest": "saltwick_3"},
-   {"text": "Lamp's lit. I took her out last night, first time after dark in... I took her out, that's all.", "after_quest": "first_light"},
+   {"text": "Lamp's lit. I took her out last night, first time after dark in... I took her out, that's all.", "after_project": "relight_lighthouse", "after_quest": "first_light"},
    {"text": "I put out after dark now, some nights, for no reason at all. You can see the lamp from miles off. That's the reason.", "after_quest": "saltwick_3"},
    {"text": "I'd enter, but it's not fair on the fish. They'd recognise me.", "festival": "fish_derby"},
    {"text": "I slid this course once so fast I arrived the day before. Had to wait for myself.", "festival": "belly_slide_cup"},

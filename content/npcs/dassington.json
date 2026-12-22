@@ -12,7 +12,6 @@
   "schedule": [
    {"hour": 7, "spot": "kopje_sunrock", "activity": "sit"},
    {"hour": 9, "spot": "counter", "zone": "museum", "activity": "work"},
-   {"hour": 17, "spot": "vale_gate", "activity": "work"},
    {"hour": 19, "spot": "plaza_bench", "activity": "sit"},
    {"hour": 21, "spot": "entry", "zone": "town_hall", "activity": "idle"},
    {"hour": 23, "spot": "home_dassington", "activity": "sleep"}

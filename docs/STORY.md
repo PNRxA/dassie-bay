@@ -27,7 +27,7 @@ Saltwick (sailed when he should not have). Granny forgot the verse. Selkie hid t
 the only one who answered.
 
 ## Six acts (main quests in order)
-1. **Arrival.** welcome_to_the_bay, room_in_the_roots, sticks_and_stones, soil_and_sunshine, something_fishy (*flippers*), small_wonders, the_dry_fountain. A new face, and one mended thing.
+1. **Arrival.** welcome_to_the_bay, room_in_the_roots, sticks_and_stones, soil_and_sunshine, something_fishy (*flippers*), small_wonders, the_dry_fountain. A new face, and one mended thing. On the side: `side_first_song` (Parker) and `side_first_egg` (Clementine).
 2. **The Vale.** the_sleeping_tree, bridge_to_the_vale, into_the_ferns, claws_for_the_clawless (*climbing claws*), what_the_ruins_remember, the_sun_pearl, a_warm_place. The Pearl was keeping an egg warm.
 3. **The light and the song.** the_dark_lighthouse, sand_into_glass, first_light, a_lamp_for_small_places (*lantern*), the_missing_note, sing_to_the_sea, the_tide_pearl. Selkie confesses.
 4. **The mountain.** smoke_on_the_mountain, the_sealed_mine, under_the_mountain, still_water, the_ember_pearl. The Pearl was keeping the springs alive. Moss starts to see a pattern.
@@ -73,6 +73,13 @@ Moss does Nibbles' books. Pip and Twitch are best friends. Rexford and Stig swap
 - 150 characters at most per page. Plain ASCII. Substitutions: `{name}`, `{species}`, `{bay}`.
 - Humour comes from who is speaking. No memes, no meanness, no villains.
 - Friendship tiers: 0 surface, 2 a quirk, 4 other people, 6 a crack in the act, 8 the thing itself, 10 what you mean to them.
-- `after_quest` lines must still be true for ever after.
+- `after_quest` lines must still be true for ever after. They are about what **this player** did.
+- A line about a worry, a secret or a broken thing gets `until_quest`: the quest that settles it. Nobody hides what they have already told you.
+  Write a line for afterwards too, so that the neighbour has changed and not just gone quiet.
+- A line about the state of the bay (the bridge, the lamp, the springs) gets `after_project`, never `after_quest`: anybody may have built it.
+- **Latecomers.** The bay may be ahead of the player. A quest with a `contribute` step has `offer_if_done`, `complete_if_done` and, on
+  talk and deliver steps, `say_if_done`. They never say "too late" and never claim the player built it: the bay remembers, and here is your part.
+- A step text names the place and the direction from the plaza, and fits in the tracker (about 76 characters).
+- The first hour has its own script: `docs/FIRST_HOUR.md`. Check it when changing Act 1.
 - Any `talk` step has `say` pages: that is where the middle of a quest happens.
 - Quests never need a season unless the summary says so, and never need a region or gear the chain has not already opened.
