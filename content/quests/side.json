@@ -1824,7 +1824,7 @@
     "goal": {"type": "together", "what": "pot", "count": 1}
    },
    {
-    "text": "Ask Nerida who could hold a rope for an evening",
+    "text": "Ask Nerida who could hold the rope while Dulse has her supper",
     "goal": {"type": "talk", "npc": "nerida"},
     "say": ["Me. One: I've the arms. Two: I've the knots. Three: when I was six, I'd have given a great deal for somebody who counted. Send her up."]
    },
@@ -1840,7 +1840,7 @@
     "text": "Ask Nerida how the supper went",
     "goal": {"type": "talk", "npc": "nerida"},
     "say": [
-     "One up, at dusk. One down, at midnight. I held on the whole time. One: she had three bowls. Two: she wore a hat. Three: she counted us twice.",
+     "One up. One down. It was a quick supper, and I held on for all of it. One: she had three bowls. Two: she wore a hat. Three: she counted us twice.",
      "The second time, she stopped in the middle and sat down in the sand. She wouldn't tell me why. She said that she'd tell you. Go down and see her."
     ]
    }
