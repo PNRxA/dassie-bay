@@ -1,40 +1,78 @@
 //! Things kept on this computer: settings, profile, and test command-line options.
+use crate::disk::{self, Read};
 use crate::ui::{Profile, Settings};
 use dassie_shared::{Season, Species, Weather};
-use godot::classes::{Crypto, DirAccess, FileAccess, Os, file_access::ModeFlags};
+use godot::classes::{Crypto, Os, ProjectSettings};
 use godot::prelude::*;
 use serde::{Serialize, de::DeserializeOwned};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 const SETTINGS: &str = "user://settings.json";
 const PROFILE: &str = "user://profile.json";
 
-fn load<T: DeserializeOwned>(path: &str) -> Option<T> {
-    if !FileAccess::file_exists(path) { return None; }
-    serde_json::from_str(&FileAccess::get_file_as_string(path).to_string()).map_err(|e| godot_warn!("{path}: {e}")).ok()
-}
-fn save<T: Serialize>(path: &str, v: &T) {
-    let tmp = format!("{path}.tmp");
-    let Some(mut f) = FileAccess::open(&tmp, ModeFlags::WRITE) else { godot_warn!("cannot write {path}"); return };
-    f.store_string(&serde_json::to_string_pretty(v).expect("plain data"));
-    f.close();
-    // Replace in one step so a crash never leaves half a profile.
-    if DirAccess::rename_absolute(&tmp, path) != godot::global::Error::OK { godot_warn!("cannot replace {path}"); }
-}
+/// Where `user://name` really is.
+pub fn real(path: &str) -> PathBuf { ProjectSettings::singleton().globalize_path(path).to_string().into() }
 
-pub fn load_settings() -> Settings { load(SETTINGS).unwrap_or_default() }
-pub fn save_settings(s: &Settings) { save(SETTINGS, s); }
-
-/// Last used name and looks. The token is created once and is the key to this
-/// player's saves on every bay, so it is never regenerated.
-pub fn load_profile() -> Profile {
-    let mut p: Profile = load(PROFILE).unwrap_or_default();
-    if p.token.is_empty() {
-        p.token = Crypto::new_gd().generate_random_bytes(24).as_slice().iter().map(|b| format!("{b:02x}")).collect();
-        save(PROFILE, &p);
+pub fn load_settings() -> Settings {
+    let whole = |t: &str| serde_json::from_str::<Settings>(t).ok();
+    match disk::read(&real(SETTINGS), whole, whole) {
+        Ok(Read::Good(s) | Read::Rescued(s)) => s,
+        Ok(_) => Settings::default(),
+        Err(e) => { godot_warn!("{SETTINGS}: {e}"); Settings::default() }
     }
-    p
 }
-pub fn save_profile(p: &Profile) { save(PROFILE, p); }
+pub fn save_settings(s: &Settings) {
+    if let Err(e) = disk::write(&real(SETTINGS), &json(s)) { godot_warn!("cannot save {SETTINGS}: {e}"); }
+}
+fn json<T: Serialize>(v: &T) -> String { serde_json::to_string_pretty(v).expect("plain data") }
+
+/// A profile without its secret is no profile.
+fn parse_profile(text: &str) -> Option<Profile> { serde_json::from_str::<Profile>(text).ok().filter(|p| !p.token.is_empty()) }
+
+/// From a damaged file: the secret above all, and the name if it is still legible.
+fn salvage_profile(text: &str) -> Option<Profile> {
+    let field = |k: &str| {
+        let after = text.split_once(&format!("\"{k}\""))?.1.trim_start().strip_prefix(':')?.trim_start().strip_prefix('"')?;
+        after.split_once('"').map(|v| v.0.to_string())
+    };
+    let token = field("token").filter(|t| t.len() >= 32 && t.chars().all(|c| c.is_ascii_hexdigit()))?;
+    let looks = serde_json::from_str::<serde_json::Value>(text).ok().and_then(|v| serde_json::from_value(v.get("appearance")?.clone()).ok());
+    Some(Profile { token, name: field("name").map(|n| dassie_shared::clean_text(&n, 16)).unwrap_or_default(), appearance: looks.unwrap_or_default() })
+}
+
+/// Last used name and looks, with news for the player if the file was damaged.
+/// The token is created once and is the key to this player's saves on every
+/// bay: it is only ever made anew when no file, backup or fragment has it, and
+/// a damaged file is moved aside, not overwritten.
+pub fn load_profile() -> (Profile, Option<String>) {
+    let fresh = || Profile { token: Crypto::new_gd().generate_random_bytes(24).as_slice().iter().map(|b| format!("{b:02x}")).collect(), ..Default::default() };
+    match disk::read(&real(PROFILE), parse_profile, salvage_profile) {
+        Ok(Read::Good(p)) => (p, None),
+        Ok(Read::Fresh) => { let p = fresh(); save_profile(&p); (p, None) }
+        Ok(Read::Rescued(p)) => {
+            save_profile(&p);
+            (p, Some("Your player file was damaged, so an earlier copy was put back. You are still you in every bay.".into()))
+        }
+        Ok(Read::Lost) => {
+            let p = fresh();
+            save_profile(&p);
+            (p, Some(format!("Your player file could not be read, so you have a new one, and bays will greet you as a stranger. The old file is kept next to it: {}.broken", real(PROFILE).display())))
+        }
+        // It is there but out of reach: play with a borrowed key and leave the file alone.
+        Err(e) => {
+            godot_warn!("{PROFILE}: {e}");
+            SEALED.store(true, Relaxed);
+            (fresh(), Some(format!("Your player file cannot be opened ({e}). Until that is fixed, bays will greet you as a stranger. The file has been left alone: {}", real(PROFILE).display())))
+        }
+    }
+}
+/// The profile on disk could not even be read: never write over it.
+static SEALED: AtomicBool = AtomicBool::new(false);
+pub fn save_profile(p: &Profile) {
+    if p.token.is_empty() || SEALED.load(Relaxed) { return; }
+    if let Err(e) = disk::write_kept(&real(PROFILE), &json(p), |t| parse_profile(t).is_some()) { godot_warn!("cannot save {PROFILE}: {e}"); }
+}
 
 /// `godot --path game -- --solo --name Test --shot out.png --after 8 ...`
 #[derive(Clone, Debug, Default)]
@@ -133,5 +171,27 @@ mod tests {
         assert_eq!((c.over.at, c.over.hour, c.over.season, c.over.weather), (Some((12.0, 3.5)), Some(19.0), Some(Season::Autumn), Some(Weather::Rain)));
         assert_eq!(c.script, ["right:2", "interact"]);
         assert_eq!(parse_cli(&["--at".into(), "plaza".into()]).over.spot.as_deref(), Some("plaza"));
+    }
+
+    #[test]
+    fn the_secret_outlives_a_damaged_profile() {
+        let token = "0123456789abcdef0123456789abcdef0123456789abcdef";
+        let mut p = Profile { name: "Ann".into(), token: token.into(), ..Default::default() };
+        p.appearance.palette = 3;
+        let text = json(&p);
+        assert_eq!(parse_profile(&text), Some(p.clone()));
+        // A species or field this version does not know: everything else stays.
+        let odd = text.replace("dinosaur", "walrus").replace("Dinosaur", "Walrus");
+        assert_ne!(odd, text);
+        assert_eq!(parse_profile(&odd), None);
+        assert_eq!(salvage_profile(&odd).map(|p| (p.name, p.token)), Some(("Ann".into(), token.into())));
+        // Fields from a newer or older version.
+        assert_eq!(parse_profile(&format!(r#"{{"token":"{token}","x":1}}"#)).map(|p| p.token).as_deref(), Some(token));
+        // Cut off anywhere: either the whole secret or nothing, never half of one.
+        for n in 0..text.len() {
+            if let Some(q) = parse_profile(&text[..n]).or_else(|| salvage_profile(&text[..n])) { assert_eq!(q.token, token); }
+        }
+        assert_eq!(parse_profile("{}"), None);
+        assert_eq!(parse_profile(""), None);
     }
 }

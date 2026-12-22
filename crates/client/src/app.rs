@@ -61,7 +61,8 @@ impl INode for App {
 
     fn ready(&mut self) {
         self.settings = config::load_settings();
-        self.profile = config::load_profile();
+        let (profile, news) = config::load_profile();
+        self.profile = profile;
         self.cli = config::cli();
         apply_window(&self.settings);
         let root = Node2D::new_alloc();
@@ -74,6 +75,7 @@ impl INode for App {
         self.layer = Some(layer.clone());
         self.ui = Some(Ui::new(layer, self.settings.clone()));
         self.set_phase(Phase::Title);
+        if let Some(t) = news { self.ui().tell("Your player file", t); }
         self.start_cli();
     }
 

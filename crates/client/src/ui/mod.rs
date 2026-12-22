@@ -47,6 +47,7 @@ pub enum UiAction {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Profile { pub name: String, pub appearance: Appearance, pub token: String }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -143,6 +144,9 @@ impl Ui {
             Phase::Failed(why) => nav.push(Nav::Open(Box::new(title::Failed { why }))),
         }
     }
+
+    /// News from the app itself, over whatever is open.
+    pub fn tell(&mut self, title: &str, text: String) { self.core.nav.push(Nav::Over(Box::new(screens::Note { title: title.into(), text }))); }
 
     pub fn on_msg(&mut self, m: &ServerMsg, s: &ClientState) {
         self.ping.quiet = 0.0;

@@ -2,6 +2,7 @@
 mod app;
 mod atlas;
 mod config;
+mod disk;
 mod local;
 mod net;
 mod state;

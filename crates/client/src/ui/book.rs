@@ -2,7 +2,9 @@
 //! bays, and servers you have visited. The secret that identifies your saves is
 //! the app's business (`config.rs`): profiles leave here with an empty token.
 use super::Profile;
-use godot::classes::{FileAccess, Os, Time, file_access::ModeFlags};
+use crate::config::real;
+use crate::disk::{self, Read};
+use godot::classes::{Os, Time};
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -39,14 +41,19 @@ pub fn unix_now() -> u64 { Time::singleton().get_unix_time_from_system() as u64 
 
 impl Book {
     pub fn load() -> Book {
-        let mut book: Book = if FileAccess::file_exists(PATH) {
-            let text = FileAccess::get_file_as_string(PATH).to_string();
-            serde_json::from_str(&text).unwrap_or_else(|e| {
-                godot_warn!("address book unreadable ({e}); keeping a copy");
-                if let Some(mut f) = FileAccess::open(&format!("{PATH}.broken"), ModeFlags::WRITE) { f.store_string(&text); }
-                Book::default()
-            })
-        } else { Book::default() };
+        let whole = |t: &str| serde_json::from_str::<Book>(t).ok();
+        // One bad entry must not cost the others.
+        let pieces = |t: &str| {
+            let v: serde_json::Value = serde_json::from_str(t).ok()?;
+            fn field<T: serde::de::DeserializeOwned>(v: &serde_json::Value) -> Option<T> { serde_json::from_value(v.clone()).ok() }
+            fn list<T: serde::de::DeserializeOwned>(v: &serde_json::Value) -> Vec<T> { v.as_array().into_iter().flatten().filter_map(field).collect() }
+            Some(Book { created: field(&v["created"])?, profile: field(&v["profile"]).unwrap_or_default(), bays: list(&v["bays"]), servers: list(&v["servers"]), ..Default::default() })
+        };
+        let mut book = match disk::read(&real(PATH), whole, pieces) {
+            Ok(Read::Good(b) | Read::Rescued(b)) => b,
+            Ok(_) => Book::default(),
+            Err(e) => { godot_warn!("{PATH}: {e}"); Book { fake: true, ..Default::default() } }
+        };
         if book.profile.name.is_empty() {
             let os = Os::singleton().get_environment("USER").to_string();
             let os = dassie_shared::clean_text(&os, 16);
@@ -57,11 +64,8 @@ impl Book {
     /// Writes to the side first, so a crash never leaves half a book.
     pub fn save(&self) {
         if self.fake { return; }
-        let tmp = format!("{PATH}.new");
-        let Some(mut f) = FileAccess::open(&tmp, ModeFlags::WRITE) else { godot_warn!("cannot write {tmp}"); return };
-        f.store_string(&serde_json::to_string_pretty(self).expect("book serializes"));
-        f.close();
-        if let Some(mut d) = godot::classes::DirAccess::open("user://") { d.rename(&tmp, PATH); }
+        let text = serde_json::to_string_pretty(self).expect("book serializes");
+        if let Err(e) = disk::write_kept(&real(PATH), &text, |t| serde_json::from_str::<Book>(t).is_ok()) { godot_warn!("cannot save {PATH}: {e}"); }
     }
     pub fn played_bay(&mut self, name: &str) {
         self.bays.retain(|b| b.name != name);

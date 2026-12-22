@@ -52,6 +52,15 @@ impl Screen for Confirm {
     }
 }
 
+/// Something to read and put away.
+pub struct Note { pub title: String, pub text: String }
+impl Screen for Note {
+    fn build(&mut self, _: &mut Cx) -> Gd<Control> {
+        centred(boxed("panel", margin(6, 4, col_of(6, vec![hc(&self.title, col::WOOD).center(), para_c(&self.text, 260.0, col::INK), primary("All right", |_: &mut Note, cx| cx.close()).min(90.0, 0.0).center().first()]))))
+    }
+    fn msg(&mut self, _: &ServerMsg, _: &mut Cx) -> bool { false }
+}
+
 #[derive(Default)]
 pub struct SettingsScreen { pub controls: bool }
 const CONTROLS: [(&str, &str, &str); 18] = [
