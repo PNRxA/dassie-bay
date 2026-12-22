@@ -1,0 +1,265 @@
+//! Connection to a bay: one background thread owning the socket, channels to
+//! the main thread, and automatic resume with backoff.
+use dassie_shared::*;
+use std::net::{TcpStream, ToSocketAddrs};
+use std::sync::Once;
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::time::{Duration, Instant};
+use tungstenite::stream::MaybeTlsStream;
+use tungstenite::{Message, WebSocket};
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(6);
+const PING_EVERY: Duration = Duration::from_secs(2);
+/// No traffic for this long means the line is dead (the server answers pings).
+const SILENCE: Duration = Duration::from_secs(9);
+/// Give up resuming after this many attempts (about a minute and a half).
+const MAX_ATTEMPTS: u32 = 14;
+
+#[derive(Clone, Debug)]
+pub struct Hello { pub token: String, pub name: String, pub appearance: Appearance, pub password: String }
+
+#[derive(Debug)]
+pub enum NetEvent {
+    Msg(Box<ServerMsg>),
+    /// Round trip in seconds.
+    Rtt(f32),
+    /// The line dropped; attempt number starting at 1.
+    Reconnecting(u32),
+    /// Over. Human-readable reason.
+    Failed(String),
+}
+
+pub struct Net { tx: Sender<ClientMsg>, rx: Receiver<NetEvent> }
+
+impl Net {
+    pub fn connect(url: String, hello: Hello) -> Net {
+        let (tx, out) = channel();
+        let (events, rx) = channel();
+        std::thread::Builder::new().name("net".into()).spawn(move || run(&url, &hello, &out, &events)).expect("spawn net thread");
+        Net { tx, rx }
+    }
+    pub fn send(&self, m: ClientMsg) { let _ = self.tx.send(m); }
+    pub fn poll(&self) -> Option<NetEvent> { self.rx.try_recv().ok() }
+}
+
+/// `host`, `host:port`, IPv6 with or without brackets, or a full ws/wss URL -> URL.
+/// Bare addresses get the default port; full URLs keep the scheme's own.
+pub fn parse_address(s: &str) -> Result<String, String> {
+    let s = s.trim().trim_end_matches('/');
+    if s.is_empty() { return Err("Type your friend's address first.".into()); }
+    if s.chars().any(|c| c.is_whitespace() || c.is_control()) { return Err("Addresses don't have spaces in them.".into()); }
+    let lower = s.to_ascii_lowercase();
+    let (scheme, rest) = match lower.split_once("://") {
+        Some((sch @ ("ws" | "wss"), _)) => (Some(sch.to_string()), &s[sch.len() + 3..]),
+        Some(("http", _)) => (Some("ws".to_string()), &s[7..]),
+        Some(("https", _)) => (Some("wss".to_string()), &s[8..]),
+        Some((other, _)) => return Err(format!("\"{other}://\" isn't something a bay speaks. Try ws:// or wss://.")),
+        None => (None, s),
+    };
+    let (authority, path) = rest.split_once('/').map_or((rest, ""), |(a, p)| (a, p));
+    let (host, port) = if authority.parse::<std::net::Ipv6Addr>().is_ok() {
+        (format!("[{authority}]"), None)
+    } else if let Some(v6) = authority.strip_prefix('[') {
+        let (ip, tail) = v6.split_once(']').ok_or("That IPv6 address is missing its ].")?;
+        ip.parse::<std::net::Ipv6Addr>().map_err(|_| "That IPv6 address doesn't look right.")?;
+        let port = match tail { "" => None, t => Some(t.strip_prefix(':').ok_or("That address doesn't look right.")?) };
+        (format!("[{ip}]"), port)
+    } else {
+        match authority.split_once(':') { Some((h, p)) => (h.to_string(), Some(p)), None => (authority.to_string(), None) }
+    };
+    if host.is_empty() || host.contains(':') && !host.starts_with('[') || host.contains(['@', '?', '#']) { return Err("That address doesn't look right.".into()); }
+    let port = match port {
+        Some(p) => Some(p.parse::<u16>().ok().filter(|p| *p != 0).ok_or("The port should be a number from 1 to 65535.")?),
+        None if scheme.is_some() => None,
+        None => Some(DEFAULT_PORT),
+    };
+    let port = port.map_or(String::new(), |p| format!(":{p}"));
+    Ok(format!("{}://{host}{port}/{path}", scheme.as_deref().unwrap_or("ws")))
+}
+
+/// Seconds before resume attempt `n` (1-based).
+pub fn backoff(n: u32) -> f32 { (0.4 * 1.7f32.powi(n as i32 - 1)).min(8.0) }
+
+fn run(url: &str, hello: &Hello, out: &Receiver<ClientMsg>, events: &Sender<NetEvent>) {
+    static PROVIDER: Once = Once::new();
+    // The replacement provider needs a C toolchain and cmake on all three platforms.
+    #[allow(deprecated)]
+    PROVIDER.call_once(|| { let _ = rustls::crypto::ring::default_provider().install_default(); });
+    let mut welcomed = false;
+    let mut attempt = 0;
+    loop {
+        let end = match open(url) {
+            Ok(ws) => session(ws, hello, out, events, &mut welcomed, &mut attempt),
+            Err(e) => End::Lost(e),
+        };
+        match end {
+            End::Quit => return,
+            End::Fatal(reason) => { let _ = events.send(NetEvent::Failed(reason)); return; }
+            End::Lost(reason) => {
+                attempt += 1;
+                if !welcomed || attempt > MAX_ATTEMPTS { let _ = events.send(NetEvent::Failed(reason)); return; }
+                if events.send(NetEvent::Reconnecting(attempt)).is_err() { return; }
+                let until = Instant::now() + Duration::from_secs_f32(backoff(attempt));
+                while Instant::now() < until {
+                    // Stale actions are dropped; a closed channel means the player left.
+                    loop { match out.try_recv() { Ok(_) => {} Err(TryRecvError::Empty) => break, Err(TryRecvError::Disconnected) => return } }
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+            }
+        }
+    }
+}
+
+enum End { Quit, Fatal(String), Lost(String) }
+type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
+
+fn tcp(s: &mut MaybeTlsStream<TcpStream>) -> Option<&mut TcpStream> {
+    match s { MaybeTlsStream::Plain(s) => Some(s), MaybeTlsStream::Rustls(s) => Some(&mut s.sock), _ => None }
+}
+
+fn open(url: &str) -> Result<Socket, String> {
+    let uri: tungstenite::http::Uri = url.parse().map_err(|_| "That address doesn't look right.".to_string())?;
+    let host = uri.host().unwrap_or_default().trim_matches(['[', ']']).to_string();
+    let port = uri.port_u16().unwrap_or(if uri.scheme_str() == Some("wss") { 443 } else { 80 });
+    let addrs = (host.as_str(), port).to_socket_addrs().map_err(|_| format!("Couldn't find \"{host}\". Check the spelling?"))?;
+    let mut err = format!("Nobody answered at {host}. Is the bay open?");
+    for a in addrs {
+        let s = match TcpStream::connect_timeout(&a, CONNECT_TIMEOUT) { Ok(s) => s, Err(_) => continue };
+        let _ = s.set_nodelay(true);
+        let _ = s.set_read_timeout(Some(CONNECT_TIMEOUT));
+        let _ = s.set_write_timeout(Some(CONNECT_TIMEOUT));
+        match tungstenite::client_tls(url, s) {
+            Ok((mut ws, _)) => {
+                if let Some(s) = tcp(ws.get_mut()) { s.set_nonblocking(true).map_err(|e| e.to_string())?; }
+                return Ok(ws);
+            }
+            Err(tungstenite::HandshakeError::Failure(tungstenite::Error::Tls(_))) => err = format!("The secure connection to {host} failed."),
+            Err(_) => err = format!("Something answered at {host}, but it isn't a Dassie Bay server."),
+        }
+    }
+    Err(err)
+}
+
+fn would_block(e: &tungstenite::Error) -> bool {
+    matches!(e, tungstenite::Error::Io(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted))
+}
+
+fn session(mut ws: Socket, hello: &Hello, out: &Receiver<ClientMsg>, events: &Sender<NetEvent>, welcomed: &mut bool, attempt: &mut u32) -> End {
+    let lost = || End::Lost("The connection to the bay was lost.".into());
+    let write = |ws: &mut Socket, m: &ClientMsg| match ws.write(Message::Binary(encode(m).into())) { Ok(()) => true, Err(e) => would_block(&e) };
+    let h = ClientMsg::Hello { version: PROTOCOL_VERSION, token: hello.token.clone(), name: hello.name.clone(), appearance: hello.appearance.clone(), password: hello.password.clone() };
+    if !write(&mut ws, &h) { return lost(); }
+    let (mut last_in, mut last_ping) = (Instant::now(), Instant::now());
+    let mut pings: Vec<(u32, Instant)> = vec![];
+    let mut n = 0u32;
+    let mut live = false;
+    loop {
+        let mut idle = true;
+        loop {
+            match out.try_recv() {
+                // Until the server has welcomed this connection, anything queued belongs to the old one.
+                Ok(m) => if live { idle = false; if !write(&mut ws, &m) { return lost(); } },
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    let _ = ws.close(None);
+                    let until = Instant::now() + Duration::from_millis(300);
+                    while Instant::now() < until {
+                        match ws.read() { Err(e) if !would_block(&e) => break, Err(_) => std::thread::sleep(Duration::from_millis(5)), Ok(_) => {} }
+                    }
+                    return End::Quit;
+                }
+            }
+        }
+        if last_ping.elapsed() > PING_EVERY {
+            last_ping = Instant::now();
+            n += 1;
+            pings.push((n, last_ping));
+            if !write(&mut ws, &ClientMsg::Ping(n)) { return lost(); }
+        }
+        if let Err(e) = ws.flush() && !would_block(&e) { return lost(); }
+        loop {
+            match ws.read() {
+                Ok(Message::Binary(b)) => {
+                    idle = false;
+                    last_in = Instant::now();
+                    match decode::<ServerMsg>(&b) {
+                        Ok(ServerMsg::Pong(k)) => {
+                            if let Some((_, t)) = pings.iter().find(|p| p.0 == k) { let _ = events.send(NetEvent::Rtt(t.elapsed().as_secs_f32())); }
+                            pings.retain(|p| p.0 > k);
+                        }
+                        Ok(ServerMsg::Refused { reason, retry }) => return if retry && *welcomed { End::Lost(reason) } else { End::Fatal(reason) },
+                        Ok(m) => {
+                            if matches!(m, ServerMsg::Welcome { .. }) { (*welcomed, live, *attempt) = (true, true, 0); }
+                            if events.send(NetEvent::Msg(Box::new(m))).is_err() { return End::Quit; }
+                        }
+                        // An older or newer server whose Refused we could not even read.
+                        Err(_) if !live => return End::Fatal("This bay runs a different version of the game.".into()),
+                        Err(e) => tracing::warn!("undecodable message: {e}"),
+                    }
+                }
+                Ok(Message::Close(_)) => return lost(),
+                Ok(_) => last_in = Instant::now(),
+                Err(e) if would_block(&e) => break,
+                Err(_) => return lost(),
+            }
+        }
+        if last_in.elapsed() > SILENCE { return lost(); }
+        if idle { std::thread::sleep(Duration::from_millis(2)); }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn addresses() {
+        let ok = [
+            ("example.com", "ws://example.com:7345/"), (" bay.example.com:9000 ", "ws://bay.example.com:9000/"),
+            ("192.168.1.4", "ws://192.168.1.4:7345/"), ("ws://a.b", "ws://a.b/"), ("wss://Play.example.com/bay/", "wss://Play.example.com/bay"),
+            ("WSS://a.b:444", "wss://a.b:444/"), ("::1", "ws://[::1]:7345/"), ("[fe80::1]:80", "ws://[fe80::1]:80/"), ("[::1]", "ws://[::1]:7345/"),
+            ("https://a.b", "wss://a.b/"), ("localhost", "ws://localhost:7345/"),
+        ];
+        for (i, o) in ok { assert_eq!(parse_address(i).as_deref(), Ok(o), "{i}"); }
+        for bad in ["", "  ", "a b", "ftp://a", "host:0", "host:70000", "host:abc", "[::1", "[zz]", ":7345", "u@host", "a:1:2"] {
+            assert!(parse_address(bad).is_err(), "{bad}");
+        }
+        for (i, _) in ok { assert!(parse_address(i).unwrap().parse::<tungstenite::http::Uri>().is_ok()); }
+    }
+
+    #[test]
+    fn backoff_grows_and_caps() {
+        assert!(backoff(1) < 0.5 && backoff(3) > backoff(2) && backoff(30) == 8.0);
+    }
+
+    #[test]
+    fn refuses_politely_and_resumes() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        let welcome = || encode(&ServerMsg::Welcome { you: 1, entity: 1, bay: "b".into(), save: Box::default(), world: WorldInfo::default() });
+        let server = std::thread::spawn(move || {
+            for round in 0..3 {
+                let mut ws = tungstenite::accept(l.accept().unwrap().0).unwrap();
+                let hello = ws.read().unwrap().into_data();
+                assert!(matches!(decode::<ClientMsg>(&hello), Ok(ClientMsg::Hello { ref token, .. }) if token == "t"));
+                match round {
+                    // Drop the line after the welcome: the client must come back by itself.
+                    0 | 1 => ws.send(Message::Binary(welcome().into())).unwrap(),
+                    _ => { ws.send(Message::Binary(encode(&ServerMsg::Refused { reason: "nope".into(), retry: false }).into())).unwrap(); let _ = ws.read(); }
+                }
+            }
+        });
+        let net = Net::connect(parse_address(&addr.to_string()).unwrap(), Hello { token: "t".into(), name: "n".into(), appearance: Default::default(), password: String::new() });
+        let mut log = vec![];
+        while log.last().is_none_or(|l: &String| !l.starts_with("failed")) {
+            match net.rx.recv_timeout(Duration::from_secs(10)).unwrap() {
+                NetEvent::Msg(_) => log.push("welcome".to_string()),
+                NetEvent::Reconnecting(n) => log.push(format!("retry {n}")),
+                NetEvent::Failed(r) => log.push(format!("failed {r}")),
+                NetEvent::Rtt(_) => {}
+            }
+        }
+        assert_eq!(log, ["welcome", "retry 1", "welcome", "retry 1", "failed nope"]);
+        server.join().unwrap();
+    }
+}
