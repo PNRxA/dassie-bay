@@ -31,6 +31,15 @@ async fn two_friends_meet_walk_and_chat() {
     assert!(matches!(a.wait(|m| matches!(m, ServerMsg::Refused { .. })).await, ServerMsg::Refused { retry: true, .. }));
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn guests_are_told_when_the_host_goes_home() {
+    let server = open(ServerConfig { farewell: Some("Gone home.".into()), ..Default::default() });
+    let mut a = Bot::join(server.addr(), "token-aaaa", "Ann").await;
+    tokio::task::spawn_blocking(move || server.shutdown()).await.unwrap();
+    let m = a.wait(|m| matches!(m, ServerMsg::Refused { .. })).await;
+    assert!(matches!(&m, ServerMsg::Refused { retry: false, reason } if reason == "Gone home."), "{m:?}");
+}
+
 #[tokio::test]
 async fn prediction_matches_the_server() {
     let server = open(ServerConfig::default());

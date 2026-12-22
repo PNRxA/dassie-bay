@@ -37,6 +37,8 @@ pub struct ServerConfig {
     pub on_join: Option<JoinHook>,
     /// Runs before every tick. For test tools; also out of the server binary's reach.
     pub on_tick: Option<TickHook>,
+    /// Set when stopping means the host has gone home, not that the server restarts: guests are told this and stop trying.
+    pub farewell: Option<String>,
 }
 
 #[derive(Clone)]
@@ -51,7 +53,7 @@ impl std::fmt::Debug for TickHook { fn fmt(&self, f: &mut std::fmt::Formatter<'_
 
 impl Default for ServerConfig {
     fn default() -> Self {
-        ServerConfig { bay_name: "Dassie Bay".into(), bind: None, password: String::new(), db_path: None, max_players: 16, pause_when_empty: true, on_join: None, on_tick: None }
+        ServerConfig { bay_name: "Dassie Bay".into(), bind: None, password: String::new(), db_path: None, max_players: 16, pause_when_empty: true, on_join: None, on_tick: None, farewell: None }
     }
 }
 
@@ -150,6 +152,7 @@ struct Bay {
     max_players: usize,
     on_join: Option<JoinHook>,
     on_tick: Option<TickHook>,
+    farewell: Option<String>,
     saved: Instant,
 }
 
@@ -171,7 +174,7 @@ impl Bay {
         // A brand new bay has nothing to fit.
         if fitting { restore::fit(&mut g, &loaded.refs, &map_hashes); }
         systems::zones::ensure(&mut g, systems::zones::OVERWORLD);
-        Bay { g, map_hashes, tokens, hashes, conns: HashMap::new(), current: HashMap::new(), writer, max_players: config.max_players.max(1), on_join: config.on_join.clone(), on_tick: config.on_tick.clone(), saved: Instant::now() }
+        Bay { g, map_hashes, tokens, hashes, conns: HashMap::new(), current: HashMap::new(), writer, max_players: config.max_players.max(1), on_join: config.on_join.clone(), on_tick: config.on_tick.clone(), farewell: config.farewell.clone(), saved: Instant::now() }
     }
 
     fn run(&mut self, mut rx: mpsc::Receiver<Cmd>, stop: &AtomicBool) {
@@ -191,7 +194,8 @@ impl Bay {
         }
         rx.close();
         for p in self.g.player_ids() {
-            self.g.send(p, ServerMsg::Refused { reason: "The bay is closing for now. Sweet dreams!".into(), retry: true });
+            let reason = self.farewell.clone().unwrap_or_else(|| "The bay is closing for now. Sweet dreams!".into());
+            self.g.send(p, ServerMsg::Refused { reason, retry: self.farewell.is_none() });
             guard("leave", || session::leave(&mut self.g, p));
         }
         self.save();

@@ -36,7 +36,7 @@ fn main() -> anyhow::Result<()> {
     let a = Args::parse();
     let server = start(ServerConfig {
         bay_name: a.name, bind: Some(SocketAddr::new(a.host, a.port)), password: a.password, db_path: Some(a.db),
-        max_players: a.max_players as usize, pause_when_empty: !a.never_pause, on_join: None, on_tick: None,
+        max_players: a.max_players as usize, pause_when_empty: !a.never_pause, on_join: None, on_tick: None, farewell: None,
     })?;
     tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
         let mut watch = tokio::time::interval(std::time::Duration::from_secs(1));

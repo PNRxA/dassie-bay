@@ -23,6 +23,7 @@ impl Local {
             password: if public { password.to_string() } else { String::new() },
             db_path: Some(save_path(bay)),
             on_join: (*over != Overrides::default()).then(|| { let o = over.clone(); JoinHook(Arc::new(move |g, p| apply(g, p, &o))) }),
+            farewell: Some("The host has gone home, so the bay is closed for now. Everything you did is saved there.".into()),
             ..Default::default()
         };
         let server = start(config).map_err(|e| {
