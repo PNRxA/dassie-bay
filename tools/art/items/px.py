@@ -95,7 +95,7 @@ class Px:
 
     def ell(self, cx, cy, rx, ry, ramp, lo=1, hi=None, flat=None, a=255):
         """Lit ellipsoid; centre may sit on half pixels (cx is in pixel centres)."""
-        hi = top(ramp) if hi is None else hi
+        hi = hi if hi is not None else top(ramp) if ramp else 0
         for y in range(math.floor(cy - ry), math.ceil(cy + ry) + 1):
             for x in range(math.floor(cx - rx), math.ceil(cx + rx) + 1):
                 nx, ny = (x - cx) / (rx + 0.25), (y - cy) / (ry + 0.25)
@@ -133,7 +133,7 @@ class Px:
             return q in src and src[q][0] == ramp
 
         for (x, y), (r, t, a) in src.items():
-            if only and r not in only:
+            if only and r not in only or (r, t) == OUT[r]:
                 continue
             u, l = same((x, y - 1), r), same((x - 1, y), r)
             d, rr = same((x, y + 1), r), same((x + 1, y), r)
@@ -145,6 +145,7 @@ class Px:
         return self
 
     def outline(self, colour=None, diag=False, skip=()):
+        """Dark rim around everything, except around pixels already in an outline colour (legs, antennae)."""
         add = {}
         nb = [(0, 1), (0, -1), (1, 0), (-1, 0)] + ([(1, 1), (-1, 1), (1, -1), (-1, -1)] if diag else [])
         for y in range(self.h):
@@ -153,7 +154,7 @@ class Px:
                     continue
                 for dx, dy in nb:
                     q = self.p.get((x + dx, y + dy))
-                    if q and q[2] == 255 and q[0] not in skip:
+                    if q and q[2] == 255 and q[0] not in skip and q[:2] != OUT[q[0]]:
                         add[x, y] = (*(colour or OUT[q[0]]), 255)
                         break
         self.p.update(add)
@@ -164,6 +165,21 @@ class Px:
         for k, (r, t, a) in list(self.p.items()):
             if r in m:
                 self.dot(*k, m[r], t if top(m[r]) >= top(r) else round(t * top(m[r]) / top(r)), a)
+        return self
+
+    def under(self, ramp, frac=.35, d=1):
+        """Darken the lowest part of every vertical run of a ramp: gives flat strings some roundness."""
+        for x in range(self.w):
+            run = []
+            for y in range(self.h + 1):
+                v = self.p.get((x, y))
+                if v and v[0] == ramp and v[:2] != OUT[ramp]:
+                    run.append(y)
+                elif run:
+                    for k in run[len(run) - int(len(run) * frac + .5):]:
+                        r, t, a = self.p[x, k]
+                        self.dot(x, k, r, t - d, a)
+                    run = []
         return self
 
     def light(self, d, area=None):
@@ -214,7 +230,7 @@ class Px:
         return im
 
 
-def sheet(images, path, cols, scale=4, bg=(248, 232, 192, 255), labels=True, cell=None, page=0):
+def sheet(images, path, cols, scale=4, bg=(236, 206, 155, 255), labels=True, cell=None, page=0):
     """Contact sheet: [(name, image)] on the slot colour."""
     from PIL import ImageDraw, ImageFont
     f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 9)
