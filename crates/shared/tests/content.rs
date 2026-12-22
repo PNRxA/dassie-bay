@@ -225,6 +225,8 @@ fn ids_match_the_canonical_list() {
     both("Festivals", c.festivals.keys().collect());
     both("Songs", c.songs.keys().collect());
     both("Companions", c.companions.keys().collect());
+    both("Scenes", c.scenes.keys().collect());
+    both("Herd", c.herd.keys().collect());
     for n in c.npcs.keys() { p.need(words.contains(n.as_str()), || format!("npc `{n}` is not in IDS.md")); }
     if !c.npcs.is_empty() { p.need(c.npcs.len() == 26, || format!("{} neighbours", c.npcs.len())); }
     for o in c.objects.keys() {

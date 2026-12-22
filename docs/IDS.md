@@ -99,7 +99,9 @@ sunrise_yowl, pebble_shuffle, kelp_lullaby, tiny_arms_blues, long_night_carol, s
 baby_raptor (mossy_egg), baby_trike (speckled_egg), baby_ptero (sandy_egg), seal_pup (coral_egg), snow_pup (frosty_egg), hyrax_pup (golden_egg), ember_newt (ember_egg), star_sprite (starry_egg)
 
 ## Herd
-tuftback (tuftback_egg, tuft_fleece), quillhen (quillhen_egg, quill_plume), dapplebill (dapplebill_egg, dapple_cream). Coats 0-5: cream, russet, slate, moss, dawn, dusk
+tuftback (tuftback_egg, tuft_fleece), quillhen (quillhen_egg, quill_plume), dapplebill (dapplebill_egg, dapple_cream)
+
+Their coats are numbers (0 cream, 1 russet, 2 slate, 3 moss, 4 dawn and 5 dusk).
 
 ## Critters (ambient)
 seagull, crab_critter, butterfly_critter, frog, chick, tiny_dino, sparrow, bee_critter
