@@ -35,6 +35,7 @@ pub fn ensure(g: &mut Game, zone: &str) -> bool {
         return false;
     };
     let objects: BTreeMap<_, _> = g.world.depleted.iter().filter(|(z, i, _)| z == zone && (*i as usize) < template.objects.len())
+        .filter(|(_, i, _)| g.c.objects.get(&template.objects[*i as usize].kind).is_some_and(|d| matches!(d.interact, Interact::Node { .. } | Interact::Pick { .. })))
         .map(|(_, i, _)| (*i, ObjectState::Depleted)).collect();
     let mut at: HashMap<(i32, i32), Vec<ObjectIdx>> = HashMap::new();
     for (i, o) in template.objects.iter().enumerate() {
@@ -130,6 +131,7 @@ pub fn safe_pos(g: &Game, zone: &str, caps: &MoveCaps, x: f32, y: f32) -> (f32, 
 pub fn enter(g: &mut Game, p: PlayerId, zone: &str, x: f32, y: f32) -> bool {
     if !g.players.contains_key(&p) || !ensure(g, zone) { return false; }
     super::fishing::cancel(g, p);
+    social::scenes::cut_short(g, p);
     let caps = super::movement::caps_of(g, p);
     let (x, y) = safe_pos(g, zone, &caps, x, y);
     let Some(pl) = g.players.get_mut(&p) else { return false };
@@ -177,6 +179,8 @@ pub fn reload_home(g: &mut Game, owner: PlayerId) { reload(g, &home_zone(owner),
 
 /// A zone has another map now. Whoever is inside stands at its entry again, or outside at `door` if all else fails.
 pub fn reload(g: &mut Game, zone: &str, door: &str) {
+    // Its objects have other numbers there, and everything has grown back.
+    g.world.depleted.retain(|d| d.0 != zone);
     if g.zones.remove(zone).is_none() { return; }
     for p in g.players_in(zone) { if !g.teleport_spot(p, zone, "entry") { g.teleport_spot(p, OVERWORLD, door); } }
 }

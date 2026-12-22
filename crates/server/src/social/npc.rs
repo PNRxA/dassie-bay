@@ -99,6 +99,11 @@ pub fn attend(g: &mut Game, npc: &str, p: PlayerId, seconds: f32) {
     if let Some(a) = g.social.npc.actors.get_mut(npc) { a.busy = Some((p, until)); }
 }
 
+/// No longer waiting for this player.
+pub fn release(g: &mut Game, npc: &str, p: PlayerId) {
+    if let Some(a) = g.social.npc.actors.get_mut(npc) && a.busy.is_some_and(|b| b.0 == p) { a.busy = None; }
+}
+
 pub fn marker(g: &Game, p: PlayerId, npc: &str) -> Marker {
     let m = quests::marker(g, p, npc);
     if m == Marker::None && g.c.npcs.get(npc).is_some_and(|n| dialogue::is_birthday(g, n)) && !dialogue::gifted_today(g, p, npc) { return Marker::Birthday; }

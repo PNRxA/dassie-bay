@@ -97,7 +97,7 @@ pub fn on_join(g: &mut Game, p: PlayerId) {
     if g.save(p).is_some_and(|s| s.mail.is_empty() && s.quests.done.is_empty() && s.play_seconds < 1.0) { letters::welcome(g, p); }
     letters::on_join(g, p);
 }
-pub fn on_leave(g: &mut Game, p: PlayerId) { g.social.mail.sent.remove(&p); }
+pub fn on_leave(g: &mut Game, p: PlayerId) { g.social.mail.sent.remove(&p); letters::on_leave(g, p); }
 /// Old letters that have been read and emptied go to the compost, oldest first.
 pub fn on_new_day(g: &mut Game) {
     letters::on_new_day(g);

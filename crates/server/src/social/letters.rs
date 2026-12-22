@@ -67,7 +67,7 @@ const YEARLY: [(&str, &str, (&str, u32)); 3] = [
     ("We tried to count", "Dear {name}, we tried to add up the good mornings. Pip did the counting, and got as far as a hundred and six, twice. So we have put down \"lots\", and under it \"more, please\". Something for the shelf is enclosed. Everyone here in {bay}", ("snow_globe", 1)),
 ];
 
-/// From people who read what was written in `the_second_letter`. One each season, on its third morning.
+/// From people who read what was written in `the_second_letter`. One each season, on its third morning or when they next come in.
 const THANKS: [(&str, &str, &str, (&str, u32)); 3] = [
     ("The nineteenth floor", "It is louder", "Dear {name}, I held the shell to my ear at the window. The sea won. I have lent it to the lady downstairs, and she has lent it to her brother. We take turns. I am not ready for a boat, but I have found out where the boats go from. Thank you.", ("message_bottle", 1)),
     ("Somebody with a windowsill", "It took", "Dear {name}, I watered it, as the label said. Then I bought it a friend. There are five of them now, and I have had to move the clock. I wrote to you that I used to grow things. I would like to correct that. These are from the first one.", ("sunflower_seeds", 6)),
@@ -86,16 +86,32 @@ fn yearly(g: &mut Game, p: PlayerId) {
     post(g, p, "Everybody", &subject, body, &[present]);
 }
 
-fn thanks(g: &mut Game, p: PlayerId) {
+/// Key in `festival_done` for the first season whose answer is still to come. One that is due while they are away waits for them.
+const ANSWERED: &str = "thanks_season";
+
+fn answered(g: &Game, p: PlayerId) -> bool { g.save(p).is_some_and(|s| s.quests.done.contains("the_second_letter")) }
+
+/// The first time after writing: an answer comes this season if its third morning has yet to come.
+fn await_answers(g: &mut Game, p: PlayerId, dawn: bool) {
+    if !answered(g, p) || g.save(p).is_some_and(|s| s.festival_done.contains_key(ANSWERED)) { return; }
+    let t = g.time();
+    let from = t.day_index() / DAYS_PER_SEASON + (t.day_of_season() > 3 || t.day_of_season() == 3 && !dawn) as u32;
+    if let Some(s) = g.save_mut(p) { s.festival_done.insert(ANSWERED.into(), from); }
+}
+
+fn thanks(g: &mut Game, p: PlayerId, dawn: bool) {
+    await_answers(g, p, dawn);
     let n = sent(g, p, "thanks_letter");
     let Some((from, subject, body, present)) = THANKS.get(n as usize) else { return };
-    if g.time().day_of_season() != 3 || !g.save(p).is_some_and(|s| s.quests.done.contains("the_second_letter")) { return; }
-    if let Some(s) = g.save_mut(p) { s.festival_done.insert("thanks_letter".into(), n + 1); }
+    let season = g.time().day_index() / DAYS_PER_SEASON;
+    if g.time().day_of_season() < 3 || !answered(g, p) || season < sent(g, p, ANSWERED) { return; }
+    if let Some(s) = g.save_mut(p) { s.festival_done.extend([("thanks_letter".into(), n + 1), (ANSWERED.into(), season + 1)]); }
     post(g, p, from, subject, body, &[*present]);
 }
 
-pub fn on_join(g: &mut Game, p: PlayerId) { yearly(g, p); }
-pub fn on_new_day(g: &mut Game) { for p in g.player_ids() { yearly(g, p); thanks(g, p); } }
+pub fn on_join(g: &mut Game, p: PlayerId) { yearly(g, p); thanks(g, p, false); }
+pub fn on_leave(g: &mut Game, p: PlayerId) { await_answers(g, p, false); }
+pub fn on_new_day(g: &mut Game) { for p in g.player_ids() { yearly(g, p); thanks(g, p, true); } }
 
 #[cfg(test)]
 mod tests {
@@ -133,5 +149,49 @@ mod tests {
             assert!(c.items.contains_key(item) && n > 0 && subject.len() < 48 && body.len() < 480, "{subject}");
         }
         for i in ["friendship_bracelet", "apple", "wooden_chair"] { assert!(c.items.contains_key(i), "{i}"); }
+    }
+
+    #[test]
+    fn answers_wait_for_whoever_was_away() {
+        let mut g = game();
+        let (p, _rx) = join(&mut g, "Bo");
+        let (_o, _ro) = join(&mut g, "Ann");
+        let got = |g: &Game| THANKS.iter().filter(|t| g.any_save(p).unwrap().mail.iter().any(|l| l.from == t.0)).count();
+        let back = |g: &mut Game| { let (out, rx) = Outbox::new(1000); assert!(crate::systems::session::join(g, p, out)); rx };
+        let until = |g: &mut Game, day: u32| loop { g.skip_to_dawn(); if g.time().day_of_season() == day { break; } };
+        // Written on the fifth of a season: no answer before the next one.
+        until(&mut g, 5);
+        g.save_mut(p).unwrap().quests.done.insert("the_second_letter".into());
+        crate::systems::session::leave(&mut g, p);
+        g.skip_to_dawn();
+        let _rx = back(&mut g);
+        assert_eq!(got(&g), 0);
+        // Away on the third morning of the next.
+        crate::systems::session::leave(&mut g, p);
+        until(&mut g, 2);
+        let _rx = back(&mut g);
+        assert_eq!(got(&g), 0, "a day early");
+        crate::systems::session::leave(&mut g, p);
+        until(&mut g, 7);
+        let _rx = back(&mut g);
+        assert_eq!(got(&g), 1);
+        g.skip_to_dawn();
+        assert_eq!(got(&g), 1, "one a season");
+        until(&mut g, 3);
+        assert_eq!(got(&g), 2);
+    }
+
+    #[test]
+    fn a_letter_written_just_before_leaving_is_answered_that_season() {
+        let mut g = game();
+        let (p, _rx) = join(&mut g, "Bo");
+        let (_o, _ro) = join(&mut g, "Ann");
+        while g.time().day_of_season() != 2 { g.skip_to_dawn(); }
+        g.save_mut(p).unwrap().quests.done.insert("the_second_letter".into());
+        crate::systems::session::leave(&mut g, p);
+        for _ in 0..3 { g.skip_to_dawn(); }
+        let (out, _rx) = Outbox::new(1000);
+        assert!(crate::systems::session::join(&mut g, p, out));
+        assert!(g.save(p).unwrap().mail.iter().any(|l| l.from == THANKS[0].0));
     }
 }

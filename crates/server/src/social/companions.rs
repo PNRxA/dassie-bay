@@ -148,15 +148,16 @@ pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 pub fn on_join(g: &mut Game, p: PlayerId) {
     let Some(s) = g.save_mut(p) else { return };
     if s.nest.following.as_ref().is_some_and(|f| !s.nest.companions.contains_key(f)) { s.nest.following = None; }
+    tapping(g, p);
 }
 pub fn on_leave(g: &mut Game, p: PlayerId) { send_home(g, p); }
-pub fn on_new_day(g: &mut Game) {
-    let today = g.time().day_index();
-    for p in g.player_ids() {
-        let Some((egg, laid)) = g.save(p).and_then(|s| Some((s.nest.egg.clone()?, s.nest.laid_day))) else { continue };
-        if let Some(ItemKind::Egg { days, .. }) = g.c.item(&egg).map(|d| &d.kind) && today >= laid + days {
-            g.notice(p, NoticeKind::Good, format!("There's a tapping sound from your nest. The {} is ready!", bag::words(g.c, &egg, 1).to_lowercase()));
-        }
+pub fn on_new_day(g: &mut Game) { for p in g.player_ids() { tapping(g, p); } }
+
+/// Every dawn, and on coming in, until somebody looks.
+fn tapping(g: &Game, p: PlayerId) {
+    let Some((egg, laid)) = g.save(p).and_then(|s| Some((s.nest.egg.as_ref()?, s.nest.laid_day))) else { return };
+    if let Some(ItemKind::Egg { days, .. }) = g.c.item(egg).map(|d| &d.kind) && g.time().day_index() >= laid + days {
+        g.notice(p, NoticeKind::Good, format!("There's a tapping sound from your nest. The {} is ready!", bag::words(g.c, egg, 1).to_lowercase()));
     }
 }
 

@@ -14,7 +14,7 @@ const THOUGHTS: u64 = 5 * TICK_HZ as u64;
 
 #[derive(Default)]
 pub struct State {
-    /// Who is watching what for the first time, and since when. Forgotten when they leave: the scene keeps.
+    /// Who is watching what for the first time, and since when. Forgotten when they leave or go elsewhere: the scene keeps.
     on: HashMap<PlayerId, (Id, u64)>,
 }
 
@@ -64,7 +64,8 @@ fn done(g: &mut Game, p: PlayerId, id: Id, choice: u8) {
 
 pub fn tick(g: &mut Game) {
     if g.social.scenes.on.is_empty() { return; }
-    let lost: Vec<PlayerId> = g.social.scenes.on.iter().filter(|(_, o)| g.tick > o.1 && (g.tick - o.1).is_multiple_of(THOUGHTS)).map(|(p, _)| *p).collect();
+    // Not for ever: whoever takes longer than any scene still gets it paid, but is no longer a sight.
+    let lost: Vec<PlayerId> = g.social.scenes.on.iter().filter(|(_, o)| g.tick > o.1 && g.tick - o.1 <= (PATIENCE * TICK_HZ as f32) as u64 && (g.tick - o.1).is_multiple_of(THOUGHTS)).map(|(p, _)| *p).collect();
     for p in lost {
         let Some((zone, entity)) = g.players.get(&p).map(|q| (q.save.zone.clone(), q.entity)) else { continue };
         g.send_zone(&zone, ServerMsg::Emote { entity, emote: Emote::Heart });
@@ -72,8 +73,13 @@ pub fn tick(g: &mut Game) {
 }
 
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
-pub fn on_join(_g: &mut Game, _p: PlayerId) {}
-pub fn on_leave(g: &mut Game, p: PlayerId) { g.social.scenes.on.remove(&p); }
+/// A game that starts over, or is shown another place, has put the scene away. It is offered again.
+pub fn cut_short(g: &mut Game, p: PlayerId) {
+    let Some((id, _)) = g.social.scenes.on.remove(&p) else { return };
+    if let Some(d) = g.c.scenes.get(&id) { npc::release(g, &d.npc, p); }
+}
+pub fn on_join(g: &mut Game, p: PlayerId) { cut_short(g, p); }
+pub fn on_leave(g: &mut Game, p: PlayerId) { cut_short(g, p); }
 pub fn on_new_day(_g: &mut Game) {}
 
 #[cfg(test)]
@@ -192,5 +198,47 @@ mod tests {
         let now = npc::whereabouts(&g, &id).unwrap();
         assert!((now.2 - at.2).hypot(now.3 - at.3) < 0.5, "still there after a minute");
         assert!(drain(&mut other).iter().any(|m| matches!(m, ServerMsg::Emote { entity, .. } if *entity == me)));
+    }
+
+    fn hearts(rx: &mut Receiver<ServerMsg>, e: EntityId) -> usize { drain(rx).iter().filter(|m| matches!(m, ServerMsg::Emote { entity, .. } if *entity == e)).count() }
+
+    #[test]
+    fn a_scene_the_client_put_away_is_over() {
+        let (mut g, p, id, mut rx) = bay();
+        let (_q, mut other) = join(&mut g, "Bo");
+        let me = g.players[&p].entity;
+        for again in 0..2 {
+            assert_eq!(talk(&mut g, p, &id, &mut rx).as_deref(), Some("quiet"), "still to come");
+            dispatch(&mut g, p, ClientMsg::PlayScene("quiet".into()));
+            run(&mut g, 5 * TICK_HZ + 1);
+            assert_eq!(hearts(&mut other, me), 1);
+            if again == 0 {
+                // The connection comes back before anybody noticed it was gone.
+                let (out, r) = Outbox::new(1000);
+                assert!(crate::systems::session::join(&mut g, p, out));
+                rx = r;
+            } else { g.teleport_spot(p, "overworld", "spawn"); }
+            drain(&mut other);
+            run(&mut g, 20 * TICK_HZ);
+            assert_eq!(hearts(&mut other, me), 0);
+            let before = purse(&g, p);
+            dispatch(&mut g, p, end(0));
+            assert_eq!(purse(&g, p), before);
+        }
+    }
+
+    #[test]
+    fn a_very_slow_reader_is_paid_but_not_stared_at() {
+        let (mut g, p, id, mut rx) = bay();
+        let (_q, mut other) = join(&mut g, "Bo");
+        let me = g.players[&p].entity;
+        talk(&mut g, p, &id, &mut rx);
+        dispatch(&mut g, p, ClientMsg::PlayScene("quiet".into()));
+        run(&mut g, PATIENCE as u32 * TICK_HZ + 1);
+        assert!(hearts(&mut other, me) > 30);
+        run(&mut g, 60 * TICK_HZ);
+        assert_eq!(hearts(&mut other, me), 0);
+        dispatch(&mut g, p, end(1));
+        assert_eq!(g.save(p).unwrap().scenes["quiet"], 1);
     }
 }
