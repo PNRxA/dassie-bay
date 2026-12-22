@@ -4,6 +4,8 @@ use dassie_shared::*;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 const PAGE: usize = 150;
+/// What each neighbour has to say when they come to tea, at least.
+const TEA_LINES: std::ops::RangeFrom<usize> = 0..;
 
 struct Check<'a> { c: &'a Content, bad: Vec<String>, seen: HashMap<String, String> }
 
@@ -39,6 +41,7 @@ impl Check<'_> {
             Requirement::Museum { .. } | Requirement::Season { .. } => true,
             Requirement::Stayed { days } => *days > 0,
             Requirement::BayYear { year } => *year > 1,
+            Requirement::Achievement { achievement } => c.achievements.contains_key(achievement),
         };
         self.that(ok, at, &format!("requirement {r:?}"));
     }
@@ -94,8 +97,12 @@ fn neighbours() {
             k.that(l.after_project.as_ref().is_none_or(|x| c.projects.contains_key(x)), at, &format!("after_project {:?}", l.after_project));
             k.that(l.after_scene.as_ref().is_none_or(|(x, n)| c.scenes.get(x).is_some_and(|s| s.npc == *at && options(s) > *n as usize)), at, &format!("after_scene {:?}", l.after_scene));
             k.that(l.zone.as_ref().is_none_or(|z| c.maps.contains_key(z)), at, &format!("zone {:?}", l.zone));
+            k.that(l.tea.as_ref().is_none_or(|w| !l.intro && c.items.values().any(|d| matches!(d.kind, ItemKind::Furniture { .. }) && c.matches(w, &d.id))), at, &format!("tea {:?}", l.tea));
             k.that(l.festival.as_ref().is_none_or(|f| c.festivals.contains_key(f)), at, &format!("festival {:?}", l.festival));
         }
+        // At tea: something about whatever is there, and about things only they would notice.
+        let tea: Vec<&str> = n.lines.iter().filter_map(|l| l.tea.as_deref()).collect();
+        k.that(TEA_LINES.contains(&tea.len()) && tea.iter().collect::<HashSet<_>>().len() == tea.len() && (tea.is_empty() || tea.contains(&"")), at, &format!("lines for tea: {tea:?}"));
         for gifts in [&n.gift_love, &n.gift_like, &n.gift_neutral, &n.gift_dislike] {
             k.that(!gifts.is_empty(), at, "a gift reaction is missing");
             for t in gifts { k.page(at, t); }
@@ -134,14 +141,14 @@ fn quests() {
         k.that(c.npcs.contains_key(&q.giver) && q.turn_in.as_ref().is_none_or(|n| c.npcs.contains_key(n)), at, "giver or turn-in");
         k.that(!q.offer.is_empty() && !q.steps.is_empty() && !q.complete.is_empty() && !q.summary.is_empty(), at, "unfinished");
         for r in &q.requires { k.requirement(at, r); }
-        for t in q.offer.iter().chain(&q.complete).chain(&q.offer_if_done).chain(&q.complete_if_done) { k.page(at, t); }
+        for t in q.offer.iter().chain(&q.complete).chain(&q.offer_if_done).chain(&q.complete_if_done).chain(&q.offer_again).chain(&q.complete_again) { k.page(at, t); }
         let variants = !q.offer_if_done.is_empty() || !q.complete_if_done.is_empty() || q.steps.iter().any(|s| !s.say_if_done.is_empty());
         k.that(!variants || q.project().is_some(), at, "`_if_done` pages, but no step gives to a project");
         for s in &q.steps {
             k.goal(at, &s.goal);
-            for t in s.say.iter().chain(&s.say_if_done) { k.page(at, t); }
+            for t in s.say.iter().chain(&s.say_if_done).chain(&s.say_again) { k.page(at, t); }
             let speaks = matches!(s.goal, Goal::Talk { .. } | Goal::Deliver { .. } | Goal::Gift { .. });
-            k.that(speaks || (s.say.is_empty() && s.say_if_done.is_empty()), at, "nobody is there to say this step's pages");
+            k.that(speaks || (s.say.is_empty() && s.say_if_done.is_empty() && s.say_again.is_empty()), at, "nobody is there to say this step's pages");
         }
         k.reward(at, &q.reward);
 
@@ -173,6 +180,59 @@ fn quests() {
             let all_year = Season::ALL.iter().all(|s| rules.iter().any(|r| r.seasons.is_empty() || r.seasons.contains(s)));
             k.that(rules.is_empty() || other || all_year, at, &format!("{what} is out of season for part of the year"));
         }
+    }
+    k.done();
+}
+
+/// Can it be had in this season, from the wild, the fields or a workbench?
+fn in_season(c: &Content, item: &str, season: Season) -> bool {
+    [&c.fish, &c.bugs, &c.forage].into_iter().flatten().any(|r| r.item == item && (r.seasons.is_empty() || r.seasons.contains(&season)))
+        || c.crops.values().any(|d| d.produce == item && d.seasons.contains(&season)) || c.recipes.values().any(|r| r.output == item)
+        || c.objects.values().any(|o| matches!(&o.interact, Interact::Node { drops, .. } | Interact::Pick { drops, .. } if drops.iter().any(|d| d.item == item)))
+}
+
+/// Every neighbour has the same small things to ask of everybody: one a season, two minutes, one price.
+#[test]
+fn favours() {
+    let mut k = check();
+    let c = k.c;
+    for q in c.quests.values() {
+        let at = q.id.as_str();
+        let again = !q.offer_again.is_empty() || !q.complete_again.is_empty() || q.steps.iter().any(|s| !s.say_again.is_empty());
+        if q.kind != QuestKind::Favour { k.that(!again, at, "only favours come back"); continue; }
+        let Some(season) = favours::season_of(q) else { k.that(false, at, "a favour for no season"); continue };
+        let name = season.name().to_lowercase();
+        k.that(q.id == format!("favour_{}_{name}", q.giver), at, "should be called favour_<giver>_<season>");
+        let seasons = q.requires.iter().filter(|r| matches!(r, Requirement::Season { .. })).count();
+        let friend = q.requires.contains(&Requirement::Friendship { npc: q.giver.clone(), level: 3 });
+        k.that(seasons == 1 && friend && q.requires.contains(&Requirement::Quest { quest: "the_dry_fountain".into() }), at, "needs its season, three hearts and the_dry_fountain");
+        k.that(!q.offer_again.is_empty() && !q.complete_again.is_empty(), at, "word for word the same every year");
+        k.that(q.summary.to_lowercase().contains(&name), at, "the summary does not name the season");
+        let [step] = q.steps.as_slice() else { k.that(false, at, "more than one step"); continue };
+        k.that(step.say.is_empty() == step.say_again.is_empty(), at, "`say` and `say_again` go together");
+        let mut pebbles = 60;
+        match &step.goal {
+            Goal::Deliver { npc, what, count } => {
+                let worth = c.items.get(what).map_or(0, |d| d.sell) * count;
+                k.that(*npc == q.giver && q.turn_in.is_none(), at, "is handed to somebody else");
+                k.that(step.say.is_empty(), at, "what they say to a hand-in belongs in `complete`");
+                k.that(c.items.contains_key(what) && c.spendable(what) && worth <= 290, at, &format!("{count} x {what} is too much to ask"));
+                k.that(in_season(c, what, season), at, &format!("no {what} in {name}"));
+                // A quarter more than it sells for, in fives.
+                pebbles = (worth * 5).div_ceil(20) * 5 + 40;
+            }
+            Goal::Catch { what, .. } => k.that([&c.fish, &c.bugs].into_iter().flatten().any(|r| r.item == *what && (r.seasons.is_empty() || r.seasons.contains(&season))), at, &format!("no {what} in {name}")),
+            Goal::Plant { what, .. } => k.that(c.crops.get(what).is_some_and(|d| d.seasons.contains(&season)), at, &format!("no planting {what} in {name}")),
+            Goal::Water { .. } | Goal::Dig { .. } | Goal::Sunbathe { .. } | Goal::Talk { .. } | Goal::Emote { .. } | Goal::Visit { .. } | Goal::Race { .. } | Goal::Sing { .. } => {}
+            g => k.that(false, at, &format!("not a thing to do in passing: {g:?}")),
+        }
+        let want = Reward { pebbles, friendship: vec![(q.giver.clone(), 40)], ..Default::default() };
+        k.that(q.reward == want, at, &format!("should give {pebbles} pebbles and 40 friendship with {}, no more and no less", q.giver));
+    }
+    // A season is there for everybody, or not yet.
+    for s in Season::ALL {
+        let n = c.quests.values().filter(|q| q.kind == QuestKind::Favour && favours::season_of(q) == Some(s)).count();
+        k.that(n == 0 || n == c.npcs.len(), s.name(), &format!("{n} favours for {} neighbours", c.npcs.len()));
     }
     k.done();
 }

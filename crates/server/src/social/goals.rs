@@ -11,7 +11,8 @@ pub fn target(goal: &Goal) -> u32 {
         | G::Plant { count, .. } | G::Water { count } | G::Craft { count, .. } | G::Donate { count } | G::Gift { count, .. }
         | G::Place { count } | G::Chop { count } | G::Mine { count } | G::Dig { count } | G::Contribute { count, .. }
         | G::Race { count, .. } | G::Hatch { count } | G::Eat { count } | G::HelpWater { count } | G::Together { count, .. } | G::Tend { count }
-        | G::Herd { count } | G::Coats { count } | G::Pair { count } => *count,
+        | G::Herd { count } | G::Coats { count } | G::Pair { count } | G::Albums { count } | G::Favours { count } => *count,
+        G::Album { items } => items.len() as u32,
         G::Stay { days } => *days,
         G::Sell { pebbles } => *pebbles,
         G::Sing { min_score, .. } => *min_score,
@@ -101,6 +102,9 @@ pub fn standing(g: &Game, p: PlayerId, goal: &Goal) -> u32 {
         G::Herd { .. } => pl.save.ranch.herd.len() as u32,
         G::Coats { .. } => pl.save.ranch.coats.len() as u32,
         G::Stay { .. } => g.days_here(p),
+        G::Album { items } => items.iter().filter(|i| pl.save.collection.found.get(*i).is_some_and(|f| f.0 > 0)).count() as u32,
+        G::Albums { .. } => pl.save.collection.achievements.iter().filter(|a| g.c.achievements.get(*a).is_some_and(|a| matches!(a.goal, G::Album { .. }))).count() as u32,
+        G::Favours { .. } => pl.save.favours.values().map(|f| f.times).fold(0, u32::saturating_add),
         _ => 0,
     }
 }

@@ -89,6 +89,7 @@ def build(add):
         I[k] = card(t if isinstance(t, Px) else from_img(t))
     want = [i for v in ids().values() for i in v] + ["unknown"]
     want += [i for i in planned.ITEMS if i not in want]
+    want += [i for i in planned.COMING if i in I and i not in want]
     assert len(want) == len(set(want)), sorted(x for x in want if want.count(x) > 1)
     miss, extra = [i for i in want if i not in I], [i for i in I if i not in want]
     assert not miss and not extra, f"IDS.md and the icons disagree: missing {miss}, extra {extra}"

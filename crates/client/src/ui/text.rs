@@ -170,7 +170,8 @@ pub fn goal_count(g: &Goal) -> u32 {
         Goal::Have { count, .. } | Goal::Deliver { count, .. } | Goal::Catch { count, .. } | Goal::Gather { count, .. } | Goal::Harvest { count, .. } | Goal::Plant { count, .. }
         | Goal::Water { count } | Goal::Craft { count, .. } | Goal::Donate { count } | Goal::Gift { count, .. } | Goal::Place { count } | Goal::Chop { count } | Goal::Mine { count }
         | Goal::Dig { count } | Goal::Contribute { count, .. } | Goal::Race { count, .. } | Goal::Hatch { count } | Goal::Eat { count } | Goal::HelpWater { count } | Goal::Together { count, .. } | Goal::Tend { count }
-        | Goal::Herd { count } | Goal::Coats { count } | Goal::Pair { count } => *count,
+        | Goal::Herd { count } | Goal::Coats { count } | Goal::Pair { count } | Goal::Albums { count } | Goal::Favours { count } => *count,
+        Goal::Album { items } => items.len() as u32,
         Goal::Stay { days } => *days,
         Goal::Sell { pebbles } => *pebbles,
         Goal::Sing { min_score, .. } => *min_score,
@@ -208,6 +209,7 @@ pub fn requirement(q: &Requirement) -> String {
         Requirement::Museum { count } => format!("{count} museum donations"),
         Requirement::Stayed { days } => format!("Be here for {days} days"),
         Requirement::BayYear { year } => format!("From year {year} of the bay"),
+        Requirement::Achievement { achievement } => format!("Earn “{}”", content().achievements.get(achievement).map_or(achievement.as_str(), |a| &a.name)),
         Requirement::Season { season } => format!("Comes back in {}", season.name().to_lowercase()),
     }
 }

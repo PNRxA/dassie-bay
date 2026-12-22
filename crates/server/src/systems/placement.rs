@@ -201,7 +201,12 @@ fn near(g: &Game, p: PlayerId, x: i32, y: i32) -> bool {
     super::zones::home_owner(&pl.save.zone) == Some(p) || (pl.body.x - x as f32 - 0.5).hypot(pl.body.y - y as f32 - 0.5) <= PLACE_RANGE
 }
 
-pub fn place(g: &mut Game, p: PlayerId, slot: u8, x: i32, y: i32, rot: u8) {
+/// Paint a piece. Not yet.
+pub fn tint(_g: &mut Game, _p: PlayerId, _id: u32, _tint: u8) {}
+
+pub fn place(g: &mut Game, p: PlayerId, from: SlotRef, x: i32, y: i32, rot: u8) {
+    // Straight from the chest: not yet.
+    let SlotRef::Bag(slot) = from else { return };
     let Some(item) = g.slot(p, slot).map(|s| s.item.clone()) else { return };
     if shape(g.c, &item).is_none() || rot > 3 || !near(g, p, x, y) || !on_map(g, p, x, y) { return; }
     let zone = g.players[&p].save.zone.clone();
@@ -209,7 +214,7 @@ pub fn place(g: &mut Game, p: PlayerId, slot: u8, x: i32, y: i32, rot: u8) {
     if mine >= if zone == OVERWORLD { OUTDOOR_MAX } else { HOME_MAX } {
         return g.notice(p, NoticeKind::Info, "That's a lot of furniture! Pick something up first.");
     }
-    let mut f = Placed { id: 0, item, x, y, rot, owner: p };
+    let mut f = Placed { id: 0, item, x, y, rot, owner: p, tint: 0 };
     if too_fast(g, p) { return; }
     if let Err(why) = check(g, p, &zone, &f) { return g.notice(p, NoticeKind::Info, why); }
     if !g.take_slot(p, slot, 1) { return; }
@@ -354,7 +359,7 @@ mod tests {
         let zone = g.players[&p].save.zone.clone();
         let before = g.placed_in(&zone).len();
         let slot = slot_of(g, p, item);
-        dispatch(g, p, ClientMsg::Place { slot, x, y, rot });
+        dispatch(g, p, ClientMsg::Place { from: SlotRef::Bag(slot), x, y, rot });
         let l = g.placed_in(&zone);
         (l.len() > before).then(|| l.last().unwrap().id)
     }
@@ -477,7 +482,7 @@ mod tests {
             let m = match (r.random_range(0..6), some) {
                 (0, Some(id)) => ClientMsg::PickUp(id),
                 (1 | 2, Some(id)) => ClientMsg::MovePlaced { id, x, y, rot: r.random_range(0..4) },
-                _ => ClientMsg::Place { slot: r.random_range(8..14), x, y, rot: r.random_range(0..4) },
+                _ => ClientMsg::Place { from: SlotRef::Bag(r.random_range(8..14)), x, y, rot: r.random_range(0..4) },
             };
             let before = Ground::new(g.zones["overworld"].template, &g.zones["overworld"].blocked, &MoveCaps::default()).reach((5, 5));
             let n = g.world.placed.len();
@@ -505,7 +510,7 @@ mod tests {
             let (x, y) = (sx as i32 + i % 40 - 20, sy as i32 + i / 40 - 20);
             g.tick += 30;
             put(&mut g, a, x as f32 + 0.5, y as f32 + 1.5);
-            dispatch(&mut g, a, ClientMsg::Place { slot, x, y, rot: 0 });
+            dispatch(&mut g, a, ClientMsg::Place { from: SlotRef::Bag(slot), x, y, rot: 0 });
             g.world.placed.first().map(|f| f.id)
         }).unwrap_or_else(|| panic!("nowhere to put a chair on {}", map.id));
         g.tick += 300;

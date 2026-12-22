@@ -2,6 +2,7 @@
 //! the map format, movement rules, save data and the wire protocol.
 pub mod calendar;
 pub mod content;
+pub mod favours;
 pub mod herd;
 pub mod handshake;
 pub mod map;
@@ -19,7 +20,7 @@ pub use protocol::*;
 pub use save::*;
 
 /// Bump on any wire-incompatible change. The server refuses other versions.
-pub const PROTOCOL_VERSION: u32 = 6;
+pub const PROTOCOL_VERSION: u32 = 7;
 pub const DEFAULT_PORT: u16 = 7345;
 /// World pixels per tile. Positions on the wire are in tiles (f32), not pixels.
 pub const TILE_PX: i32 = 16;

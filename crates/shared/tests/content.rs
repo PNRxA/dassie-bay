@@ -87,6 +87,7 @@ fn check_requirement(p: &mut Problems, at: &str, r: &Requirement) {
         Requirement::Museum { count } => p.need(*count <= museum_size(), || format!("{at}: museum {count}")),
         Requirement::Stayed { days } => p.need(*days > 0, || format!("{at}: stayed 0 days")),
         Requirement::BayYear { year } => p.need(*year > 1, || format!("{at}: every bay is in year {year}")),
+        Requirement::Achievement { achievement } => p.need(c.achievements.contains_key(achievement), || format!("{at}: no achievement {achievement}")),
         Requirement::Season { .. } => {}
     }
 }
@@ -125,9 +126,19 @@ fn check_goal(p: &mut Problems, at: &str, g: &Goal) {
         Goal::Contribute { project, .. } => (project.is_empty() || c.projects.is_empty() || c.projects.contains_key(project), "no such project"),
         Goal::Race { course, count } => (*count > 0 && (course.is_empty() || c.courses.contains_key(course)), "no such course"),
         Goal::Sing { song, min_score } => (*min_score <= 95 && (song.is_empty() || c.songs.contains_key(song)), "no such song"),
+        Goal::Album { items } => (!items.is_empty() && items.iter().collect::<BTreeSet<_>>().len() == items.len() && items.iter().all(|i| collected(i)), "something twice, or that no collection ever has"),
+        Goal::Albums { count } => (*count > 0 && *count as usize <= c.achievements.values().filter(|a| matches!(a.goal, Goal::Album { .. })).count(), "more than there are"),
+        Goal::Favours { count } => (*count > 0, "zero"),
         Goal::Friendship { npc: n, level } => (npc(n) && (1..=10).contains(level), "bad friendship"),
     };
     p.need(ok, || format!("{at}: {why}: {g:?}"));
+}
+
+/// Does this enter `Collection::found` some day? Whatever is caught, dug, picked, grown or cooked does.
+fn collected(item: &str) -> bool {
+    let c = c();
+    spawns().any(|(_, r)| r.item == item) || drops().iter().any(|(_, d)| d.item == item) || c.crops.values().any(|d| d.produce == item)
+        || c.item(item).is_some_and(|d| matches!(d.kind, ItemKind::Food { .. })) && c.recipes.values().any(|r| r.output == item)
 }
 
 fn prose(p: &mut Problems, at: &str, s: &str, min: usize, max: usize) {
@@ -526,7 +537,8 @@ fn dailies_and_achievements_can_be_done() {
                 Goal::Gather { what, .. } => c.forage.iter().filter(early).any(|r| c.matches(what, &r.item)) || drops().iter().any(|(_, x)| c.matches(what, &x.item)),
                 Goal::Craft { what, .. } => c.recipes.values().any(|r| r.unlock == Unlock::Start && c.matches(what, &r.output)),
                 Goal::Visit { region } => EARLY.contains(&region.as_str()),
-                Goal::HelpWater { .. } | Goal::Hatch { .. } | Goal::Contribute { .. } | Goal::Donate { .. } | Goal::Have { .. } => false,
+                Goal::HelpWater { .. } | Goal::Hatch { .. } | Goal::Contribute { .. } | Goal::Donate { .. } | Goal::Have { .. }
+                | Goal::Album { .. } | Goal::Albums { .. } | Goal::Favours { .. } => false,
                 _ => true,
             };
             p.need(ok, || format!("{at}: not for a newcomer in {}", s.name()));
@@ -621,6 +633,15 @@ fn maps_fit_together() {
                 _ => {}
             }
         }
+        for (i, [x, y, w, h]) in m.rooms.iter().enumerate() {
+            let at = || format!("{}: room {}", m.id, i + 1);
+            p.need(m.id.starts_with("home_"), || format!("{} is not in a burrow", at()));
+            p.need(*x >= 0 && *y >= 0 && *w > 2 && *h > 2 && x + w <= m.width && y + h <= m.height, || format!("{} is not on the map", at()));
+            let tiles = || (*y..y + h).flat_map(|y| (*x..x + w).map(move |x| (x, y)));
+            p.need(tiles().all(|(x, y)| m.room_at(x, y) == i as u8 + 1), || format!("{} overlaps another", at()));
+            p.need(tiles().any(|(x, y)| m.terrain(x, y) == Terrain::Floor), || format!("{} has no floor", at()));
+        }
+        if let Some(e) = m.spots.get("entry") { p.need(m.room_at(e.x as i32, e.y as i32) == 0, || format!("{}: the door leads into a side room", m.id)); }
         if m.id != "overworld" {
             let (home, ranch) = (m.id.starts_with("home_"), m.id.starts_with("ranch_"));
             let leaves = m.objects.iter().any(|o| o.unless_project.is_none() && o.if_project.is_none()
@@ -691,7 +712,7 @@ fn neighbours_are_well() {
             for s in sch { p.need(spot(&s.zone, &s.spot), || format!("{at}: {name} {} {}/{}", s.hour, s.zone, s.spot)); }
         }
         p.need(n.lines.iter().any(|l| l.intro), || format!("{at}: never says hello"));
-        p.need(n.lines.iter().any(|l| !l.intro && l.min_level == 0 && l.season.is_none() && l.weather.is_none() && l.hours.is_none() && l.player_species.is_none() && l.after_quest.is_none() && l.until_quest.is_none() && l.after_project.is_none() && l.festival.is_none()),
+        p.need(n.lines.iter().any(|l| !l.intro && l.min_level == 0 && l.season.is_none() && l.weather.is_none() && l.hours.is_none() && l.player_species.is_none() && l.after_quest.is_none() && l.until_quest.is_none() && l.after_project.is_none() && l.festival.is_none() && l.tea.is_none()),
             || format!("{at}: nothing to say on an ordinary day"));
         for l in &n.lines {
             prose(&mut p, at, &l.text, 2, 400);
@@ -713,7 +734,7 @@ fn quests_can_be_finished() {
         let at = format!("quest {}", q.id);
         p.need(c.npcs.contains_key(&q.giver) && q.turn_in.as_ref().is_none_or(|n| c.npcs.contains_key(n)), || format!("{at}: giver or turn-in"));
         p.need(!q.steps.is_empty() && !q.offer.is_empty() && !q.complete.is_empty(), || format!("{at}: empty pages or steps"));
-        for t in q.offer.iter().chain(&q.complete) { prose(&mut p, &at, t, 2, 400); }
+        for t in q.offer.iter().chain(&q.complete).chain(&q.offer_again).chain(&q.complete_again) { prose(&mut p, &at, t, 2, 400); }
         for r in &q.requires { check_requirement(&mut p, &at, r); }
         for s in &q.steps {
             prose(&mut p, &at, &s.text, 4, 200);
@@ -822,6 +843,13 @@ fn atlases_have_every_sprite() {
     }
     if let Some(a) = Atlas::open("furniture") {
         for d in c.items.values().filter(|d| matches!(d.kind, ItemKind::Furniture { .. })) { p.need(a.has(&format!("{}_0", d.id)), || format!("furniture: {}_0", d.id)); }
+    }
+    let painted: Vec<&ItemDef> = c.items.values().filter(|d| matches!(d.kind, ItemKind::Furniture { paint: true, .. })).collect();
+    match (Atlas::open("furniture"), Atlas::open("furniture_paint")) {
+        (Some(plain), Some(a)) => for d in painted {
+            for k in (0..4).map(|rot| format!("{}_{rot}", d.id)).filter(|k| plain.has(k)) { for t in 1..=TINTS { p.need(a.has(&format!("{k}_t{t}")), || format!("furniture_paint: {k}_t{t}")); } }
+        },
+        _ => p.need(painted.is_empty(), || "no atlas furniture_paint".into()),
     }
     if let Some(a) = Atlas::open("wear") {
         for d in c.items.values().filter(|d| matches!(d.kind, ItemKind::Wearable { .. })) {

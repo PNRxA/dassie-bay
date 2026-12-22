@@ -268,7 +268,7 @@ fn play_date(s: &mut ClientState) {
     s.zone.entities = s.entities.values().cloned().collect();
 }
 fn talk(pages: Vec<&str>) -> Dialogue {
-    Dialogue { npc: "tilly".into(), entity: None, pages: pages.into_iter().map(Into::into).collect(), mood: 1, offers: content().quests.values().filter(|q| q.giver == "tilly").take(1).map(|q| q.id.clone()).collect(), shop: Some("seed_stall".into()), can_gift: true, scene: None }
+    Dialogue { npc: "tilly".into(), entity: None, pages: pages.into_iter().map(Into::into).collect(), mood: 1, offers: content().quests.values().filter(|q| q.giver == "tilly").take(1).map(|q| q.id.clone()).collect(), shop: Some("seed_stall".into()), can_gift: true, scene: None, tea: false }
 }
 fn stock(shop: &str) -> Vec<StockLine> {
     let Some(d) = content().shops.get(shop) else { return vec![] };

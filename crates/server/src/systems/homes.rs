@@ -101,12 +101,15 @@ pub fn restyle(g: &mut Game, p: PlayerId, slot: u8, item: &str) {
     if !g.take_slot(p, slot, 1) { return; }
     let Some(s) = g.save_mut(p) else { return };
     let old = if wall { &mut s.home.wallpaper } else { &mut s.home.flooring }.replace(item.into());
-    let (wallpaper, flooring, tier) = (s.home.wallpaper.clone(), s.home.flooring.clone(), s.home.tier);
+    let (wallpaper, flooring, rooms, tier) = (s.home.wallpaper.clone(), s.home.flooring.clone(), s.home.rooms.clone(), s.home.tier);
     if let Some(o) = old { g.give_or_mail(p, &o, 1); }
     let zone = home_zone(p);
-    g.send_zone(&zone, ServerMsg::HomeStyle { wallpaper, flooring, tier });
+    g.send_zone(&zone, ServerMsg::HomeStyle { wallpaper, flooring, rooms, tier });
     g.fx_on(p, Fx::Sparkle);
 }
+
+/// A room other than the main one looks like that again. Not yet.
+pub fn strip(_g: &mut Game, _p: PlayerId, _room: u8) {}
 
 #[cfg(test)]
 mod tests {
@@ -161,9 +164,9 @@ mod tests {
         let (p, _rx) = join(&mut g, "Ann");
         go_home(&mut g, p, p);
         let slot = slot_of(&mut g, p, "wooden_chair");
-        dispatch(&mut g, p, ClientMsg::Place { slot, x: 5, y: 5, rot: 0 });
+        dispatch(&mut g, p, ClientMsg::Place { from: SlotRef::Bag(slot), x: 5, y: 5, rot: 0 });
         let slot = slot_of(&mut g, p, "wall_clock");
-        dispatch(&mut g, p, ClientMsg::Place { slot, x: 5, y: 1, rot: 0 });
+        dispatch(&mut g, p, ClientMsg::Place { from: SlotRef::Bag(slot), x: 5, y: 1, rot: 0 });
         let slot = slot_of(&mut g, p, "wall_leaf");
         dispatch(&mut g, p, ClientMsg::UseItem { slot, x: 0, y: 0 });
         assert_eq!(g.save(p).unwrap().home.placed.len(), 2);

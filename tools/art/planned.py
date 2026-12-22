@@ -15,3 +15,9 @@ WEAR = ["bubble_helm", "fleece_poncho"]
 # World sprites of what is netted under water: the ten new fish and the five that also live elsewhere.
 DIVES = """garden_eel parrotfish moon_jelly sea_slug cuttlefish lamp_squid leafy_dragon glass_octopus lullaby_ray dawn_oarfish
 seahorse clownfish blue_tang pufferfish octopus""".split()
+# Round three (docs/ROUND_THREE.md): drawn as soon as somebody draws them. Until then nothing misses them.
+COMING = """
+three_leg_stool labelled_jar glade_posy counting_shells second_place_cup wool_basket fern_in_a_tin orange_bowl four_note_chimes
+question_jar pterrys_satchel little_rolling_pin ink_and_log small_drawer cloudy_cushion beetle_house pin_cushion
+wall_reef wall_quilt wall_night wall_fern wall_map wall_ember floor_reed floor_shellstone floor_patchwork floor_fern floor_ember floor_ice
+""".split()

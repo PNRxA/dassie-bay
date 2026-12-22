@@ -60,8 +60,8 @@ pub enum ClientMsg {
     ClaimDaily(Id),
     Donate { slot: u8 },
     Contribute { project: Id, pebbles: u32, items: Vec<(Id, u32)> },
-    /// Furniture from inventory to world (home you own, or decoratable region).
-    Place { slot: u8, x: i32, y: i32, rot: u8 },
+    /// Furniture from inventory to world (home you own, or decoratable region). From `Storage` only in your own burrow.
+    Place { from: SlotRef, x: i32, y: i32, rot: u8 },
     PickUp(u32),
     MovePlaced { id: u32, x: i32, y: i32, rot: u8 },
     UpgradeHome,
@@ -101,6 +101,23 @@ pub enum ClientMsg {
     PlayScene(Id),
     /// Watched or skipped to the end.
     SceneDone { scene: Id, choice: u8 },
+    Home(HomeMsg),
+    /// Put down an active favour. Other quests stay.
+    DropFavour(Id),
+}
+
+/// About your own burrow and what is yours.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum HomeMsg {
+    /// Paint a placed piece of yours, at home or outdoors: 0 plain, up to `TINTS`.
+    Tint { id: u32, tint: u8 },
+    /// "Same as the main room": take down what this room has of its own (`WorldMap::room_at`).
+    Strip(u8),
+    /// Every stack in the bag, hotbar excepted, whose item is in the chest already goes there.
+    Stow,
+    SortStorage,
+    /// "Come to tea?"
+    Invite(Id),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -159,7 +176,7 @@ pub enum ServerMsg {
     SoilGone(i32, i32),
     Placed(Placed),
     PlacedGone(u32),
-    HomeStyle { wallpaper: Option<Id>, flooring: Option<Id>, tier: u32 },
+    HomeStyle { wallpaper: Option<Id>, flooring: Option<Id>, rooms: BTreeMap<u8, RoomStyle>, tier: u32 },
     Me(SelfUpdate),
     World(WorldUpdate),
     /// Something to celebrate or explain, shown as a toast.
@@ -268,6 +285,9 @@ pub enum SelfUpdate {
     Treasure(Option<Treasure>),
     Scene { id: Id, choice: u8 },
     Keepsakes(BTreeSet<Id>),
+    Favour(Id, Favour),
+    /// Who is on the way to tea, or there. `None` when that is over.
+    Tea(Option<Id>),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -317,6 +337,8 @@ pub struct ZoneState {
     pub flooring: Option<Id>,
     /// Your burrow (you may decorate). Never set in a ranch: compare the zone id for that.
     pub owned: bool,
+    /// As `Home::rooms`.
+    pub rooms: BTreeMap<u8, RoomStyle>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -384,6 +406,8 @@ pub struct Dialogue {
     pub can_gift: bool,
     /// A scene they would like to share (`ClientMsg::PlayScene`).
     pub scene: Option<Id>,
+    /// "Come to tea?" may be asked now (`HomeMsg::Invite`).
+    pub tea: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -9,7 +9,7 @@ pub type PlayerId = u32;
 
 /// Layout of the save file. An older game would silently drop the fields it doesn't know, so it refuses files with a
 /// higher number. Raise it whenever anything here gets a field (`tests/saves.rs` notices), with an entry in the server's `MIGRATIONS`.
-pub const SAVE_VERSION: usize = 3;
+pub const SAVE_VERSION: usize = 4;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -100,13 +100,21 @@ pub struct Letter {
 /// Furniture placed in a home or outdoors.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Placed { pub id: u32, pub item: Id, pub x: i32, pub y: i32, pub rot: u8, pub owner: PlayerId }
+pub struct Placed { pub id: u32, pub item: Id, pub x: i32, pub y: i32, pub rot: u8, pub owner: PlayerId, /** 0 plain, 1 to `TINTS` painted */ pub tint: u8 }
+/// Colours a piece can be painted: rose, sky, fern, honey, night.
+pub const TINTS: u8 = 5;
+
+/// Paper and floor of one room. `None`: as in the main room.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RoomStyle { pub wallpaper: Option<Id>, pub flooring: Option<Id> }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Home {
     /// 1..=4, template map `home_<tier>`.
     pub tier: u32,
+    /// Of the main room, and of every room that has none of its own.
     pub wallpaper: Option<Id>,
     pub flooring: Option<Id>,
     pub placed: Vec<Placed>,
@@ -115,9 +123,11 @@ pub struct Home {
     pub open: bool,
     /// The visitors' book, oldest first; the newest 30 are kept.
     pub guestbook: Vec<GuestEntry>,
+    /// The other rooms, by `WorldMap::room_at`.
+    pub rooms: BTreeMap<u8, RoomStyle>,
 }
 impl Default for Home {
-    fn default() -> Self { Home { tier: 1, wallpaper: None, flooring: None, placed: vec![], storage: Inventory { slots: vec![None; 60] }, open: true, guestbook: vec![] } }
+    fn default() -> Self { Home { tier: 1, wallpaper: None, flooring: None, placed: vec![], storage: Inventory { slots: vec![None; 60] }, open: true, guestbook: vec![], rooms: BTreeMap::new() } }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -242,6 +252,16 @@ pub struct PlayerSave {
     pub arrived_day: Option<u32>,
     /// Stamps put in their visitors' book while they were away, which count as visits when they come in.
     pub visits_due: u32,
+    /// Quests of the kind `Favour` done so far. They come back every year and never enter `quests.done`.
+    pub favours: BTreeMap<Id, Favour>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Favour {
+    pub times: u32,
+    /// `favours::season_no` of the last time; means nothing while `times` is 0.
+    pub last: u32,
 }
 impl Default for PlayerSave {
     fn default() -> Self {
@@ -253,7 +273,7 @@ impl Default for PlayerSave {
             home: Default::default(), nest: Default::default(), travel: Default::default(),
             regions_seen: Default::default(), contributed: Default::default(), project_rewards: Default::default(),
             festival_done: Default::default(), gear: Default::default(), play_seconds: 0.0, donated: Default::default(),
-            ranch: Default::default(), treasure: None, scenes: Default::default(), keepsakes: Default::default(), arrived_day: None, visits_due: 0,
+            ranch: Default::default(), treasure: None, scenes: Default::default(), keepsakes: Default::default(), arrived_day: None, visits_due: 0, favours: Default::default(),
         }
     }
 }

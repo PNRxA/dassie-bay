@@ -243,7 +243,7 @@ impl Resident {
             if self.b.zone.placed.len() > 6 && let Some(id) = self.b.zone.placed.first().map(|p| p.id) { self.say(ClientMsg::PickUp(id)).await; }
             let (x, y) = (3 + any(8) as i32, 5 + any(5) as i32);
             if !self.to(&zone, x as f32 + 0.5, y as f32 + 1.5).await { return; }
-            if let Some(slot) = self.hold("wooden_chair").await { self.say(ClientMsg::Place { slot, x, y, rot: any(4) as u8 }).await; }
+            if let Some(slot) = self.hold("wooden_chair").await { self.say(ClientMsg::Place { from: SlotRef::Bag(slot), x, y, rot: any(4) as u8 }).await; }
             self.did("furnish");
         } else {
             let Some((_, x, y)) = object(&self.b.zone, "guestbook_obj") else { return };

@@ -62,6 +62,8 @@ struct RawMap {
     #[serde(default)] dark: bool,
     #[serde(default)] underwater: bool,
     #[serde(default)] outdoors: bool,
+    /// x, y, width, height of each room but the main one, walls included.
+    #[serde(default)] rooms: Vec<[i32; 4]>,
 }
 
 /// A zone template. Object ids on the wire are indexes into `objects`.
@@ -84,6 +86,8 @@ pub struct WorldMap {
     pub underwater: bool,
     /// Under the open sky though not the overworld (see `sky`).
     pub outdoors: bool,
+    /// See `room_at`.
+    pub rooms: Vec<[i32; 4]>,
 }
 
 impl WorldMap {
@@ -110,8 +114,13 @@ impl WorldMap {
         }
         Ok(WorldMap {
             id: raw.id, name: raw.name, width: raw.width, height: raw.height, ground, region, region_ids,
-            objects: raw.objects, spots: raw.spots, music: raw.music, dark: raw.dark, underwater: raw.underwater, outdoors: raw.outdoors,
+            objects: raw.objects, spots: raw.spots, music: raw.music, dark: raw.dark, underwater: raw.underwater, outdoors: raw.outdoors, rooms: raw.rooms,
         })
+    }
+
+    /// Which room of a burrow a tile is in: 0 is the main one, and whatever is in no other.
+    pub fn room_at(&self, x: i32, y: i32) -> u8 {
+        self.rooms.iter().position(|[rx, ry, w, h]| (*rx..rx + w).contains(&x) && (*ry..ry + h).contains(&y)).map_or(0, |i| i as u8 + 1)
     }
 
     /// Does it have daylight and weather?

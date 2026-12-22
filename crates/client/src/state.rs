@@ -26,6 +26,8 @@ pub struct ClientState {
     pub stage: Option<crate::world::OnStage>,
     /// Pots and planks in use in this zone, and when we heard.
     pub coop: BTreeMap<ObjectIdx, (CoopUpdate, std::time::Instant)>,
+    /// Who is coming to tea.
+    pub tea: Option<Id>,
 }
 
 impl ClientState {
@@ -53,6 +55,7 @@ impl ClientState {
                 self.me = (**save).clone();
                 self.world = world.clone();
                 self.coop.clear();
+                self.tea = None;
             }
             ServerMsg::EnterZone(z) => {
                 // Whatever took us elsewhere ends it; it can be had again.
@@ -88,9 +91,10 @@ impl ClientState {
                 self.zone.placed.push(p.clone());
             }
             ServerMsg::PlacedGone(id) => self.zone.placed.retain(|o| o.id != *id),
-            ServerMsg::HomeStyle { wallpaper, flooring, .. } => {
+            ServerMsg::HomeStyle { wallpaper, flooring, rooms, .. } => {
                 self.zone.wallpaper = wallpaper.clone();
                 self.zone.flooring = flooring.clone();
+                self.zone.rooms = rooms.clone();
             }
             ServerMsg::Scene(id) => if self.stage.is_none() { self.stage = crate::world::set_stage(id, self) },
             ServerMsg::Me(u) => self.apply_me(u),
@@ -142,6 +146,8 @@ impl ClientState {
             SelfUpdate::Treasure(v) => me.treasure = v,
             SelfUpdate::Scene { id, choice } => { me.scenes.insert(id, choice); }
             SelfUpdate::Keepsakes(v) => me.keepsakes = v,
+            SelfUpdate::Favour(id, f) => { me.favours.insert(id, f); }
+            SelfUpdate::Tea(who) => self.tea = who,
         }
     }
 }

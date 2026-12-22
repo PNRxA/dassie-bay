@@ -170,7 +170,7 @@ fn state(g: &mut Game, p: PlayerId) -> ZoneState {
         soil: if zone == overworld { g.world.soil.clone() } else { vec![] },
         placed: g.placed_in(zone).to_vec(), entities,
         wallpaper: home.and_then(|h| h.wallpaper.clone()), flooring: home.and_then(|h| h.flooring.clone()),
-        owned: z.owner == Some(p),
+        owned: z.owner == Some(p), rooms: home.map(|h| h.rooms.clone()).unwrap_or_default(),
     }
 }
 

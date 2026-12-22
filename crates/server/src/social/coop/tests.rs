@@ -357,7 +357,7 @@ fn a_cross_under_new_furniture_moves_over() {
     let mut g = setup();
     let (a, mut ra) = join(&mut g, "Ada");
     g.save_mut(a).unwrap().treasure = Some(Treasure { x: 2, y: 18, shared_with: None });
-    g.world.placed.push(Placed { id: 9, item: "wooden_table".into(), x: 2, y: 18, rot: 0, owner: a });
+    g.world.placed.push(Placed { id: 9, item: "wooden_table".into(), x: 2, y: 18, rot: 0, owner: a, ..Default::default() });
     crate::systems::zones::rebuild_blocked(&mut g, "overworld");
     session::leave(&mut g, a);
     let (out, rx) = Outbox::new(1000);
@@ -399,7 +399,7 @@ fn one_stamp_a_day_and_not_behind_a_closed_door() {
     let mut g = setup();
     let (a, mut ra) = join(&mut g, "Ada");
     let (b, _rb) = join(&mut g, "Bo");
-    g.save_mut(b).unwrap().home.placed = (0..3).map(|i| Placed { id: 50 + i, item: "sofa".into(), x: 5, y: 4, rot: 0, owner: b }).collect();
+    g.save_mut(b).unwrap().home.placed = (0..3).map(|i| Placed { id: 50 + i, item: "sofa".into(), x: 5, y: 4, rot: 0, owner: b, ..Default::default() }).collect();
     visit(&mut g, a, b);
     let idx = object(&g, &format!("home:{b}"), "guestbook_obj");
     dispatch(&mut g, a, ClientMsg::Interact(Target::Object(idx)));
@@ -447,7 +447,7 @@ fn asking_how_a_sofa_is_made() {
     let mut g = setup();
     let (a, _ra) = join(&mut g, "Ada");
     let (b, _rb) = join(&mut g, "Bo");
-    let sofa = |id, item: &str| Placed { id, item: item.into(), x: 4, y: 5, rot: 0, owner: b };
+    let sofa = |id, item: &str| Placed { id, item: item.into(), x: 4, y: 5, rot: 0, owner: b, ..Default::default() };
     g.save_mut(b).unwrap().home.placed = vec![sofa(50, "sofa"), sofa(51, "round_rug")];
     visit(&mut g, a, b);
     let ask = |g: &mut Game, id| { dispatch(g, a, ClientMsg::Coop(CoopMsg::AskPattern(id))); g.save(a).unwrap().recipes.contains("sofa") };

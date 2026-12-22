@@ -172,7 +172,7 @@ mod tests {
     /// A tree felled, a post visited, and Ann's things about the place.
     fn lived_in() -> Game {
         let mut g = game_with(fixture());
-        let chair = |id, x, y| Placed { id, item: "wooden_chair".into(), x, y, rot: 0, owner: 1 };
+        let chair = |id, x, y| Placed { id, item: "wooden_chair".into(), x, y, rot: 0, owner: 1, ..Default::default() };
         g.world.placed = vec![chair(1, 15, 10), chair(2, 17, 10)];
         let soil = |x, crop: Option<&str>| Soil { x, y: 12, watered: false, crop: crop.map(Into::into), age: 0, harvested: false, owner: 1 };
         g.world.soil = vec![soil(15, Some("turnip")), soil(17, Some("turnip")), soil(18, None)];
@@ -230,7 +230,7 @@ mod tests {
         m.objects.push(MapObject { kind: "big_dig".into(), x: 14, y: 12, text: Some("dig_meadow".into()), if_project: None, unless_project: None });
         m.spots.insert("door_new".into(), Spot { x: 20.5, y: 14.5 });
         let mut g = game_with(c);
-        let put = |id, item: &str, x, y| Placed { id, item: item.into(), x, y, rot: 0, owner: 1 };
+        let put = |id, item: &str, x, y| Placed { id, item: item.into(), x, y, rot: 0, owner: 1, ..Default::default() };
         g.world.placed = vec![put(1, "wooden_chair", 15, 11), put(2, "wooden_chair", 21, 14), put(3, "wooden_chair", 23, 14)];
         g.world.soil = [(16, 12), (18, 12)].map(|(x, y)| Soil { x, y, watered: false, crop: Some("turnip".into()), age: 0, harvested: false, owner: 1 }).into();
         g.offline.insert(1, PlayerSave { id: 1, name: "Ann".into(), x: 10.5, y: 9.5, ..Default::default() });

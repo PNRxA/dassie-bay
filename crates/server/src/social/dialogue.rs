@@ -77,7 +77,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     npc::attend(g, &id, p, 10.0);
     g.social.dialogue.partner.insert(p, id.clone());
     g.emit(p, GameEvent::Gifted { npc: id.clone(), item });
-    g.send(p, ServerMsg::Dialogue(Dialogue { npc: id, entity: at.map(|a| a.1), pages, mood, offers: vec![], shop: None, can_gift: false, scene: None }));
+    g.send(p, ServerMsg::Dialogue(Dialogue { npc: id, entity: at.map(|a| a.1), pages, mood, offers: vec![], shop: None, can_gift: false, scene: None, tea: false }));
 }
 
 
@@ -181,7 +181,7 @@ pub fn talk(g: &mut Game, p: PlayerId, npc: &Id, entity: EntityId) {
     let shop = festivals::stall_kept_by(g, npc).or_else(|| shops::kept_by(g, npc));
     let can_gift = !gifted_today(g, p, npc);
     g.emit(p, GameEvent::Talked { npc: npc.clone() });
-    g.send(p, ServerMsg::Dialogue(Dialogue { npc: npc.clone(), entity: Some(entity), pages, mood, offers, shop, can_gift, scene: scenes::offered(g, p, npc) }));
+    g.send(p, ServerMsg::Dialogue(Dialogue { npc: npc.clone(), entity: Some(entity), pages, mood, offers, shop, can_gift, scene: scenes::offered(g, p, npc), tea: false }));
 }
 
 /// `{name}`, `{species}`, `{bay}`, and `{dig}`: where the big dig is these days.
@@ -212,7 +212,7 @@ fn conditions(g: &Game, s: &PlayerSave, npc: &str, l: &LineDef) -> Option<u32> {
 
 /// How likely a line is to be picked for small talk; `None` if it does not fit now.
 fn weigh(g: &Game, s: &PlayerSave, npc: &str, level: u32, l: &LineDef) -> Option<u32> {
-    if l.intro || level < l.min_level || l.min_days > g.days_here(s.id) { return None; }
+    if l.tea.is_some() || l.intro || level < l.min_level || l.min_days > g.days_here(s.id) { return None; }
     let mut weight = 1 + conditions(g, s, npc, l)? + (l.min_days > 0) as u32;
     // Friends say what friends of their standing say, more than what they said as strangers.
     if l.min_level > 0 { weight += 1 + 3u32.saturating_sub(level - l.min_level); }

@@ -320,7 +320,7 @@ tint: u8,                                                                       
 // ClientMsg: one changed, two new at the end
 Place { from: SlotRef, x: i32, y: i32, rot: u8 },          // was `slot: u8`; Storage only in your own burrow
 Home(HomeMsg), DropFavour(Id),
-enum HomeMsg { Tint { id: u32, tint: u8 }, Strip, Stow, SortStorage, Invite(Id) }
+enum HomeMsg { Tint { id: u32, tint: u8 }, Strip(u8) /* which room */, Stow, SortStorage, Invite(Id) }
 // ServerMsg: one field each
 HomeStyle { wallpaper, flooring, rooms: BTreeMap<u8, RoomStyle>, tier }
 ZoneState.rooms: BTreeMap<u8, RoomStyle>
@@ -333,13 +333,14 @@ Plain enums and structs, no `tag`, no skipped fields. `any_message` in `systems/
 ### Content (JSON only)
 ```rust
 QuestKind::Favour;  QuestDef { offer_again: Vec<String>, complete_again: Vec<String> }     // optional; only for favours (tested)
+                      QuestStep { say_again: Vec<String> }                                 // the same, for `say`
 Goal::Album { items: Vec<Id> }, Goal::Albums { count: u32 }, Goal::Favours { count: u32 }  // standing
 Requirement::Achievement { achievement: Id }                                               // in shops: "Finish the album A Spring Basket first"
 LineDef.tea: Option<String>;  ItemKind::Furniture { paint: bool }                          // optional
 RawMap/WorldMap { rooms: Vec<[i32; 4]> };  WorldMap::room_at(x, y) -> u8                   // optional; first match + 1, else 0
 ```
 The same commit has `favours.rs` in `shared` with its tests, the new arms in `goals.rs`, `Game::meets` and `shops::reason`, and the content checks for all of the above, so that the writers can land content from the next commit on.
-`tools/art/planned.py` gets the ids of this round, so that art may come before content.
+`tools/art/planned.py` gets the ids of this round (`COMING`), so that art may come before content, or after.
 
 ---
 

@@ -60,6 +60,29 @@ async fn a_bay_from_the_first_version_opens_and_changes_locks_once() {
     assert_eq!(knock(open().addr()).await.1.bay, bay, "the bay keeps its id");
 }
 
+/// A bay from before rooms had styles, furniture had colours and favours were counted looks exactly as it did.
+#[tokio::test]
+async fn a_bay_of_layout_3_looks_as_before() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("bay.db");
+    Connection::open(&path).unwrap().execute_batch(include_str!("fixtures/bay_v3.sql")).unwrap();
+    let server = start(ServerConfig { db_path: Some(path.clone()), ..Default::default() }).unwrap();
+    let (mut ws, ann) = sign_in(&server, "ann", None).await;
+    let furniture = |placed: &[Placed]| placed.iter().map(|f| (f.item.clone(), f.x, f.y, f.rot, f.tint)).collect::<Vec<_>>();
+    let home = [("wooden_table".to_string(), 9, 12, 0, 0), ("round_rug".to_string(), 12, 12, 1, 0)];
+    assert_eq!((ann.id, ann.home.tier, furniture(&ann.home.placed)), (1, 4, home.to_vec()));
+    assert_eq!((ann.home.wallpaper.as_deref(), ann.home.flooring.as_deref(), ann.home.rooms.len()), (Some("wall_leaf"), Some("floor_moss"), 0));
+    assert_eq!((ann.home.storage.slots.len(), ann.home.guestbook.len(), ann.scenes.len(), ann.favours.len()), (120, 1, 1, 0));
+    assert!(ann.quests.done.contains("the_dry_fountain"));
+    let zone = loop { if let Some(ServerMsg::EnterZone(z)) = next(&mut ws).await { break z; } };
+    assert_eq!((zone.zone.as_str(), zone.template.as_str(), zone.owned), ("home:1", "home_4", true));
+    assert_eq!((zone.wallpaper.as_deref(), zone.flooring.as_deref(), zone.rooms.len(), furniture(&zone.placed)), (Some("wall_leaf"), Some("floor_moss"), 0, home.to_vec()));
+    server.shutdown().unwrap();
+    // The file as it was is kept for whoever wants to go back.
+    let version = |f: &str| Connection::open(dir.path().join(f)).unwrap().pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0)).unwrap() as usize;
+    assert_eq!((version("bay.db.v3.bak"), version("bay.db")), (3, SAVE_VERSION));
+}
+
 /// Take away any one field anywhere in a save: what is left must still load, or adding that field would
 /// have made every older save unreadable.
 fn any_field_may_be_new<T: Serialize + DeserializeOwned>(json: &str) {
@@ -96,6 +119,8 @@ fn saves_survive_new_fields() {
     ann["treasure"] = serde_json::json!({"x": 3, "y": 4, "shared_with": "Bob"});
     ann["scenes"] = serde_json::json!({"scene_bristle": 1});
     ann["home"]["guestbook"] = serde_json::json!([{"from": 0, "npc": "tilly", "name": "Tilly", "stamp": 3, "day": 5}]);
+    ann["home"]["rooms"] = serde_json::json!({"1": {"wallpaper": "wall_leaf", "flooring": null}});
+    ann["favours"] = serde_json::json!({"favour_tilly_spring": {"times": 2, "last": 4}});
     any_field_may_be_new::<PlayerSave>(&ann.to_string());
     let mut world: Value = serde_json::from_str(&get("SELECT save FROM world")).unwrap();
     world["dropped"] = serde_json::json!([{"id": 9, "zone": "overworld", "x": 1.5, "y": 2.5, "item": "wood", "count": 3, "owner": 1}]);

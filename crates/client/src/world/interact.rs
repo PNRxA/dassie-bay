@@ -485,7 +485,7 @@ impl World {
             match (g.moving, g.slot) {
                 (Some(id), _) => { self.out.push(ClientMsg::MovePlaced { id, x, y, rot }); self.ghost = None; }
                 (None, Some(slot)) => {
-                    self.out.push(ClientMsg::Place { slot, x, y, rot });
+                    self.out.push(ClientMsg::Place { from: SlotRef::Bag(slot), x, y, rot });
                     // Keep going while there are more in the stack.
                     if s.me.inventory.slots.get(slot as usize).and_then(|q| q.as_ref()).is_none_or(|q| q.count < 2) { self.ghost = None; }
                 }

@@ -25,6 +25,8 @@ const MIGRATIONS: [&str; SAVE_VERSION] = ["
     CREATE TABLE map_hashes (map TEXT PRIMARY KEY, hash TEXT NOT NULL);
 ", "
     -- The tables stay as they are. New in the saves: ranches, treasure maps, scenes, keepsakes, visitors' books, the big dig, pots.
+", "
+    -- The tables stay as they are. New in the saves: favours, colours of furniture, a style for each room.
 "];
 
 pub struct Db { conn: Connection }

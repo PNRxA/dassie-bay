@@ -33,7 +33,7 @@ impl Screen for QuestLog {
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let c = content();
         let q = &cx.s.me.quests;
-        let rank = |k: QuestKind| match k { QuestKind::Main => 0, QuestKind::Friendship => 1, QuestKind::Side => 2 };
+        let rank = |k: QuestKind| match k { QuestKind::Main => 0, QuestKind::Friendship => 1, QuestKind::Side => 2, QuestKind::Favour => 3 };
         let mut ids: Vec<&QuestDef> = if self.finished { q.done.iter().filter_map(|i| c.quests.get(i)).collect() } else { q.active.keys().filter_map(|i| c.quests.get(i)).collect() };
         ids.sort_by_key(|d| (!q.active.get(&d.id).is_some_and(|p| p.ready), rank(d.kind), d.name.clone()));
         self.sel.always(|s| ids.iter().any(|d| d.id == *s), q.tracked.clone().filter(|t| ids.iter().any(|d| d.id == *t)).or_else(|| ids.first().map(|d| d.id.clone())));
@@ -61,7 +61,7 @@ impl Screen for QuestLog {
         if let Some(d) = self.sel.get().and_then(|s| c.quests.get(s)) {
             side.push(row_of(6, vec![portrait(&d.giver, 0, 1.0), col_of(3, vec![
                 cut_title(&d.name, col::WOOD),
-                tc(&format!("{} from {}", match d.kind { QuestKind::Main => "Bay story", QuestKind::Friendship => "Friendship", QuestKind::Side => "Favour" }, text::npc_name(&d.giver)), col::ORANGE),
+                tc(&format!("{} from {}", match d.kind { QuestKind::Main => "Bay story", QuestKind::Friendship => "Friendship", QuestKind::Side => "Errand", QuestKind::Favour => "Favour" }, text::npc_name(&d.giver)), col::ORANGE),
             ]).grow().mid()]));
             let qw = if big() { 232.0 } else { 226.0 };
             let mut inner: Kids = vec![read_para(&d.summary, qw, col::INK)];
@@ -181,12 +181,13 @@ pub fn met(q: &Requirement, s: &ClientState) -> bool {
         Requirement::Skill { skill, level } => s.skill_level(*skill) >= *level, Requirement::Project { project } => s.project_done(project), Requirement::Item { item } => s.me.gear.contains(item) || s.count(item) > 0,
         Requirement::Museum { count } => s.world.museum.len() as u32 >= *count, Requirement::Season { season } => s.time().season() == *season,
         Requirement::Stayed { days } => s.days_here() >= *days, Requirement::BayYear { year } => s.time().year() >= *year,
+        Requirement::Achievement { achievement } => s.me.collection.achievements.contains(achievement),
     }
 }
 /// Quests somebody is waiting to hand over, the bay's own story first.
 pub fn waiting(s: &ClientState) -> Vec<&'static QuestDef> {
     let q = &s.me.quests;
-    let mut v: Vec<_> = content().quests.values().filter(|d| !q.active.contains_key(&d.id) && !q.done.contains(&d.id) && d.requires.iter().all(|r| met(r, s))).collect();
+    let mut v: Vec<_> = content().quests.values().filter(|d| d.kind != QuestKind::Favour && !q.active.contains_key(&d.id) && !q.done.contains(&d.id) && d.requires.iter().all(|r| met(r, s))).collect();
     v.sort_by_key(|d| (d.kind != QuestKind::Main, d.kind == QuestKind::Friendship));
     v
 }

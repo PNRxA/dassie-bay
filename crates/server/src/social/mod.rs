@@ -101,7 +101,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     use ClientMsg as M;
     match m {
         M::Gift { .. } => dialogue::handle(g, p, m),
-        M::AcceptQuest(_) | M::TrackQuest(_) => quests::handle(g, p, m),
+        M::AcceptQuest(_) | M::TrackQuest(_) | M::DropFavour(_) => quests::handle(g, p, m),
         M::ClaimDaily(_) => dailies::handle(g, p, m),
         M::SetTitle(_) => achievements::handle(g, p, m),
         M::Buy { .. } | M::Sell { .. } | M::OpenShop(_) => shops::handle(g, p, m),

@@ -264,6 +264,11 @@ impl Run {
                 let coats = kinds.iter().flat_map(|d| (0..HERD_COATS).map(|i| (d.id.clone(), i))).take(*count as usize).collect::<Vec<_>>();
                 self.g.save_mut(p).expect("online").ranch.coats.extend(coats);
             }
+            Goal::Album { items } => {
+                if let Some(i) = items.iter().find(|i| !self.items.contains(*i)) { return Err(format!("no {i} for the album")); }
+                self.g.save_mut(p).expect("online").collection.found.extend(items.iter().map(|i| (i.clone(), (1, 0.0))));
+            }
+            Goal::Albums { .. } | Goal::Favours { .. } => return Err("comes with the others".into()),
             Goal::Stay { days } => self.wait(days.saturating_sub(self.g.days_here(p))),
             Goal::Friendship { .. } => return Err("needs more friendship".into()),
             Goal::Place { count } => { need(self.has("tag:furniture"), "nothing to place")?; many(*count, E::Placed { item: "x".into() }) }
@@ -335,7 +340,7 @@ impl Run {
         self.restock();
         stuck.clear();
         let mut moved = false;
-        for q in c.quests.values() {
+        for q in for_good(c) {
             while self.rx.try_recv().is_ok() {}
             if self.me().quests.done.contains(&q.id) { continue; }
             if !self.me().quests.active.contains_key(&q.id) {
@@ -387,9 +392,13 @@ fn a_newcomer_to_a_finished_bay_misses_nothing() {
     assert!(r.g.world.museum.values().all(|by| by == "Old Hand"), "first donors keep their cards");
 }
 
+/// Quests that happen once; favours come back.
+fn for_good(c: &Content) -> impl Iterator<Item = &QuestDef> { c.quests.values().filter(|q| q.kind != QuestKind::Favour) }
+
 /// One new player does every quest there is.
 fn play(world: WorldSave) -> Run {
     let c = content();
+    let all = for_good(c).count();
     let mut g = Game::with_content(c, WorldSave { seed: 11, bay_name: "Test".into(), ..world });
     let (p, rx) = join(&mut g, "Ada");
     let reach = explore(&g, p);
@@ -398,8 +407,8 @@ fn play(world: WorldSave) -> Run {
     for round in 0.. {
         let moved = r.round(&mut stuck);
         let done = r.me().quests.done.len();
-        println!("round {round}: {done}/{} done, {} things, {} regions", c.quests.len(), r.items.len(), r.reach.regions.len());
-        if done == c.quests.len() { return r; }
+        println!("round {round}: {done}/{all} done, {} things, {} regions", r.items.len(), r.reach.regions.len());
+        if done == all { return r; }
         if moved { continue; }
         // Only the long game left: restore something, or spend some weeks with friends and hobbies.
         let todo: Vec<Id> = c.projects.keys().filter(|id| !r.g.project_done(id)).cloned().collect();
@@ -407,7 +416,7 @@ fn play(world: WorldSave) -> Run {
         if next.iter().any(|n| n.is_ok()) { continue; }
         // Something waits for a longer stay, or for the bay's next year.
         let (g, me) = (&r.g, r.p);
-        let later = c.quests.values().filter(|q| !r.me().quests.done.contains(&q.id)).flat_map(|q| &q.requires)
+        let later = for_good(c).filter(|q| !r.me().quests.done.contains(&q.id)).flat_map(|q| &q.requires)
             .any(|x| matches!(x, Requirement::Stayed { .. } | Requirement::BayYear { .. }) && !g.meets(me, x));
         if later { r.wait(DAYS_PER_SEASON); continue; }
         let before = r.standing();
@@ -416,7 +425,7 @@ fn play(world: WorldSave) -> Run {
         for _ in 0..20 { if r.donate().is_err() { break; } }
         if r.standing() == before {
             let left: Vec<String> = next.into_iter().filter_map(|n| n.err()).chain(stuck.iter().map(|(q, why)| format!("{q}: {why}"))).collect();
-            panic!("{done} of {} quests done, then stuck:\n{}", c.quests.len(), left.join("\n"));
+            panic!("{done} of {all} quests done, then stuck:\n{}", left.join("\n"));
         }
     }
     unreachable!("a round is always followed by another")

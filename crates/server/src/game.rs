@@ -452,6 +452,7 @@ impl Game {
             Requirement::Season { season } => self.time().season() == *season,
             Requirement::Stayed { days } => self.days_here(p) >= *days,
             Requirement::BayYear { year } => self.time().year() >= *year,
+            Requirement::Achievement { achievement } => s.collection.achievements.contains(achievement),
         }
     }
 

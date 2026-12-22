@@ -122,6 +122,10 @@ pub fn reason(g: &Game, r: &Requirement) -> String {
         Requirement::Season { season } => format!("Only in {}", season.name().to_lowercase()),
         Requirement::Stayed { days } => format!("Once you have been here {days} days"),
         Requirement::BayYear { year } => format!("From year {year}"),
+        Requirement::Achievement { achievement } => match c.achievements.get(achievement) {
+            Some(a) if matches!(a.goal, Goal::Album { .. }) => format!("Finish the album \u{201c}{}\u{201d} first", a.name),
+            a => format!("Earn \u{201c}{}\u{201d} first", a.map_or(achievement.as_str(), |a| &a.name)),
+        },
     }
 }
 

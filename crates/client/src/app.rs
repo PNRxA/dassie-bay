@@ -359,7 +359,7 @@ impl App {
                 let mut n = || a.next().and_then(|v| v.parse::<i32>().ok()).unwrap_or(0);
                 let (x, y, rot) = (n(), n(), n() as u8);
                 match self.state.me.inventory.slots.iter().position(|q| q.as_ref().is_some_and(|q| q.item == item)) {
-                    Some(slot) => self.send(ClientMsg::Place { slot: slot as u8, x, y, rot }),
+                    Some(slot) => self.send(ClientMsg::Place { from: SlotRef::Bag(slot as u8), x, y, rot }),
                     None => godot_print!("script: no {item} in the bag"),
                 }
                 self.script.wait = 0.3;

@@ -44,9 +44,16 @@ pub fn dispatch(g: &mut Game, p: PlayerId, m: ClientMsg) {
         M::SetAppearance { palette } => items::set_palette(g, p, palette),
         M::FishResult { score } => fishing::result(g, p, score),
         M::CancelFishing => fishing::reel_in(g, p),
-        M::Place { slot, x, y, rot } => placement::place(g, p, slot, x, y, rot),
+        M::Place { from, x, y, rot } => placement::place(g, p, from, x, y, rot),
         M::PickUp(id) => placement::pick_up(g, p, id),
         M::MovePlaced { id, x, y, rot } => placement::move_placed(g, p, id, x, y, rot),
+        M::Home(m) => match m {
+            HomeMsg::Tint { id, tint } => placement::tint(g, p, id, tint),
+            HomeMsg::Strip(room) => homes::strip(g, p, room),
+            HomeMsg::Stow => items::stow(g, p),
+            HomeMsg::SortStorage => items::sort_storage(g, p),
+            HomeMsg::Invite(npc) => social::coop::tea::invite(g, p, &npc),
+        },
         M::UpgradeHome => homes::upgrade(g, p),
         M::SetHomeOpen(open) => homes::set_open(g, p, open),
         M::EnterHome(owner) => homes::enter(g, p, owner),
@@ -167,7 +174,7 @@ mod tests {
         let entity = g.zones.get(&zone).and_then(|z| { let k: Vec<_> = z.entities.keys().copied().collect(); k.choose(r).copied() }).unwrap_or(0);
         let beside: Vec<ObjectIdx> = g.zones.get(&zone).map_or(vec![], |z| (0..z.template.objects.len() as u32).filter(|i| g.object_in_reach(p, *i)).collect());
         let slots = |r: &mut SmallRng| (0..r.random_range(0..12)).map(|_| (small(r), count(r))).collect::<Vec<_>>();
-        match r.random_range(0..69) {
+        match r.random_range(0..73) {
             0 => M::Chat(["hi", "", "\u{0}\u{202e}", &"é".repeat(999)].choose(r).unwrap().to_string()),
             1 => M::Emote(*[Emote::Wave, Emote::Sit, Emote::Sleepy, Emote::Sing].choose(r).unwrap()),
             2..=5 => M::Interact(Target::Object(if beside.is_empty() { r.random_range(0..15) } else { *beside.choose(r).unwrap() })),
@@ -198,7 +205,7 @@ mod tests {
             34 => M::ClaimDaily(id(r, c)),
             35 => M::Donate { slot: small(r) },
             36 => M::Contribute { project: id(r, c), pebbles: count(r), items: vec![(id(r, c), count(r)); r.random_range(0..4)] },
-            37..=39 => M::Place { slot: small(r), x, y, rot: small(r) },
+            37..=39 => { let n = small(r); M::Place { from: if r.random_range(0..4) > 0 { SlotRef::Bag(n) } else { SlotRef::Storage(n) }, x, y, rot: small(r) } }
             40 => M::PickUp(placed),
             41 => M::MovePlaced { id: placed, x, y, rot: small(r) },
             42 => M::UpgradeHome,
@@ -236,6 +243,14 @@ mod tests {
             }),
             65 => M::PlayScene(id(r, c)),
             66 => M::SceneDone { scene: id(r, c), choice: r.random() },
+            67..=69 => M::Home(match r.random_range(0..5) {
+                0 => HomeMsg::Tint { id: placed, tint: small(r) },
+                1 => HomeMsg::Strip(small(r)),
+                2 => HomeMsg::Stow,
+                3 => HomeMsg::SortStorage,
+                _ => HomeMsg::Invite(id(r, c)),
+            }),
+            70 => M::DropFavour(id(r, c)),
             _ => {
                 *seq = if r.random_range(0..500) == 0 { u32::MAX - 5 } else { seq.wrapping_add(1) };
                 M::Input(MoveInput { seq: *seq, dx: r.random(), dy: r.random(), run: r.random() })
@@ -309,7 +324,7 @@ mod tests {
                 let i = r.random_range(0..3);
                 let p = players[i].0;
                 if r.random_range(0..20) == 0 { let it = items.choose(&mut r).unwrap(); let k = r.random_range(1..60); g.give(p, it, k); }
-                if r.random_range(0..60) == 0 {
+                if r.random_range(0..40) == 0 {
                     // To one of them, there or in somebody's burrow or ranch.
                     let host = players.choose(&mut r).unwrap().0;
                     let zone = [zones::OVERWORLD.into(), zones::home_zone(host), zones::ranch_zone(host)].choose(&mut r).unwrap().clone();

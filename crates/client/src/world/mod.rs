@@ -1173,8 +1173,8 @@ mod tests {
         let mut s = ClientState::default();
         s.apply(&ServerMsg::Object { idx: 1, state: ObjectState::Depleted });
         s.apply(&ServerMsg::Object { idx: 0, state: ObjectState::Damaged(1) });
-        s.apply(&ServerMsg::Placed(Placed { id: 1, item: chair.id.clone(), x: 5, y: 5, rot: 0, owner: 1 }));
-        if let Some(r) = rug { s.apply(&ServerMsg::Placed(Placed { id: 2, item: r.id.clone(), x: 10, y: 5, rot: 1, owner: 1 })); }
+        s.apply(&ServerMsg::Placed(Placed { id: 1, item: chair.id.clone(), x: 5, y: 5, rot: 0, owner: 1, ..Default::default() }));
+        if let Some(r) = rug { s.apply(&ServerMsg::Placed(Placed { id: 2, item: r.id.clone(), x: 10, y: 5, rot: 1, owner: 1, ..Default::default() })); }
         let b = blocked_of(c, &map, &s).0;
         assert!(b.contains(&(2, 2)) && b.contains(&(5, 5)));
         assert!(!b.contains(&(8, 8)) && !b.contains(&(14, 14)) && !b.contains(&(10, 5)));

@@ -74,6 +74,8 @@ pub enum ItemKind {
         #[serde(default)] light: f32,
         #[serde(default)] station: Option<Station>,
         #[serde(default)] comfort: u32,
+        /// Comes in `TINTS` colours as well.
+        #[serde(default)] paint: bool,
     },
     Wallpaper,
     Flooring,
@@ -209,6 +211,8 @@ pub enum Requirement {
     Stayed { days: u32 },
     /// The bay's own calendar has reached this year (1-based).
     BayYear { year: u32 },
+    /// Earned by this player.
+    Achievement { achievement: Id },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -275,6 +279,8 @@ pub struct LineDef {
     #[serde(default)] pub intro: bool,
     /// Only to a player who arrived at least this many days ago.
     #[serde(default)] pub min_days: u32,
+    /// Only said while they are a guest at somebody's burrow, about a piece of furniture placed there: an item id, `tag:<tag>`, or "" for anything.
+    #[serde(default)] pub tea: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -292,7 +298,7 @@ pub struct Reward {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum QuestKind { Main, Side, Friendship }
+pub enum QuestKind { Main, Side, Friendship, /** One small thing, once a season it belongs to, every year (see `favours`) */ Favour }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct QuestDef {
@@ -306,11 +312,15 @@ pub struct QuestDef {
     pub offer: Vec<String>,
     /// Instead of `offer` when the project of this quest's `Contribute` step is already complete (see `offer_pages`).
     #[serde(default)] pub offer_if_done: Vec<String>,
+    /// Favours: instead of `offer` from the second time on.
+    #[serde(default)] pub offer_again: Vec<String>,
     pub steps: Vec<QuestStep>,
     /// Pages shown on turn-in (talk to `turn_in`, default giver).
     pub complete: Vec<String>,
     /// A small thank-you instead of `complete` for a player who came after that project was complete and never gave to it.
     #[serde(default)] pub complete_if_done: Vec<String>,
+    /// Favours: instead of `complete` from the second time on.
+    #[serde(default)] pub complete_again: Vec<String>,
     #[serde(default)] pub turn_in: Option<Id>,
     pub reward: Reward,
 }
@@ -323,6 +333,8 @@ pub struct QuestStep {
     #[serde(default)] pub say: Vec<String>,
     /// Instead of `say` for a player who came after the quest's project (its `Contribute` step) was complete and never gave to it.
     #[serde(default)] pub say_if_done: Vec<String>,
+    /// Favours: instead of `say` from the second time on.
+    #[serde(default)] pub say_again: Vec<String>,
 }
 
 impl QuestDef {
@@ -330,9 +342,10 @@ impl QuestDef {
     pub fn project(&self) -> Option<&Id> {
         self.steps.iter().find_map(|s| match &s.goal { Goal::Contribute { project, .. } if !project.is_empty() => Some(project), _ => None })
     }
-    /// The pages to show on offer, given which projects are complete.
-    pub fn offer_pages(&self, project_done: impl Fn(&str) -> bool) -> &[String] {
-        if !self.offer_if_done.is_empty() && self.project().is_some_and(|p| project_done(p)) { &self.offer_if_done } else { &self.offer }
+    /// The pages to show on offer, given which projects are complete and how often this has been done before.
+    pub fn offer_pages(&self, project_done: impl Fn(&str) -> bool, times: u32) -> &[String] {
+        if times > 0 && !self.offer_again.is_empty() { &self.offer_again }
+        else if !self.offer_if_done.is_empty() && self.project().is_some_and(|p| project_done(p)) { &self.offer_if_done } else { &self.offer }
     }
 }
 
@@ -381,8 +394,13 @@ pub enum Goal {
     Pair { count: u32 },
     /// Days since you first arrived.
     Stay { days: u32 },
+    /// All of these found, grown or cooked at one time or another (`Collection::found`).
+    Album { items: Vec<Id> },
+    /// Achievements with an `Album` goal earned.
+    Albums { count: u32 },
+    /// Favours done, every time counted.
+    Favours { count: u32 },
 }
-/// What `Goal::Together` can ask for.
 /// Different things that make a stew in the big pot, and a rich one, and as many as fit.
 pub const STEW: usize = 4;
 pub const RICH_STEW: usize = 5;
@@ -395,6 +413,7 @@ pub const BIG_DIG_SIZE: (u32, u32) = (4, 3);
 pub fn in_big_dig(o: &crate::MapObject, x: i32, y: i32) -> bool { (o.x..o.x + BIG_DIG_SIZE.0 as i32).contains(&x) && (o.y - BIG_DIG_SIZE.1 as i32 + 1..=o.y).contains(&y) }
 /// Tiles to the right and up that count as the object itself when somebody reaches for it, on both sides of the wire.
 pub fn reach_size(d: &ObjectDef) -> (u32, u32) { if d.interact == Interact::BigDig { BIG_DIG_SIZE } else { (d.solid.0.max(1), d.solid.1.max(1)) } }
+/// What `Goal::Together` can ask for.
 pub const TOGETHER: [&str; 5] = ["pot", "seesaw", "dig", "map", "visit"];
 
 /// Bay-wide restoration projects everyone contributes to.

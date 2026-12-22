@@ -15,7 +15,7 @@ pub fn use_item(g: &mut Game, p: PlayerId, slot: u8, x: i32, y: i32) {
         ItemKind::Crop | ItemKind::Forage if def.tags.iter().any(|t| t == "fruit" || t == "berry") => { eat(g, p, slot, &def.id); }
         ItemKind::Seed { crop } => super::farming::plant(g, p, slot, crop, x, y),
         ItemKind::Tool { .. } => super::tools::use_tool(g, p, slot, x, y),
-        ItemKind::Furniture { .. } => super::placement::place(g, p, slot, x, y, 0),
+        ItemKind::Furniture { .. } => super::placement::place(g, p, SlotRef::Bag(slot), x, y, 0),
         ItemKind::RecipeCard { recipe } => {
             if g.save(p).is_some_and(|s| s.recipes.contains(recipe)) {
                 return g.notice(p, NoticeKind::Info, "You already know this one by heart. A friend might like it!");
@@ -76,6 +76,11 @@ fn wear(g: &mut Game, p: PlayerId, slot: u8, part: WearSlot, item: &str) {
     g.sync_inventory(p);
     g.player_changed(p);
 }
+
+/// Whatever the chest has some of already goes there. Not yet.
+pub fn stow(_g: &mut Game, _p: PlayerId) {}
+/// `sort`, for the chest. Not yet.
+pub fn sort_storage(_g: &mut Game, _p: PlayerId) {}
 
 pub fn unwear(g: &mut Game, p: PlayerId, part: WearSlot) {
     let Some(item) = g.save(p).and_then(|s| s.appearance.wearing.get(&part)).cloned() else { return };

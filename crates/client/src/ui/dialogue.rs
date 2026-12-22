@@ -87,7 +87,7 @@ impl DialogueBox {
                 for o in self.offers().cloned().collect::<Vec<_>>() {
                     let name = fitted(&text::quest_name(&o), 150.0, &width);
                     v.push(choice("marker_quest", &name, move |s: &mut DialogueBox, cx| {
-                        let pages = content().quests.get(&o).map(|q| q.offer_pages(|x| cx.s.project_done(x)).to_vec()).unwrap_or_default();
+                        let pages = content().quests.get(&o).map(|q| q.offer_pages(|x| cx.s.project_done(x), cx.s.me.favours.get(&o).map_or(0, |f| f.times)).to_vec()).unwrap_or_default();
                         s.say(&pages);
                         *s.mood.borrow_mut() = 0;
                         s.stage = Stage::Offer(o.clone());

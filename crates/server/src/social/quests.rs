@@ -11,7 +11,7 @@ const MAX_OFFERS: usize = 3;
 #[derive(Default)]
 pub struct State {}
 
-/// AcceptQuest, TrackQuest.
+/// AcceptQuest, TrackQuest, DropFavour.
 pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     match m {
         ClientMsg::AcceptQuest(id) => {
@@ -25,6 +25,8 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
             s.quests.tracked = id;
             sync(g, p);
         }
+        // Until there are favours, there is nothing to put down.
+        ClientMsg::DropFavour(_) => {}
         _ => {}
     }
 }
@@ -63,13 +65,13 @@ pub fn sync(g: &Game, p: PlayerId) {
 }
 
 fn offerable(g: &Game, p: PlayerId, q: &QuestDef) -> bool {
-    g.save(p).is_some_and(|s| !s.quests.done.contains(&q.id) && !s.quests.active.contains_key(&q.id)) && q.requires.iter().all(|r| g.meets(p, r))
+    q.kind != QuestKind::Favour && g.save(p).is_some_and(|s| !s.quests.done.contains(&q.id) && !s.quests.active.contains_key(&q.id)) && q.requires.iter().all(|r| g.meets(p, r))
 }
 
 /// What this neighbour would like to ask, story first.
 pub fn offers(g: &Game, p: PlayerId, npc: &str) -> Vec<Id> {
     let mut v: Vec<&QuestDef> = g.c.quests.values().filter(|q| q.giver == npc && offerable(g, p, q)).collect();
-    v.sort_by_key(|q| match q.kind { QuestKind::Main => 0, QuestKind::Friendship => 1, QuestKind::Side => 2 });
+    v.sort_by_key(|q| match q.kind { QuestKind::Main => 0, QuestKind::Friendship => 1, QuestKind::Side => 2, QuestKind::Favour => 3 });
     v.into_iter().take(MAX_OFFERS).map(|q| q.id.clone()).collect()
 }
 
@@ -444,10 +446,10 @@ mod tests {
             let (mut g, p, mut rx) = setup(q());
             g.save_mut(p).unwrap().friends.entry("stig".into()).or_default().met = true;
             let def = &g.c.quests["c"];
-            assert_eq!(def.offer_pages(|x| g.project_done(x)), ["o"]);
+            assert_eq!(def.offer_pages(|x| g.project_done(x), 0), ["o"]);
             g.world.projects.entry("repair_bridge".into()).or_default().done = true;
             if gave { g.save_mut(p).unwrap().contributed.insert("repair_bridge".into()); }
-            assert_eq!(def.offer_pages(|x| g.project_done(x)), ["o2"]);
+            assert_eq!(def.offer_pages(|x| g.project_done(x), 0), ["o2"]);
             begin(&mut g, p, "c");
             assert_eq!(talk(&mut g, p, &mut rx, "stig").pages, [if gave { "you built it" } else { "it was built" }]);
             let end = talk(&mut g, p, &mut rx, "tilly").pages;

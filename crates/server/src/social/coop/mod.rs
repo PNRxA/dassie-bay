@@ -4,6 +4,7 @@ pub mod bigdig;
 pub mod maps;
 mod pot;
 pub mod seesaw;
+pub mod tea;
 mod visits;
 
 use crate::game::*;
