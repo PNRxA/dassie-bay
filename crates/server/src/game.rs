@@ -481,7 +481,7 @@ impl Game {
         let Some(pl) = self.players.get(&p) else { return false };
         let Some(o) = self.zones.get(&pl.save.zone).and_then(|z| z.template.objects.get(idx as usize)) else { return false };
         if !object_present(o, &|id| self.project_done(id)) { return false; }
-        let (w, h) = self.c.objects.get(&o.kind).map_or((1, 1), |d| (d.solid.0.max(1), d.solid.1.max(1)));
+        let (w, h) = self.c.objects.get(&o.kind).map_or((1, 1), reach_size);
         let (x0, x1) = (o.x as f32, (o.x + w as i32) as f32);
         let (y0, y1) = ((o.y + 1 - h as i32) as f32, (o.y + 1) as f32);
         self.in_reach(p, pl.body.x.clamp(x0, x1), pl.body.y.clamp(y0, y1))

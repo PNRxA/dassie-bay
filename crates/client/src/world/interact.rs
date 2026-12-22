@@ -11,6 +11,14 @@ use godot::prelude::*;
 pub struct Aim { pub at: Vector2, pub label: String, pub(super) act: Act }
 #[derive(Clone)]
 pub(super) enum Act { Send(ClientMsg), Tool(u8, i32, i32), Item(u8, i32, i32), Door(ClientMsg), Move(u32), /** What is in hand, at home */ Furnish }
+impl Act {
+    /// The piece of furniture it is about.
+    fn placed(&self) -> Option<u32> {
+        match self { Act::Send(ClientMsg::Interact(Target::Placed(id)) | ClientMsg::Coop(CoopMsg::AskPattern(id))) | Act::Move(id) => Some(*id), _ => None }
+    }
+    /// That piece, if its owner could tell us something about it.
+    fn can_teach(&self, s: &ClientState) -> Option<u32> { self.placed().filter(|id| s.zone.placed.iter().any(|q| q.id == *id && teaches(s, &q.item))) }
+}
 
 /// Furniture being placed or moved.
 pub struct Ghost { /** hotbar slot in hand when it began */ held: u8, pub item: Id, slot: Option<u8>, pub moving: Option<u32>, x: i32, y: i32, rot: u8, ok: bool }
@@ -73,8 +81,8 @@ impl World {
         else if e.is_action_pressed("rotate") {
             // Pick up the nearest piece of our own furniture to move it.
             if let Some(id) = self.furniture(s, |q| ours(s, q)) { self.start_move(id, s); }
-            // In a friend's burrow the same key asks about it; chairs and stoves are for using first.
-            else if s.zone.zone.starts_with("home:") && !s.zone.owned && let Some(id) = self.furniture(s, |q| teaches(s, &q.item)) { self.out.push(ClientMsg::Coop(CoopMsg::AskPattern(id))); }
+            // In a friend's burrow the same key asks about the piece the prompt names, or else the nearest; chairs and stoves are for using first.
+            else if s.zone.zone.starts_with("home:") && !s.zone.owned && let Some(id) = self.aim.as_ref().and_then(|a| a.act.can_teach(s)).or_else(|| self.furniture(s, |q| teaches(s, &q.item))) { self.out.push(ClientMsg::Coop(CoopMsg::AskPattern(id))); }
         } else if e.is_action_pressed("cancel") && self.cast.is_some() { self.out.push(ClientMsg::CancelFishing); self.cast = None; }
     }
 
@@ -251,7 +259,7 @@ impl World {
                     let (o, p) = (&map.objects[i as usize], &self.props[i as usize]);
                     let Some(d) = p.def else { continue };
                     if !p.present || d.interact == Interact::None { continue; }
-                    let (w, h) = (d.solid.0.max(1) as f32, d.solid.1.max(1) as f32);
+                    let (w, h) = { let q = reach_size(d); (q.0 as f32, q.1 as f32) };
                     let (x0, y1) = (o.x as f32, (o.y + 1) as f32);
                     let near = v2(me.x.clamp(x0, x0 + w), me.y.clamp(y1 - h, y1));
                     let at = v2((x0 + w / 2.0) * PX, y1 * PX);
@@ -274,7 +282,7 @@ impl World {
                             let dig = &s.world.big_dig;
                             if dig.site.is_empty() || o.text.as_ref() != Some(&dig.site) { continue; }
                             // Any of the roped-off ground will do: the bit nearest our feet.
-                            let near = v2(me.x.clamp(x0 + 0.1, x0 + 3.9), me.y.clamp(y1 - 2.9, y1 - 0.1));
+                            let near = v2(me.x.clamp(x0 + 0.1, x0 + w - 0.1), me.y.clamp(y1 - h + 0.1, y1 - 0.1));
                             let mark = v2(near.x.floor() * PX + 8.0, (near.y.floor() + 1.0) * PX);
                             match tool_slot(s, ToolKind::Shovel).filter(|_| !dig.finished) {
                                 Some(t) => add(near, mark, 0.1, 1.8, format!("Dig for something large ({} of {BIG_DIG})", dig.done.min(BIG_DIG)), Act::Tool(t, near.x.floor() as i32, near.y.floor() as i32)),
@@ -569,5 +577,17 @@ mod tests {
         s.me.inventory.slots[15] = Some(Stack { item: "axe_2".into(), count: 1 });
         assert_eq!(tool_slot(&s, ToolKind::Axe), Some(15));
         assert!(!in_hotbar(15) && in_hotbar(9) && !in_hotbar(10));
+    }
+
+    /// The prompt named the chair, and the rug next to it was asked about.
+    #[test]
+    fn the_piece_in_the_prompt_is_the_one_asked_about() {
+        let mut s = ClientState::default();
+        let made = content().recipes.values().map(|r| r.output.as_str()).find(|i| teaches(&s, i)).expect("something to learn");
+        s.zone.placed = [(4, made), (5, "wood"), (6, made)].map(|(id, item)| Placed { id, item: item.into(), ..Default::default() }).into();
+        let sit = |id| Act::Send(ClientMsg::Interact(Target::Placed(id)));
+        assert_eq!((sit(4).can_teach(&s), sit(6).can_teach(&s)), (Some(4), Some(6)));
+        assert_eq!(Act::Send(ClientMsg::Coop(CoopMsg::AskPattern(6))).can_teach(&s), Some(6));
+        assert_eq!((sit(5).can_teach(&s), sit(9).can_teach(&s), Act::Tool(0, 4, 4).can_teach(&s)), (None, None, None), "then the nearest will do");
     }
 }

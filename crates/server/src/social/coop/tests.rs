@@ -275,6 +275,20 @@ fn a_big_dig_over_two_days_and_a_restart() {
 }
 
 #[test]
+fn a_big_dig_can_be_looked_at_from_every_side() {
+    let mut g = setup();
+    let (a, _ra) = join(&mut g, "Ada");
+    let idx = g.c.maps["overworld"].objects.iter().position(|o| g.c.objects.get(&o.kind).is_some_and(|d| d.interact == Interact::BigDig)).unwrap();
+    let (x, y) = { let o = &g.c.maps["overworld"].objects[idx]; (o.x as f32, o.y as f32) };
+    for (px, py) in [(x - 1.5, y - 0.5), (x + 5.5, y - 0.5), (x + 2.0, y - 3.5), (x + 3.5, y + 2.5)] {
+        put(&mut g, a, px, py);
+        assert!(g.object_in_reach(a, idx as u32), "from {px},{py}, with the dig at {x},{y}");
+    }
+    put(&mut g, a, x + 8.5, y);
+    assert!(!g.object_in_reach(a, idx as u32));
+}
+
+#[test]
 fn a_slow_dig_rests_two_days() {
     let mut g = setup();
     let (a, _ra) = join(&mut g, "Ada");

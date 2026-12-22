@@ -391,7 +391,10 @@ pub const FULL_POT: usize = 12;
 pub const BIG_DIG: u32 = 60;
 pub const SPADES_A_DAY: u32 = 20;
 /// Ground a big dig takes up, from the object's own tile to the right and up.
-pub fn in_big_dig(o: &crate::MapObject, x: i32, y: i32) -> bool { (o.x..o.x + 4).contains(&x) && (o.y - 2..=o.y).contains(&y) }
+pub const BIG_DIG_SIZE: (u32, u32) = (4, 3);
+pub fn in_big_dig(o: &crate::MapObject, x: i32, y: i32) -> bool { (o.x..o.x + BIG_DIG_SIZE.0 as i32).contains(&x) && (o.y - BIG_DIG_SIZE.1 as i32 + 1..=o.y).contains(&y) }
+/// Tiles to the right and up that count as the object itself when somebody reaches for it, on both sides of the wire.
+pub fn reach_size(d: &ObjectDef) -> (u32, u32) { if d.interact == Interact::BigDig { BIG_DIG_SIZE } else { (d.solid.0.max(1), d.solid.1.max(1)) } }
 pub const TOGETHER: [&str; 5] = ["pot", "seesaw", "dig", "map", "visit"];
 
 /// Bay-wide restoration projects everyone contributes to.
