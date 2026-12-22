@@ -115,7 +115,7 @@ impl World {
         match &def.kind {
             ItemKind::Tool { tool, .. } => {
                 if right && self.aim_click(s, true) { return; }
-                let (x, y) = self.tool_tile(s, *tool);
+                let (x, y) = self.tool_tile(s, *tool, self.mouse_mode);
                 self.swing(s.held_slot, x, y, s);
             }
             ItemKind::Furniture { .. } => self.begin_place(s.held_slot, s),
@@ -168,10 +168,10 @@ impl World {
         [f, me].into_iter().find(|t| free(*t)).unwrap_or(f)
     }
 
-    fn tool_tile(&self, s: &ClientState, kind: ToolKind) -> (i32, i32) {
+    fn tool_tile(&self, s: &ClientState, kind: ToolKind, mouse: bool) -> (i32, i32) {
         let Some(map) = self.map else { return self.front() };
         let water = |t: (i32, i32)| map.terrain(t.0, t.1).is_swim();
-        if self.mouse_mode {
+        if mouse {
             let range = if kind == ToolKind::FishingRod { ROD_RANGE as f32 } else { REACH };
             return self.pointed(range);
         }
@@ -182,8 +182,12 @@ impl World {
                 let ripple = s.entities.values().filter(|e| matches!(e.kind, EntityKind::FishShadow { .. })).map(|e| v2(e.x, e.y)).filter(|q| (*q - me).length() < 4.2)
                     .min_by(|a, b| (*a - me).length().total_cmp(&(*b - me).length()));
                 if let Some(q) = ripple { return (q.x.floor() as i32, q.y.floor() as i32); }
+                // As far ahead as the line goes; along a dock, off the side that is nearest.
+                let cast = |f: Vector2, i: i32| { let q = me + f * i as f32; (q.x.floor() as i32, q.y.floor() as i32) };
                 let f = dir(self.facing);
-                (1..=4).rev().map(|i| { let q = me + f * i as f32; (q.x.floor() as i32, q.y.floor() as i32) }).find(|t| water(*t)).unwrap_or(self.front())
+                (1..=4).rev().map(|i| cast(f, i)).find(|t| water(*t))
+                    .or_else(|| (1..=3).flat_map(|i| [Vector2::LEFT, Vector2::RIGHT, Vector2::DOWN, Vector2::UP].map(|f| cast(f, i))).find(|t| water(*t)))
+                    .unwrap_or(self.front())
             }
             ToolKind::Axe | ToolKind::Pickaxe | ToolKind::Shovel | ToolKind::Net => {
                 let want = |a: &Act| matches!(a, Act::Tool(slot, ..) if s.me.inventory.slots.get(*slot as usize).and_then(|q| tool_of(&q.as_ref()?.item)).is_some_and(|t| t.0 == kind));
@@ -332,8 +336,11 @@ impl World {
                 Some(d) if q.age >= d.stages.iter().sum::<u32>().max(1) => if q.owner == s.my_id { add(near, at, 0.7, 2.0, format!("Harvest {}", d.name.to_lowercase()), Act::Send(ClientMsg::Interact(Target::Tile(q.x, q.y)))); },
                 Some(d) => if !q.watered { if let Some(t) = tool_slot(s, ToolKind::WateringCan) { add(near, at, 0.3, 1.9, format!("Water {}", d.name.to_lowercase()), Act::Tool(t, q.x, q.y)); } } else { add(near, at, -0.8, 1.1, format!("Check on {}", d.name.to_lowercase()), Act::Send(ClientMsg::Interact(Target::Tile(q.x, q.y)))); },
                 None => {
-                    if let Some(h) = s.held() && let Some(ItemKind::Seed { crop }) = c.item(&h.item).map(|d| &d.kind) && q.owner == s.my_id {
-                        add(near, at, 0.5, 1.7, format!("Plant {}", c.crops.get(crop).map_or("seeds".into(), |d| d.name.to_lowercase())), Act::Item(s.held_slot, q.x, q.y));
+                    // The seeds in hand, or else the first in the bag that like the season. Watering puts the can in hand, so the next bare patch must still offer seeds.
+                    let seed = |slot: usize| { let h = s.me.inventory.slots.get(slot)?.as_ref()?; if let ItemKind::Seed { crop } = &c.item(&h.item)?.kind { Some((slot as u8, c.crops.get(crop)?)) } else { None } };
+                    let bag = || (0..s.me.inventory.slots.len()).filter_map(seed).find(|(_, d)| d.seasons.is_empty() || d.seasons.contains(&s.time().season()));
+                    if q.owner == s.my_id && let Some((slot, d)) = seed(s.held_slot as usize).or_else(bag) {
+                        add(near, at, 0.5, 1.7, format!("Plant {}", d.name.to_lowercase()), Act::Item(slot, q.x, q.y));
                     } else if !q.watered && let Some(t) = tool_slot(s, ToolKind::WateringCan) { add(near, at, -0.6, 1.5, "Water the soil".into(), Act::Tool(t, q.x, q.y)); }
                 }
             }
@@ -363,12 +370,7 @@ impl World {
             return;
         }
         self.aim = if input && self.act.is_none() && self.iris_v > 0.6 { self.targets(map, s).into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).map(|a| a.1) } else { None };
-        // Nothing to reach for, a chair in hand and a room of one's own.
-        if self.aim.is_none() && input && self.act.is_none() && self.iris_v > 0.6 && s.zone.owned && s.zone.zone.starts_with("home:")
-            && let Some(d) = s.held().and_then(|h| content().item(&h.item)).filter(|d| matches!(d.kind, ItemKind::Furniture { .. })) {
-            let (x, y) = self.front();
-            self.aim = Some(Aim { at: v2((x as f32 + 0.5) * PX, (y + 1) as f32 * PX), label: format!("Place the {}", d.name.to_lowercase()), act: Act::Furnish });
-        }
+        if self.aim.is_none() && input && self.act.is_none() && self.cast.is_none() && self.iris_v > 0.6 { self.aim = self.in_hand(map, s); }
         s.prompt = self.aim.as_ref().map(|a| a.label.clone());
         // Walking into a doorway is as good as asking.
         let want = Input::singleton().get_vector("move_left", "move_right", "move_up", "move_down") + v2(self.script.dir.0, self.script.dir.1);
@@ -379,6 +381,23 @@ impl World {
             if pushing && self.door_t > 0.16 { let a = Act::Door(m.clone()); self.door_t = -1.5; self.perform(a, s); return; }
         }
         self.door_t = if pushing || self.door_t < 0.0 { self.door_t + dt } else { 0.0 };
+    }
+
+    /// With nothing in reach, what the thing in hand would do right here.
+    fn in_hand(&self, map: &'static WorldMap, s: &ClientState) -> Option<Aim> {
+        let d = content().item(&s.held()?.item)?;
+        let on = |(x, y): (i32, i32), label: String, act: Act| Some(Aim { at: v2((x as f32 + 0.5) * PX, (y + 1) as f32 * PX), label, act });
+        match &d.kind {
+            ItemKind::Furniture { .. } if s.zone.owned && s.zone.zone.starts_with("home:") => on(self.front(), format!("Place the {}", d.name.to_lowercase()), Act::Furnish),
+            ItemKind::Tool { tool: kind @ (ToolKind::Hoe | ToolKind::FishingRod), .. } => {
+                let hoe = *kind == ToolKind::Hoe;
+                let fits = |t: &(i32, i32)| if hoe { map.terrain(t.0, t.1).is_tillable() && !self.blocked.0.contains(t) && !s.zone.soil.iter().any(|q| (q.x, q.y) == *t) } else { map.terrain(t.0, t.1).is_swim() };
+                // Where the mouse points if that will do, or else straight ahead: the pointer often rests on the hotbar.
+                let t = [self.mouse_mode, false].map(|m| self.tool_tile(s, *kind, m)).into_iter().find(fits)?;
+                on(t, if hoe { "Hoe the ground" } else { "Cast a line" }.into(), Act::Tool(s.held_slot, t.0, t.1))
+            }
+            _ => None,
+        }
     }
 
     pub(super) fn draw_aim(&mut self, map: &'static WorldMap, s: &ClientState, t: f32, list: &mut SortList) {
@@ -399,7 +418,7 @@ impl World {
         let Some((kind, _)) = s.held().and_then(|h| tool_of(&h.item)) else { return };
         let busy = self.act.is_some() || self.cast.is_some() || self.iris_v < 1.0;
         if busy || !matches!(kind, ToolKind::Hoe | ToolKind::WateringCan | ToolKind::Shovel) && !(kind == ToolKind::FishingRod && self.mouse_mode) { return; }
-        let (x, y) = self.tool_tile(s, kind);
+        let (x, y) = self.tool_tile(s, kind, self.mouse_mode);
         let useful = match kind { ToolKind::Hoe => map.terrain(x, y).is_tillable() && !self.blocked.0.contains(&(x, y)), ToolKind::WateringCan => s.zone.soil.iter().any(|q| (q.x, q.y) == (x, y)), ToolKind::FishingRod => map.terrain(x, y).is_swim(), _ => true };
         let c = if useful { rgba(0xffffff, 0.75) } else { rgba(0xffffff, 0.22) };
         self.corner_box(x as f32 * PX, y as f32 * PX, PX, PX, c);

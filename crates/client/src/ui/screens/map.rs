@@ -76,11 +76,17 @@ fn whereabouts(npc: &str, s: &ClientState) -> Option<(&'static str, (f32, f32))>
     Some((&e.zone, (p.x, p.y)))
 }
 fn npc_spot(npc: &str, s: &ClientState) -> Option<(f32, f32)> { whereabouts(npc, s).map(|w| w.1) }
-/// "Town Hall" or "Burrow Lane": where to look for a neighbour just now.
+/// Corners of the bay that people know by name, closer than a region.
+const CORNERS: [(&str, &str); 10] = [("dock", "The dock"), ("dock_end", "The end of the dock"), ("plaza_bench", "The plaza"), ("plaza", "The plaza"), ("plaza_stage", "The plaza"),
+    ("farm_gate", "Tilly's farm"), ("farm_barn", "Tilly's farm"), ("beach_fire", "The beach campfire"), ("baobab_roots", "The great baobab"), ("tidepools", "The tidepools")];
+/// "Town Hall", "The dock" or "Burrow Lane": where to look for a neighbour just now.
 pub fn npc_place(npc: &str, s: &ClientState) -> Option<String> {
     let (zone, (x, y)) = whereabouts(npc, s)?;
     if zone != "overworld" { return content().maps.get(zone).map(|m| m.name.clone()); }
-    content().maps.get(zone)?.region_at(x as i32, y as i32).map(|r| text::region_name(r))
+    let m = content().maps.get(zone)?;
+    let far = |spot: &str| m.spots.get(spot).map_or(f32::MAX, |p| (p.x - x).hypot(p.y - y));
+    if let Some((_, name)) = CORNERS.iter().filter(|(spot, _)| far(spot) < 7.0).min_by(|a, b| far(a.0).total_cmp(&far(b.0))) { return Some((*name).into()); }
+    m.region_at(x as i32, y as i32).map(|r| text::region_name(r))
 }
 
 /// The chart in a frame, with pins. `scale` pixels per tile; `view` = top-left tile.
@@ -259,3 +265,12 @@ impl Screen for TravelScreen {
     }
 }
 fn go(i: u32, ok: bool, cx: &mut Cx) { if ok { cx.send(ClientMsg::Travel(i)); cx.close(); } else { cx.sfx("ui_error"); cx.keep(); } }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn corners_are_on_the_map() {
+        let m = &dassie_shared::content::content().maps["overworld"];
+        for (spot, _) in super::CORNERS { assert!(m.spots.contains_key(spot), "{spot}"); }
+    }
+}

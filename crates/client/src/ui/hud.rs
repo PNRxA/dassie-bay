@@ -510,7 +510,9 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
 }
 
 fn toasts(p: &mut Painter, st: &Shown, w: f32) {
-    let mut y = if st.race.is_some() || st.s.quest.is_some() { if big() { 91.0 } else { 72.0 } } else { 8.0 };
+    let mut y: f32 = if st.race.is_some() || st.s.quest.is_some() { if big() { 91.0 } else { 72.0 } } else { 8.0 };
+    // Under a fanfare, not behind it.
+    if !st.fanfares.is_empty() { y = y.max(if big() { 128.0 } else { 116.0 }); }
     // Somebody waiting for an answer stays put, on top, and takes no key but its own.
     if let Some((name, left)) = &st.s.ask {
         let k = super::keys::any_hint("trade");

@@ -112,12 +112,12 @@
   "giver": "tilly",
   "summary": "For two or more players. Tilly says that a field is only as good as its neighbours. Water another player's crops.",
   "requires": [
-   {"type": "quest", "quest": "soil_and_sunshine"}
+   {"type": "quest", "quest": "the_sleeping_tree"}
   ],
   "offer": ["Farming's a lonely job, if you let it be. So don't. Go and see to somebody else's rows.", "Don't tell them. They'll work it out when they go to do it, and it's done."],
   "steps": [
    {
-    "text": "Water another player's crops three times",
+    "text": "Water another player's crops three times. It takes a friend in the bay",
     "goal": {"type": "help_water", "count": 3}
    }
   ],
