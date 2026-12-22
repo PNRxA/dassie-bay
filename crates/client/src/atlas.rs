@@ -1,5 +1,5 @@
 //! Named-frame atlases (`game/assets/atlas/<name>.png` + `.json`), see docs/DESIGN.md.
-use godot::classes::{FileAccess, ResourceLoader, Texture2D};
+use godot::classes::{FileAccess, Image, ImageTexture, Os, ProjectSettings, ResourceLoader, Texture2D};
 use godot::prelude::*;
 use serde::Deserialize;
 use std::cell::RefCell;
@@ -58,7 +58,10 @@ fn load(name: &str) -> Option<Atlas> {
     Some(Atlas { texture, frames: raw.frames })
 }
 
+/// Run from the project, a picture comes from its source file: Godot's converted copy may be older than the `.json` next to it,
+/// and then every frame shows a piece of its neighbour (snow on benches in spring). Exported games only have the copy.
 pub fn texture(path: &str) -> Option<Gd<Texture2D>> {
+    if !Os::singleton().has_feature("template") && let Some(i) = Image::load_from_file(&ProjectSettings::singleton().globalize_path(path)) { return ImageTexture::create_from_image(&i).map(|t| t.upcast()); }
     if !ResourceLoader::singleton().exists(path) { return None; }
     try_load::<Texture2D>(path).ok()
 }
