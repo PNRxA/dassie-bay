@@ -58,6 +58,7 @@ pub fn tick(g: &mut Game) {
     g.tick += 1;
     if g.players.is_empty() { return; }
     session::tick(g);
+    items::tick(g);
     movement::tick(g);
     clock::tick(g);
     fishing::tick(g);

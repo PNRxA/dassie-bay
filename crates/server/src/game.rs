@@ -85,6 +85,8 @@ pub struct Player {
     pub running: bool,
     /// Next tick at which a tool may be used.
     pub tool_ready: u64,
+    /// Chat allowance: (tick last updated, messages owed).
+    pub chatter: (u64, f32),
 }
 
 impl Player {
@@ -93,7 +95,7 @@ impl Player {
         Player {
             save, entity, out, caps: MoveCaps::default(), body, inputs: VecDeque::new(), ack: 0, facing: Facing::Down,
             anim: Anim::Idle, held: None, held_slot: 0, pose: None, act_ticks: 0, visible: HashMap::new(), region: None,
-            lingering: None, fishing: None, move_budget: 0.0, coast: 0, running: false, tool_ready: 0,
+            lingering: None, fishing: None, move_budget: 0.0, coast: 0, running: false, tool_ready: 0, chatter: (0, 0.0),
         }
     }
     pub fn tile(&self) -> (i32, i32) { (self.body.x.floor() as i32, self.body.y.floor() as i32) }
