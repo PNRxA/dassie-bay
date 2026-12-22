@@ -1,0 +1,19 @@
+[package]
+name = "dassie-client"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "dassie_client"
+crate-type = ["cdylib"]
+
+[dependencies]
+dassie-shared.workspace = true
+dassie-server.workspace = true
+godot = { version = "0.5.6", features = ["api-4-7"] }
+serde.workspace = true
+serde_json.workspace = true
+postcard.workspace = true
+tracing.workspace = true
+tungstenite = "0.30"

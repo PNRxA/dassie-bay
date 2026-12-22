@@ -1,0 +1,98 @@
+# Dassie Bay — design
+
+A cozy, seamless multiplayer life sim in pixel art. You arrive by ferry at a run-down bay shared by
+**dinosaurs, seals and hyraxes** (dassies), and with your friends bring it back to life. No fail states, no
+stamina, no lost items: everything is gentle, generous and a bit silly.
+
+Tone: warm, funny, short sentences, sincere under the jokes. British/South African flavoured spelling. Never mean.
+
+## Pillars
+1. **Seamless multiplayer.** Solo, hosting and joining all run the *same* authoritative Rust server; solo and host
+   run it inside the client process. Friends drop in and out with no lobby. The outdoors is one continuous map with no
+   loading screens. Movement is client-predicted. Dropped connections silently resume.
+2. **Shared bay, personal story.** Weather, time, projects, museum, crops and outdoor furniture are shared. Quests,
+   friendships, inventory and home are per player. Nobody can grief: only owners harvest/pick up their things; helping
+   (watering a friend's crops) is rewarded.
+3. **Always something to do.** Fish, bugs, fossils, shells, minerals, relics; farming, cooking, crafting, decorating;
+   24 neighbours; 9 projects; 9 festivals; races; rhythm choir; egg hatching; daily tasks; achievements.
+
+## Story
+The Great Baobab at the heart of the bay has fallen asleep, and the four Pearls that kept it awake (Tide, Sun, Ember,
+Frost) were scattered in a storm. Restore the bay project by project, find each pearl with the neighbours' help, and
+wake the baobab. Old Bristle blames himself (his light was out the night of the storm); Selkie knows more than she says
+(she hid one pearl, afraid the bay would forget the sea). Ending: nobody was to blame, everyone sings.
+Acts: 1 Arrival (village, beach, meadow) → 2 Fern Vale and the bridge (Sun Pearl) → 3 Lighthouse, choir and tide caves
+(Tide Pearl) → 4 Emberpeak, mine and springs (Ember Pearl) → 5 Skerries (Frost Pearl) → 6 Lagoon, moon gate, baobab.
+
+## Rules of thumb
+- 1 real second = 1 game minute; day = 24 min; season = 10 days. "New day" work happens at 05:00.
+- The world pauses while nobody is online.
+- Species perks (minor, never gating): dinosaurs dig/chop with one fewer hit, seals swim 25% faster,
+  hyraxes run 8% faster on land and get Toasty twice as fast.
+- Traversal: `flippers` = Deep water, `climbing_claws` = Vines, `lantern` = light in dark zones. Flippers from
+  Coralie's act 1 quest; claws in act 2; lantern from Stig before the tide caves.
+- Money: early day earns ~300–600 pebbles; tier 2 tools 2,000; tier 3 8,000; home tiers 2/3/4: 3k/12k/40k + materials.
+- Sunstones: from dailies (2–3 each), festivals, achievements; spent at Selkie's stall.
+- Skill level n unlocks recipes; +chance of double drops per level.
+- Friendship: chat +10/day, liked gift +25, loved +50, neutral +10, disliked 0 (no loss!), birthday x3.
+- Sunbathing on a sun_rock gives Toasty; stacks faster with friends close by. Hyrax piles are encouraged.
+
+## Architecture
+```
+content/   JSON game data + maps, embedded into the Rust crates at compile time
+crates/shared   content schema, protocol, save types, movement (used by both sides)
+crates/server   library + `dassie-server` binary: tokio websocket front, single-threaded game loop, SQLite saves
+crates/client   gdext cdylib: networking, prediction, rendering, UI. No GDScript.
+game/           Godot 4.7 project: scenes, generated assets, export presets
+tools/          Python generators for art, audio and maps (outputs are committed)
+```
+
+## Asset contract
+All textures nearest-filtered, 16 px tiles, base viewport 480x270 integer-scaled UI and world.
+Palette: one shared ~48 colour ramp in `tools/art/palette.py`: warm, soft, slightly desaturated darks (never pure
+black outlines; use dark tinted outlines), light from top-left.
+
+**Atlas**: `game/assets/atlas/<name>.png` + `<name>.json`:
+`{"frames": {"<key>": {"x":0,"y":0,"w":16,"h":16,"n":1,"fps":0,"ox":0,"oy":0}}}`. `n` frames laid horizontally from x.
+`ox,oy` = pixel in the frame that sits on the anchor. Anchor for objects/furniture: **bottom-left corner of the anchor
+tile** (object footprint goes right and up).
+- `items`: 16x16 icon for every item id, plus `unknown`.
+- `objects`: every map object id that has a visual. Seasonal ones `<id>_<season>`. Nodes also `<id>_depleted`
+  (seasonal trees share `stump`). Doors have no sprite except cave mouths and `exit_*` mats.
+- `furniture`: `<item id>_<rot>` with rot 0..3 (0 = front; 1 = facing right, 2 = back, 3 = left); at least `_0` exists,
+  the client falls back to `_0`. Wall items: anchor at the wall tile.
+- `crops`: `<crop id>_<stage>` 16x24 (stage 0 = sprout seeds .. last ripe), `soil_dry`, `soil_wet`.
+- `critters`: bugs in world `bug_<id>` (n=2, fps 6), critters `<id>` (n=2..4), companions `<id>_down|_up|_side`
+  (n=4, side faces right), `fish_shadow_small|big`, `dig_spot`.
+- `ui`: 9-slice panels and widgets: `panel` (24x24, 8 px corners), `panel_dark`, `button`, `button_hover`,
+  `button_pressed`, `slot`, `slot_selected`, `bubble` (dialogue), `nameplate`, `bar_bg`, `bar_fill`, `heart_full|half|empty`, `star`,
+  `cursor`, `icon_<bag|quest|map|craft|friends|museum|mail|settings|camera|chat|emote|home|clock|pebble|sunstone|fish|bug|fossil|shell|mineral|relic>`,
+  `weather_<weather>`, `season_<season>`, `buff_<kind>`, `skill_<skill>`, `emote_<emote>`, `marker_quest|marker_done|marker_birthday`,
+  `note_0..3` (choir lanes), `medal_gold|silver|bronze`, `logo` (title, ~240x90).
+- `fx`: `<fx snake_case>` animations (chop, tree_fall, mine, ... every `Fx`), `rain`, `snow`, `leaf`, `petal`, `ember`, `firefly_glow`, `shadow`, `light` (64x64 radial).
+- `portraits`: npc id, 48x48, n=3: neutral, happy, sad.
+
+**Terrain** `game/assets/tiles/<terrain>.png`: *dual-grid* 16-mask sheet, 64x64: tile index = TL*1 + TR*2 + BL*4 + BR*8
+(corner = that world tile is this terrain), column = index % 4, row = index / 4. Transparent outside. The client draws
+terrains in this order, offset by half a tile: deep, water, hot_spring, lava, sand, dirt, rock, basalt, cave_floor, ice,
+snow, grass, meadow, forest, jungle, path, floor, plank. Below them all it fills `<terrain>_fill` where needed: lower
+layers should extend under upper ones (the client treats a layer's mask as "this terrain or any later layer that is not
+water", so only the top edge shows). `water`, `deep`, `hot_spring`, `lava` have 4 animation frames stacked downwards (64x256).
+Terrains grass/meadow/forest/jungle have seasonal files `<terrain>_<season>.png`. Interiors (`floor`, `wall`):
+`flooring/<id>.png` 32x32 tileable, `wallpaper/<id>.png` 32x32 (two wall tiles tall). `cliff.png`: 64x64 dual-grid top, plus
+`cliff_face.png` 48x32 (left, mid, right columns; upper/lower row) drawn on Cliff tiles whose south neighbour is not Cliff.
+`vines.png` 16x16 tileable vertical.
+
+**Characters** `game/assets/characters/<name>.png`, 32x32 frames, feet at (16, 29). Rows: 0 down, 1 up, 2 side (faces
+right, flipped for left). Columns: 0-1 idle, 2-5 walk (run = faster), 6-9 swim (body half submerged, waterline drawn),
+10-12 act (tool swing), 13 sit, 14 sleep, 15 sing/cheer. So 512x96.
+Players: `player_<species>_<palette 0..7>`. NPCs: `npc_<id>` (distinct silhouettes; big NPCs may use 48x48 frames, feet at (24, 45): the
+client infers frame size from height/3).
+Wearables: atlas `wear`: `<item id>_down|_up|_side`. `characters/anchors.json`: `{"player_dinosaur": {"head": [[x,y] * 16 cols] * 3 rows, "neck": ..., "back": ...}, ...}`
+giving the pixel where the wearable's (ox,oy) goes; `null` hides it. Back items draw behind when facing down.
+
+**Audio** `game/assets/audio/`: `music/<region music>_day.ogg|_night.ogg`, `music/<interior music>.ogg`, `music/title.ogg`,
+`music/festival.ogg`, `songs/<track>.ogg`, `sfx/<name>.wav` (each Fx name, ui_click, ui_open, ui_close, ui_hover, ui_error, coin, bite, reel, catch, escape,
+quest_new, quest_done, level_up, achievement, chat_blip_dino, chat_blip_seal, chat_blip_hyrax, step_grass, step_sand, step_stone, step_wood, step_snow, swim, door, note_0..3, countdown,
+race_go, mail), `ambience/<waves|birds|crickets|rain|wind|cave|jungle>.ogg`. Loops are seamless.
+Region music stems: village (pebble_village, burrow_lane), beach (sunrise_beach, open_sea), meadow, kopje, jungle, woods, ice, ember, lagoon. Interior stems: shop, museum, home, cave, hall, spa.

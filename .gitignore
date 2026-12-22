@@ -1,0 +1,9 @@
+/target
+/game/.godot/
+/game/bin/
+*.import.bak
+/build/
+__pycache__/
+*.db
+*.db-*
+.DS_Store

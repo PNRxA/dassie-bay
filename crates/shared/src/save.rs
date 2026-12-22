@@ -1,0 +1,196 @@
+//! Persistent state. Stored by the server; the owner's `PlayerSave` is also
+//! mirrored to their client section by section (see `ServerMsg::Me`).
+//! Every field is `#[serde(default)]` via the container so old saves load.
+use crate::{BuffKind, Id, Skill, Species, WearSlot, Weather};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub type PlayerId = u32;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Appearance {
+    pub species: Species,
+    /// 0..8
+    pub palette: u8,
+    pub wearing: BTreeMap<WearSlot, Id>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Stack { pub item: Id, pub count: u32 }
+
+/// Fixed-size slot list. The first 10 slots are the hotbar.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Inventory { pub slots: Vec<Option<Stack>> }
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Friend {
+    /// 100 points per level, max level 10.
+    pub points: u32,
+    pub met: bool,
+    pub talked_day: Option<u32>,
+    pub gifted_day: Option<u32>,
+    pub rewards_claimed: BTreeSet<u32>,
+}
+impl Friend { pub fn level(&self) -> u32 { (self.points / 100).min(10) } }
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct QuestProgress {
+    pub step: usize,
+    pub count: u32,
+    /// All steps done: talk to the turn-in NPC.
+    pub ready: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Quests { pub active: BTreeMap<Id, QuestProgress>, pub done: BTreeSet<Id>, pub tracked: Option<Id> }
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DailyTask { pub id: Id, pub count: u32, pub claimed: bool }
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Collection {
+    /// Item -> (times found, best size cm)
+    pub found: BTreeMap<Id, (u32, f32)>,
+    pub achievements: BTreeSet<Id>,
+    /// Achievement id -> progress.
+    pub progress: BTreeMap<Id, u32>,
+    pub titles: Vec<String>,
+    pub title: Option<String>,
+    pub race_best: BTreeMap<Id, f32>,
+    pub song_best: BTreeMap<Id, u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Buff { pub kind: BuffKind, pub power: u32, pub seconds: f32 }
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Letter {
+    pub id: u32,
+    pub from: String,
+    pub subject: String,
+    pub body: String,
+    pub attached: Vec<Stack>,
+    pub read: bool,
+    pub day: u32,
+}
+
+/// Furniture placed in a home or outdoors.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Placed { pub id: u32, pub item: Id, pub x: i32, pub y: i32, pub rot: u8, pub owner: PlayerId }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Home {
+    /// 1..=4, template map `home_<tier>`.
+    pub tier: u32,
+    pub wallpaper: Option<Id>,
+    pub flooring: Option<Id>,
+    pub placed: Vec<Placed>,
+    pub storage: Inventory,
+    /// Anyone / friends-online may enter.
+    pub open: bool,
+}
+impl Default for Home {
+    fn default() -> Self { Home { tier: 1, wallpaper: None, flooring: None, placed: vec![], storage: Inventory { slots: vec![None; 60] }, open: true } }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Nest { pub egg: Option<Id>, pub laid_day: u32, pub companions: BTreeMap<Id, String /* nickname */>, pub following: Option<Id> }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlayerSave {
+    pub id: PlayerId,
+    pub name: String,
+    pub appearance: Appearance,
+    pub zone: Id,
+    pub x: f32,
+    pub y: f32,
+    pub pebbles: u32,
+    pub sunstones: u32,
+    pub inventory: Inventory,
+    pub skills: BTreeMap<Skill, u32>,
+    pub friends: BTreeMap<Id, Friend>,
+    pub quests: Quests,
+    pub dailies: Vec<DailyTask>,
+    pub dailies_day: u32,
+    pub collection: Collection,
+    pub recipes: BTreeSet<Id>,
+    pub buffs: Vec<Buff>,
+    pub mail: Vec<Letter>,
+    pub home: Home,
+    pub nest: Nest,
+    /// Indexes of overworld TravelPost objects.
+    pub travel: BTreeSet<u32>,
+    pub regions_seen: BTreeSet<Id>,
+    /// Project ids contributed to / rewarded for.
+    pub contributed: BTreeSet<Id>,
+    pub project_rewards: BTreeSet<Id>,
+    pub festival_done: BTreeMap<Id, u32 /* year */>,
+    pub gear: BTreeSet<Id>,
+    pub play_seconds: f64,
+}
+impl Default for PlayerSave {
+    fn default() -> Self {
+        PlayerSave {
+            id: 0, name: String::new(), appearance: Default::default(), zone: "overworld".into(), x: 0.0, y: 0.0,
+            pebbles: 0, sunstones: 0, inventory: Inventory { slots: vec![None; 40] }, skills: Default::default(),
+            friends: Default::default(), quests: Default::default(), dailies: vec![], dailies_day: 0,
+            collection: Default::default(), recipes: Default::default(), buffs: vec![], mail: vec![],
+            home: Default::default(), nest: Default::default(), travel: Default::default(),
+            regions_seen: Default::default(), contributed: Default::default(), project_rewards: Default::default(),
+            festival_done: Default::default(), gear: Default::default(), play_seconds: 0.0,
+        }
+    }
+}
+
+/// XP needed to *reach* `level` (level 1 = 0 XP), max level 10.
+pub fn xp_for_level(level: u32) -> u32 { let l = level.saturating_sub(1); 50 * l * (l + 1) }
+pub fn level_for_xp(xp: u32) -> u32 { (1..=10).rev().find(|l| xp >= xp_for_level(*l)).unwrap_or(1) }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Soil {
+    pub x: i32, pub y: i32,
+    pub watered: bool,
+    pub crop: Option<Id>,
+    /// Watered days grown so far.
+    pub age: u32,
+    /// For regrowing crops: age at which it was last harvested.
+    pub harvested: bool,
+    pub owner: PlayerId,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProjectState { pub pebbles: u32, pub items: BTreeMap<Id, u32>, pub contributors: BTreeSet<PlayerId>, pub done: bool }
+
+/// Bay-wide state shared by everyone on the server.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WorldSave {
+    pub bay_name: String,
+    pub time: f64,
+    pub seed: u64,
+    pub weather: Weather,
+    pub weather_tomorrow: Weather,
+    pub projects: BTreeMap<Id, ProjectState>,
+    /// Item -> donor's name.
+    pub museum: BTreeMap<Id, String>,
+    pub soil: Vec<Soil>,
+    /// Outdoor furniture.
+    pub placed: Vec<Placed>,
+    /// (zone, object index) -> day it comes back.
+    pub depleted: Vec<(Id, u32, u32)>,
+    /// Best times: course -> (name, seconds), best first, max 10.
+    pub race_board: BTreeMap<Id, Vec<(String, f32)>>,
+    pub song_board: BTreeMap<Id, Vec<(String, u32)>>,
+    pub next_id: u32,
+}

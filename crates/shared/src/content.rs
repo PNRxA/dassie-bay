@@ -1,0 +1,621 @@
+//! Static game content, authored as JSON under `/content` and embedded in the
+//! binary. IDs are snake_case strings and are the only cross-reference used.
+use crate::{Season, WorldMap, Weather};
+use include_dir::{Dir, include_dir};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+static CONTENT_DIR: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../content");
+
+pub type Id = String;
+fn one() -> u32 { 1 }
+fn stack() -> u32 { 99 }
+fn all_day() -> (u32, u32) { (0, 24) }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Species { #[default] Dinosaur, Seal, Hyrax }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolKind { Axe, Pickaxe, Shovel, Hoe, WateringCan, FishingRod, Net }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WearSlot { Head, Neck, Back }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Skill { Farming, Fishing, Foraging, Mining, Bugs, Cooking, Crafting, Friendship }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BuffKind { Speed, Swim, Luck, FishBite, Harvest, Friendship, Toasty }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Placement { Floor, Rug, Wall, Surface }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Station { Hand, Workbench, Kitchen, Campfire, Loom, Furnace }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MuseumWing { Fish, Bugs, Fossils, Shells, Minerals, Relics }
+
+/// JSON: `"kind": {"type": "furniture", "placement": "floor", "size": [2, 1]}`
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ItemKind {
+    Resource,
+    Forage,
+    Shell,
+    Mineral,
+    Fish,
+    Bug,
+    Fossil,
+    Relic,
+    Seed { crop: Id },
+    Crop,
+    Food { buff: Option<BuffKind>, #[serde(default)] power: u32, #[serde(default)] seconds: u32 },
+    Tool { tool: ToolKind, tier: u32 },
+    /// Traversal gear, always active once owned: `flippers`, `climbing_claws`, `lantern`, `glider_leaf`.
+    Gear,
+    Furniture {
+        placement: Placement,
+        /// Footprint in tiles.
+        size: (u32, u32),
+        /// Can hold `Surface` items.
+        #[serde(default)] tabletop: bool,
+        #[serde(default)] seat: bool,
+        /// Light radius in tiles, 0 for none.
+        #[serde(default)] light: f32,
+        #[serde(default)] station: Option<Station>,
+        #[serde(default)] comfort: u32,
+    },
+    Wallpaper,
+    Flooring,
+    Wearable { slot: WearSlot },
+    /// Hatches into a companion after `days` in the player's nest.
+    Egg { companion: Id, days: u32 },
+    /// Learns the recipe when used.
+    RecipeCard { recipe: Id },
+    Gift,
+    Quest,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ItemDef {
+    pub id: Id,
+    pub name: String,
+    pub desc: String,
+    pub kind: ItemKind,
+    #[serde(default)] pub sell: u32,
+    #[serde(default = "stack")] pub stack: u32,
+    /// Free tags used by gifts and recipe ingredients (`"tag:fish"`), e.g. `flower`, `fruit`, `wood`, `cute`.
+    #[serde(default)] pub tags: Vec<String>,
+    /// 1 common .. 5 legendary
+    #[serde(default = "one")] pub rarity: u32,
+}
+
+/// Where and when something can be found. Shared by fish, bugs and forage.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SpawnRule {
+    pub item: Id,
+    /// Region ids (see docs/DESIGN.md). Empty = anywhere valid.
+    #[serde(default)] pub regions: Vec<Id>,
+    /// Empty = all year.
+    #[serde(default)] pub seasons: Vec<Season>,
+    #[serde(default = "all_day")] pub hours: (u32, u32),
+    /// Empty = any weather.
+    #[serde(default)] pub weather: Vec<Weather>,
+    pub weight: u32,
+    /// Fish: minigame difficulty 1..=10. Bugs: skittishness 1..=10. Forage: unused.
+    #[serde(default = "one")] pub difficulty: u32,
+    /// Fish only: `shore`, `river`, `pond`, `deep`, `hot_spring`, `cave`. Bugs: `flying`, `ground`, `tree`, `water`.
+    #[serde(default)] pub habitat: Id,
+    /// Fish and bugs: size range in cm for records.
+    #[serde(default)] pub size: (f32, f32),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CropDef {
+    pub id: Id,
+    pub name: String,
+    pub seed: Id,
+    pub produce: Id,
+    /// Days per growth stage. Sprite frames = stages.len() + 1 (last is ripe).
+    pub stages: Vec<u32>,
+    #[serde(default)] pub regrow_days: Option<u32>,
+    pub seasons: Vec<Season>,
+    pub yields: (u32, u32),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RecipeDef {
+    pub id: Id,
+    pub station: Station,
+    /// (item id or `tag:<tag>`, count)
+    pub inputs: Vec<(String, u32)>,
+    pub output: Id,
+    #[serde(default = "one")] pub count: u32,
+    pub unlock: Unlock,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Unlock {
+    Start,
+    Skill { skill: Skill, level: u32 },
+    Friendship { npc: Id, level: u32 },
+    Quest { quest: Id },
+    /// Only from a RecipeCard item.
+    Card,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ShopDef {
+    pub id: Id,
+    pub name: String,
+    pub npc: Id,
+    pub hours: (u32, u32),
+    pub greeting: String,
+    /// Always in stock.
+    pub stock: Vec<StockDef>,
+    /// `rotating_slots` of these are picked each day.
+    #[serde(default)] pub rotating: Vec<StockDef>,
+    #[serde(default)] pub rotating_slots: u32,
+    /// Item type names (ItemKind tags) bought at a 20% bonus; every shop buys everything sellable.
+    #[serde(default)] pub favours: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StockDef {
+    pub item: Id,
+    pub price: u32,
+    #[serde(default)] pub currency: Currency,
+    #[serde(default)] pub seasons: Vec<Season>,
+    #[serde(default)] pub requires: Option<Requirement>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Currency { #[default] Pebbles, Sunstones }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Requirement {
+    Quest { quest: Id },
+    Friendship { npc: Id, level: u32 },
+    Skill { skill: Skill, level: u32 },
+    Project { project: Id },
+    Item { item: Id },
+    /// Total donated across all wings, by the whole bay.
+    Museum { count: u32 },
+    Season { season: Season },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct NpcDef {
+    pub id: Id,
+    pub name: String,
+    pub species: Species,
+    /// e.g. "Triceratops farmer"
+    pub title: String,
+    pub bio: String,
+    pub birthday: (Season, u32),
+    /// Item ids or `tag:<tag>`.
+    pub loves: Vec<String>,
+    pub likes: Vec<String>,
+    pub dislikes: Vec<String>,
+    /// Sorted by hour. The last entry applies until the first one next day.
+    pub schedule: Vec<ScheduleDef>,
+    /// Replaces `schedule` in rain, storm or snow, when not empty.
+    #[serde(default)] pub rainy_schedule: Vec<ScheduleDef>,
+    pub lines: Vec<LineDef>,
+    pub gift_love: Vec<String>,
+    pub gift_like: Vec<String>,
+    pub gift_neutral: Vec<String>,
+    pub gift_dislike: Vec<String>,
+    /// Friendship level -> reward, levels 1..=10.
+    pub rewards: BTreeMap<u32, Reward>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ScheduleDef {
+    pub hour: u32,
+    /// Spot name; `zone` "overworld" or an interior id.
+    pub spot: Id,
+    #[serde(default = "overworld")] pub zone: Id,
+    #[serde(default)] pub activity: NpcActivity,
+}
+fn overworld() -> Id { "overworld".into() }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NpcActivity { #[default] Idle, Wander, Sit, Work, Sing, Sleep }
+
+/// A dialogue line, chosen at random among those whose conditions all hold,
+/// preferring the most specific.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct LineDef {
+    pub text: String,
+    #[serde(default)] pub min_level: u32,
+    #[serde(default)] pub season: Option<Season>,
+    #[serde(default)] pub weather: Option<Weather>,
+    #[serde(default)] pub hours: Option<(u32, u32)>,
+    #[serde(default)] pub player_species: Option<Species>,
+    #[serde(default)] pub after_quest: Option<Id>,
+    #[serde(default)] pub festival: Option<Id>,
+    /// First-ever conversation.
+    #[serde(default)] pub intro: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Reward {
+    pub items: Vec<(Id, u32)>,
+    pub pebbles: u32,
+    pub sunstones: u32,
+    pub recipes: Vec<Id>,
+    /// (npc, friendship points); 100 points per level.
+    pub friendship: Vec<(Id, u32)>,
+    pub xp: Vec<(Skill, u32)>,
+    pub title: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuestKind { Main, Side, Friendship }
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct QuestDef {
+    pub id: Id,
+    pub name: String,
+    pub kind: QuestKind,
+    pub giver: Id,
+    pub summary: String,
+    #[serde(default)] pub requires: Vec<Requirement>,
+    /// Pages shown on offer.
+    pub offer: Vec<String>,
+    pub steps: Vec<QuestStep>,
+    /// Pages shown on turn-in (talk to `turn_in`, default giver).
+    pub complete: Vec<String>,
+    #[serde(default)] pub turn_in: Option<Id>,
+    pub reward: Reward,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct QuestStep {
+    pub text: String,
+    pub goal: Goal,
+}
+
+/// Progress goals, used by quests, daily tasks and achievements. An empty
+/// string for an id means "any". `what` accepts `tag:<tag>`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Goal {
+    /// Obtain by any means after the step starts (already-held items count).
+    Have { what: String, count: u32 },
+    /// Hand over to an NPC by talking to them; items are consumed.
+    Deliver { npc: Id, what: String, count: u32 },
+    Talk { npc: Id },
+    Visit { region: Id },
+    Catch { what: String, count: u32 },
+    Gather { what: String, count: u32 },
+    Harvest { what: String, count: u32 },
+    Plant { what: String, count: u32 },
+    Water { count: u32 },
+    Craft { what: String, count: u32 },
+    Donate { count: u32 },
+    Gift { npc: Id, count: u32 },
+    Place { count: u32 },
+    Chop { count: u32 },
+    Mine { count: u32 },
+    Dig { count: u32 },
+    Sell { pebbles: u32 },
+    Contribute { project: Id, count: u32 },
+    Race { course: Id, count: u32 },
+    Sing { song: Id, min_score: u32 },
+    Hatch { count: u32 },
+    Sunbathe { seconds: u32 },
+    Eat { count: u32 },
+    HelpWater { count: u32 },
+    Friendship { npc: Id, level: u32 },
+    Emote { near_npc: Id },
+}
+
+/// Bay-wide restoration projects everyone contributes to.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ProjectDef {
+    pub id: Id,
+    pub name: String,
+    pub desc: String,
+    #[serde(default)] pub requires: Vec<Requirement>,
+    pub pebbles: u32,
+    pub items: Vec<(Id, u32)>,
+    /// What changes: map objects with `unless_project: id` vanish, `if_project: id` appear.
+    pub effect: String,
+    /// Paid to everyone who contributed.
+    pub reward: Reward,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AchievementDef {
+    pub id: Id,
+    pub name: String,
+    pub desc: String,
+    pub goal: Goal,
+    pub reward: Reward,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DailyDef {
+    pub id: Id,
+    pub text: String,
+    pub goal: Goal,
+    #[serde(default)] pub seasons: Vec<Season>,
+    pub reward: Reward,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FestivalDef {
+    pub id: Id,
+    pub name: String,
+    pub desc: String,
+    pub season: Season,
+    pub day: u32,
+    pub hours: (u32, u32),
+    /// NPCs gather around this overworld spot.
+    pub spot: Id,
+    pub activity: FestivalActivity,
+    /// Festival stall stock while it runs.
+    pub shop: Vec<StockDef>,
+    pub reward: Reward,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum FestivalActivity {
+    /// Find hidden objects spawned around the festival region.
+    Hunt { item: Id, count: u32 },
+    Race { course: Id },
+    Choir { song: Id },
+    /// Most total catches wins; everyone is rewarded.
+    FishDerby,
+    Potluck { count: u32 },
+    Fireworks,
+    /// Everyone places a lantern on the water.
+    Lanterns,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CompanionDef {
+    pub id: Id,
+    pub name: String,
+    pub desc: String,
+    pub egg: Id,
+    /// Small passive while following.
+    pub perk: BuffKind,
+    pub flies: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SongDef {
+    pub id: Id,
+    pub name: String,
+    pub bpm: u32,
+    pub difficulty: u32,
+    /// Music file stem in game/assets/audio/songs.
+    pub track: String,
+    /// (beat, lane 0..=3, hold beats or 0)
+    pub notes: Vec<(f32, u8, f32)>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CourseDef {
+    pub id: Id,
+    pub name: String,
+    pub desc: String,
+    /// Overworld spot names, in order; first is the start and last the finish.
+    pub checkpoints: Vec<Id>,
+    /// Seconds for gold, silver, bronze.
+    pub medals: (f32, f32, f32),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RegionDef {
+    pub id: Id,
+    pub name: String,
+    pub desc: String,
+    /// Music file stem in game/assets/audio/music (`<stem>_day`, `<stem>_night`).
+    pub music: String,
+    pub farmable: bool,
+    pub decoratable: bool,
+}
+
+/// An environmental object that can appear on a map.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ObjectDef {
+    pub id: Id,
+    pub name: String,
+    /// Solid footprint in tiles, anchored at the object's tile and extending right and up. (0,0) = walkable.
+    #[serde(default)] pub solid: (u32, u32),
+    pub interact: Interact,
+    /// Sprite has `_spring/_summer/_autumn/_winter` variants.
+    #[serde(default)] pub seasonal: bool,
+    #[serde(default)] pub light: f32,
+    /// Drawn under characters regardless of y.
+    #[serde(default)] pub flat: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Interact {
+    None,
+    /// Hit with a tool until `hits` run out, then depleted for `respawn_days`.
+    Node { tool: ToolKind, #[serde(default = "one")] tier: u32, hits: u32, respawn_days: u32, drops: Vec<DropDef>, skill: Skill },
+    /// Interact to gather, then empty for `respawn_days` (shakeable fruit trees, bushes).
+    Pick { respawn_days: u32, drops: Vec<DropDef> },
+    /// Teleport; `zone` may be "home" for the baobab burrow chooser.
+    Door { zone: Id, spot: Id },
+    Shop { shop: Id },
+    Craft { station: Station },
+    MuseumDesk,
+    ProjectBoard { project: Id },
+    DailyBoard,
+    Mailbox,
+    Nest,
+    Wardrobe,
+    Storage,
+    Seat,
+    SunRock,
+    ChoirStage,
+    RaceFlag { course: Id },
+    /// Fast travel network; unlocked by touching it once.
+    TravelPost,
+    Sign,
+    HomeUpgrade,
+    /// Bed: skip to morning when all online players in the bay are sleeping.
+    Bed,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DropDef {
+    pub item: Id,
+    pub min: u32,
+    pub max: u32,
+    /// 0..=1
+    pub chance: f32,
+}
+
+/// One JSON array per file. Files may be split: every `content/<name>/*.json` is concatenated.
+pub struct Content {
+    pub items: BTreeMap<Id, ItemDef>,
+    pub fish: Vec<SpawnRule>,
+    pub bugs: Vec<SpawnRule>,
+    /// Loose things on the ground respawning daily (incl. shells and flowers).
+    pub forage: Vec<SpawnRule>,
+    /// Weighted loot for dig spots (fossils, relics).
+    pub digs: Vec<SpawnRule>,
+    pub crops: BTreeMap<Id, CropDef>,
+    pub recipes: BTreeMap<Id, RecipeDef>,
+    pub shops: BTreeMap<Id, ShopDef>,
+    pub npcs: BTreeMap<Id, NpcDef>,
+    pub quests: BTreeMap<Id, QuestDef>,
+    pub projects: BTreeMap<Id, ProjectDef>,
+    pub achievements: BTreeMap<Id, AchievementDef>,
+    pub dailies: BTreeMap<Id, DailyDef>,
+    pub festivals: BTreeMap<Id, FestivalDef>,
+    pub companions: BTreeMap<Id, CompanionDef>,
+    pub songs: BTreeMap<Id, SongDef>,
+    pub courses: BTreeMap<Id, CourseDef>,
+    pub regions: BTreeMap<Id, RegionDef>,
+    pub objects: BTreeMap<Id, ObjectDef>,
+    /// Keyed by zone template id: "overworld", "museum", "home_1", ...
+    pub maps: BTreeMap<Id, WorldMap>,
+}
+
+fn load_list<T: DeserializeOwned>(name: &str) -> Result<Vec<T>, String> {
+    let mut out = Vec::new();
+    if let Some(dir) = CONTENT_DIR.get_dir(name) {
+        let mut files: Vec<_> = dir.files().filter(|f| f.path().extension().is_some_and(|e| e == "json")).collect();
+        files.sort_by_key(|f| f.path());
+        for f in files {
+            let v: Vec<T> = serde_json::from_slice(f.contents()).map_err(|e| format!("content/{}: {e}", f.path().display()))?;
+            out.extend(v);
+        }
+    }
+    Ok(out)
+}
+
+fn load_map<T: DeserializeOwned>(name: &str, id: impl Fn(&T) -> &Id) -> Result<BTreeMap<Id, T>, String> {
+    let mut out = BTreeMap::new();
+    for v in load_list::<T>(name)? {
+        let k = id(&v).clone();
+        if out.insert(k.clone(), v).is_some() { return Err(format!("duplicate {name} id `{k}`")); }
+    }
+    Ok(out)
+}
+
+impl Content {
+    pub fn load() -> Result<Content, String> {
+        let mut maps = BTreeMap::new();
+        if let Some(dir) = CONTENT_DIR.get_dir("maps") {
+            for f in dir.files().filter(|f| f.path().extension().is_some_and(|e| e == "json")) {
+                let m = WorldMap::from_json(f.contents()).map_err(|e| format!("content/{}: {e}", f.path().display()))?;
+                maps.insert(m.id.clone(), m);
+            }
+        }
+        Ok(Content {
+            items: load_map("items", |d: &ItemDef| &d.id)?,
+            fish: load_list("fish")?,
+            bugs: load_list("bugs")?,
+            forage: load_list("forage")?,
+            digs: load_list("digs")?,
+            crops: load_map("crops", |d: &CropDef| &d.id)?,
+            recipes: load_map("recipes", |d: &RecipeDef| &d.id)?,
+            shops: load_map("shops", |d: &ShopDef| &d.id)?,
+            npcs: load_map("npcs", |d: &NpcDef| &d.id)?,
+            quests: load_map("quests", |d: &QuestDef| &d.id)?,
+            projects: load_map("projects", |d: &ProjectDef| &d.id)?,
+            achievements: load_map("achievements", |d: &AchievementDef| &d.id)?,
+            dailies: load_map("dailies", |d: &DailyDef| &d.id)?,
+            festivals: load_map("festivals", |d: &FestivalDef| &d.id)?,
+            companions: load_map("companions", |d: &CompanionDef| &d.id)?,
+            songs: load_map("songs", |d: &SongDef| &d.id)?,
+            courses: load_map("courses", |d: &CourseDef| &d.id)?,
+            regions: load_map("regions", |d: &RegionDef| &d.id)?,
+            objects: load_map("objects", |d: &ObjectDef| &d.id)?,
+            maps,
+        })
+    }
+
+    pub fn item(&self, id: &str) -> Option<&ItemDef> { self.items.get(id) }
+
+    /// Does `item` satisfy a `what` pattern: "" (any), an exact id, or `tag:<tag>`?
+    /// The item's kind name also counts as a tag (`tag:fish`, `tag:food`, ...).
+    pub fn matches(&self, what: &str, item: &str) -> bool {
+        if what.is_empty() || what == item { return true; }
+        let Some(tag) = what.strip_prefix("tag:") else { return false };
+        self.item(item).is_some_and(|d| d.kind.name() == tag || d.tags.iter().any(|t| t == tag))
+    }
+
+    pub fn wing(&self, item: &str) -> Option<MuseumWing> {
+        Some(match self.item(item)?.kind {
+            ItemKind::Fish => MuseumWing::Fish,
+            ItemKind::Bug => MuseumWing::Bugs,
+            ItemKind::Fossil => MuseumWing::Fossils,
+            ItemKind::Shell => MuseumWing::Shells,
+            ItemKind::Mineral => MuseumWing::Minerals,
+            ItemKind::Relic => MuseumWing::Relics,
+            _ => return None,
+        })
+    }
+
+    /// Map template behind a zone id ("home:12" uses the owner's tier, resolved by the caller).
+    pub fn map(&self, template: &str) -> Option<&WorldMap> { self.maps.get(template) }
+}
+
+impl ItemKind {
+    /// The JSON `type` tag.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Resource => "resource", Self::Forage => "forage", Self::Shell => "shell", Self::Mineral => "mineral",
+            Self::Fish => "fish", Self::Bug => "bug", Self::Fossil => "fossil", Self::Relic => "relic",
+            Self::Seed { .. } => "seed", Self::Crop => "crop", Self::Food { .. } => "food", Self::Tool { .. } => "tool",
+            Self::Gear => "gear", Self::Furniture { .. } => "furniture", Self::Wallpaper => "wallpaper",
+            Self::Flooring => "flooring", Self::Wearable { .. } => "wearable", Self::Egg { .. } => "egg",
+            Self::RecipeCard { .. } => "recipe_card", Self::Gift => "gift", Self::Quest => "quest",
+        }
+    }
+}
+
+/// The process-wide content. Panics on malformed content, which `cargo test` catches first.
+pub fn content() -> &'static Content {
+    static C: OnceLock<Content> = OnceLock::new();
+    C.get_or_init(|| Content::load().expect("embedded content is valid"))
+}

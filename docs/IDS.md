@@ -1,0 +1,94 @@
+# Canonical ids
+
+Every content file, atlas and map uses these ids. Add new ones here first; never rename.
+
+## Items by kind
+**resource** wood, hardwood, palm_wood, sticky_sap, stone, basalt_chunk, clay, coal, copper_ore, iron_ore, gold_ore, copper_bar, iron_bar, gold_bar, glass, sea_glass, driftwood, seaweed, kelp, fern_frond, vine_rope, bamboo, moss, feather, wool_tuft, fabric, plank, brick, ice_shard, ember_dust, stardust, coral_piece, amber_drop, paper, beeswax, message_bottle
+**mineral** quartz, amethyst, sunstone_shard, moonstone, opal, jade, garnet, aquamarine, obsidian, topaz, fire_opal, star_sapphire
+**forage** daisy, clover_flower, bluebell, protea, aloe_flower, sea_lavender, snowdrop, moonflower, ember_lily, acacia_blossom, four_leaf_clover, red_mushroom, brown_mushroom, glow_mushroom, frost_mushroom, wild_onion, wild_garlic, pinecone, acorn, chestnut, blackberry, blueberry, raspberry, salt_berry, gooseberry, wild_honey, fern_fiddle, sea_grapes, snow_pea_wild, truffle
+**fruit (kind crop, tag fruit)** apple, orange, banana, coconut, mango, fig, marula, cherry, peach, prickly_pear
+**shell** scallop, cowrie, conch, sand_dollar, nautilus, spiral_shell, pink_tellin, razor_clam, abalone, starfish_shell, moon_snail, cone_shell, golden_cowrie, ghost_murex, rainbow_abalone
+**fish** sardine, anchovy, mackerel, sea_bream, flounder, snapper, garfish, squid, octopus, crab, lobster, shrimp, seahorse, clownfish, blue_tang, pufferfish, lionfish, tuna, swordfish, manta_ray, sunfish, moonfish, coelacanth, minnow, perch, trout, salmon, catfish, eel, carp, koi, goldfish, frogfish, tilapia, arapaima, crayfish, pond_turtle, icefish, arctic_char, snow_crab, narwhal_minnow, cave_tetra, blind_eel, crystal_carp, lantern_fish, magma_guppy, ember_eel, steam_snapper, ghost_koi, star_ray, trilobite_fish, plesio_pup
+**bug** ladybug, honeybee, bumblebee, monarch, blue_morpho, cabbage_white, swallowtail, luna_moth, atlas_moth, firefly, dragonfly, red_dragonfly, damselfly, grasshopper, cricket, mantis, orchid_mantis, stick_insect, leaf_insect, cicada, stag_beetle, rhino_beetle, scarab, jewel_beetle, dung_beetle, snail, caterpillar, pill_bug, hermit_crab, sand_flea, water_strider, diving_beetle, scorpion, tarantula, snow_flea, ice_moth, cave_cricket, glow_worm, ember_beetle, star_moth, giant_dragonfly, golden_scarab
+**fossil** ammonite, trilobite, fern_imprint, amber_mosquito, shark_tooth, raptor_claw, dino_egg_fossil, footprint_slab, leaf_fossil, sauropod_skull, sauropod_spine, sauropod_tail, rex_skull, rex_ribs, rex_tail, trike_skull, trike_body, trike_tail, ptero_skull, ptero_wing, plesio_skull, plesio_flipper, plesio_body, giant_hyrax_skull, giant_hyrax_body, ancient_seal_skull, ancient_seal_body, coprolite
+**relic** clay_pot, bronze_bell, old_compass, ship_wheel, stone_tablet, golden_mask, pearl_necklace_old, music_box, star_chart, ancient_whistle, porcelain_seal, sunken_crown
+**crops** (seed item is `<id>_seeds`): turnip, carrot, potato, strawberry, parsley, cabbage, tomato, corn, pepper, sunflower, watermelon, blueberry_bush→uses produce blueberry (seed blueberry_seeds), pumpkin, eggplant, grape, yam, wheat, cranberry, winter_squash, snow_radish, frost_kale, ice_lettuce, rooibos, dino_kale, starfruit
+**tool** axe_1..axe_3, pickaxe_1..3, shovel_1..2, hoe_1..2, watering_can_1..3, fishing_rod_1..3, net_1..2 (ids `axe_1` etc.)
+**gear** flippers, climbing_claws, lantern, big_satchel
+**food** fruit_salad, berry_jam, honey_toast, garden_salad, tomato_soup, potato_chowder, mushroom_risotto, fish_skewer, grilled_sardines, sushi_roll, seaweed_wrap, clam_chowder, lobster_roll, fish_and_chips, veggie_stew, pumpkin_soup, pumpkin_pie, apple_pie, cherry_tart, strawberry_cake, carrot_cake, blueberry_muffin, corn_bread, pancakes, popcorn, roasted_chestnuts, baked_yam, kelp_noodles, spicy_ramen, coconut_curry, stuffed_pepper, eggplant_parm, fern_quiche, dino_nuggets, egg_shaped_cookie, volcano_cake, snow_cone, mango_smoothie, rooibos_tea, hot_cocoa, moonlight_tea, starfruit_sorbet, sun_rock_sandwich, hyrax_trail_mix, seal_sundae, festival_dumplings, golden_paella, bay_bouillabaisse
+**gift** friendship_bracelet, flower_bouquet, shell_necklace, plush_dino, plush_seal, plush_hyrax, scented_candle, poetry_book, polished_pebble, wind_chime_small
+**egg** speckled_egg, mossy_egg, frosty_egg, ember_egg, starry_egg, sandy_egg, coral_egg, golden_egg
+**quest** old_lighthouse_lens, choir_sheet_music, lost_teddy, sealed_letter, expedition_map, ancient_key, pterry_goggles, flop_medal, granny_photo, bristle_logbook, tide_pearl, sun_pearl, ember_pearl, frost_pearl
+**wearable head** straw_hat, sun_bonnet, sailor_cap, captain_hat, chef_toque, miner_helmet, flower_crown, party_hat, wizard_hat, beanie, bobble_hat, top_hat, snorkel_mask, explorer_hat, frog_hood, pumpkin_hat, antler_band, leaf_hat, crown_of_shells, bow_red, headphones, pirate_bandana, star_tiara, mushroom_cap, dino_hood, viking_helm
+**wearable neck** red_scarf, striped_scarf, blue_bandana, pearl_necklace, flower_lei, bow_tie, bell_collar, amber_pendant, star_pendant, rainbow_scarf, lace_ruff, shell_choker
+**wearable back** explorer_pack, leaf_cape, red_cape, butterfly_wings, tiny_wings, turtle_shell, picnic_basket, balloon, surfboard, guitar_back, star_cloak, royal_cloak
+**wallpaper** (`wall_*`) wall_plain, wall_stripe, wall_leaf, wall_shell, wall_stone, wall_star, wall_brick, wall_wood, wall_dino, wall_snow
+**flooring** (`floor_*`) floor_plank, floor_dark_plank, floor_tile, floor_moss, floor_sand, floor_stone, floor_checker, floor_carpet_red, floor_carpet_blue, floor_cloud
+**furniture** wooden_chair, wooden_table, wooden_bed, wooden_shelf, wooden_dresser, wooden_bench, log_stool, stump_table, driftwood_bench, driftwood_table, driftwood_lamp, shell_chair, shell_bed, shell_lamp, shell_table, coral_shelf, aquarium_small, aquarium_large, clam_bed, anchor_decor, lobster_pot, ship_bookcase, dino_bed, dino_chair, dino_lamp, egg_chair, fern_pot, bone_table, volcano_lamp, footprint_rug, dino_statue, kopje_seat, rock_table, moss_bed, sun_lounger, pebble_lamp, burrow_shelf, hyrax_statue, seal_statue, ice_sofa, ice_table, snow_globe, snowdino, igloo_tent, fireplace, campfire_kit, stone_lantern, paper_lantern, string_lights, candle, picnic_rug, round_rug, shell_rug, leaf_rug, star_rug, potted_cactus, potted_flower, bonsai, sunflower_vase, flower_box, garden_gnome, bird_bath, scarecrow, wooden_fence, stone_fence, garden_arch, hammock, beach_umbrella, beach_towel, sandcastle, surfboard_stand, picnic_table, tea_set, cake_stand, fruit_bowl, workbench, kitchen_stove, loom, furnace, piano, drum_kit, guitar_stand, music_stand, gramophone, bookcase, writing_desk, globe, telescope, grandfather_clock, painting_bay, painting_dino, painting_seal, painting_hyrax, wall_clock, wall_shelf, trophy_fish, wreath, mirror, bathtub, hot_tub, bunk_bed, toy_box, plush_pile, festival_stall, pumpkin_lantern, snow_lantern, star_projector, golden_hyrax, golden_seal, golden_dino
+
+## Regions
+pebble_village, burrow_lane, sunrise_beach, clover_meadow, kopje_highlands, fern_vale, whisper_woods, seal_skerries, emberpeak, moonlit_lagoon, open_sea; interiors use tide_caves, ember_caves, crystal_grotto
+
+## Zones (map template ids)
+overworld, general_store, bakery, tailor, workshop, museum, post_office, town_hall, lighthouse, choir_hall, spa, tide_caves, ember_caves, crystal_grotto, home_1, home_2, home_3, home_4.
+Every interior has spots `entry` (arrival) and `counter` (NPC working). Every overworld door has a matching spot `door_<zone>` just below it.
+
+## Overworld spots
+spawn, plaza, plaza_bench, plaza_stage, fountain, market, dock, dock_end, baobab (home gate), beach_fire, beach_towels, tidepools, surf_rock, farm_gate, farm_field, farm_barn, orchard, beehives, kopje_top, kopje_sunrock, kopje_sunrock2, kopje_mine, kopje_lookout, choir_rocks, vale_gate, vale_nest, vale_swamp, vale_ruins, vale_falls, woods_glade, woods_pond, woods_shrine, woods_hollow, skerries_dock, skerries_ice, skerries_igloo, skerries_floe, ember_foot, ember_springs, ember_rim, ember_forge, lagoon_shore, lagoon_isle, lagoon_glow, lighthouse_point, door_<zone> for each door, home_<npc> for each NPC, and race checkpoints `slide_1..slide_6` (skerries belly slide, on ice), `dash_1..dash_7` (village dash), `swim_1..swim_6` (bay swim), `climb_1..climb_6` (kopje scramble), `jungle_1..jungle_7` (vale run).
+
+## Courses
+belly_slide, village_dash, bay_swim, kopje_scramble, vale_run
+
+## NPCs
+| id | name | species | role |
+|---|---|---|---|
+| bronwyn | Mayor Bronwyn | dinosaur (brontosaurus) | mayor, gentle, forgetful, enormous heart |
+| tilly | Tilly | dinosaur (triceratops) | farmer, seeds, hearty and practical |
+| rexford | Rexford | dinosaur (t-rex) | baker, tiny arms, dramatic about pastry |
+| stig | Stig | dinosaur (stegosaurus) | toolsmith, gruff, soft inside |
+| pterry | Pterry | dinosaur (pteranodon) | postie; "technically not a dinosaur" |
+| ankie | Ankie | dinosaur (ankylosaurus) | carpenter/builder, home upgrades, clumsy tail |
+| veloria | Veloria | dinosaur (velociraptor) | tailor, fast talker, fashionable |
+| parker | Parker | dinosaur (parasaurolophus) | musician, crest is a trombone |
+| saltwick | Captain Saltwick | seal (elephant seal) | ferry captain, tall tales |
+| pip | Pip | seal (harp pup) | curious child |
+| coralie | Coralie | seal (leopard seal) | fishing shop, dry wit |
+| moss | Moss | seal (monk seal) | hot spring keeper, zen |
+| nerida | Dr. Nerida | seal (ringed seal) | marine scientist, runs the aquarium wing |
+| flop | Flop | seal (ribbon seal) | belly-slide champion, show-off |
+| bristle | Old Bristle | seal (bearded seal) | lighthouse keeper, melancholy |
+| selkie | Selkie | seal (harbour seal) | night storyteller at the lagoon, mysterious |
+| dassington | Professor Dassington | hyrax (rock hyrax) | museum curator, insists hyraxes are related to elephants (true) |
+| nibbles | Nibbles | hyrax (rock hyrax) | general store, entrepreneurial |
+| boulder | Boulder | hyrax (large rock hyrax) | miner, few words |
+| clementine | Clementine | hyrax (tree hyrax) | botanist, whisper woods |
+| twitch | Twitch | hyrax (pup) | bug-obsessed kid |
+| granny | Granny Kopje | hyrax (elder) | storyteller, knitting, matchmaker of friends |
+| yowl | Maestro Yowl | hyrax (tree hyrax) | choir leader, very loud at night |
+| sunny | Sunny | hyrax (bush hyrax) | sunbathing coach, spa |
+
+## Shops
+general_store (nibbles), bakery (rexford), tailor (veloria), toolsmith (stig, zone workshop), carpenter (ankie, zone workshop, furniture), seed_stall (tilly, overworld farm_gate), bait_shop (coralie, overworld dock), spa_shop (sunny, zone spa), sunstone_trader (selkie, overworld lagoon_shore, hours 19-4, sunstone currency), travelling_ferry (saltwick, overworld dock_end, rotating exotica)
+
+## Projects (in story order)
+fix_fountain, repair_bridge (opens fern_vale), relight_lighthouse, rebuild_choir_hall, clear_mine (opens ember_caves), restore_springs (opens spa), mend_ferry (opens seal_skerries travel post and pier), moon_gate (opens crystal_grotto), grand_baobab (final)
+
+## Festivals (season day)
+blossom_picnic (spring 4, potluck), egg_hunt (spring 8, hunt), belly_slide_cup (summer 3, race), lantern_night (summer 8, lanterns), harvest_potluck (autumn 4, potluck), spooky_kopje (autumn 8, hunt), fish_derby (winter 3, fish derby), long_night_choir (winter 8, choir), new_tide (winter 10, fireworks)
+
+## Songs
+sunrise_yowl, pebble_shuffle, kelp_lullaby, tiny_arms_blues, long_night_carol, stampede_stomp
+
+## Companions
+baby_raptor (mossy_egg), baby_trike (speckled_egg), baby_ptero (sandy_egg), seal_pup (coral_egg), snow_pup (frosty_egg), hyrax_pup (golden_egg), ember_newt (ember_egg), star_sprite (starry_egg)
+
+## Critters (ambient)
+seagull, crab_critter, butterfly_critter, frog, chick, tiny_dino, sparrow, bee_critter
+
+## Map objects
+Trees (seasonal): oak_tree, pine_tree, birch_tree (Node axe); palm_tree, acacia_tree, fern_tree (tree fern), baobab_small (Node axe). Fruit trees (Pick): apple_tree, orange_tree, cherry_tree, peach_tree, mango_tree, banana_tree, fig_tree, marula_tree, coconut_palm.
+Bushes (Pick): berry_bush, blueberry_wild, raspberry_bush, gooseberry_bush, prickly_pear_cactus, beehive, bamboo_clump (Node axe), kelp_bed (Pick, in water), reed_clump (Pick).
+Rocks (Node pickaxe): small_rock, big_rock, copper_node, iron_node, gold_node, coal_node, crystal_node, amethyst_node, basalt_node, ice_node, amber_node, clay_mound (shovel), geode_rock (tier 2), star_crystal (tier 3).
+Buildings (solid, sprites include door): house_general_store, house_bakery, house_tailor, house_workshop, house_museum, house_post_office, house_town_hall, house_lighthouse, house_lighthouse_dark (unless relight_lighthouse), house_choir_hall, ruin_choir_hall (unless), house_spa, ruin_spa (unless), great_baobab, cottage_dino, cottage_seal, cottage_hyrax, farm_barn, igloo, ferry_boat, windmill.
+Doors: door_general_store, door_bakery, door_tailor, door_workshop, door_museum, door_post_office, door_town_hall, door_lighthouse, door_choir_hall, door_spa, door_tide_caves, door_ember_caves, door_crystal_grotto, door_home (baobab), exit_<zone> for each interior (Door back to overworld `door_<zone>`), exit_home (to overworld `baobab`).
+Fixtures: travel_post, notice_board (DailyBoard), signpost (Sign), mailbox, plaza_fountain, fountain_broken, bench, lamp_post, market_stall, seed_stall_obj (Shop seed_stall), bait_stall_obj (Shop bait_shop), ferry_stall_obj (Shop travelling_ferry), sunstone_stall_obj, sun_rock (SunRock), choir_stage (ChoirStage), project board `project_<project id>` each, race flags `flag_<course id>`, campfire (Craft campfire), bridge_broken, mine_rubble, moon_gate_closed, moon_gate_open, log_pile, hay_bale, wood_fence, stone_wall, flower_patch, tall_grass, fern_clump, mushroom_ring, lily_pads, seaweed_patch, coral_patch, bones_decor, dino_nest_decor, statue_founders, stump, boulder_mossy, ice_spike, steam_vent, tide_pool, shipwreck, rowboat, buoy, beach_umbrella_obj, towel_obj, shrine, bookshelf_obj, counter_obj, museum_desk (MuseumDesk), display_case, skeleton_rex, skeleton_sauropod, aquarium_tank, bed_obj (Bed), nest_obj (Nest), wardrobe_obj (Wardrobe), storage_chest (Storage), home_upgrade_desk (HomeUpgrade), workbench_obj, stove_obj, loom_obj, furnace_obj, rug_obj, table_obj, chair_obj, plant_pot_obj, lamp_obj, crate_obj, barrel_obj, post_shelf, piano_obj, stalagmite, crystal_cluster, cave_pool, glow_shroom.
