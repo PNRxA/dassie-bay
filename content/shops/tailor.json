@@ -1,0 +1,46 @@
+[
+  {
+    "id": "tailor",
+    "name": "Veloria's",
+    "npc": "veloria",
+    "hours": [9, 19],
+    "greeting": "Darling! Stand still. Turn. Turn again. Yes, I can work with that. I can ALWAYS work with that.",
+    "rotating_slots": 6,
+    "favours": ["wearable"],
+    "stock": [
+      {"item": "fabric", "price": 115},
+      {"item": "wool_tuft", "price": 42},
+      {"item": "straw_hat", "price": 190},
+      {"item": "beanie", "price": 230},
+      {"item": "red_scarf", "price": 210},
+      {"item": "blue_bandana", "price": 150},
+      {"item": "bow_red", "price": 220},
+      {"item": "sun_bonnet", "price": 280, "seasons": ["spring", "summer"]},
+      {"item": "bobble_hat", "price": 330, "seasons": ["autumn", "winter"]},
+      {"item": "bow_tie", "price": 290},
+      {"item": "recipe_star_tiara", "price": 4500, "requires": {"type": "friendship", "npc": "veloria", "level": 6}}
+    ],
+    "rotating": [
+      {"item": "sailor_cap", "price": 270},
+      {"item": "pirate_bandana", "price": 300},
+      {"item": "top_hat", "price": 850},
+      {"item": "explorer_hat", "price": 500},
+      {"item": "frog_hood", "price": 540},
+      {"item": "dino_hood", "price": 620},
+      {"item": "mushroom_cap", "price": 400},
+      {"item": "antler_band", "price": 380, "seasons": ["winter"]},
+      {"item": "viking_helm", "price": 800},
+      {"item": "striped_scarf", "price": 260},
+      {"item": "flower_lei", "price": 240},
+      {"item": "lace_ruff", "price": 620},
+      {"item": "bell_collar", "price": 270},
+      {"item": "shell_choker", "price": 320},
+      {"item": "red_cape", "price": 620},
+      {"item": "tiny_wings", "price": 520},
+      {"item": "leaf_cape", "price": 380},
+      {"item": "turtle_shell", "price": 680},
+      {"item": "balloon", "price": 190},
+      {"item": "star_pendant", "price": 1050, "requires": {"type": "skill", "skill": "friendship", "level": 5}}
+    ]
+  }
+]

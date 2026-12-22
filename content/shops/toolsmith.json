@@ -1,0 +1,47 @@
+[
+  {
+    "id": "toolsmith",
+    "name": "Stig's Tools",
+    "npc": "stig",
+    "hours": [8, 18],
+    "greeting": "Hm. You're holding that wrong. ...No, wait. That's better. What d'you need?",
+    "rotating_slots": 2,
+    "favours": ["mineral"],
+    "stock": [
+      {"item": "axe_1", "price": 80},
+      {"item": "pickaxe_1", "price": 80},
+      {"item": "shovel_1", "price": 80},
+      {"item": "hoe_1", "price": 80},
+      {"item": "watering_can_1", "price": 80},
+      {"item": "fishing_rod_1", "price": 80},
+      {"item": "net_1", "price": 80},
+      {"item": "axe_2", "price": 2000, "requires": {"type": "skill", "skill": "foraging", "level": 2}},
+      {"item": "pickaxe_2", "price": 2000, "requires": {"type": "skill", "skill": "mining", "level": 2}},
+      {"item": "shovel_2", "price": 1600, "requires": {"type": "skill", "skill": "mining", "level": 2}},
+      {"item": "hoe_2", "price": 1600, "requires": {"type": "skill", "skill": "farming", "level": 2}},
+      {"item": "watering_can_2", "price": 2000, "requires": {"type": "skill", "skill": "farming", "level": 2}},
+      {"item": "net_2", "price": 1800, "requires": {"type": "skill", "skill": "bugs", "level": 2}},
+      {"item": "axe_3", "price": 8000, "requires": {"type": "skill", "skill": "foraging", "level": 5}},
+      {"item": "pickaxe_3", "price": 8000, "requires": {"type": "skill", "skill": "mining", "level": 5}},
+      {"item": "watering_can_3", "price": 8000, "requires": {"type": "skill", "skill": "farming", "level": 5}},
+      {"item": "stone", "price": 6},
+      {"item": "coal", "price": 20},
+      {"item": "copper_ore", "price": 34},
+      {"item": "iron_ore", "price": 70, "requires": {"type": "skill", "skill": "mining", "level": 3}},
+      {"item": "copper_bar", "price": 170},
+      {"item": "iron_bar", "price": 330, "requires": {"type": "project", "project": "clear_mine"}},
+      {"item": "furnace", "price": 420},
+      {"item": "campfire_kit", "price": 210}
+    ],
+    "rotating": [
+      {"item": "miner_helmet", "price": 480},
+      {"item": "gold_ore", "price": 210, "requires": {"type": "skill", "skill": "mining", "level": 5}},
+      {"item": "basalt_chunk", "price": 22},
+      {"item": "bell_collar", "price": 260},
+      {"item": "anchor_decor", "price": 390},
+      {"item": "stone_lantern", "price": 300},
+      {"item": "brick", "price": 55},
+      {"item": "gold_bar", "price": 850, "requires": {"type": "skill", "skill": "mining", "level": 6}}
+    ]
+  }
+]

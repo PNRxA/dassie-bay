@@ -1,0 +1,45 @@
+[
+  {
+    "id": "sunstone_trader",
+    "name": "Selkie's Stall",
+    "npc": "selkie",
+    "hours": [19, 4],
+    "greeting": "You came by moonlight. Good. Some things only like to be looked at in it.",
+    "rotating_slots": 3,
+    "favours": ["relic"],
+    "stock": [
+      {"item": "speckled_egg", "price": 25, "currency": "sunstones"},
+      {"item": "mossy_egg", "price": 25, "currency": "sunstones", "requires": {"type": "project", "project": "repair_bridge"}},
+      {"item": "sandy_egg", "price": 25, "currency": "sunstones"},
+      {"item": "coral_egg", "price": 30, "currency": "sunstones", "requires": {"type": "project", "project": "relight_lighthouse"}},
+      {"item": "frosty_egg", "price": 30, "currency": "sunstones", "requires": {"type": "project", "project": "mend_ferry"}},
+      {"item": "ember_egg", "price": 35, "currency": "sunstones", "requires": {"type": "project", "project": "clear_mine"}},
+      {"item": "starry_egg", "price": 60, "currency": "sunstones", "requires": {"type": "project", "project": "moon_gate"}},
+      {"item": "golden_egg", "price": 60, "currency": "sunstones", "requires": {"type": "skill", "skill": "friendship", "level": 6}},
+      {"item": "recipe_moonlight_tea", "price": 15, "currency": "sunstones"},
+      {"item": "recipe_star_projector", "price": 30, "currency": "sunstones"},
+      {"item": "recipe_crown_of_shells", "price": 25, "currency": "sunstones"},
+      {"item": "recipe_clam_bed", "price": 25, "currency": "sunstones"},
+      {"item": "recipe_star_cloak", "price": 45, "currency": "sunstones", "requires": {"type": "friendship", "npc": "selkie", "level": 5}},
+      {"item": "recipe_floor_cloud", "price": 25, "currency": "sunstones"},
+      {"item": "wizard_hat", "price": 20, "currency": "sunstones"},
+      {"item": "star_pendant", "price": 25, "currency": "sunstones"},
+      {"item": "stardust", "price": 4, "currency": "sunstones"}
+    ],
+    "rotating": [
+      {"item": "royal_cloak", "price": 60, "currency": "sunstones"},
+      {"item": "butterfly_wings", "price": 35, "currency": "sunstones"},
+      {"item": "star_rug", "price": 15, "currency": "sunstones"},
+      {"item": "snow_globe", "price": 10, "currency": "sunstones"},
+      {"item": "gramophone", "price": 25, "currency": "sunstones"},
+      {"item": "telescope", "price": 25, "currency": "sunstones"},
+      {"item": "music_box", "price": 20, "currency": "sunstones"},
+      {"item": "opal", "price": 9, "currency": "sunstones"},
+      {"item": "moonstone", "price": 6, "currency": "sunstones"},
+      {"item": "moonflower", "price": 3, "currency": "sunstones"},
+      {"item": "wall_star", "price": 12, "currency": "sunstones"},
+      {"item": "moonlight_tea", "price": 10, "currency": "sunstones"},
+      {"item": "four_leaf_clover", "price": 7, "currency": "sunstones"}
+    ]
+  }
+]

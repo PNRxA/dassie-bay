@@ -1,0 +1,43 @@
+[
+  {
+    "id": "seed_stall",
+    "name": "Tilly's Seeds",
+    "npc": "tilly",
+    "hours": [6, 19],
+    "greeting": "Hands in the soil, face in the sun, that's the ticket! Here's what'll take, this time of year.",
+    "rotating_slots": 0,
+    "favours": ["crop"],
+    "stock": [
+      {"item": "turnip_seeds", "price": 12, "seasons": ["spring"]},
+      {"item": "carrot_seeds", "price": 15, "seasons": ["spring", "autumn"]},
+      {"item": "potato_seeds", "price": 18, "seasons": ["spring"]},
+      {"item": "strawberry_seeds", "price": 70, "seasons": ["spring"]},
+      {"item": "parsley_seeds", "price": 9, "seasons": ["spring", "summer"]},
+      {"item": "cabbage_seeds", "price": 50, "seasons": ["spring"]},
+      {"item": "tomato_seeds", "price": 50, "seasons": ["summer"]},
+      {"item": "corn_seeds", "price": 55, "seasons": ["summer", "autumn"]},
+      {"item": "pepper_seeds", "price": 45, "seasons": ["summer"]},
+      {"item": "sunflower_seeds", "price": 38, "seasons": ["summer"]},
+      {"item": "watermelon_seeds", "price": 100, "seasons": ["summer"], "requires": {"type": "skill", "skill": "farming", "level": 3}},
+      {"item": "blueberry_seeds", "price": 80, "seasons": ["summer"]},
+      {"item": "pumpkin_seeds", "price": 110, "seasons": ["autumn"], "requires": {"type": "skill", "skill": "farming", "level": 3}},
+      {"item": "eggplant_seeds", "price": 60, "seasons": ["summer", "autumn"]},
+      {"item": "grape_seeds", "price": 75, "seasons": ["autumn"]},
+      {"item": "yam_seeds", "price": 42, "seasons": ["autumn"]},
+      {"item": "wheat_seeds", "price": 10, "seasons": ["summer", "autumn"]},
+      {"item": "cranberry_seeds", "price": 55, "seasons": ["autumn"]},
+      {"item": "winter_squash_seeds", "price": 75, "seasons": ["winter"]},
+      {"item": "snow_radish_seeds", "price": 16, "seasons": ["winter"]},
+      {"item": "frost_kale_seeds", "price": 30, "seasons": ["winter"]},
+      {"item": "ice_lettuce_seeds", "price": 13, "seasons": ["winter"]},
+      {"item": "rooibos_seeds", "price": 28, "seasons": ["spring", "summer", "autumn"], "requires": {"type": "friendship", "npc": "granny", "level": 1}},
+      {"item": "dino_kale_seeds", "price": 40, "seasons": ["spring", "summer", "autumn"], "requires": {"type": "project", "project": "repair_bridge"}},
+      {"item": "starfruit_seeds", "price": 420, "seasons": ["summer"], "requires": {"type": "skill", "skill": "farming", "level": 5}},
+      {"item": "wool_tuft", "price": 40},
+      {"item": "scarecrow", "price": 220},
+      {"item": "flower_box", "price": 170},
+      {"item": "bird_bath", "price": 310, "requires": {"type": "friendship", "npc": "tilly", "level": 3}}
+    ],
+    "rotating": []
+  }
+]

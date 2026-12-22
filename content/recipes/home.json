@@ -1,0 +1,20 @@
+[
+  {"id": "wall_leaf", "station": "workbench", "inputs": [["paper", 4], ["fern_frond", 8]], "output": "wall_leaf", "unlock": {"type": "skill", "skill": "bugs", "level": 2}},
+  {"id": "wall_shell", "station": "workbench", "inputs": [["paper", 4], ["scallop", 4]], "output": "wall_shell", "unlock": {"type": "skill", "skill": "foraging", "level": 3}},
+  {"id": "wall_stone", "station": "workbench", "inputs": [["stone", 20], ["clay", 4]], "output": "wall_stone", "unlock": {"type": "skill", "skill": "mining", "level": 2}},
+  {"id": "wall_wood", "station": "workbench", "inputs": [["plank", 6]], "output": "wall_wood", "unlock": {"type": "start"}},
+  {"id": "wall_brick", "station": "workbench", "inputs": [["brick", 4]], "output": "wall_brick", "unlock": {"type": "skill", "skill": "mining", "level": 2}},
+  {"id": "wall_star", "station": "workbench", "inputs": [["paper", 6], ["stardust", 1]], "output": "wall_star", "unlock": {"type": "skill", "skill": "crafting", "level": 6}},
+  {"id": "wall_snow", "station": "workbench", "inputs": [["paper", 6], ["ice_shard", 5]], "output": "wall_snow", "unlock": {"type": "skill", "skill": "mining", "level": 4}},
+  {"id": "wall_dino", "station": "workbench", "inputs": [["paper", 6], ["fern_frond", 4], ["leaf_fossil", 1]], "output": "wall_dino", "unlock": {"type": "skill", "skill": "crafting", "level": 5}},
+  {"id": "floor_plank", "station": "workbench", "inputs": [["plank", 4]], "output": "floor_plank", "unlock": {"type": "start"}},
+  {"id": "floor_dark_plank", "station": "workbench", "inputs": [["hardwood", 6]], "output": "floor_dark_plank", "unlock": {"type": "skill", "skill": "crafting", "level": 3}},
+  {"id": "floor_tile", "station": "furnace", "inputs": [["clay", 12]], "output": "floor_tile", "unlock": {"type": "skill", "skill": "crafting", "level": 3}},
+  {"id": "floor_moss", "station": "workbench", "inputs": [["moss", 16]], "output": "floor_moss", "unlock": {"type": "skill", "skill": "foraging", "level": 6}},
+  {"id": "floor_sand", "station": "workbench", "inputs": [["driftwood", 4], ["scallop", 3]], "output": "floor_sand", "unlock": {"type": "skill", "skill": "foraging", "level": 2}},
+  {"id": "floor_stone", "station": "workbench", "inputs": [["stone", 25], ["clay", 3]], "output": "floor_stone", "unlock": {"type": "skill", "skill": "mining", "level": 2}},
+  {"id": "floor_checker", "station": "furnace", "inputs": [["clay", 8], ["basalt_chunk", 8]], "output": "floor_checker", "unlock": {"type": "skill", "skill": "mining", "level": 5}},
+  {"id": "floor_carpet_red", "station": "loom", "inputs": [["fabric", 3], ["raspberry", 1]], "output": "floor_carpet_red", "unlock": {"type": "skill", "skill": "crafting", "level": 4}},
+  {"id": "floor_carpet_blue", "station": "loom", "inputs": [["fabric", 3], ["blueberry", 1]], "output": "floor_carpet_blue", "unlock": {"type": "skill", "skill": "crafting", "level": 4}},
+  {"id": "floor_cloud", "station": "loom", "inputs": [["wool_tuft", 8], ["stardust", 1], ["feather", 4]], "output": "floor_cloud", "unlock": {"type": "card"}}
+]

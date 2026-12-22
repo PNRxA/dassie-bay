@@ -17,7 +17,7 @@
   {"id": "sea_glass", "name": "Sea Glass", "desc": "A broken bottle the sea spent forty years apologising for.", "kind": {"type": "resource"}, "sell": 10, "tags": ["shiny", "ocean", "beach"], "rarity": 1},
   {"id": "driftwood", "name": "Driftwood", "desc": "A branch with travel stories. It has seen more of the world than Captain Saltwick, and exaggerates less.", "kind": {"type": "resource"}, "sell": 4, "tags": ["wood", "beach", "ocean"], "rarity": 1},
   {"id": "seaweed", "name": "Seaweed", "desc": "Slippery, salty and surprisingly good company. Also a hat, if you're six.", "kind": {"type": "resource"}, "sell": 3, "tags": ["ocean", "plant"], "rarity": 1},
-  {"id": "kelp", "name": "Kelp", "desc": "A long ribbon from the underwater forest. Seals nap wrapped in it, like a duvet that photosynthesises.", "kind": {"type": "resource"}, "sell": 5, "tags": ["ocean", "plant", "vegetable"], "rarity": 1},
+  {"id": "kelp", "name": "Kelp", "desc": "A long ribbon from the underwater forest. Seals nap wrapped in it, like a duvet that photosynthesises.", "kind": {"type": "resource"}, "sell": 5, "tags": ["ocean", "plant"], "rarity": 1},
   {"id": "fern_frond", "name": "Fern Frond", "desc": "Older than flowers, older than bees, and still doing the same curl it did back then.", "kind": {"type": "resource"}, "sell": 3, "tags": ["plant", "jungle"], "rarity": 1},
   {"id": "vine_rope", "name": "Vine Rope", "desc": "Strong enough to swing on. Please don't yodel; the pterosaurs answer.", "kind": {"type": "resource"}, "sell": 10, "tags": ["jungle", "nature"], "rarity": 1},
   {"id": "bamboo", "name": "Bamboo", "desc": "It grew while you were reading this. Look, it's done it again.", "kind": {"type": "resource"}, "sell": 5, "tags": ["wood", "plant"], "rarity": 1},

@@ -1,0 +1,40 @@
+[
+  {
+    "id": "bakery",
+    "name": "Tiny Arms Bakery",
+    "npc": "rexford",
+    "hours": [6, 18],
+    "greeting": "Welcome to Tiny Arms! Top shelf is out of reach. Mine, not yours. Help yourself, darling, and pass me an éclair.",
+    "rotating_slots": 3,
+    "favours": ["food", "crop"],
+    "stock": [
+      {"item": "honey_toast", "price": 190},
+      {"item": "corn_bread", "price": 320},
+      {"item": "blueberry_muffin", "price": 195},
+      {"item": "pancakes", "price": 280},
+      {"item": "egg_shaped_cookie", "price": 260},
+      {"item": "hot_cocoa", "price": 190, "seasons": ["autumn", "winter"]},
+      {"item": "snow_cone", "price": 150, "seasons": ["summer"]},
+      {"item": "wheat", "price": 42},
+      {"item": "wild_honey", "price": 90},
+      {"item": "potato_chowder", "price": 290, "seasons": ["winter"]},
+      {"item": "tomato_soup", "price": 310, "seasons": ["summer", "autumn"]},
+      {"item": "recipe_strawberry_cake", "price": 700, "requires": {"type": "friendship", "npc": "rexford", "level": 3}},
+      {"item": "recipe_pumpkin_pie", "price": 900, "seasons": ["autumn"], "requires": {"type": "friendship", "npc": "rexford", "level": 4}}
+    ],
+    "rotating": [
+      {"item": "apple_pie", "price": 420},
+      {"item": "cherry_tart", "price": 500},
+      {"item": "carrot_cake", "price": 620},
+      {"item": "pumpkin_soup", "price": 980, "seasons": ["autumn"]},
+      {"item": "dino_nuggets", "price": 370},
+      {"item": "stuffed_pepper", "price": 390},
+      {"item": "mushroom_risotto", "price": 290},
+      {"item": "fern_quiche", "price": 240},
+      {"item": "eggplant_parm", "price": 560},
+      {"item": "cake_stand", "price": 380},
+      {"item": "fruit_bowl", "price": 200},
+      {"item": "chef_toque", "price": 460}
+    ]
+  }
+]

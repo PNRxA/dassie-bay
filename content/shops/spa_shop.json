@@ -1,0 +1,41 @@
+[
+  {
+    "id": "spa_shop",
+    "name": "Sunny Side Up",
+    "npc": "sunny",
+    "hours": [7, 21],
+    "greeting": "Shoes off, shoulders down, tummy to the sun. Now breathe. Now shop, if you feel like it. No rush!",
+    "rotating_slots": 3,
+    "favours": ["food"],
+    "stock": [
+      {"item": "rooibos_tea", "price": 290},
+      {"item": "fruit_salad", "price": 150},
+      {"item": "mango_smoothie", "price": 210},
+      {"item": "hot_cocoa", "price": 185},
+      {"item": "scented_candle", "price": 180},
+      {"item": "sun_lounger", "price": 270},
+      {"item": "beach_umbrella", "price": 250},
+      {"item": "beach_towel", "price": 120},
+      {"item": "stone_lantern", "price": 310},
+      {"item": "hot_tub", "price": 2600, "requires": {"type": "friendship", "npc": "moss", "level": 5}},
+      {"item": "ember_dust", "price": 45}
+    ],
+    "rotating": [
+      {"item": "bathtub", "price": 880},
+      {"item": "paper_lantern", "price": 115},
+      {"item": "moss_bed", "price": 350},
+      {"item": "kopje_seat", "price": 220},
+      {"item": "floor_moss", "price": 300},
+      {"item": "floor_sand", "price": 210},
+      {"item": "wall_stone", "price": 240},
+      {"item": "tea_set", "price": 340},
+      {"item": "volcano_lamp", "price": 640},
+      {"item": "wind_chime_small", "price": 260},
+      {"item": "pebble_lamp", "price": 200},
+      {"item": "flower_lei", "price": 230},
+      {"item": "ember_lily", "price": 150},
+      {"item": "aloe_flower", "price": 65},
+      {"item": "sun_rock_sandwich", "price": 200}
+    ]
+  }
+]

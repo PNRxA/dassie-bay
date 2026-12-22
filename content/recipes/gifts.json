@@ -1,0 +1,12 @@
+[
+  {"id": "friendship_bracelet", "station": "loom", "inputs": [["wool_tuft", 2], ["feather", 1]], "output": "friendship_bracelet", "unlock": {"type": "start"}},
+  {"id": "flower_bouquet", "station": "hand", "inputs": [["tag:flower", 5]], "output": "flower_bouquet", "unlock": {"type": "start"}},
+  {"id": "shell_necklace", "station": "hand", "inputs": [["tag:shell", 4], ["vine_rope", 1]], "output": "shell_necklace", "unlock": {"type": "skill", "skill": "foraging", "level": 2}},
+  {"id": "plush_dino", "station": "loom", "inputs": [["fabric", 2], ["wool_tuft", 2], ["clover_flower", 2]], "output": "plush_dino", "unlock": {"type": "skill", "skill": "crafting", "level": 3}},
+  {"id": "plush_seal", "station": "loom", "inputs": [["fabric", 2], ["wool_tuft", 2], ["feather", 2]], "output": "plush_seal", "unlock": {"type": "skill", "skill": "crafting", "level": 3}},
+  {"id": "plush_hyrax", "station": "loom", "inputs": [["fabric", 2], ["wool_tuft", 2], ["acorn", 2]], "output": "plush_hyrax", "unlock": {"type": "skill", "skill": "crafting", "level": 3}},
+  {"id": "scented_candle", "station": "workbench", "inputs": [["beeswax", 2], ["tag:flower", 2]], "output": "scented_candle", "unlock": {"type": "skill", "skill": "crafting", "level": 2}},
+  {"id": "poetry_book", "station": "workbench", "inputs": [["paper", 4], ["message_bottle", 1], ["feather", 1]], "output": "poetry_book", "unlock": {"type": "skill", "skill": "friendship", "level": 3}},
+  {"id": "polished_pebble", "station": "hand", "inputs": [["stone", 6], ["sea_glass", 1]], "output": "polished_pebble", "unlock": {"type": "start"}},
+  {"id": "wind_chime_small", "station": "workbench", "inputs": [["spiral_shell", 3], ["vine_rope", 1], ["bamboo", 2]], "output": "wind_chime_small", "unlock": {"type": "skill", "skill": "crafting", "level": 2}}
+]

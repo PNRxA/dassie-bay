@@ -1,0 +1,15 @@
+[
+  {"id": "plank", "station": "workbench", "inputs": [["wood", 3]], "output": "plank", "unlock": {"type": "start"}},
+  {"id": "plank_from_palm", "station": "workbench", "inputs": [["palm_wood", 3]], "output": "plank", "count": 2, "unlock": {"type": "start"}},
+  {"id": "paper", "station": "workbench", "inputs": [["wood", 1], ["fern_frond", 1]], "output": "paper", "unlock": {"type": "start"}},
+  {"id": "brick", "station": "furnace", "inputs": [["clay", 2], ["stone", 2]], "output": "brick", "unlock": {"type": "start"}},
+  {"id": "glass", "station": "furnace", "inputs": [["stone", 5], ["coal", 1]], "output": "glass", "unlock": {"type": "start"}},
+  {"id": "glass_from_sea_glass", "station": "furnace", "inputs": [["sea_glass", 1], ["stone", 1]], "output": "glass", "unlock": {"type": "skill", "skill": "mining", "level": 2}},
+  {"id": "copper_bar", "station": "furnace", "inputs": [["copper_ore", 3], ["coal", 1]], "output": "copper_bar", "unlock": {"type": "start"}},
+  {"id": "iron_bar", "station": "furnace", "inputs": [["iron_ore", 3], ["coal", 2]], "output": "iron_bar", "unlock": {"type": "skill", "skill": "mining", "level": 3}},
+  {"id": "gold_bar", "station": "furnace", "inputs": [["gold_ore", 3], ["coal", 2]], "output": "gold_bar", "unlock": {"type": "skill", "skill": "mining", "level": 5}},
+  {"id": "fabric", "station": "loom", "inputs": [["wool_tuft", 2]], "output": "fabric", "unlock": {"type": "start"}},
+  {"id": "vine_rope", "station": "hand", "inputs": [["fern_frond", 3]], "output": "vine_rope", "unlock": {"type": "start"}},
+  {"id": "coal_from_wood", "station": "campfire", "inputs": [["hardwood", 1]], "output": "coal", "count": 2, "unlock": {"type": "skill", "skill": "crafting", "level": 2}},
+  {"id": "beeswax_from_honey", "station": "kitchen", "inputs": [["wild_honey", 1]], "output": "beeswax", "count": 4, "unlock": {"type": "skill", "skill": "cooking", "level": 2}}
+]

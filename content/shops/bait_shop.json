@@ -1,0 +1,42 @@
+[
+  {
+    "id": "bait_shop",
+    "name": "Coralie's Bait & Tackle",
+    "npc": "coralie",
+    "hours": [5, 19],
+    "greeting": "The fish are out there. You're in here. I'm only pointing it out.",
+    "rotating_slots": 3,
+    "favours": ["fish", "shell"],
+    "stock": [
+      {"item": "fishing_rod_1", "price": 75},
+      {"item": "fishing_rod_2", "price": 2000, "requires": {"type": "skill", "skill": "fishing", "level": 2}},
+      {"item": "fishing_rod_3", "price": 8000, "requires": {"type": "skill", "skill": "fishing", "level": 5}},
+      {"item": "kelp", "price": 22},
+      {"item": "seaweed", "price": 13},
+      {"item": "driftwood", "price": 18},
+      {"item": "vine_rope", "price": 36},
+      {"item": "lobster_pot", "price": 130},
+      {"item": "sea_glass", "price": 42},
+      {"item": "fish_skewer", "price": 95},
+      {"item": "seaweed_wrap", "price": 90},
+      {"item": "grilled_sardines", "price": 210}
+    ],
+    "rotating": [
+      {"item": "aquarium_small", "price": 470},
+      {"item": "trophy_fish", "price": 520},
+      {"item": "anchor_decor", "price": 400},
+      {"item": "snorkel_mask", "price": 370},
+      {"item": "coral_shelf", "price": 440},
+      {"item": "shell_lamp", "price": 340},
+      {"item": "shell_chair", "price": 310},
+      {"item": "shell_table", "price": 350},
+      {"item": "shell_bed", "price": 620},
+      {"item": "shell_rug", "price": 310},
+      {"item": "coral_piece", "price": 48},
+      {"item": "fish_and_chips", "price": 330},
+      {"item": "aquarium_large", "price": 1700, "requires": {"type": "museum", "count": 40}},
+      {"item": "surfboard_stand", "price": 460},
+      {"item": "sailor_cap", "price": 260}
+    ]
+  }
+]

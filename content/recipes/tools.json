@@ -1,0 +1,14 @@
+[
+  {"id": "axe_2", "station": "workbench", "inputs": [["copper_bar", 5], ["hardwood", 10], ["axe_1", 1]], "output": "axe_2", "unlock": {"type": "skill", "skill": "foraging", "level": 2}},
+  {"id": "axe_3", "station": "workbench", "inputs": [["iron_bar", 6], ["gold_bar", 4], ["hardwood", 20], ["axe_2", 1]], "output": "axe_3", "unlock": {"type": "skill", "skill": "foraging", "level": 6}},
+  {"id": "pickaxe_2", "station": "workbench", "inputs": [["copper_bar", 5], ["hardwood", 10], ["pickaxe_1", 1]], "output": "pickaxe_2", "unlock": {"type": "skill", "skill": "mining", "level": 2}},
+  {"id": "pickaxe_3", "station": "workbench", "inputs": [["iron_bar", 6], ["gold_bar", 4], ["stardust", 2], ["pickaxe_2", 1]], "output": "pickaxe_3", "unlock": {"type": "skill", "skill": "mining", "level": 6}},
+  {"id": "shovel_2", "station": "workbench", "inputs": [["copper_bar", 4], ["hardwood", 8], ["shovel_1", 1]], "output": "shovel_2", "unlock": {"type": "skill", "skill": "mining", "level": 3}},
+  {"id": "hoe_2", "station": "workbench", "inputs": [["copper_bar", 4], ["hardwood", 8], ["hoe_1", 1]], "output": "hoe_2", "unlock": {"type": "skill", "skill": "farming", "level": 3}},
+  {"id": "watering_can_2", "station": "workbench", "inputs": [["copper_bar", 6], ["sticky_sap", 5], ["watering_can_1", 1]], "output": "watering_can_2", "unlock": {"type": "skill", "skill": "farming", "level": 2}},
+  {"id": "watering_can_3", "station": "workbench", "inputs": [["iron_bar", 5], ["gold_bar", 4], ["aquamarine", 2], ["watering_can_2", 1]], "output": "watering_can_3", "unlock": {"type": "skill", "skill": "farming", "level": 6}},
+  {"id": "fishing_rod_2", "station": "workbench", "inputs": [["copper_bar", 3], ["bamboo", 10], ["vine_rope", 4], ["fishing_rod_1", 1]], "output": "fishing_rod_2", "unlock": {"type": "skill", "skill": "fishing", "level": 2}},
+  {"id": "fishing_rod_3", "station": "workbench", "inputs": [["iron_bar", 4], ["gold_bar", 3], ["moonstone", 2], ["fishing_rod_2", 1]], "output": "fishing_rod_3", "unlock": {"type": "skill", "skill": "fishing", "level": 6}},
+  {"id": "net_2", "station": "workbench", "inputs": [["copper_bar", 3], ["fabric", 4], ["bamboo", 6], ["net_1", 1]], "output": "net_2", "unlock": {"type": "skill", "skill": "bugs", "level": 3}},
+  {"id": "big_satchel", "station": "loom", "inputs": [["fabric", 12], ["vine_rope", 8], ["iron_bar", 2], ["beeswax", 6]], "output": "big_satchel", "unlock": {"type": "skill", "skill": "crafting", "level": 4}}
+]
