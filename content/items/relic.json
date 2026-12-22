@@ -1,0 +1,14 @@
+[
+  {"id": "clay_pot", "name": "Clay Pot", "desc": "Four thousand years old, with a thumbprint on the rim. Your thumb fits.", "kind": {"type": "relic"}, "sell": 60, "tags": ["ancient", "art"], "rarity": 2},
+  {"id": "bronze_bell", "name": "Bronze Bell", "desc": "It rings a full second after you strike it, as if it had to be woken up.", "kind": {"type": "relic"}, "sell": 110, "tags": ["ancient", "music", "metal"], "rarity": 3},
+  {"id": "old_compass", "name": "Old Compass", "desc": "It doesn't point north. It points home, wherever it last decided that was.", "kind": {"type": "relic"}, "sell": 95, "tags": ["ancient", "ocean", "metal"], "rarity": 2},
+  {"id": "ship_wheel", "name": "Ship's Wheel", "desc": "From the good ship Unbothered, lost in 'a bit of a breeze'. Everyone swam ashore in time for tea.", "kind": {"type": "relic"}, "sell": 140, "tags": ["ancient", "ocean", "wood"], "rarity": 3},
+  {"id": "stone_tablet", "name": "Stone Tablet", "desc": "After two years of study, the Professor has translated it. It's a recipe for soup.", "kind": {"type": "relic"}, "sell": 120, "tags": ["ancient", "book", "stone"], "rarity": 3},
+  {"id": "golden_mask", "name": "Golden Mask", "desc": "A hyrax face in solid gold, wearing the calmest expression ever made. It's catching.", "kind": {"type": "relic"}, "sell": 480, "tags": ["ancient", "shiny", "treasure", "art"], "rarity": 5},
+  {"id": "pearl_necklace_old", "name": "Antique Pearls", "desc": "One pearl is missing. The gap has been worn smooth, as if somebody liked to touch it.", "kind": {"type": "relic"}, "sell": 260, "tags": ["ancient", "ocean", "shiny", "treasure"], "rarity": 4},
+  {"id": "music_box", "name": "Music Box", "desc": "Wind it up and it plays half a lullaby. Yowl knows the other half, and always finishes it softly.", "kind": {"type": "relic"}, "sell": 210, "tags": ["ancient", "music", "cute"], "rarity": 4},
+  {"id": "star_chart", "name": "Star Chart", "desc": "Every constellation is a different seal. This was clearly made by a seal.", "kind": {"type": "relic"}, "sell": 180, "tags": ["ancient", "star", "book"], "rarity": 3},
+  {"id": "ancient_whistle", "name": "Ancient Whistle", "desc": "Too high for you to hear. Three beetles and a bat have just arrived, though.", "kind": {"type": "relic"}, "sell": 90, "tags": ["ancient", "music"], "rarity": 2},
+  {"id": "porcelain_seal", "name": "Porcelain Seal", "desc": "Hand-painted and very round. One flipper has been glued back on, with enormous care.", "kind": {"type": "relic"}, "sell": 160, "tags": ["ancient", "seal", "cute", "art"], "rarity": 3},
+  {"id": "sunken_crown", "name": "Sunken Crown", "desc": "It belonged to a queen who gave up ruling to go rock-pooling. No regrets were recorded.", "kind": {"type": "relic"}, "sell": 520, "tags": ["ancient", "ocean", "shiny", "treasure"], "rarity": 5}
+]

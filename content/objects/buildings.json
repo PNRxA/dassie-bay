@@ -1,0 +1,23 @@
+[
+  {"id": "house_general_store", "name": "General Store", "solid": [6, 3], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "house_bakery", "name": "Tiny Arms Bakery", "solid": [6, 3], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "house_tailor", "name": "Veloria's", "solid": [5, 3], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "house_workshop", "name": "The Workshop", "solid": [7, 3], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "house_museum", "name": "Bay Museum", "solid": [9, 4], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "house_post_office", "name": "Post Office", "solid": [5, 3], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "house_town_hall", "name": "Town Hall", "solid": [7, 4], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "house_lighthouse", "name": "Lighthouse", "solid": [3, 2], "interact": {"type": "none"}, "seasonal": true, "light": 6},
+  {"id": "house_lighthouse_dark", "name": "Dark Lighthouse", "solid": [3, 2], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "house_choir_hall", "name": "Choir Hall", "solid": [9, 4], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "ruin_choir_hall", "name": "Ruined Choir Hall", "solid": [9, 4], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "house_spa", "name": "Warm Rock Springs", "solid": [7, 3], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "ruin_spa", "name": "Overgrown Springs", "solid": [7, 3], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "great_baobab", "name": "The Great Baobab", "solid": [7, 3], "interact": {"type": "none"}, "seasonal": true, "light": 3},
+  {"id": "cottage_dino", "name": "Dinosaur Cottage", "solid": [5, 3], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "cottage_seal", "name": "Seal Cottage", "solid": [5, 3], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "cottage_hyrax", "name": "Hyrax Cottage", "solid": [5, 3], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "farm_barn", "name": "Tilly's Barn", "solid": [7, 3], "interact": {"type": "none"}, "seasonal": true},
+  {"id": "igloo", "name": "Igloo", "solid": [4, 2], "interact": {"type": "none"}, "light": 1},
+  {"id": "ferry_boat", "name": "The Ferry", "solid": [8, 2], "interact": {"type": "none"}, "light": 2},
+  {"id": "windmill", "name": "Windmill", "solid": [3, 2], "interact": {"type": "none"}, "seasonal": true}
+]

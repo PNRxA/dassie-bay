@@ -1,0 +1,10 @@
+[
+  {"id": "speckled_egg", "name": "Speckled Egg", "desc": "Sturdy, freckled and prone to little charges across the nest. Something in there has horns.", "kind": {"type": "egg", "companion": "baby_trike", "days": 3}, "sell": 0, "stack": 1, "tags": ["cute", "dino"], "rarity": 3},
+  {"id": "mossy_egg", "name": "Mossy Egg", "desc": "Green, soft and suspiciously quick. It was over there a moment ago.", "kind": {"type": "egg", "companion": "baby_raptor", "days": 3}, "sell": 0, "stack": 1, "tags": ["cute", "dino", "jungle"], "rarity": 3},
+  {"id": "frosty_egg", "name": "Frosty Egg", "desc": "Cold outside, warm inside, and it slides downhill whenever it gets the chance.", "kind": {"type": "egg", "companion": "snow_pup", "days": 4}, "sell": 0, "stack": 1, "tags": ["cute", "seal", "cold"], "rarity": 3},
+  {"id": "ember_egg", "name": "Ember Egg", "desc": "You could fry another egg on it, but that seems insensitive.", "kind": {"type": "egg", "companion": "ember_newt", "days": 4}, "sell": 0, "stack": 1, "tags": ["cute", "ember", "warm"], "rarity": 4},
+  {"id": "starry_egg", "name": "Starry Egg", "desc": "Hold it up to the night sky and you can't find the edges.", "kind": {"type": "egg", "companion": "star_sprite", "days": 5}, "sell": 0, "stack": 1, "tags": ["cute", "star", "magic"], "rarity": 5},
+  {"id": "sandy_egg", "name": "Sandy Egg", "desc": "Light as a biscuit and always trying to roll off high places. On purpose, we think.", "kind": {"type": "egg", "companion": "baby_ptero", "days": 3}, "sell": 0, "stack": 1, "tags": ["cute", "beach"], "rarity": 3},
+  {"id": "coral_egg", "name": "Coral Egg", "desc": "Pink, damp, and it claps. Don't ask how an egg claps.", "kind": {"type": "egg", "companion": "seal_pup", "days": 3}, "sell": 0, "stack": 1, "tags": ["cute", "seal", "ocean"], "rarity": 3},
+  {"id": "golden_egg", "name": "Golden Egg", "desc": "Found on the warmest rock in the bay, having a sunbathe. Hyraxes don't lay eggs. The Professor is writing a letter.", "kind": {"type": "egg", "companion": "hyrax_pup", "days": 4}, "sell": 0, "stack": 1, "tags": ["cute", "hyrax", "shiny"], "rarity": 5}
+]

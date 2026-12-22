@@ -1,0 +1,17 @@
+[
+  {"id": "scallop", "name": "Scallop Shell", "desc": "A tidy little fan. Crabs use them for the opera.", "kind": {"type": "shell"}, "sell": 8, "tags": ["ocean", "beach"], "rarity": 1},
+  {"id": "cowrie", "name": "Cowrie", "desc": "Smooth as a compliment. It was money once, and still carries itself that way.", "kind": {"type": "shell"}, "sell": 14, "tags": ["ocean", "beach", "shiny"], "rarity": 1},
+  {"id": "conch", "name": "Conch", "desc": "Hold it to your ear to hear the sea. Hold it to your mouth to annoy the lighthouse.", "kind": {"type": "shell"}, "sell": 35, "tags": ["ocean", "beach", "music"], "rarity": 2},
+  {"id": "sand_dollar", "name": "Sand Dollar", "desc": "Not accepted at the general store. Nibbles has a sign about it.", "kind": {"type": "shell"}, "sell": 18, "tags": ["ocean", "beach"], "rarity": 1},
+  {"id": "nautilus", "name": "Nautilus Shell", "desc": "A perfect spiral, following a sum nobody taught it.", "kind": {"type": "shell"}, "sell": 90, "tags": ["ocean", "ancient"], "rarity": 3},
+  {"id": "spiral_shell", "name": "Spiral Shell", "desc": "Someone's old staircase, one size too small now.", "kind": {"type": "shell"}, "sell": 10, "tags": ["ocean", "beach"], "rarity": 1},
+  {"id": "pink_tellin", "name": "Pink Tellin", "desc": "Two pink wings, thin as a fingernail. A butterfly that chose the sea.", "kind": {"type": "shell"}, "sell": 7, "tags": ["ocean", "beach", "cute"], "rarity": 1},
+  {"id": "razor_clam", "name": "Razor Clam", "desc": "Long, sharp-looking and actually very shy.", "kind": {"type": "shell"}, "sell": 9, "tags": ["ocean", "beach"], "rarity": 1},
+  {"id": "abalone", "name": "Abalone", "desc": "Rough and grey outside. Turn it over. There we are.", "kind": {"type": "shell"}, "sell": 60, "tags": ["ocean", "shiny"], "rarity": 2},
+  {"id": "starfish_shell", "name": "Starfish", "desc": "A dried star the tide brought in. It fell from a much shorter height than the other kind.", "kind": {"type": "shell"}, "sell": 16, "tags": ["ocean", "beach", "star", "cute"], "rarity": 1},
+  {"id": "moon_snail", "name": "Moon Snail Shell", "desc": "Round and pale, and it only seems to turn up when you weren't searching.", "kind": {"type": "shell"}, "sell": 22, "tags": ["ocean", "beach", "star"], "rarity": 2},
+  {"id": "cone_shell", "name": "Cone Shell", "desc": "Patterned like a very small carpet. The former owner had excellent taste.", "kind": {"type": "shell"}, "sell": 28, "tags": ["ocean", "beach"], "rarity": 2},
+  {"id": "golden_cowrie", "name": "Golden Cowrie", "desc": "Islanders gave these to people they trusted completely. So, who are you thinking of?", "kind": {"type": "shell"}, "sell": 300, "tags": ["ocean", "shiny", "treasure"], "rarity": 4},
+  {"id": "ghost_murex", "name": "Ghost Murex", "desc": "White, spiny and half see-through. On foggy nights it whistles a tune, always the same one.", "kind": {"type": "shell"}, "sell": 240, "tags": ["ocean", "spooky"], "rarity": 4},
+  {"id": "rainbow_abalone", "name": "Rainbow Abalone", "desc": "Selkie says it's where the aurora sleeps in summer. Selkie says a lot of things, but look at it.", "kind": {"type": "shell"}, "sell": 500, "tags": ["ocean", "shiny", "treasure", "magic"], "rarity": 5}
+]

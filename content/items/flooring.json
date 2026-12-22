@@ -1,0 +1,12 @@
+[
+  {"id": "floor_plank", "name": "Plank Flooring", "desc": "Honest boards. Good for socks.", "kind": {"type": "flooring"}, "sell": 40, "tags": ["wood"], "rarity": 1},
+  {"id": "floor_dark_plank", "name": "Dark Plank Flooring", "desc": "Same boards, more mystery.", "kind": {"type": "flooring"}, "sell": 65, "tags": ["wood", "fancy"], "rarity": 1},
+  {"id": "floor_tile", "name": "Tiled Flooring", "desc": "Cool underfoot and easy to mop, says everyone who doesn't mop.", "kind": {"type": "flooring"}, "sell": 70, "tags": ["kitchen"], "rarity": 1},
+  {"id": "floor_moss", "name": "Mossy Flooring", "desc": "Springy, green and cared for with a tiny rake.", "kind": {"type": "flooring"}, "sell": 85, "tags": ["plant", "nature"], "rarity": 2},
+  {"id": "floor_sand", "name": "Sand Flooring", "desc": "It gets everywhere. That's the point of it.", "kind": {"type": "flooring"}, "sell": 60, "tags": ["beach"], "rarity": 1},
+  {"id": "floor_stone", "name": "Stone Flooring", "desc": "Cool flagstones that remember every visitor.", "kind": {"type": "flooring"}, "sell": 70, "tags": ["stone"], "rarity": 1},
+  {"id": "floor_checker", "name": "Chequered Flooring", "desc": "You will be hopping between the dark squares within the minute.", "kind": {"type": "flooring"}, "sell": 95, "tags": ["fancy"], "rarity": 2},
+  {"id": "floor_carpet_red", "name": "Red Carpet", "desc": "For making an entrance every time you come back from the kitchen.", "kind": {"type": "flooring"}, "sell": 120, "tags": ["fancy", "cozy"], "rarity": 2},
+  {"id": "floor_carpet_blue", "name": "Blue Carpet", "desc": "Deep pile, deep blue. Lie face down for the full benefit.", "kind": {"type": "flooring"}, "sell": 120, "tags": ["cozy", "ocean"], "rarity": 2},
+  {"id": "floor_cloud", "name": "Cloud Flooring", "desc": "It holds you up through good manners alone.", "kind": {"type": "flooring"}, "sell": 220, "tags": ["star", "magic"], "rarity": 3}
+]

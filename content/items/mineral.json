@@ -1,0 +1,14 @@
+[
+  {"id": "quartz", "name": "Quartz", "desc": "Clear, cheerful and extremely common. It has never once let that get it down.", "kind": {"type": "mineral"}, "sell": 15, "tags": ["shiny", "jewel"], "rarity": 1},
+  {"id": "amethyst", "name": "Amethyst", "desc": "The purple of a sky deciding whether to rain. Boulder keeps one under the pillow.", "kind": {"type": "mineral"}, "sell": 40, "tags": ["shiny", "jewel"], "rarity": 2},
+  {"id": "sunstone_shard", "name": "Sunstone Shard", "desc": "A splinter of afternoon. Warm on both sides, even at midnight.", "kind": {"type": "mineral"}, "sell": 70, "tags": ["shiny", "jewel", "warm"], "rarity": 3},
+  {"id": "moonstone", "name": "Moonstone", "desc": "There is a pale light in it that wanders about when you aren't looking.", "kind": {"type": "mineral"}, "sell": 90, "tags": ["shiny", "jewel", "star"], "rarity": 3},
+  {"id": "opal", "name": "Opal", "desc": "Every colour at once, and somehow not a mess. Veloria is taking notes.", "kind": {"type": "mineral"}, "sell": 130, "tags": ["shiny", "jewel"], "rarity": 3},
+  {"id": "jade", "name": "Jade", "desc": "Smooth, green and calm. Holding it makes you want to forgive somebody.", "kind": {"type": "mineral"}, "sell": 80, "tags": ["shiny", "jewel", "jungle"], "rarity": 2},
+  {"id": "garnet", "name": "Garnet", "desc": "Looks precisely like a cherry sweet. It is not a cherry sweet. Ask Pip's tooth.", "kind": {"type": "mineral"}, "sell": 55, "tags": ["shiny", "jewel"], "rarity": 2},
+  {"id": "aquamarine", "name": "Aquamarine", "desc": "A bit of shallow sea that stood still for a portrait.", "kind": {"type": "mineral"}, "sell": 75, "tags": ["shiny", "jewel", "ocean"], "rarity": 2},
+  {"id": "obsidian", "name": "Obsidian", "desc": "Volcano glass. If you look closely you can see yourself, looking closely.", "kind": {"type": "mineral"}, "sell": 45, "tags": ["shiny", "jewel", "ember"], "rarity": 2},
+  {"id": "topaz", "name": "Topaz", "desc": "The colour of good tea held up to a window.", "kind": {"type": "mineral"}, "sell": 85, "tags": ["shiny", "jewel"], "rarity": 3},
+  {"id": "fire_opal", "name": "Fire Opal", "desc": "A sunset with a crust. It flickers when Emberpeak grumbles.", "kind": {"type": "mineral"}, "sell": 220, "tags": ["shiny", "jewel", "ember"], "rarity": 4},
+  {"id": "star_sapphire", "name": "Star Sapphire", "desc": "There is a six-pointed star inside, and it always points at whoever is being kindest.", "kind": {"type": "mineral"}, "sell": 450, "tags": ["shiny", "jewel", "star", "magic"], "rarity": 5}
+]

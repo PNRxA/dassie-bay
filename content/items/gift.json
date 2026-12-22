@@ -1,0 +1,12 @@
+[
+  {"id": "friendship_bracelet", "name": "Friendship Bracelet", "desc": "Knotted by hand, slightly wonky. The wonky bit is where you were laughing.", "kind": {"type": "gift"}, "sell": 45, "tags": ["cozy", "cute", "handmade"], "rarity": 2},
+  {"id": "flower_bouquet", "name": "Flower Bouquet", "desc": "Seven sorts of flower and one very surprised ladybird.", "kind": {"type": "gift"}, "sell": 60, "tags": ["flower", "cute", "fancy"], "rarity": 2},
+  {"id": "shell_necklace", "name": "Shell Necklace", "desc": "It clicks softly when you walk, like the sea clearing its throat.", "kind": {"type": "gift"}, "sell": 70, "tags": ["ocean", "beach", "handmade", "fancy"], "rarity": 2},
+  {"id": "plush_dino", "name": "Plush Dino", "desc": "Stuffed with wool and good intentions. Its arms are just the right size for its arms.", "kind": {"type": "gift"}, "sell": 110, "tags": ["plush", "cute", "dino", "toy"], "rarity": 2},
+  {"id": "plush_seal", "name": "Plush Seal", "desc": "A perfect loaf of a thing. Squeeze it and it honks. You'll squeeze it again.", "kind": {"type": "gift"}, "sell": 110, "tags": ["plush", "cute", "seal", "toy"], "rarity": 2},
+  {"id": "plush_hyrax", "name": "Plush Hyrax", "desc": "It looks a tiny bit cross, as all the best hyraxes do. It isn't. It's thinking about lunch.", "kind": {"type": "gift"}, "sell": 110, "tags": ["plush", "cute", "hyrax", "toy"], "rarity": 2},
+  {"id": "scented_candle", "name": "Scented Candle", "desc": "'Rain on Warm Rock'. One sniff and your shoulders come down from around your ears.", "kind": {"type": "gift"}, "sell": 55, "tags": ["light", "cozy", "warm", "handmade"], "rarity": 2},
+  {"id": "poetry_book", "name": "Poetry Book", "desc": "'Odes to a Tide That Came Back.' Old Bristle has underlined page nine.", "kind": {"type": "gift"}, "sell": 65, "tags": ["book", "fancy"], "rarity": 2},
+  {"id": "polished_pebble", "name": "Polished Pebble", "desc": "You rubbed it for ages, until it was perfect, and now you want someone else to have it. That's love, that.", "kind": {"type": "gift"}, "sell": 30, "tags": ["stone", "shiny", "handmade"], "rarity": 1},
+  {"id": "wind_chime_small", "name": "Little Wind Chime", "desc": "Three shells and a bit of string, singing about nothing in particular.", "kind": {"type": "gift"}, "sell": 75, "tags": ["music", "handmade", "beach"], "rarity": 2}
+]

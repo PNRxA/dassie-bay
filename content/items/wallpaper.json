@@ -1,0 +1,12 @@
+[
+  {"id": "wall_plain", "name": "Plain Wallpaper", "desc": "Cream, calm and never in the way. The rice pudding of walls.", "kind": {"type": "wallpaper"}, "sell": 40, "tags": [], "rarity": 1},
+  {"id": "wall_stripe", "name": "Striped Wallpaper", "desc": "Makes the ceiling look taller. Bronwyn was very grateful.", "kind": {"type": "wallpaper"}, "sell": 60, "tags": ["fancy"], "rarity": 1},
+  {"id": "wall_leaf", "name": "Leafy Wallpaper", "desc": "So lush that you'll catch yourself trying to water it.", "kind": {"type": "wallpaper"}, "sell": 75, "tags": ["jungle", "plant"], "rarity": 1},
+  {"id": "wall_shell", "name": "Shell Wallpaper", "desc": "Little scallops in rows, like a very polite tide.", "kind": {"type": "wallpaper"}, "sell": 80, "tags": ["ocean"], "rarity": 2},
+  {"id": "wall_stone", "name": "Stone Wallpaper", "desc": "Looks like a good warm kopje. Hyrax guests will lean on it at once.", "kind": {"type": "wallpaper"}, "sell": 70, "tags": ["stone", "hyrax"], "rarity": 1},
+  {"id": "wall_star", "name": "Starry Wallpaper", "desc": "Turn off the lamp and they glow. Turn it back on; there you are again.", "kind": {"type": "wallpaper"}, "sell": 150, "tags": ["star"], "rarity": 3},
+  {"id": "wall_brick", "name": "Brick Wallpaper", "desc": "Sturdy without the shovelling. Pairs well with soup.", "kind": {"type": "wallpaper"}, "sell": 70, "tags": ["stone", "cozy"], "rarity": 1},
+  {"id": "wall_wood", "name": "Panelled Wallpaper", "desc": "Warm brown boards that creak only in your imagination.", "kind": {"type": "wallpaper"}, "sell": 65, "tags": ["wood", "cozy"], "rarity": 1},
+  {"id": "wall_dino", "name": "Dino Wallpaper", "desc": "Tiny marching sauropods, all the way round the room. One is facing the wrong way. Find him.", "kind": {"type": "wallpaper"}, "sell": 110, "tags": ["dino", "cute"], "rarity": 2},
+  {"id": "wall_snow", "name": "Snowfall Wallpaper", "desc": "Flakes falling for ever and never needing to be shovelled.", "kind": {"type": "wallpaper"}, "sell": 110, "tags": ["cold"], "rarity": 2}
+]

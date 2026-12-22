@@ -1,0 +1,6 @@
+[
+  {"id": "flippers", "name": "Borrowed Flippers", "desc": "Big rubbery feet for deep water. Seals think it's adorable that you need them.", "kind": {"type": "gear"}, "sell": 0, "stack": 1, "tags": ["ocean", "swim"], "rarity": 3},
+  {"id": "climbing_claws", "name": "Climbing Claws", "desc": "Strap them on and vines become stairs. Clementine sharpened these with a pinecone.", "kind": {"type": "gear"}, "sell": 0, "stack": 1, "tags": ["jungle", "climb"], "rarity": 3},
+  {"id": "lantern", "name": "Brass Lantern", "desc": "Stig built it, Bristle blessed it. The dark steps back politely when you lift it.", "kind": {"type": "gear"}, "sell": 0, "stack": 1, "tags": ["light"], "rarity": 3},
+  {"id": "big_satchel", "name": "Big Satchel", "desc": "Pockets within pockets. You'll find a sandwich in there one day, and thank yourself.", "kind": {"type": "gear"}, "sell": 0, "stack": 1, "tags": ["cozy"], "rarity": 3}
+]
