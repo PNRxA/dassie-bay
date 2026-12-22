@@ -5,14 +5,16 @@ import numpy as np
 from lib import SIZES
 
 LOOSE = {"flower_patch", "tall_grass", "fern_clump", "small_rock", "berry_bush", "gooseberry_bush", "blueberry_wild", "raspberry_bush", "stump", "clay_mound", "hay_bale",
-         "prickly_pear_cactus", "big_rock", "seaweed_patch", "kelp_bed", "coral_patch", "bones_decor", "log_pile", "boulder_mossy", "glow_shroom"}
+         "prickly_pear_cactus", "big_rock", "seaweed_patch", "kelp_bed", "coral_patch", "bones_decor", "log_pile", "boulder_mossy"}
+# The three sites of the third round may take more away. The digs may not: they would look for their ground all over again, and move.
+SITES = LOOSE | {"glow_shroom"}
 # Sites of the big digs, each close to somewhere known and open to a newcomer without gear or projects. Saves remember these names.
 DIGS = {"dig_beach": (262, 166), "dig_meadow": (84, 128), "dig_kopje": (46, 80), "dig_woods": (125, 21), "dig_lagoon": (98, 214)}
 
 
-def put(m, kind, x, y, w=None, h=1, around=0, **kw):
+def put(m, kind, x, y, w=None, h=1, around=0, loose=LOOSE, **kw):
     w = w or max(1, m.size(kind)[0])
-    m.clear(x - around, y - h + 1 - around, x + w - 1 + around, y + around, LOOSE)
+    m.clear(x - around, y - h + 1 - around, x + w - 1 + around, y + around, loose)
     return m.put(kind, x, y, **kw)
 
 
@@ -72,8 +74,8 @@ def bell_shore(m):
 
 def kopje_terrace(m):
     """The bare rock at the lookout: sun rocks along the top, pot and benches round the open middle."""
-    k = dict(only="kopje_terrace")
-    put(m, "project_kopje_terrace", 40, 19, only="grand_baobab")
+    k = dict(only="kopje_terrace", loose=SITES)
+    put(m, "project_kopje_terrace", 40, 19, only="grand_baobab", loose=SITES)
     for x in (32, 35): put(m, "sun_rock", x, 8, 3, 2, **k)
     put(m, "big_pot", 34, 14, **k)
     for x, y in ((34, 11), (40, 11), (39, 14)): put(m, "bench", x, y, **k)
@@ -82,8 +84,8 @@ def kopje_terrace(m):
 
 def lantern_walk(m):
     """Lamps down the seaward side from the beach fire to the point, and a plank over the water where the land ends."""
-    k = dict(only="lantern_walk")
-    put(m, "project_lantern_walk", 247, 177, only="grand_baobab")
+    k = dict(only="lantern_walk", loose=SITES)
+    put(m, "project_lantern_walk", 247, 177, only="grand_baobab", loose=SITES)
     for x, y in ((241, 178), (240, 182), (240, 186), (240, 191), (239, 195), (242, 199), (244, 202), (246, 205),
                  (248, 209), (249, 212), (251, 215), (253, 217), (258, 216), (262, 214)): put(m, "lamp_post", x, y, **k)
     for x, y in ((241, 186), (245, 202), (249, 209), (259, 214)): put(m, "bench", x, y, **k)
@@ -92,8 +94,8 @@ def lantern_walk(m):
 
 def lagoon_stage(m):
     """Between the path and the water, east of the shore: singers with the lagoon beside them."""
-    k = dict(only="lagoon_stage")
-    put(m, "project_lagoon_stage", 90, 193, only="grand_baobab")
+    k = dict(only="lagoon_stage", loose=SITES)
+    put(m, "project_lagoon_stage", 90, 193, only="grand_baobab", loose=SITES)
     put(m, "choir_stage", 81, 195, 5, 3, **k)
     for x, y in ((80, 195), (82, 192), (84, 192), (86, 195)): put(m, "crystal_lamp", x, y, **k)
     for x, y in ((80, 197), (83, 197), (86, 197), (81, 199), (84, 199), (87, 199)): put(m, "bench", x, y, **k)
