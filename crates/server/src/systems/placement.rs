@@ -68,6 +68,7 @@ fn check(g: &Game, p: PlayerId, zone: &str, f: &Placed) -> Result<(), &'static s
             use Terrain::*;
             if matches!(terrain, Path | Plank) && solid { return Err("Let's keep the paths clear."); }
             if !matches!(terrain, Sand | Dirt | Grass | Meadow | Jungle | Forest | Rock | Basalt | Snow | Ice | Path | Plank) { return Err("That doesn't fit there."); }
+            if social::coop::bigdig::reserved(g, zone, x, y) { return Err("Mind the ropes! Somebody is digging here."); }
             if super::farming::is_soil(g, zone, x, y) { return Err("That's a field! Mind the vegetables."); }
         }
         match s.placement {
@@ -160,20 +161,20 @@ fn around((x, y): (i32, i32)) -> [(i32, i32); 4] { [(x + 1, y), (x - 1, y), (x, 
 fn solid(c: &Content, f: &Placed) -> bool { shape(c, &f.item).is_some_and(|s| matches!(s.placement, Placement::Floor | Placement::Surface)) }
 
 /// A set of tiles of one map: those one can walk on, or those one can get to.
-struct Ground { width: i32, height: i32, set: Vec<bool> }
+pub struct Ground { width: i32, height: i32, set: Vec<bool> }
 impl Ground {
     /// Everywhere one can go with these.
-    fn new(map: &WorldMap, blocked: &Blocked, caps: &MoveCaps) -> Ground {
+    pub fn new(map: &WorldMap, blocked: &Blocked, caps: &MoveCaps) -> Ground {
         let mut g = Ground { width: map.width, height: map.height, set: vec![false; map.ground.len()] };
         for y in 0..map.height { for x in 0..map.width { g.free(map, caps, (x, y)); } }
         for t in &blocked.0 { g.block(*t); }
         g
     }
     fn index(&self, (x, y): (i32, i32)) -> Option<usize> { ((0..self.width).contains(&x) && (0..self.height).contains(&y)).then(|| (y * self.width + x) as usize) }
-    fn has(&self, t: (i32, i32)) -> bool { self.index(t).is_some_and(|i| self.set[i]) }
+    pub fn has(&self, t: (i32, i32)) -> bool { self.index(t).is_some_and(|i| self.set[i]) }
     fn block(&mut self, t: (i32, i32)) { if let Some(i) = self.index(t) { self.set[i] = false; } }
     fn free(&mut self, map: &WorldMap, caps: &MoveCaps, t: (i32, i32)) { if let Some(i) = self.index(t) { self.set[i] = passable(map, &Blocked::default(), caps, t.0, t.1); } }
-    fn reach(&self, start: (i32, i32)) -> Ground {
+    pub fn reach(&self, start: (i32, i32)) -> Ground {
         let mut r = Ground { width: self.width, height: self.height, set: vec![false; self.set.len()] };
         let mut todo = vec![start];
         while let Some(t) = todo.pop() {
@@ -309,11 +310,16 @@ pub fn sit(g: &mut Game, p: PlayerId, x: f32, y: f32) {
     let taken = |x: f32| g.players.iter().any(|(o, pl)| *o != p && pl.save.zone == zone && pl.pose == Some(Anim::Sit) && (pl.body.x - x).hypot(pl.body.y - y) < 0.6);
     // Benches have room beside.
     let Some(x) = [x, x - 0.7, x + 0.7].into_iter().find(|x| !taken(*x)) else { return g.notice(p, NoticeKind::Info, "It's full! Snuggle up nearby?") };
+    settle(g, p, x, y, Facing::Down);
+}
+
+/// Put somebody down on exactly this seat.
+pub fn settle(g: &mut Game, p: PlayerId, x: f32, y: f32, facing: Facing) {
     let Some(pl) = g.players.get_mut(&p) else { return };
     pl.body = Body { x, y, vx: 0.0, vy: 0.0 };
     if let Some(i) = pl.inputs.back() { pl.ack = i.seq; }
     pl.inputs.clear();
-    pl.facing = Facing::Down;
+    pl.facing = facing;
     pl.pose = Some(Anim::Sit);
 }
 

@@ -89,7 +89,7 @@ pub fn collect(g: &mut Game, p: PlayerId, item: &str, count: u32, size: f32, gat
 }
 
 /// Records a find. True for a first or a new best size.
-fn found(g: &mut Game, p: PlayerId, item: &str, count: u32, size: f32) -> bool {
+pub fn found(g: &mut Game, p: PlayerId, item: &str, count: u32, size: f32) -> bool {
     let Some(s) = g.save_mut(p) else { return false };
     let e = s.collection.found.entry(item.into()).or_insert((0, 0.0));
     let record = e.0 == 0 || size > e.1;
@@ -141,8 +141,9 @@ pub fn take_pickup(g: &mut Game, p: PlayerId, zone: &str, id: EntityId) {
     }
 }
 
-/// Shovel: buried things, clay mounds, then clearing your own soil.
+/// Shovel: the big dig and one's own treasure first, then buried things, clay mounds, then clearing your own soil.
 pub fn dig(g: &mut Game, p: PlayerId, zone: &str, tier: u32, x: i32, y: i32) {
+    if social::coop::bigdig::spade(g, p, zone, x, y) || social::coop::maps::spade(g, p, zone, x, y) { return; }
     let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
     let spot = g.zones.get(zone).and_then(|z| z.entities.values()
         .filter(|e| e.kind == EntityKind::DigSpot && (e.x - cx).abs().max((e.y - cy).abs()) <= 1.0)
