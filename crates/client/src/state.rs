@@ -1,0 +1,121 @@
+//! Pure-Rust mirror of what the server has told us. No Godot types here.
+use dassie_shared::*;
+use std::collections::BTreeMap;
+
+#[derive(Default)]
+pub struct ClientState {
+    pub connected: bool,
+    pub my_id: PlayerId,
+    pub my_entity: EntityId,
+    pub bay: String,
+    pub me: PlayerSave,
+    pub world: WorldInfo,
+    pub zone: ZoneState,
+    pub caps: MoveCaps,
+    pub entities: BTreeMap<EntityId, EntityInfo>,
+    /// Selected hotbar slot 0..10.
+    pub held_slot: u8,
+    /// (name, text), newest last, capped at 100.
+    pub chat: Vec<(String, String)>,
+    /// Predicted position, written by the world each frame.
+    pub pos: (f32, f32),
+    /// What the interact key would do now, e.g. "Talk to Tilly". Written by the world.
+    pub prompt: Option<String>,
+    pub region: Option<Id>,
+}
+
+impl ClientState {
+    pub fn time(&self) -> GameTime { GameTime(self.world.time) }
+    pub fn count(&self, what: &str) -> u32 {
+        self.me.inventory.slots.iter().flatten().filter(|s| content().matches(what, &s.item)).map(|s| s.count).sum()
+    }
+    pub fn held(&self) -> Option<&Stack> { self.me.inventory.slots.get(self.held_slot as usize)?.as_ref() }
+    pub fn skill_level(&self, s: Skill) -> u32 { level_for_xp(self.me.skills.get(&s).copied().unwrap_or(0)) }
+    pub fn project_done(&self, id: &str) -> bool { self.world.projects.get(id).is_some_and(|p| p.done) }
+
+    /// Fold a message into the mirror. Called for every message, before world and UI see it.
+    pub fn apply(&mut self, m: &ServerMsg) {
+        match m {
+            ServerMsg::Welcome { you, entity, bay, save, world } => {
+                self.connected = true;
+                self.my_id = *you;
+                self.my_entity = *entity;
+                self.bay = bay.clone();
+                self.me = (**save).clone();
+                self.world = world.clone();
+            }
+            ServerMsg::EnterZone(z) => {
+                self.zone = (**z).clone();
+                self.me.zone = z.zone.clone();
+                self.entities = z.entities.iter().map(|e| (e.id, e.clone())).collect();
+                self.pos = (z.x, z.y);
+            }
+            ServerMsg::Snapshot(s) => for (id, x, y, f, a) in &s.moved {
+                if let Some(e) = self.entities.get_mut(id) { (e.x, e.y, e.facing, e.anim) = (*x, *y, *f, *a); }
+            },
+            ServerMsg::EntityEnter(e) | ServerMsg::EntityUpdate(e) => { self.entities.insert(e.id, e.clone()); }
+            ServerMsg::EntityLeave(id) => { self.entities.remove(id); }
+            ServerMsg::Caps(c) => self.caps = *c,
+            ServerMsg::Clock { time, weather, festival } => {
+                self.world.time = *time;
+                self.world.weather = *weather;
+                self.world.festival = festival.clone();
+            }
+            ServerMsg::Object { idx, state } => {
+                self.zone.objects.retain(|o| o.0 != *idx);
+                if *state != ObjectState::Ready { self.zone.objects.push((*idx, *state)); }
+            }
+            ServerMsg::Soil(s) => {
+                self.zone.soil.retain(|o| (o.x, o.y) != (s.x, s.y));
+                self.zone.soil.push(s.clone());
+            }
+            ServerMsg::SoilGone(x, y) => self.zone.soil.retain(|o| (o.x, o.y) != (*x, *y)),
+            ServerMsg::Placed(p) => {
+                self.zone.placed.retain(|o| o.id != p.id);
+                self.zone.placed.push(p.clone());
+            }
+            ServerMsg::PlacedGone(id) => self.zone.placed.retain(|o| o.id != *id),
+            ServerMsg::HomeStyle { wallpaper, flooring, .. } => {
+                self.zone.wallpaper = wallpaper.clone();
+                self.zone.flooring = flooring.clone();
+            }
+            ServerMsg::Me(u) => self.apply_me(u),
+            ServerMsg::World(u) => match u {
+                WorldUpdate::Project(id, p) => { self.world.projects.insert(id.clone(), p.clone()); }
+                WorldUpdate::Donated { item, by } => { self.world.museum.insert(item.clone(), by.clone()); }
+                WorldUpdate::Players(p) => self.world.players = p.clone(),
+                WorldUpdate::RaceBoard(id, b) => { self.world.race_board.insert(id.clone(), b.clone()); }
+                WorldUpdate::SongBoard(id, b) => { self.world.song_board.insert(id.clone(), b.clone()); }
+            },
+            ServerMsg::Chat { from, text, .. } => {
+                self.chat.push((from.clone(), text.clone()));
+                if self.chat.len() > 100 { self.chat.remove(0); }
+            }
+            _ => {}
+        }
+    }
+
+    fn apply_me(&mut self, u: &SelfUpdate) {
+        let me = &mut self.me;
+        match u.clone() {
+            SelfUpdate::Inventory(v) => me.inventory = v,
+            SelfUpdate::Storage(v) => me.home.storage = v,
+            SelfUpdate::Money { pebbles, sunstones } => (me.pebbles, me.sunstones) = (pebbles, sunstones),
+            SelfUpdate::Skill(k, v) => { me.skills.insert(k, v); }
+            SelfUpdate::Friend(k, v) => { me.friends.insert(k, v); }
+            SelfUpdate::Quests(v) => me.quests = v,
+            SelfUpdate::Dailies(v) => me.dailies = v,
+            SelfUpdate::Found { item, times, best } => { me.collection.found.insert(item, (times, best)); }
+            SelfUpdate::Collection(v) => me.collection = v,
+            SelfUpdate::Recipes(v) => me.recipes = v,
+            SelfUpdate::Buffs(v) => me.buffs = v,
+            SelfUpdate::Mail(v) => me.mail = v,
+            SelfUpdate::Nest(v) => me.nest = v,
+            SelfUpdate::Travel(v) => me.travel = v,
+            SelfUpdate::Gear(v) => me.gear = v,
+            SelfUpdate::Region(v) => { me.regions_seen.insert(v); }
+            SelfUpdate::Home { tier, open } => (me.home.tier, me.home.open) = (tier, open),
+            SelfUpdate::Appearance(v) => me.appearance = v,
+        }
+    }
+}

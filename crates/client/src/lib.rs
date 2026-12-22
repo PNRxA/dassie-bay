@@ -1,9 +1,11 @@
+//! Godot client. All game code is Rust; scenes only instance these classes.
+mod atlas;
+mod state;
+mod ui;
+
 use godot::prelude::*;
-struct Ext;
+
+struct DassieBay;
+
 #[gdextension]
-unsafe impl ExtensionLibrary for Ext {}
-#[derive(GodotClass)]
-#[class(init, base=Node)]
-struct Probe { base: Base<Node> }
-#[godot_api]
-impl INode for Probe { fn ready(&mut self) { godot_print!("probe ok"); } }
+unsafe impl ExtensionLibrary for DassieBay {}
