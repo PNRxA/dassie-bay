@@ -1,6 +1,7 @@
 //! Connection to a bay: one background thread owning the socket, channels to
 //! the main thread, and automatic resume with backoff.
 use crate::known::{Doubt, Known};
+use crate::ui::book::OLD_PORT;
 use dassie_shared::*;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::Once;
@@ -101,10 +102,18 @@ fn run(url: &str, mut hello: Hello, out: &Receiver<ClientMsg>, events: &Sender<N
     PROVIDER.call_once(|| { let _ = rustls::crypto::ring::default_provider().install_default(); });
     let mut welcomed = false;
     let mut attempt = 0;
+    // Where we knock. What we remember of a bay stays with the address the player gave.
+    let mut door = url.to_string();
+    let mut other = moved(url);
     loop {
-        let end = match open(url) {
+        let mut opened = open(&door);
+        if !welcomed && opened.as_ref().is_err_and(|e| e.0) && let Some(new) = other.take() {
+            let again = open(&new);
+            if again.is_ok() { (door, opened) = (new, again); }
+        }
+        let end = match opened {
             Ok(ws) => session(ws, url, &mut hello, out, events, &mut welcomed, &mut attempt),
-            Err(e) => End::Lost(e),
+            Err((_, e)) => End::Lost(e),
         };
         match end {
             End::Quit => return,
@@ -132,27 +141,35 @@ fn tcp(s: &mut MaybeTlsStream<TcpStream>) -> Option<&mut TcpStream> {
     match s { MaybeTlsStream::Plain(s) => Some(s), MaybeTlsStream::Rustls(s) => Some(&mut s.sock), _ => None }
 }
 
-fn open(url: &str) -> Result<Socket, String> {
-    let uri: tungstenite::http::Uri = url.parse().map_err(|_| "That address doesn't look right.".to_string())?;
+/// Bays used to open on another port. Addresses that say so are worth one more try at the present one.
+fn moved(url: &str) -> Option<String> {
+    let port = url.parse::<tungstenite::http::Uri>().ok()?.port_u16()?;
+    (port == OLD_PORT).then(|| url.replacen(&format!(":{OLD_PORT}/"), &format!(":{DEFAULT_PORT}/"), 1))
+}
+
+/// An error says whether the computer is there but nobody listens at that port, and why in words.
+fn open(url: &str) -> Result<Socket, (bool, String)> {
+    let uri: tungstenite::http::Uri = url.parse().map_err(|_| (false, "That address doesn't look right.".to_string()))?;
     let host = uri.host().unwrap_or_default().trim_matches(['[', ']']).to_string();
     let port = uri.port_u16().unwrap_or(if uri.scheme_str() == Some("wss") { 443 } else { 80 });
-    let addrs = (host.as_str(), port).to_socket_addrs().map_err(|_| format!("Couldn't find \"{host}\". Check the spelling?"))?;
+    let addrs = (host.as_str(), port).to_socket_addrs().map_err(|_| (false, format!("Couldn't find \"{host}\". Check the spelling?")))?;
+    let mut refused = false;
     let mut err = format!("Nobody answered at {host}. Is the bay open?");
     for a in addrs {
-        let s = match TcpStream::connect_timeout(&a, CONNECT_TIMEOUT) { Ok(s) => s, Err(_) => continue };
+        let s = match TcpStream::connect_timeout(&a, CONNECT_TIMEOUT) { Ok(s) => s, Err(e) => { refused |= e.kind() == std::io::ErrorKind::ConnectionRefused; continue } };
         let _ = s.set_nodelay(true);
         let _ = s.set_read_timeout(Some(CONNECT_TIMEOUT));
         let _ = s.set_write_timeout(Some(CONNECT_TIMEOUT));
         match tungstenite::client_tls(url, s) {
             Ok((mut ws, _)) => {
-                if let Some(s) = tcp(ws.get_mut()) { s.set_nonblocking(true).map_err(|e| e.to_string())?; }
+                if let Some(s) = tcp(ws.get_mut()) { s.set_nonblocking(true).map_err(|e| (false, e.to_string()))?; }
                 return Ok(ws);
             }
             Err(tungstenite::HandshakeError::Failure(tungstenite::Error::Tls(_))) => err = format!("The secure connection to {host} failed."),
             Err(_) => err = format!("Something answered at {host}, but it isn't a Dassie Bay server."),
         }
     }
-    Err(err)
+    Err((refused, err))
 }
 
 fn would_block(e: &tungstenite::Error) -> bool {
@@ -284,6 +301,14 @@ mod tests {
             assert!(parse_address(bad).is_err(), "{bad}");
         }
         for (i, _) in ok { assert!(parse_address(i).unwrap().parse::<tungstenite::http::Uri>().is_ok()); }
+    }
+
+    #[test]
+    fn only_the_old_usual_port_has_a_second_door() {
+        let to = |s: &str| moved(&parse_address(s).unwrap());
+        assert_eq!(to("a.example:7777").as_deref(), Some("ws://a.example:7345/"));
+        assert_eq!(to("[::1]:7777").as_deref(), Some("ws://[::1]:7345/"));
+        for s in ["a.example", "a.example:9000", "ws://a.example", "a.example:17777"] { assert_eq!(to(s), None, "{s}"); }
     }
 
     #[test]

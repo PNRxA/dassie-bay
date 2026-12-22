@@ -27,19 +27,32 @@ pub struct Book {
     pub servers: Vec<Server>,
     pub host_port: u16,
     pub host_password: String,
+    /// 0: from before the usual port changed, when 7777 stood in the field unasked.
+    #[serde(default)]
+    pub edition: u8,
     /// Never written to disk (the gallery).
     #[serde(skip)]
     pub fake: bool,
 }
 impl Default for Book {
     fn default() -> Self {
-        Book { profile: Default::default(), created: false, bays: vec![], servers: vec![], host_port: dassie_shared::DEFAULT_PORT, host_password: String::new(), fake: false }
+        Book { profile: Default::default(), created: false, bays: vec![], servers: vec![], host_port: dassie_shared::DEFAULT_PORT, host_password: String::new(), edition: EDITION, fake: false }
     }
 }
+const EDITION: u8 = 1;
+/// The usual port, once.
+pub const OLD_PORT: u16 = 7777;
 
 pub fn unix_now() -> u64 { Time::singleton().get_unix_time_from_system() as u64 }
 
 impl Book {
+    /// Bring a book from an earlier version up to date.
+    fn renewed(mut self) -> Book {
+        // Nobody typed that: it was what the field said by itself. Addresses of friends were typed; `net.rs` finds those that moved.
+        if self.edition == 0 && self.host_port == OLD_PORT { self.host_port = dassie_shared::DEFAULT_PORT; }
+        self.edition = EDITION;
+        self
+    }
     pub fn load() -> Book {
         let whole = |t: &str| serde_json::from_str::<Book>(t).ok();
         // One bad entry must not cost the others.
@@ -47,10 +60,10 @@ impl Book {
             let v: serde_json::Value = serde_json::from_str(t).ok()?;
             fn field<T: serde::de::DeserializeOwned>(v: &serde_json::Value) -> Option<T> { serde_json::from_value(v.clone()).ok() }
             fn list<T: serde::de::DeserializeOwned>(v: &serde_json::Value) -> Vec<T> { v.as_array().into_iter().flatten().filter_map(field).collect() }
-            Some(Book { created: field(&v["created"])?, profile: field(&v["profile"]).unwrap_or_default(), bays: list(&v["bays"]), servers: list(&v["servers"]), ..Default::default() })
+            Some(Book { created: field(&v["created"])?, profile: field(&v["profile"]).unwrap_or_default(), bays: list(&v["bays"]), servers: list(&v["servers"]), edition: field(&v["edition"]).unwrap_or_default(), ..Default::default() })
         };
         let mut book = match disk::read(&real(PATH), whole, pieces) {
-            Ok(Read::Good(b) | Read::Rescued(b)) => b,
+            Ok(Read::Good(b) | Read::Rescued(b)) => b.renewed(),
             Ok(_) => Book::default(),
             Err(e) => { godot_warn!("{PATH}: {e}"); Book { fake: true, ..Default::default() } }
         };
@@ -137,6 +150,16 @@ mod tests {
         let b = Book { servers: vec![Server { address: "play.friends.org".into(), password: "sunbeam".into(), played: 0 }], ..Default::default() };
         assert_eq!(b.password_for(" Play.Friends.org"), "sunbeam");
         for other in ["", "play.friends.org:9000", "play.friends.or", "play.friends.org.evil.net", "192.168.1.24"] { assert_eq!(b.password_for(other), "", "{other}"); }
+    }
+    #[test]
+    fn the_old_usual_port_moves_and_a_chosen_one_stays() {
+        let read = |t: &str| serde_json::from_str::<Book>(t).unwrap().renewed();
+        let old = read(r#"{"created": true, "host_port": 7777, "servers": [{"address": "a.example:7777"}]}"#);
+        assert_eq!((old.host_port, old.servers[0].address.as_str()), (dassie_shared::DEFAULT_PORT, "a.example:7777"));
+        assert_eq!(read(r#"{"host_port": 9000}"#).host_port, 9000);
+        // From now on 7777 is there because somebody wanted it.
+        let chosen = serde_json::to_string(&Book { host_port: 7777, ..old }).unwrap();
+        assert_eq!(read(&chosen).host_port, 7777);
     }
     /// A friend who types only the host's address must find the door.
     #[test]

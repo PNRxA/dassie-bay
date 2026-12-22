@@ -199,7 +199,7 @@ fn sample_book() -> book::Book {
         profile: super::Profile { name: "Juniper".into(), appearance: look(Species::Hyrax, 2, &[(WearSlot::Head, "straw_hat")]), ..Default::default() }, created: true,
         bays: vec![book::Bay { name: "Dassie Bay".into(), played: now - 3600, ..Default::default() }, book::Bay { name: "Turnip Cove".into(), played: now - 86400 * 3, ..Default::default() }],
         servers: vec![book::Server { address: format!("192.168.1.24:{DEFAULT_PORT}"), password: String::new(), played: now - 7200 }, book::Server { address: "bay.example.org".into(), password: "sunbeam".into(), played: now - 86400 * 9 }],
-        host_port: DEFAULT_PORT, host_password: "sunbeam".into(), fake: true,
+        host_port: DEFAULT_PORT, host_password: "sunbeam".into(), fake: true, ..Default::default()
     }
 }
 fn look(species: Species, palette: u8, wear: &[(WearSlot, &str)]) -> Appearance { Appearance { species, palette, wearing: wear.iter().map(|(s, i)| (*s, i.to_string())).collect() } }

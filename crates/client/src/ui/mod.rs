@@ -3,7 +3,7 @@
 // Some constructors exist for the gallery only.
 #![cfg_attr(not(debug_assertions), allow(dead_code))]
 
-mod book;
+pub mod book;
 mod choir;
 mod dialogue;
 mod fishing;
