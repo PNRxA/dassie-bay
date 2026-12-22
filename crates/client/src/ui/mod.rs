@@ -1,5 +1,8 @@
 //! All interface code. The app owns one `Ui`, feeds it every server message and
 //! calls `update` once per frame; the UI answers through the action queue.
+// Some constructors exist for the gallery only.
+#![cfg_attr(not(debug_assertions), allow(dead_code))]
+
 mod book;
 mod choir;
 mod dialogue;
@@ -233,6 +236,7 @@ impl Ui {
         let Some(o) = self.stack.last_mut() else { return };
         let mut at = None;
         let mut scrolls = vec![];
+        let mut before = 0;
         if let Some(mut old) = o.content.take() {
             let mut n = 0;
             walk(&old, &mut |c| {
@@ -247,13 +251,15 @@ impl Ui {
                 }
                 n += 1;
             });
+            before = n;
             o.holder.remove_child(&old);
             old.queue_free();
         }
         let mut content = o.screen.build(&mut Cx { s, core: &mut self.core });
         content = kit::full(content);
         o.holder.add_child(&content);
-        let (mut by_key, mut by_index, mut first, mut any, mut n) = (None, None, None, None, 0);
+        let mut lists: Vec<Gd<ScrollContainer>> = vec![];
+        let (mut by_key, mut by_index, mut first, mut chosen, mut any, mut n) = (None, None, None, None, None, 0);
         walk(&content, &mut |c| {
             if let Ok(sc) = c.clone().try_cast::<ScrollContainer>() && let Some(mut b) = sc.get_v_scroll_bar()
                 && let Some((_, v, max, page)) = scrolls.iter().find(|x| x.0 == meta(c, "scroll")) {
@@ -261,19 +267,34 @@ impl Ui {
                 b.set_page(*page);
                 b.set_value(*v);
             }
+            if let Ok(sc) = c.clone().try_cast::<ScrollContainer>() { lists.push(sc); }
             if !focusable(c) { return; }
             if let Some((k, i, _)) = &at {
                 if !k.is_empty() && *k == meta(c, "k") { by_key = Some(c.clone()); }
                 if *i == n && meta(c, "k").is_empty() == k.is_empty() { by_index = Some(c.clone()); }
             }
             if c.has_meta("first") { first = Some(c.clone()); }
+            if c.has_meta("chosen") { chosen = Some(c.clone()); }
             if any.is_none() && !c.has_meta("last") { any = Some(c.clone()); }
             n += 1;
         });
         o.content = Some(content);
-        if let Some(mut c) = by_key.or(by_index).or(first).or(any) {
+        // The same place only means something while the layout is the same.
+        let by_index = by_index.filter(|_| n == before);
+        if let Some(mut c) = by_key.or(by_index).or(first).or(chosen).or(any) {
             c.grab_focus();
-            if at.is_none() && let Ok(mut e) = c.clone().try_cast::<LineEdit>() { let n = e.get_text().len() as i32; e.edit(); e.set_caret_column(n); }
+            // Lists have no size until next frame, so bring the chosen row into view then.
+            if !lists.is_empty() {
+                let chosen = c.clone();
+                let settle = Callable::from_fn("settle", move |_| for sc in &mut lists {
+                    if !sc.is_instance_valid() || !chosen.is_instance_valid() { continue; }
+                    if sc.is_ancestor_of(&chosen) { sc.ensure_control_visible(&chosen); }
+                });
+                let mut t = o.holder.create_tween();
+                t.tween_interval(0.05);
+                t.tween_callback(&settle);
+            }
+            if !matches!(at, Some((_, _, Some(_)))) && let Ok(mut e) = c.clone().try_cast::<LineEdit>() { let n = e.get_text().len() as i32; e.edit(); e.set_caret_column(n); }
             if let Some((_, _, Some((col, line)))) = at {
                 if let Ok(mut e) = c.clone().try_cast::<LineEdit>() { e.set_caret_column(col); e.edit(); }
                 if let Ok(mut e) = c.try_cast::<TextEdit>() { e.set_caret_line(line); e.set_caret_column(col); }

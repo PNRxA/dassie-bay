@@ -98,7 +98,9 @@ impl DialogueBox {
                     let npc = self.d.npc.clone();
                     v.push(choice("heart_full", "Give a gift", move |_: &mut DialogueBox, cx| cx.open(screens::GiftPicker::new(npc.clone()))));
                 }
-                v.push(choice("", "See you later", |_: &mut DialogueBox, cx| cx.close()));
+                let bye = choice("", "See you later", |_: &mut DialogueBox, cx| cx.close());
+                // Tapping through a chat should end it, not hand over a turnip.
+                v.push(if self.d.shop.is_none() && self.offers().next().is_none() { bye.first() } else { bye });
             }
             Stage::Decide(q) => {
                 let (yes, no) = (q.clone(), q.clone());
@@ -118,8 +120,14 @@ impl DialogueBox {
 fn choice<S: Screen>(icon: &str, s: &str, f: impl Fn(&mut S, &mut Cx) + 'static) -> Gd<Control> {
     let (icon, s) = (icon.to_string(), s.to_string());
     let c = button("", f).min(width(&s) + 36.0, 20.0).right();
+    animate(&c);
+    let me = c.clone();
     on_draw(c, move |p| {
         let h = p.size.y;
+        if me.has_focus() {
+            p.rect(r(2.0, 2.0, p.size.x - 4.0, h - 5.0), hex(0xffe9b8));
+            if now() % 0.8 < 0.4 { p.ui_c("icon_play", -7.0, h / 2.0); } else { p.ui_c("icon_play", -6.0, h / 2.0); }
+        }
         if icon.is_empty() || !p.ui_c(&icon, 14.0, h / 2.0) { p.text(11.0, 6.0, "·", col::BARK); }
         p.text(27.0, 6.0, &s, col::BARK);
     })

@@ -96,14 +96,22 @@ fn chart_view(cx: &Cx, w: f32, h: f32, scale: f32, middle: (f32, f32), pins: Vec
         let at = |x: f32, y: f32| (((x - ox) * scale).round(), ((y - oy) * scale).round());
         for (n, x, y) in &seen {
             let (px, mut py) = at(*x, *y);
-            // Step out from under whoever is standing there.
-            if pins.iter().any(|q| { let (x, y) = at(q.x, q.y); !matches!(q.what, What::Shop(_)) && (x - px).abs() < width(n) / 2.0 + 6.0 && (y - py - 3.0).abs() < 12.0 }) { py += 15.0; }
+            // Names of friends come first: a region label steps aside, or bows out.
+            let half = width(n) / 2.0 + 3.0;
+            let clear = |py: f32| pins.iter().all(|q| {
+                let (x, y) = at(q.x, q.y);
+                let hits = |hw: f32, top: f32, bottom: f32| (x - px).abs() < half + hw && py + 9.0 > y + top && py < y + bottom;
+                match &q.what { What::Friend(_, who) => !hits(14.0, -30.0, 6.0) && !hits(width(who).min(60.0) / 2.0 + 2.0, -32.0, -19.0), What::Me(_) => !hits(14.0, -26.0, 6.0), What::Post(_) => !hits(6.0, -6.0, 6.0), What::Quest(who) => !hits(width(who) / 2.0 + 2.0, -18.0, 22.0), What::Shop(_) => true }
+            });
+            let Some(d) = [0.0, 12.0, -12.0, 24.0, -24.0, 36.0].into_iter().find(|d| clear(py + d)) else { continue };
+            py += d;
             if n == "?" { p.text_oc(px, py, "?", fade(col::CREAM, 0.8), fade(col::DARK, 0.6)); continue; }
             let half = width(n) / 2.0 + 3.0;
             if py > 4.0 && py < h - 8.0 && px > -half && px < w + half { p.text_oc(px.clamp(half, w - half), py, n, col::CREAM, hex(0x4d2f2e)); }
         }
         let mut names: Vec<(f32, f32)> = vec![];
-        for pin in &pins {
+        let me = pins.iter().find(|q| matches!(q.what, What::Me(_))).map(|q| at(q.x, q.y));
+        for pin in pins.iter().filter(|q| !matches!(q.what, What::Quest(_))).chain(pins.iter().filter(|q| matches!(q.what, What::Quest(_)))) {
             let (x, y) = at(pin.x, pin.y);
             // Friends beyond the edge wait at the border.
             let edge = !(0.0..=w).contains(&x) || !(0.0..=h).contains(&y);
@@ -112,7 +120,10 @@ fn chart_view(cx: &Cx, w: f32, h: f32, scale: f32, middle: (f32, f32), pins: Vec
             match &pin.what {
                 What::Post(open) => { p.disc(x, y, 5.0, col::DARK); p.disc(x, y, 4.0, if *open { col::GOLD } else { col::GREY }); p.rect(r(x - 1.0, y - 2.0, 2.0, 4.0), if *open { col::WOOD } else { col::CREAM }); }
                 What::Shop(icon) => { p.ui_c(icon, x, y); }
-                What::Quest(n) => { let b = ((now() * 3.0).sin() * 2.0).round() as f32; p.ui_c("marker_quest", x, y - 9.0 + b); p.text_oc(x, y + 2.0, n, col::GOLD, col::DARK); }
+                What::Quest(n) => { let b = ((now() * 3.0).sin() * 2.0).round() as f32; p.ui_c("marker_quest", x, y - 9.0 + b);
+                    // Written below the player's feet when they are standing in the way.
+                    let ny = me.filter(|m| (m.0 - x).abs() < width(n) / 2.0 + 14.0 && y + 11.0 > m.1 - 26.0 && y < m.1 + 6.0).map_or(y + 2.0, |m| m.1 + 7.0);
+                    p.text_oc(x, ny, n, col::GOLD, col::DARK); }
                 What::Friend(a, n) => { p.doll(a, Row::Down, (now() * 1.6) as i32 % 2, x, y + 4.0, 1.0); if names.iter().any(|q| (q.0 - x).abs() < 40.0 && (q.1 - y).abs() < 10.0) { continue; } names.push((x, y)); p.text_oc(x, y - 30.0, &text::ellipsize(n, 60.0, &width), hex(0xb9ecdf), col::DARK); }
                 What::Me(a) => {
                     let k = (now() * 1.2).fract() as f32;
@@ -184,7 +195,7 @@ impl Screen for MapScreen {
         let view = chart_view(cx, w, h, if self.zoom { 3.0 } else { 1.0 }, middle, pins, None);
         let foot = row_of(6, vec![button(if self.zoom { "Whole bay" } else { "Closer" }, |s: &mut MapScreen, _| s.zoom = !s.zoom).key("zoom"), cut(&note, col::SOFT).mid(), hints(&[("WASD", "look around")])]);
         let seen = s.me.regions_seen.len();
-        page_window::<MapScreen>(Page::Map, &if s.bay.is_empty() { "The bay".to_string() } else { s.bay.clone() }, vec![dim(&format!("{seen} places found "))], col_of(4, vec![view, foot]))
+        page_window::<MapScreen>(Page::Map, &if s.bay.is_empty() { "The bay".to_string() } else { s.bay.clone() }, vec![dim(&format!("{seen} {} found ", if seen == 1 { "place" } else { "places" }))], col_of(4, vec![view, foot]))
     }
     fn tick(&mut self, cx: &mut Cx, dt: f64) {
         let i = godot::classes::Input::singleton();

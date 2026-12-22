@@ -234,7 +234,7 @@ fn wire(b: &mut Gd<Button>, focus: Option<Callback>, press: Callback) {
 pub fn reveal(c: &Gd<Control>) {
     let mut up = c.get_parent();
     while let Some(p) = up {
-        if let Ok(mut s) = p.clone().try_cast::<ScrollContainer>() { s.ensure_control_visible(c); return; }
+        if let Ok(mut s) = p.clone().try_cast::<ScrollContainer>() { if s.get_size().y > 0.0 && c.get_size().y > 0.0 { s.ensure_control_visible(c); } return; }
         up = p.get_parent();
     }
 }
@@ -267,7 +267,7 @@ pub fn chip<S: Screen>(s: &str, on: bool, f: impl Fn(&mut S, &mut Cx) + 'static)
     for st in ["normal", "hover", "pressed"] { c.add_theme_stylebox_override(st, &flat(bg, edge, [1; 4], 3, (5.0, 1.0))); }
     let fc = if on { col::CREAM } else { col::INK };
     for n in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"] { c.add_theme_color_override(n, fc); }
-    if on { c = c.first(); }
+    if on { c.set_meta("chosen", &true.to_variant()); }
     c.key(&format!("chip {s}"))
 }
 
@@ -285,7 +285,7 @@ pub fn line<S: Screen>(height: f32, on: bool, draw: impl Fn(&mut Painter) + 'sta
     for st in ["normal", "hover", "pressed", "disabled"] { b.add_theme_stylebox_override(st, &flat(bg, edge, [1; 4], 2, (0.0, 0.0))); }
     wire(&mut b, focus, call(press));
     let mut c: Gd<Control> = b.upcast();
-    if on { c = c.first(); }
+    if on { c.set_meta("chosen", &true.to_variant()); }
     on_draw(c.min(0.0, height).grow(), draw)
 }
 
@@ -317,7 +317,7 @@ pub fn slot<S: Screen>(look: Look, focus: Option<Callback>, press: impl Fn(&mut 
     b.set_button_mask(godot::global::MouseButtonMask::LEFT | godot::global::MouseButtonMask::RIGHT);
     wire(&mut b, focus, call(press));
     let mut c: Gd<Control> = b.upcast();
-    if look.on { c = c.first(); }
+    if look.on { c.set_meta("chosen", &true.to_variant()); }
     on_draw(c.min(SLOT, SLOT), move |p| draw_slot(p, 0.0, 0.0, &look))
 }
 /// Slot contents, also used by the HUD hotbar. The 16 px icon sits at (+2, +2) or centred.
@@ -331,7 +331,7 @@ pub fn draw_slot(p: &mut Painter, x: f32, y: f32, l: &Look) {
     if l.count > 1 {
         let s = if l.count > 999 { "999+".into() } else { l.count.to_string() };
         let w = width(&s);
-        p.text_o(x + SLOT - w - 1.0, y + SLOT - 9.0, &s, col::CREAM, col::DARK);
+        p.text_o(x + SLOT - w - 2.0, y + SLOT - 10.0, &s, col::CREAM, col::DARK);
     }
     if l.tick { p.text_o(x + SLOT - 9.0, y + SLOT - 9.0, "✓", col::GOLD, col::DARK); }
     if let Some(m) = l.mark { p.ui(m, x + 1.0, y + 1.0); }

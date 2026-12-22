@@ -41,6 +41,7 @@ struct Shown {
     casting: bool,
     held_at: f64,
     stalled: bool,
+    feet: f32,
     hover_slot: Option<usize>,
 }
 
@@ -68,7 +69,7 @@ impl Hud {
     pub fn new(root: &mut Gd<Control>) -> Hud {
         let st = Rc::new(RefCell::new(Shown {
             s: Default::default(), toasts: vec![], fanfares: VecDeque::new(), fanfare_at: 0.0, gains: vec![], region: None, race: None, sleeping: None,
-            chat_at: -99.0, chat_open: false, casting: false, held_at: -99.0, stalled: false, hover_slot: None,
+            chat_at: -99.0, chat_open: false, casting: false, held_at: -99.0, stalled: false, feet: 0.0, hover_slot: None,
         }));
         let me = st.clone();
         let mut face = full(paint(0.0, 0.0, move |p| draw(p, &me.borrow())));
@@ -99,7 +100,7 @@ impl Hud {
     fn open_chat(&mut self) {
         self.st.borrow_mut().chat_open = true;
         let h = self.face.get_size().y;
-        self.entry.set_position(v(6.0, h - 24.0));
+        self.entry.set_position(v(6.0, h - 49.0));
         self.entry.set_size(v(190.0, 17.0));
         self.entry.set_text("");
         self.entry.set_visible(true);
@@ -275,6 +276,7 @@ impl Hud {
             }
         } else { self.region_left = 0.0; }
         st.stalled = self.stalled;
+        st.feet = feet(s, self.face.get_size().y);
         let mouse = self.face.get_local_mouse_position();
         st.hover_slot = if visible && mouse_mode() { slot_at(self.face.get_size(), mouse) } else { None };
         st.s = Snapshot {
@@ -286,6 +288,14 @@ impl Hud {
         self.face.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, if visible { 1.0 } else { 0.0 }));
         self.face.queue_redraw();
     }
+}
+
+/// How far down the screen the player stands. The camera stops at the edges of a map.
+fn feet(s: &ClientState, view: f32) -> f32 {
+    let y = s.pos.1 * 16.0;
+    let Some(m) = content().map(&s.zone.zone) else { return view / 2.0 };
+    let room = m.height as f32 * 16.0 - view;
+    y - if room <= 0.0 { room / 2.0 } else { (y - 10.0 - view / 2.0).clamp(0.0, room) }
 }
 
 /// Name, step, count, ready.
@@ -436,7 +446,9 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
         let k = if mouse_mode() || !pad() { "E" } else { "A" };
         let tw = width(s) + 27.0;
         let px = ((w - tw) / 2.0).floor();
-        let py = (h * 0.72).min(line - 8.0).floor();
+        let mut py = (h * 0.72).min(line - 8.0).floor();
+        // Hop over the player when a small room puts them behind it.
+        if (py - 2.0..py + 44.0).contains(&st.feet) { py = (st.feet - 58.0).floor(); }
         glass(p, r(px, py, tw, 19.0), 1.0);
         p.key(px + 4.0, py + 3.0, k);
         p.text(px + 20.0, py + 6.0, s, col::CREAM);
@@ -493,7 +505,7 @@ fn chat(p: &mut Painter, st: &Shown, h: f32) {
     let cut = lines.len().saturating_sub(7);
     let lines = &lines[cut..];
     let bh = lines.len() as f32 * 11.0 + 8.0;
-    let y = h - 43.0 - bh;
+    let y = h - if st.chat_open { 51.0 } else { 43.0 } - bh;
     glass(p, r(6.0, y, cw, bh), a);
     for (i, (from, l)) in lines.iter().enumerate() {
         let ly = y + 6.0 + i as f32 * 11.0;
