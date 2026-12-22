@@ -120,6 +120,12 @@ fn plan(g: &mut Game, zone: &str) -> Vec<Planned> {
     let land = land(g, map);
     let mut out = vec![];
     let mut used: HashSet<Tile> = map.objects.iter().map(|o| (o.x, o.y)).collect();
+    // Nor behind trees and houses, where nobody would see it.
+    for o in &map.objects {
+        let Some((w, h)) = g.c.objects.get(&o.kind).map(|d| d.solid).filter(|s| s.0 > 0) else { continue };
+        let tall = if h >= 2 { 3 } else { 2 };
+        used.extend((0..w as i32).flat_map(|dx| (0..h as i32 + tall).map(move |dy| (o.x + dx, o.y - dy))));
+    }
     for (region, tiles) in land.iter() {
         let sand: Vec<Tile> = tiles.iter().copied().filter(|t| map.terrain(t.0, t.1) == Terrain::Sand).collect();
         let forage: Vec<(&SpawnRule, u32)> = g.c.forage.iter().filter(|r| rule_ok(g, r, Some(region), None)).map(|r| (r, r.weight)).collect();

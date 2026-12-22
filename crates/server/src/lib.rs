@@ -10,6 +10,7 @@
 mod db;
 pub mod game;
 mod net;
+mod restore;
 mod server;
 pub mod social;
 pub mod systems;

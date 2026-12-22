@@ -1,6 +1,7 @@
 //! SQLite storage. Saves are JSON documents (`PlayerSave`, `WorldSave`), so
 //! new fields need no migration; the table layout itself is versioned.
 //! All writing happens on its own thread, each batch in one transaction.
+use crate::restore::{MapRefs, ObjectRef};
 use crate::systems::spawning::Taken;
 use anyhow::{Context, Result, bail};
 use dassie_shared::*;
@@ -11,22 +12,26 @@ use std::sync::mpsc;
 use std::thread::JoinHandle;
 
 /// Each entry upgrades the layout by one version (`PRAGMA user_version`).
-const MIGRATIONS: [&str; 1] = ["
+const MIGRATIONS: [&str; 2] = ["
     CREATE TABLE world (id INTEGER PRIMARY KEY CHECK (id = 1), save TEXT NOT NULL, taken TEXT NOT NULL);
     CREATE TABLE players (
         id INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, save TEXT NOT NULL,
         updated INTEGER NOT NULL DEFAULT (unixepoch())
     );
+", "
+    -- What the map object indexes inside the saves stood for, and which maps they were made on.
+    CREATE TABLE object_refs (map TEXT NOT NULL, idx INTEGER NOT NULL, kind TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, PRIMARY KEY (map, idx));
+    CREATE TABLE map_hashes (map TEXT PRIMARY KEY, hash TEXT NOT NULL);
 "];
 
 pub struct Db { conn: Connection }
 
 /// Things to write together. Later batches supersede earlier ones.
 #[derive(Default)]
-pub struct Batch { pub world: Option<(WorldSave, Taken)>, pub players: HashMap<PlayerId, (String, PlayerSave)> }
+pub struct Batch { pub world: Option<(WorldSave, Taken)>, pub players: HashMap<PlayerId, (String, PlayerSave)>, pub refs: Option<MapRefs> }
 
 #[derive(Default)]
-pub struct Loaded { pub world: Option<(WorldSave, Taken)>, pub players: Vec<(String, PlayerSave)> }
+pub struct Loaded { pub world: Option<(WorldSave, Taken)>, pub players: Vec<(String, PlayerSave)>, pub refs: MapRefs }
 
 impl Db {
     pub fn open(path: &Path) -> Result<Db> {
@@ -67,7 +72,15 @@ impl Db {
             save.id = id;
             players.push((token, save));
         }
-        Ok(Loaded { world, players })
+        let mut refs = MapRefs::default();
+        let mut q = self.conn.prepare("SELECT map, idx, kind, x, y FROM object_refs")?;
+        for r in q.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), ObjectRef { kind: r.get(2)?, x: r.get(3)?, y: r.get(4)? })))? {
+            let (k, v) = r?;
+            refs.objects.insert(k, v);
+        }
+        let mut q = self.conn.prepare("SELECT map, hash FROM map_hashes")?;
+        for r in q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))? { let (k, v) = r?; refs.hashes.insert(k, v); }
+        Ok(Loaded { world, players, refs })
     }
 
     pub fn write(&mut self, b: &Batch) -> Result<()> {
@@ -80,6 +93,13 @@ impl Db {
             tx.execute("INSERT INTO players (id, token_hash, name, save) VALUES (?1, ?2, ?3, ?4)
                 ON CONFLICT (id) DO UPDATE SET token_hash = ?2, name = ?3, save = ?4, updated = unixepoch()",
                 params![id, token, s.name, serde_json::to_string(s)?])?;
+        }
+        if let Some(refs) = &b.refs {
+            tx.execute_batch("DELETE FROM object_refs; DELETE FROM map_hashes;")?;
+            let mut q = tx.prepare_cached("INSERT INTO object_refs (map, idx, kind, x, y) VALUES (?1, ?2, ?3, ?4, ?5)")?;
+            for ((map, idx), o) in &refs.objects { q.execute(params![map, idx, o.kind, o.x, o.y])?; }
+            let mut q = tx.prepare_cached("INSERT INTO map_hashes (map, hash) VALUES (?1, ?2)")?;
+            for (map, hash) in &refs.hashes { q.execute(params![map, hash])?; }
         }
         tx.commit()?;
         Ok(())
@@ -115,6 +135,7 @@ impl Writer {
 
 fn merge(into: &mut Batch, b: Batch) {
     if b.world.is_some() { into.world = b.world; }
+    if b.refs.is_some() { into.refs = b.refs; }
     into.players.extend(b.players);
 }
 
@@ -141,7 +162,7 @@ mod tests {
         for pebbles in [5, 9] {
             s.pebbles = pebbles;
             let world = WorldSave { bay_name: "B".into(), time: pebbles as f64, ..Default::default() };
-            db.write(&Batch { world: Some((world, Taken::default())), players: HashMap::from([(3, ("h".into(), s.clone()))]) }).unwrap();
+            db.write(&Batch { world: Some((world, Taken::default())), players: HashMap::from([(3, ("h".into(), s.clone()))]), refs: None }).unwrap();
         }
         let l = db.load().unwrap();
         assert_eq!(l.world.unwrap().0.time, 9.0);

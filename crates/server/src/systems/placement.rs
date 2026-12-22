@@ -7,7 +7,7 @@ use super::zones::OVERWORLD;
 use crate::game::*;
 use crate::social;
 use dassie_shared::*;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 const OUTDOOR_MAX: usize = 80;
 const HOME_MAX: usize = 250;
@@ -23,7 +23,7 @@ fn shape(c: &Content, item: &str) -> Option<Shape> {
     }
 }
 
-fn tiles(c: &Content, f: &Placed) -> Vec<(i32, i32)> { shape(c, &f.item).map(|s| footprint(s.size, f.rot, f.x, f.y).collect()).unwrap_or_default() }
+pub fn tiles(c: &Content, f: &Placed) -> Vec<(i32, i32)> { shape(c, &f.item).map(|s| footprint(s.size, f.rot, f.x, f.y).collect()).unwrap_or_default() }
 
 /// Any furniture (rugs included) on this tile?
 pub fn covered(g: &Game, zone: &str, x: i32, y: i32) -> bool { g.placed_in(zone).iter().any(|f| tiles(g.c, f).contains(&(x, y))) }
@@ -222,9 +222,15 @@ pub fn refit(g: &mut Game, owner: PlayerId) {
         })
     });
     s.home.placed = stay;
-    let attached: Vec<Stack> = out.into_iter().map(|f| Stack { item: f.item, count: 1 }).collect();
-    for some in attached.chunks(8) {
-        g.mail(owner, "Ankie", "Bits and bobs", "These didn't fit after the building work, so I wrapped them up for you. Only dropped one. Lightly.", some.to_vec());
+    send_back(g, out, "These didn't fit after the building work, so I wrapped them up for you. Only dropped one. Lightly.");
+}
+
+/// Furniture that lost its place goes to its owners by post.
+pub fn send_back(g: &mut Game, lost: Vec<Placed>, why: &str) {
+    let mut by_owner: BTreeMap<PlayerId, Vec<Stack>> = BTreeMap::new();
+    for f in lost { by_owner.entry(f.owner).or_default().push(Stack { item: f.item, count: 1 }); }
+    for (owner, items) in by_owner {
+        for some in items.chunks(8) { g.mail(owner, "Ankie", "Bits and bobs", why, some.to_vec()); }
     }
 }
 

@@ -1,11 +1,12 @@
 //! Running a bay: the game loop thread, its network runtime and its saves.
 use crate::db::{Batch, Db, Loaded, Writer};
 use crate::game::*;
+use crate::restore;
 use crate::net::{Cmd, Net, listen};
 use crate::systems::{self, session};
 use anyhow::{Context, Result, anyhow, bail};
 use dassie_shared::*;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
@@ -37,6 +38,7 @@ pub struct ServerConfig {
 }
 
 #[derive(Clone)]
+#[allow(clippy::type_complexity)]
 pub struct JoinHook(pub Arc<dyn Fn(&mut Game, PlayerId) + Send + Sync>);
 impl std::fmt::Debug for JoinHook { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("JoinHook") } }
 
@@ -136,6 +138,7 @@ struct Bay {
     conns: HashMap<u64, PlayerId>,
     /// The connection currently speaking for each online player.
     current: HashMap<PlayerId, u64>,
+    map_hashes: BTreeMap<Id, String>,
     writer: Option<Writer>,
     max_players: usize,
     on_join: Option<JoinHook>,
@@ -144,6 +147,7 @@ struct Bay {
 
 impl Bay {
     fn new(config: &ServerConfig, c: &'static Content, loaded: Loaded, writer: Option<Writer>) -> Bay {
+        let fitting = loaded.world.is_some();
         let (mut world, taken) = loaded.world.unwrap_or_default();
         world.bay_name = clean_text(&config.bay_name, 32);
         let mut g = Game::with_content(c, world);
@@ -155,8 +159,11 @@ impl Bay {
             hashes.insert(save.id, hash);
             g.offline.insert(save.id, save);
         }
+        let map_hashes = restore::map_hashes(c);
+        // A brand new bay has nothing to fit.
+        if fitting { restore::fit(&mut g, &loaded.refs, &map_hashes); }
         systems::zones::ensure(&mut g, systems::zones::OVERWORLD);
-        Bay { g, tokens, hashes, conns: HashMap::new(), current: HashMap::new(), writer, max_players: config.max_players.max(1), on_join: config.on_join.clone(), saved: Instant::now() }
+        Bay { g, map_hashes, tokens, hashes, conns: HashMap::new(), current: HashMap::new(), writer, max_players: config.max_players.max(1), on_join: config.on_join.clone(), saved: Instant::now() }
     }
 
     fn run(&mut self, mut rx: mpsc::Receiver<Cmd>, stop: &AtomicBool) {
@@ -238,7 +245,7 @@ impl Bay {
         let Some(w) = &self.writer else { return };
         let online = self.g.players.keys().copied();
         let players = online.chain(dirty).filter_map(|p| Some((p, (self.hashes.get(&p)?.clone(), self.g.any_save(p)?.clone())))).collect();
-        w.save(Batch { world: Some((self.g.world.clone(), self.g.spawner.taken.clone())), players });
+        w.save(Batch { world: Some((self.g.world.clone(), self.g.spawner.taken.clone())), players, refs: Some(restore::refs_of(&self.g, &self.map_hashes)) });
     }
 }
 
