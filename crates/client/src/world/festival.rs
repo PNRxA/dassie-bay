@@ -1,7 +1,7 @@
 //! What stands in the middle of a festival: somewhere to bring a dish, float a lantern,
 //! light a rocket or ask what to do. The server knows the rules; this is the furniture.
 use super::interact::{Act, Aim};
-use super::paint::{SortList, sprite};
+use super::paint::{SortList, anim_i, sprite};
 use super::*;
 
 /// Tiles from the middle that reach the table.
@@ -42,17 +42,62 @@ fn pieces(f: &FestivalDef) -> &'static [(&'static str, &'static str, f32, f32)] 
     }
 }
 
-/// From the second year on there is more to look at: the keepsake and what is new on the stall, set out around the middle.
-/// Furniture, whether it lies flat, and the offset in px.
-fn encore(f: &FestivalDef, year: u32) -> Vec<(&str, bool, f32, f32)> {
-    let Some(e) = f.encore.as_ref().filter(|_| year >= 2) else { return vec![] };
-    let shown = std::iter::once(&e.keepsake).chain(e.stall.iter().map(|q| &q.item)).filter_map(|i| match content().item(i)?.kind {
+/// A piece of the second year: the furniture, whether it lies flat, and its lower left tile.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Extra { item: &'static str, flat: bool, x: i32, y: i32, size: (u32, u32) }
+/// How far from the middle they may stand, in tiles.
+const ROOM: i32 = 9;
+
+/// From the second year on there is more to look at: the keepsake and what is new on the stall.
+fn encore(f: &'static FestivalDef, year: u32) -> impl Iterator<Item = (&'static str, bool, (u32, u32))> {
+    let e = f.encore.as_ref().filter(|_| year >= 2);
+    e.into_iter().flat_map(|e| std::iter::once(&e.keepsake).chain(e.stall.iter().map(|q| &q.item))).filter_map(|i| match content().item(i)?.kind {
         ItemKind::Furniture { placement: Placement::Wall, .. } => None,
-        ItemKind::Furniture { placement, .. } => Some((i.as_str(), placement == Placement::Rug)),
+        ItemKind::Furniture { placement, size, .. } => Some((i.as_str(), placement == Placement::Rug, size)),
         _ => None,
-    });
-    shown.zip([(-68.0, 14.0), (44.0, 14.0), (-60.0, 46.0), (38.0, 46.0)]).map(|((i, flat), (x, y))| (i, flat, x, y)).collect()
+    })
 }
+
+/// Finds each piece a place around the middle that one could walk to: on dry ground, with nothing else on it, and in full view.
+/// `drawn`: the picture of a map object, in px from its own lower left corner. `tall`: height of a piece's picture in px.
+fn set_out(f: &'static FestivalDef, year: u32, map: &WorldMap, blocked: &Blocked, done: &dyn Fn(&str) -> bool, drawn: &dyn Fn(&str) -> Option<Rect2>, tall: &dyn Fn(&str) -> f32) -> Vec<Extra> {
+    let Some(mid) = map.spots.get(&f.spot) else { return vec![] };
+    let (cx, cy) = (mid.x.floor() as i32, mid.y.floor() as i32);
+    let near = |x: i32, y: i32| (x - cx).abs() <= ROOM && (y - cy).abs() <= ROOM;
+    let dry = |x: i32, y: i32| passable(map, blocked, &MoveCaps::default(), x, y) && !map.terrain(x, y).is_swim();
+    let mut ground = std::collections::HashSet::from([(cx, cy)]);
+    let mut todo = vec![(cx, cy)];
+    while let Some((x, y)) = todo.pop() {
+        for q in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] { if near(q.0, q.1) && dry(q.0, q.1) && ground.insert(q) { todo.push(q); } }
+    }
+    // Pictures, with the line they stand on: whatever stands further down is in front, and everything is in front of a rug.
+    let foot = |x: i32, y: i32| v2(x as f32, (y + 1) as f32) * PX;
+    let mut there: Vec<(Rect2, f32)> = vec![];
+    for o in map.objects.iter().filter(|o| (o.x - cx).abs() < 2 * ROOM && (o.y - cy).abs() < 2 * ROOM && object_present(o, done)) {
+        ground.remove(&(o.x, o.y));
+        let at = foot(o.x, o.y);
+        if let Some(r) = drawn(&o.kind) { there.push((Rect2::new(at + r.position, r.size), at.y)); }
+    }
+    // The table or stall, and room to stand around it.
+    let table = Rect2::new(v2(mid.x, mid.y) * PX - v2(40.0, 44.0), v2(80.0, 68.0));
+    let mut out: Vec<Extra> = vec![];
+    for ((item, flat, size), want) in encore(f, year).zip([(-5, 1), (3, 1), (-4, 3), (2, 3)]) {
+        let (w, h) = (size.0 as f32 * PX, tall(item).max(size.1 as f32 * PX));
+        let picture = |x: i32, y: i32| Rect2::new(foot(x, y) - v2(0.0, h), v2(w, h));
+        let fits = |&(x, y): &(i32, i32)| {
+            let r = picture(x, y);
+            footprint(size, 0, x, y).all(|q| ground.contains(&q)) && !r.intersects(table)
+                && !there.iter().any(|(o, line)| (flat || *line > foot(x, y).y) && o.intersects(r))
+                && !out.iter().any(|e| Rect2::new(foot(e.x, e.y) - v2(0.0, tall(e.item).max(e.size.1 as f32 * PX)), v2(e.size.0 as f32 * PX, tall(e.item).max(e.size.1 as f32 * PX))).intersects(r))
+        };
+        let far = |&(x, y): &(i32, i32)| ((x - cx - want.0).pow(2) + (y - cy - want.1).pow(2), y, x);
+        if let Some((x, y)) = ground.iter().filter(|q| fits(q)).min_by_key(|q| far(q)).copied() { out.push(Extra { item, flat, x, y, size }); }
+    }
+    out
+}
+
+/// Where a frame is drawn, from the lower left corner of its tile.
+fn picture(q: crate::atlas::Frame) -> Rect2 { Rect2::new(v2(-q.ox as f32, -q.oy as f32), v2(q.w as f32, q.h as f32)) }
 
 impl World {
     pub(super) fn festival_aim(&self, map: &WorldMap, s: &ClientState) -> Option<(f32, Aim)> {
@@ -74,10 +119,19 @@ impl World {
             list.push(at.y, sprite(fr, 0, at, false, WHITE));
             if *name == "paper_lantern_0" { self.lights.add(at + v2(8.0, -16.0), 2.2, light_color("paper_lantern")); }
         }
-        for (item, flat, x, y) in encore(f, s.time().year()) {
+        let year = s.time().year();
+        if self.extras.as_ref().is_none_or(|e| (e.0, e.1) != (f.id.as_str(), year)) {
+            // A felled tree grows back: its place is taken.
+            let blocked = Blocked::build(content(), map, &|id| s.project_done(id), &|_| false, &s.zone.placed);
+            let pictures: HashMap<&str, Rect2> = self.props.iter().zip(&map.objects).filter_map(|(p, o)| p.full.map(|(_, q)| (o.kind.as_str(), picture(q)))).collect();
+            let tall: HashMap<&str, f32> = encore(f, year).filter_map(|e| Some((e.0, self.furniture_frame(e.0, 0)?.1.h as f32))).collect();
+            let set = set_out(f, year, map, &blocked, &|id| s.project_done(id), &|k| pictures.get(k).copied(), &|i| tall.get(i).copied().unwrap_or(PX));
+            self.extras = Some((&f.id, year, set));
+        }
+        for Extra { item, flat, x, y, .. } in self.extras.iter().flat_map(|e| e.2.clone()).collect::<Vec<_>>() {
             let Some(fr) = self.furniture_frame(item, 0) else { continue };
-            let at = mid + v2(x, y);
-            let sp = sprite(fr, 0, at, false, WHITE);
+            let at = v2(x as f32, (y + 1) as f32) * PX;
+            let sp = sprite(fr, anim_i(fr.1, self.now as f32), at, false, WHITE);
             if flat { self.p.tex(self.ground, sp.tex, sp.dst, sp.src, WHITE); } else { list.push(at.y, sp); }
             if let Some(ItemKind::Furniture { light, .. }) = content().item(item).map(|d| &d.kind) && *light > 0.0 { self.lights.add(at + v2(8.0, -14.0), *light, light_color(item)); }
         }
@@ -115,8 +169,44 @@ mod tests {
     #[test]
     fn a_second_year_looks_different_and_the_first_does_not() {
         for f in content().festivals.values() {
-            assert!(encore(f, 1).is_empty());
-            if f.encore.is_some() { assert!(!encore(f, 2).is_empty() && encore(f, 2) == encore(f, 7), "{}: nothing new to see", f.id); }
+            assert_eq!(encore(f, 1).count(), 0);
+            if f.encore.is_some() { assert!(encore(f, 2).count() > 0 && encore(f, 2).eq(encore(f, 7)), "{}: nothing new to see", f.id); }
+        }
+    }
+
+    /// Once a plush stood in the sea and a lamp hung on a cliff.
+    #[test]
+    fn everything_new_stands_on_free_dry_ground_in_full_view() {
+        #[derive(serde::Deserialize)]
+        struct Raw { frames: HashMap<String, crate::atlas::Frame> }
+        let frames = |n: &str| serde_json::from_slice::<Raw>(&std::fs::read(format!("{}/../../game/assets/atlas/{n}.json", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap().frames;
+        let (objects, furniture) = (frames("objects"), frames("furniture"));
+        let c = content();
+        let map = &c.maps["overworld"];
+        for built in [false, true] {
+            let done = |_: &str| built;
+            let blocked = Blocked::build(c, map, &done, &|_| false, &[]);
+            for f in c.festivals.values() {
+                for season in ["spring", "summer", "autumn", "winter"] {
+                    let drawn = |k: &str| objects.get(&format!("{k}_{season}")).or(objects.get(k)).map(|q| picture(*q));
+                    let tall = |i: &str| furniture[&format!("{i}_0")].h as f32;
+                    let set = set_out(f, 2, map, &blocked, &done, &drawn, &tall);
+                    assert_eq!(set.len(), encore(f, 2).count().min(4), "{}: something found no place", f.id);
+                    let mut taken = std::collections::HashSet::new();
+                    for e in &set {
+                        for (x, y) in footprint(e.size, 0, e.x, e.y) {
+                            assert!(!map.terrain(x, y).is_swim() && passable(map, &blocked, &MoveCaps::default(), x, y), "{}: {} stands in the way or in the water at {x},{y}", f.id, e.item);
+                            assert!(taken.insert((x, y)), "{}: two things at {x},{y}", f.id);
+                        }
+                        let (w, h) = (e.size.0 as f32 * PX, tall(e.item));
+                        let mine = Rect2::new(v2(e.x as f32 * PX, (e.y + 1) as f32 * PX - h), v2(w, h));
+                        for o in map.objects.iter().filter(|o| (e.flat || o.y > e.y) && object_present(o, &done)) {
+                            let hides = drawn(&o.kind).is_some_and(|r| Rect2::new(v2(o.x as f32, (o.y + 1) as f32) * PX + r.position, r.size).intersects(mine));
+                            assert!(!hides, "{}: {} is behind {}", f.id, e.item, o.kind);
+                        }
+                    }
+                }
+            }
         }
     }
 }

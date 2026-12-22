@@ -117,6 +117,8 @@ pub struct World {
     walk_to: Option<Stroll>,
     legs: Legs,
     cast: Option<Vector2>,
+    /// What a festival has set out since its second year: which one, the year, and where.
+    extras: Option<(&'static str, u32, Vec<festival::Extra>)>,
     race: Option<(Id, usize)>,
     glide: labels::Glide,
     /// Through a door as soon as the picture is dark.
@@ -198,7 +200,7 @@ impl World {
             blocked: Blocked::default(), stale: false, tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, acc: 0.0,
             facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cost: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
             fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
-            want_slot: None, walk_to: None, legs: Legs::default(), cast: None, race: None, glide: Default::default(), leaving: None, song: false, settings: settings.clone(), script: Script::default(), posing: false,
+            want_slot: None, walk_to: None, legs: Legs::default(), cast: None, extras: None, race: None, glide: Default::default(), leaving: None, song: false, settings: settings.clone(), script: Script::default(), posing: false,
             #[cfg(debug_assertions)]
             route: Default::default(),
             #[cfg(debug_assertions)]
@@ -288,6 +290,7 @@ impl World {
         for (p, o) in self.props.iter_mut().zip(&map.objects) { p.present = object_present(o, &done); p.state = ObjectState::Ready; }
         for (i, st) in &s.zone.objects { if let Some(p) = self.props.get_mut(*i as usize) { p.state = *st; } }
         self.stale = true;
+        self.extras = None;
     }
 
     /// Bring the collision set up to date: once for everything that changed since anyone last moved.
@@ -345,7 +348,7 @@ impl World {
                 // A few knocks change nothing about where one can walk.
                 self.stale |= (before == ObjectState::Depleted) != (*state == ObjectState::Depleted);
             }
-            ServerMsg::Placed(_) | ServerMsg::PlacedGone(_) => self.stale = true,
+            ServerMsg::Placed(_) | ServerMsg::PlacedGone(_) => { self.stale = true; self.extras = None; }
             ServerMsg::World(WorldUpdate::Project(..)) => self.refresh_props(s),
             ServerMsg::Fx { fx, x, y, entity } => {
                 let at = entity.filter(|e| *e != s.my_entity).and_then(|e| s.entities.get(&e)).map_or(px(*x, *y), |e| px(e.x, e.y));
@@ -421,7 +424,7 @@ impl World {
         s.world.time = day as f64 * MINUTES_PER_DAY as f64 + o.hour.unwrap_or(11.0) * 60.0;
         s.world.weather = o.weather.unwrap_or_default();
         for p in &o.projects { s.world.projects.insert(p.clone(), ProjectState { done: true, ..Default::default() }); }
-        s.world.festival = content().festivals.values().find(|f| Some(f.season) == o.season && Some(f.day) == o.day.map(|d| d + 1)).map(|f| f.id.clone());
+        s.world.festival = content().festivals.values().find(|f| Some(f.season) == o.season && Some(f.day) == o.day.map(|d| d % DAYS_PER_SEASON + 1)).map(|f| f.id.clone());
         s.my_entity = 1;
         s.caps = MoveCaps { deep: true, climb: true, ..Default::default() };
         if o.gear { s.me.gear.insert("lantern".into()); }
