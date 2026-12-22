@@ -241,7 +241,7 @@ fn favours() {
 fn projects_and_festivals() {
     let mut k = check();
     let c = k.c;
-    assert_eq!((c.projects.len(), c.festivals.len()), (10, 9));
+    assert_eq!((c.projects.len(), c.festivals.len()), (13, 9));
     for p in c.projects.values() {
         for r in &p.requires { k.requirement(&p.id, r); }
         for (i, n) in &p.items { k.that(*n > 0 && c.items.contains_key(i), &p.id, &format!("material `{i}`")); }

@@ -219,18 +219,21 @@ Same `ProjectDef`, same boards, same `if_project` objects as the ten that exist.
 
 | Project | Where | Cost | What stands there afterwards |
 |---|---|---|---|
-| `kopje_terrace` | `kopje_lookout` (37, 15), on the bare rock | 10,000; stone 60, brick 30, plank 20 | A big pot, two sun rocks side by side for a proper pile, three benches, two lamps |
-| `lantern_walk` | From `beach_fire` (240, 176) to `lighthouse_point` (256, 214) | 20,000; copper_bar 12, glass 30, hardwood 25 | Fourteen lamps along the shore, four benches and a see-saw over the water at the far end |
-| `lagoon_stage` | East of `lagoon_shore` (66, 185), clear of the moon gate's board | 35,000; hardwood 40, quartz 30, fabric 12, stardust 6 | A choir stage under crystal lamps, six benches, a flower ring |
+| `kopje_terrace` | `kopje_lookout` (37, 15), on the bare rock | 8,000; stone 60, brick 30, plank 20 | A big pot, two sun rocks side by side for a proper pile, three benches, two lamps |
+| `lantern_walk` | From `beach_fire` (240, 176) to `lighthouse_point` (256, 214) | 14,000; copper_bar 12, glass 30, hardwood 25 | Fourteen lamps along the shore, four benches and a see-saw over the water at the far end |
+| `lagoon_stage` | East of `lagoon_shore` (66, 185), clear of the moon gate's board | 23,000; hardwood 40, quartz 30, fabric 12, stardust 6 | A choir stage under crystal lamps, six benches, a flower ring |
 
 - **Rewards**, once per giver as always: 1,200, 2,400 and 4,000 pebbles; 5, 8 and 12 sunstones; 60 friendship with Boulder and Sunny; Bristle and Saltwick; Parker and Yowl. Titles "Terrace Host", "Lamp Walker", "Moonlight Voice". No item.
-- **Sum.** 65,000 pebbles is 18 days of late income for one player alone, and about a week for three. That is the shared goal the bay lacks after the baobab.
+- **Sum.** 45,000 pebbles is about 12 days of late income for one player alone, and four or five for three. (The plan said 65,000; it came down so that a bay of one can finish them.) That is the shared goal the bay lacks after the baobab.
 - **Quests**, one each, `kind: side`, two steps: give anything (`Contribute`, count 1), then use it. `side_kopje_terrace` (Sunny): then `Together pot`. `side_lantern_walk` (Bristle): then `Together seesaw`. `side_lagoon_stage` (Parker): then `Sing` 40 or more.
   Pay 150, 200 and 250 pebbles, 2 sunstones, 60 friendship. Each has `offer_if_done` and `complete_if_done` (STORY.md, "Latecomers").
 - **Engine.** Nothing new. `Pot`, `Seesaw` and `ChoirStage` are found by object, wherever they stand. Contributions, late givers and boards are as in `projects.rs`. The see-saw needs water off one end (`seesaw::water` looks three tiles out): the shore just south of `lighthouse_point`.
 - **Maps.** `tools/maps/overworld.py` and `dressing.py`; the new objects must not stand on a race course, a big dig, or a spot. Saves survive changed object indexes (`restore.rs`); give every new object at the end of the list anyway.
 - **Tests.** `projects_and_festivals` in `tests/story.rs` counts 10 projects: now 13. README must say "13 building projects" (tested; the list of number words stops at twelve). `real_world.rs` with everything built. A walk from `spawn` to every new object, before and after building.
 - **Risk.** A newcomer in an old bay sees three big prices early. The boards appear only with `if_project: grand_baobab`.
+- **As built.** Cheaper than first planned (see "Sum"). The code of the three sites is in `tools/maps/places.py`, not `overworld.py`, so that nothing that was there before moves. They clear only loose decoration. `Map.save` sorts objects, so new ones are not at the end of the list; `restore.rs` finds the old ones by kind and place.
+  The terrace keeps the bench that always stood there, so it ends up with four. The see-saw is on the southern tip, at (256, 220). The stage has a lamp of its own, `crystal_lamp`, four of them, because `crystal_cluster` looked like something to mine. Its benches stand below it, as in the choir hall.
+  `real_world.rs` gives to all three boards, then walks to every new object and checks that no spot was cut off.
 
 ---
 
@@ -282,6 +285,7 @@ Risk: that catching-up. Grant quietly on the first join (`check(.., None)` from 
 - **Worth** about 45 to 55 pebbles a day: 137 + 94 in week 1, 134 + 47 later, a quarter of that. A dinosaur saves about as much in swings. Works in the Sunken Garden as well, which was the promise that was not kept.
 - **Said** in the character screen: "Quick on land, warms up fast, finds one more." The first time it happens: "Small paws! There was another one underneath."
 - Test: ten thousand picks land between 23% and 27%; seals and dinosaurs never.
+- **As built.** One extra per pick, also from a tree that drops several. That somebody has been told is kept as `small_paws` in `Collection.progress`, so no save field was needed. "Cousin of the elephant" made room for the new line.
 
 ### 6.2 The chest
 - **It crafts.** In your own burrow, recipes use the bag first and then the chest. Same `bag::pick`, same `spendable`. The result goes in the bag. `ui/screens/craft.rs` counts both, and says "from the chest" where that is so.
@@ -351,10 +355,13 @@ The same commit has `favours.rs` in `shared` with its tests, the new arms in `go
 | `items`, `furniture` | 17 keepsakes, front view and icon each |
 | `furniture_paint` | New atlas, 555 frames, drawn by the same generator from exchanged ramps. Look at a sheet of all of them: a painted piece must still read as itself |
 | `tiles/wallpaper`, `tiles/flooring` | 6 + 6, 32 x 32 (`tools/art/world/terrain.py`), and their rolls (`tools/art/items/wear.py`) |
-| `objects` | `project_kopje_terrace`, `project_lantern_walk`, `project_lagoon_stage`. Everything else on the three sites exists: `big_pot`, `sun_rock`, `bench`, `lamp_post`, `seesaw`, `choir_stage`, `crystal_cluster`, `flower_patch` |
+| `objects` | `project_kopje_terrace`, `project_lantern_walk`, `project_lagoon_stage`, `crystal_lamp`. Everything else on the three sites exists: `big_pot`, `sun_rock`, `bench`, `lamp_post`, `seesaw`, `choir_stage`, `crystal_cluster`, `flower_patch` |
 | `ui` | `icon_favour`, `icon_album`, `icon_today`, `icon_tea`, `icon_paint` |
 | Maps | `overworld` (three sites), `home_3` and `home_4` (`rooms` only; not one tile changes) |
 | Sound | `knock`, `cup` and `page_turn`, synthesised in `tools/audio/sfx.py`. **No ElevenLabs credits are needed**; 3,000 may be spent if the knock sounds wrong. No new music: the existing score covers all three places |
+
+**As built.** One more object, `crystal_lamp`. A painted piece that already has the colour asked for takes a neighbour of it (a pink shell chair turns red for "rose"), so all 555 frames differ from the plain ones. Two keepsakes are taller than a tile (`four_note_chimes`, `beetle_house`) and have an icon drawn by hand. There are no letters on
+`wall_map` or on the page of `ink_and_log`.
 
 ---
 
@@ -407,9 +414,9 @@ add single lines, and rebase often. The contract therefore already routes every 
 | Repeatable building projects | A bay that is never finished is a job. Three more, and then it is done again |
 
 ## 11. Decisions made, and what is the owner's
-Made here: favours do not enter `quests.done`; colours are free; tea is once a day; the three places cost 65,000 together; side quests are labelled "Errand" from now on.
+Made here: favours do not enter `quests.done`; colours are free; tea is once a day; the three places cost 45,000 together; side quests are labelled "Errand" from now on.
 
 For the owner:
 1. **Translation next, or never?** If yes, it is the fourth round and nothing else runs beside it. Which languages come first decides about the font.
-2. **Is 65,000 right for a bay of one?** It is 18 days for a thriving player who saves everything. Half would still do for a pair of friends.
+2. **What should the three places cost?** Decided: 45,000 pebbles together (8,000, 14,000 and 23,000), about 12 days for a thriving player alone who saves everything, instead of the 65,000 first planned.
 3. **Ship in one go or in two?** Parts 1, 3 (without tea), 5 and 6 are a complete release. Scenes, tea and the three places can follow without another protocol change, because the contract has it all.

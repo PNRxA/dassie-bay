@@ -4,6 +4,11 @@
  "width": 38,
  "height": 29,
  "music": "home",
+ "rooms": [
+  [31, 13, 6, 12],
+  [1, 13, 5, 12],
+  [11, 1, 15, 8]
+ ],
  "ground": [
   "                                      ",
   "           WWWWWWWWWWWWWWW            ",

@@ -305,5 +305,78 @@
     ["friendship", 120]
    ]
   }
+ },
+ {
+  "id": "kopje_terrace",
+  "name": "The Lookout Terrace",
+  "desc": "Up at the lookout there is a great deal of warm bare rock and nowhere to put a pot down. Sunny has drawn where everybody would lie. Boulder looked at it for a while and said, \"Aye.\"",
+  "requires": [
+   {"type": "project", "project": "grand_baobab"}
+  ],
+  "pebbles": 8000,
+  "items": [
+   ["stone", 60],
+   ["brick", 30],
+   ["plank", 20]
+  ],
+  "effect": "Two sun rocks lie side by side at the kopje lookout, big enough for a proper pile, with a pot, benches and lamps for staying on after the sun has gone.",
+  "reward": {
+   "title": "Terrace Host",
+   "pebbles": 1200,
+   "sunstones": 5,
+   "friendship": [
+    ["boulder", 60],
+    ["sunny", 60]
+   ]
+  }
+ },
+ {
+  "id": "lantern_walk",
+  "name": "The Lantern Walk",
+  "desc": "It's a dark way home along the beach. Bristle would like a row of lamps from the fire to the point, so that the lighthouse isn't the only one awake. Saltwick has asked for a plank at the end. He won't say what for.",
+  "requires": [
+   {"type": "project", "project": "grand_baobab"}
+  ],
+  "pebbles": 14000,
+  "items": [
+   ["copper_bar", 12],
+   ["glass", 30],
+   ["hardwood", 25]
+  ],
+  "effect": "Fourteen lamps follow the shore from the beach fire to the lighthouse, with benches to stop at. At the far end a see-saw sticks out over the water.",
+  "reward": {
+   "title": "Lamp Walker",
+   "pebbles": 2400,
+   "sunstones": 8,
+   "friendship": [
+    ["bristle", 60],
+    ["saltwick", 60]
+   ]
+  }
+ },
+ {
+  "id": "lagoon_stage",
+  "name": "The Lagoon Stage",
+  "desc": "Parker says the lagoon gives every note back, a little rounder than it got it. Yowl says it's the only audience that has ever kept up with him. They would both like a stage there, and something to see by.",
+  "requires": [
+   {"type": "project", "project": "grand_baobab"}
+  ],
+  "pebbles": 23000,
+  "items": [
+   ["hardwood", 40],
+   ["quartz", 30],
+   ["fabric", 12],
+   ["stardust", 6]
+  ],
+  "effect": "A choir stage stands by the lagoon under four crystal lamps, with six benches in a ring of flowers. The water sings along, half a beat late.",
+  "reward": {
+   "title": "Moonlight Voice",
+   "pebbles": 4000,
+   "sunstones": 12,
+   "friendship": [
+    ["parker", 60],
+    ["yowl", 60]
+   ]
+  }
  }
 ]

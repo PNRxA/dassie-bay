@@ -5,7 +5,7 @@ import numpy as np
 from lib import SIZES
 
 LOOSE = {"flower_patch", "tall_grass", "fern_clump", "small_rock", "berry_bush", "gooseberry_bush", "blueberry_wild", "raspberry_bush", "stump", "clay_mound", "hay_bale",
-         "prickly_pear_cactus", "big_rock", "seaweed_patch", "kelp_bed", "coral_patch", "bones_decor", "log_pile", "boulder_mossy"}
+         "prickly_pear_cactus", "big_rock", "seaweed_patch", "kelp_bed", "coral_patch", "bones_decor", "log_pile", "boulder_mossy", "glow_shroom"}
 # Sites of the big digs, each close to somewhere known and open to a newcomer without gear or projects. Saves remember these names.
 DIGS = {"dig_beach": (262, 166), "dig_meadow": (84, 128), "dig_kopje": (46, 80), "dig_woods": (125, 21), "dig_lagoon": (98, 214)}
 
@@ -70,7 +70,40 @@ def bell_shore(m):
     m.spots["door_sunken_garden"] = (x, y + 1)
 
 
+def kopje_terrace(m):
+    """The bare rock at the lookout: sun rocks along the top, pot and benches round the open middle."""
+    k = dict(only="kopje_terrace")
+    put(m, "project_kopje_terrace", 40, 19, only="grand_baobab")
+    for x in (32, 35): put(m, "sun_rock", x, 8, 3, 2, **k)
+    put(m, "big_pot", 34, 14, **k)
+    for x, y in ((34, 11), (40, 11), (39, 14)): put(m, "bench", x, y, **k)
+    for x, y in ((38, 11), (35, 18)): put(m, "lamp_post", x, y, **k)
+
+
+def lantern_walk(m):
+    """Lamps down the seaward side from the beach fire to the point, and a plank over the water where the land ends."""
+    k = dict(only="lantern_walk")
+    put(m, "project_lantern_walk", 247, 177, only="grand_baobab")
+    for x, y in ((241, 178), (240, 182), (240, 186), (240, 191), (239, 195), (242, 199), (244, 202), (246, 205),
+                 (248, 209), (249, 212), (251, 215), (253, 217), (258, 216), (262, 214)): put(m, "lamp_post", x, y, **k)
+    for x, y in ((241, 186), (245, 202), (249, 209), (259, 214)): put(m, "bench", x, y, **k)
+    put(m, "seesaw", 256, 220, 4, **k)
+
+
+def lagoon_stage(m):
+    """Between the path and the water, east of the shore: singers with the lagoon beside them."""
+    k = dict(only="lagoon_stage")
+    put(m, "project_lagoon_stage", 90, 193, only="grand_baobab")
+    put(m, "choir_stage", 81, 195, 5, 3, **k)
+    for x, y in ((80, 195), (82, 192), (84, 192), (86, 195)): put(m, "crystal_lamp", x, y, **k)
+    for x, y in ((80, 197), (83, 197), (86, 197), (81, 199), (84, 199), (87, 199)): put(m, "bench", x, y, **k)
+    for x, y in ((81, 192), (83, 192), (85, 192), (79, 193), (87, 194), (87, 196), (79, 196), (82, 201), (84, 201), (86, 201), (88, 200)): put(m, "flower_patch", x, y, **k)
+
+
 def add(m):
     together(m)
     ranch_gate(m)
     bell_shore(m)
+    kopje_terrace(m)
+    lantern_walk(m)
+    lagoon_stage(m)

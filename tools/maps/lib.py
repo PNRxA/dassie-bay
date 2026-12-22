@@ -116,6 +116,7 @@ class Map:
         self.g = np.full((h, w), fill, "<U1")
         self.region = np.full((h, w), ".", "<U1")
         self.region_key, self.objects, self.spots = {}, [], {}
+        self.rooms = []                         # burrows: rooms with a style of their own, [x, y, w, h]
         self.solid = np.zeros((h, w), bool)     # blocked by objects in any project state
         self.keep = np.zeros((h, w), bool)      # reserved: no solid objects
         self.paths = np.zeros((h, w), bool)     # every road tile, whatever it is paved with
@@ -371,6 +372,7 @@ class Map:
         if self.music: doc["music"] = self.music
         for flag in ("dark", "underwater", "outdoors"):
             if getattr(self, flag): doc[flag] = True
+        if self.rooms: doc["rooms"] = [list(r) for r in self.rooms]
         doc["ground"] = ["".join(r) for r in self.g]
         if self.region_key:
             doc["region_key"] = self.region_key

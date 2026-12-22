@@ -192,6 +192,36 @@ fn every_door_goes_both_ways() {
     assert!(doors >= 13, "{doors}");
 }
 
+/// The three places that come after the baobab: their boards wait for it, all three can be paid for, and everything
+/// that then stands there can be walked up to, along with every spot that could be reached before.
+#[test]
+fn three_more_places_to_walk_to() {
+    let mut b = Bot::new();
+    let places = ["kopje_terrace", "lantern_walk", "lagoon_stage"];
+    let map = b.g.zones["overworld"].template;
+    let board = |id: &str| map.objects.iter().position(|o| o.kind == format!("project_{id}")).unwrap();
+    assert!(places.iter().all(|id| map.objects[board(id)].if_project.as_deref() == Some("grand_baobab")));
+    b.g.world.projects.entry("grand_baobab".into()).or_default().done = true;
+    b.g.projects_changed();
+    let near = |o: &MapObject| { let (x, y) = (o.x, o.y); move |a: i32, c: i32| (a - x).abs().max((c - y).abs()) <= 1 };
+    let spots = |b: &Bot| map.spots.iter().filter(|(_, s)| b.path(|x, y| (x, y) == (s.x as i32, s.y as i32)).is_some()).map(|s| s.0.clone()).collect::<Vec<Id>>();
+    let before = spots(&b);
+    for id in places {
+        let def = &b.g.c.projects[id];
+        b.go(id, near(&map.objects[board(id)]));
+        let p = b.p;
+        for (i, n) in &def.items { b.g.give(p, i, *n); }
+        b.g.save_mut(p).unwrap().pebbles = def.pebbles;
+        b.send(ClientMsg::Contribute { project: id.into(), pebbles: def.pebbles, items: def.items.clone() });
+        assert!(b.g.project_done(id), "{id}");
+        assert_eq!(b.g.save(p).unwrap().pebbles, def.reward.pebbles, "{id}");
+        let built: Vec<&MapObject> = map.objects.iter().filter(|o| o.if_project.as_deref() == Some(id)).collect();
+        assert!(built.len() >= 8, "{id}: {}", built.len());
+        for o in built { b.go(&format!("{} of {id}", o.kind), near(o)); }
+    }
+    assert_eq!(spots(&b), before);
+}
+
 /// The whole bay, a full house, everyone apart: a tick must stay well under its 33 ms.
 #[test]
 fn sixteen_players_fit_in_a_tick() {

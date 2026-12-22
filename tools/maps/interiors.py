@@ -163,6 +163,8 @@ def home(tier):
     }[tier]
     names = {1: "Cosy Burrow", 2: "Roomy Burrow", 3: "Grand Burrow", 4: "Baobab Manor"}
     m = Room(f"home_{tier}", names[tier], w, h, rects, ex, "home")
+    # Rooms with paper of their own, wall faces included; the right one keeps its number when the burrow grows. Everything else is the main room.
+    m.rooms = {3: [(19, 3, 6, 15)], 4: [(31, 13, 6, 12), (1, 13, 5, 12), (11, 1, 15, 8)]}.get(tier, [])
     # Furniture that comes with the burrow hugs the walls; the middle is all yours.
     if tier == 1: m.many(("bed_obj", 1, 4), ("nest_obj", 4, 3), ("wardrobe_obj", 6, 3), ("storage_chest", 9, 3), ("home_upgrade_desk", 10, 5), ("mailbox", 11, 10))
     if tier == 2: m.many(("bed_obj", 1, 4), ("nest_obj", 4, 3), ("wardrobe_obj", 10, 3), ("storage_chest", 13, 3), ("home_upgrade_desk", 15, 3), ("mailbox", 16, 12))

@@ -10,7 +10,7 @@ from lib import IDS, ROOT, SIZES, ZONES, load_solids
 from places import DIGS
 
 CHARS = set(" DwhsdgmjfrbnipkCvFWcL")
-PROJECTS = ["fix_fountain", "repair_bridge", "relight_lighthouse", "rebuild_choir_hall", "clear_mine", "restore_springs", "mend_ferry", "moon_gate", "grand_baobab", "diving_bell"]
+PROJECTS = ["fix_fountain", "repair_bridge", "relight_lighthouse", "rebuild_choir_hall", "clear_mine", "restore_springs", "mend_ferry", "moon_gate", "grand_baobab", "diving_bell", "kopje_terrace", "lantern_walk", "lagoon_stage"]
 NPCS = re.findall(r"^\| ([a-z]+) \|", (ROOT / "docs/IDS.md").read_text(), re.M)[1:]
 BELOW = {"marlow", "dulse"}  # their homes are in the Sunken Garden
 NEED = """spawn plaza plaza_bench plaza_stage fountain market dock dock_end baobab baobab_roots beach_fire beach_towels tidepools surf_rock farm_gate farm_field farm_barn

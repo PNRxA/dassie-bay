@@ -20,7 +20,7 @@ you, tire you out or take your things away.
 - **Collect**: fish, bugs, fossils, shells, minerals and relics: 177 kinds, and a museum to put them in.
 - **Make**: grow crops, cook, craft, and decorate your burrow and the land around it.
 - **Get to know** 26 neighbours, each with a story of their own, a birthday and opinions about presents.
-- **Mend the bay**: a main story in six acts and ten building projects everyone contributes to.
+- **Mend the bay**: a main story in six acts and 13 building projects everyone contributes to.
 - **Join in**: nine festivals over four seasons, races, a rhythm-game choir, daily tasks, eggs to hatch and achievements.
 - **Go exploring**: village, beach, meadow, highlands, jungle, woods, ice, volcano and lagoon are one map without loading screens.
 - **Go under**: ride a diving bell down to the Sunken Garden, where somebody has been raking the paths for seven years.
