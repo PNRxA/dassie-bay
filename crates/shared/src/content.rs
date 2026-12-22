@@ -291,6 +291,8 @@ pub struct QuestDef {
 pub struct QuestStep {
     pub text: String,
     pub goal: Goal,
+    /// Pages the NPC of a `Talk`, `Deliver` or `Gift` goal says when this step completes, instead of a random line.
+    #[serde(default)] pub say: Vec<String>,
 }
 
 /// Progress goals, used by quests, daily tasks and achievements. An empty
