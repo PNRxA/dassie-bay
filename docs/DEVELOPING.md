@@ -16,6 +16,7 @@ Read [DESIGN.md](DESIGN.md) for the rules, the architecture and the asset contra
 | `scripts/server.sh [--release] [server options]` | Build and run a dedicated server |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lints; must be clean |
 | `cargo test --workspace` | Tests, including whole players on a real server |
+| `cargo test --release -p dassie-server --test performance -- --ignored --nocapture` | CPU time per tick and system over a game day with 16 bots (Linux); budget p99 10 ms, max 25 ms |
 | `scripts/smoke.sh picture.png` | Play a few seconds unattended; fails on errors or a blank picture |
 
 To work in the Godot editor, run `scripts/play.sh` once, then open `game/`. The scripts copy the library to `game/bin/<platform>/`, where
