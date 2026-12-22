@@ -1,0 +1,84 @@
+# Developing
+
+Read [DESIGN.md](DESIGN.md) for the rules, the architecture and the asset contract, and [IDS.md](IDS.md) for the canonical ids.
+
+## Set up
+- **Rust** through [rustup](https://rustup.rs). `rust-toolchain.toml` picks the version. SQLite and the TLS library contain C, so you
+  also need a C compiler (Visual Studio Build Tools on Windows, Xcode command line tools on macOS).
+- **Godot 4.7.1**, the standard build. `scripts/fetch-godot.sh` downloads it on Linux and macOS, checked against `scripts/godot.sums`.
+- **Python 3.12** with `pip install -r tools/requirements.txt`, only to regenerate pictures and maps. Audio also needs ffmpeg.
+
+## Everyday commands
+| | |
+|---|---|
+| `scripts/play.sh [--release] [game options]` | Build the client, import changed assets, play |
+| `scripts\play.ps1 [-Release] [game options]` | The same on Windows |
+| `scripts/server.sh [--release] [server options]` | Build and run a dedicated server |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Lints; must be clean |
+| `cargo test --workspace` | Tests, including whole players on a real server |
+| `scripts/smoke.sh picture.png` | Play a few seconds unattended; fails on errors or a blank picture |
+
+To work in the Godot editor, run `scripts/play.sh` once, then open `game/`. The scripts copy the library to `game/bin/<platform>/`, where
+`game/dassie_bay.gdextension` looks for it. After changing Rust code run the script again.
+
+The code is not formatted with rustfmt, so please don't run it over files you touch.
+
+## Game options
+For tests and pictures. World options work only in a solo bay.
+
+| | |
+|---|---|
+| `--solo` | Straight into a solo bay |
+| `--join <address>`, `--password <word>` | Straight into someone's bay |
+| `--view` | Look at a map without a server |
+| `--save <name>` | Which solo bay. Use this to keep tests out of your own |
+| `--name`, `--species dinosaur\|seal\|hyrax`, `--palette 0..7` | Who you are. **This is remembered** as your profile |
+| `--zone <id>`, `--at <spot or x,y>` | Where to start, such as `--zone museum` or `--at plaza` |
+| `--hour`, `--day`, `--season`, `--weather` | When to start, and in what weather |
+| `--projects a,b`, `--give item:n,...`, `--gear` | Finished projects, things in the bag, all traversal gear |
+| `--script <steps>` | Steps separated by commas: `right:2`, `run_up:1.5`, `wait:1`, `slot:3`, `chat:hi`, `shot:a.png`, or an input action such as `interact` or `menu_bag` |
+| `--shot <file>`, `--after <seconds>`, `--hide-ui` | Save a picture and quit; wait before the script starts |
+
+```sh
+scripts/play.sh --solo --save test --at ember_springs --hour 13 --script interact,wait:3 --shot springs.png
+```
+On a computer without a screen, put `xvfb-run -a` in front.
+
+To play with yourself, run `scripts/server.sh` and two games. Give the second its own player key by starting it with another
+`XDG_DATA_HOME` (Linux); two games with the same key are the same player.
+
+## Content and assets
+`content/*.json` is compiled into both programs, so a change needs a rebuild. `cargo test -p dassie-shared` checks references, story order
+and dialogue lengths.
+
+Never edit generated files. Change the generator, run it, look at the result, and commit both.
+
+| Command | Makes |
+|---|---|
+| `python3 tools/art/items/build.py` | Icons, furniture, crops, interface, effects |
+| `python3 tools/art/characters/build.py` | Players, neighbours, critters, portraits, clothes |
+| `python3 tools/art/world/build.py` | Terrain, buildings, map objects |
+| `python3 tools/maps/generate.py` | `content/maps`, then checks every map |
+| `python3 tools/audio/build.py` | Music and sounds, see [AUDIO.md](AUDIO.md) |
+| `python3 tools/balance/simulate.py` | A report on income and pacing, see [BALANCE.md](BALANCE.md) |
+
+They stop with an error when an id has no picture or a map breaks a rule.
+
+## Exports
+```sh
+scripts/export.sh linux windows    # on Linux; the Windows one needs mingw-w64
+scripts/export.sh macos            # on a Mac
+```
+Archives appear in `build/dist`. The first run downloads Godot's export templates (1.3 GB) and checks them. `--debug` skips the slow
+optimised build. The macOS app is signed ad hoc and not notarised, and the Windows program is unsigned, so both systems warn on first start.
+
+## Continuous integration and releases
+`ci.yml` runs on every push to `main` and every pull request: lints and tests, builds on Windows and macOS, the picture and map
+generators, an exported Linux game played for a few seconds (its pictures are attached to the run), and the server image.
+
+`release.yml` runs on tags. To release:
+1. Set the version in `Cargo.toml`, `game/project.godot` and the macOS entries of `game/export_presets.cfg`. If network messages changed,
+   raise `PROTOCOL_VERSION`.
+2. Start *Release* by hand from the Actions page for a rehearsal. It builds everything and publishes nothing.
+3. Push the tag, such as `v0.2.0`. It must match `Cargo.toml`. The run builds clients and servers for the three systems, creates the GitHub
+   release, and pushes the server image.
