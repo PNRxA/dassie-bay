@@ -26,8 +26,7 @@ if kill "$pid" 2>/dev/null; then echo "the game was still running after three mi
 wait "$pid" || code=$?
 cat "$log"
 [ "$code" -eq 0 ] || die "the game ended with code $code"
-# gdext prints panics as `[panic file:line]` and carries on; the bay inside the game reports its own through the log.
-if grep -qE '\[panic |panicked at|recovered from a panic|saving failed|SCRIPT ERROR|Failed to load|No loader found|GDExtension dynamic library not found' "$log"; then die "the game reported errors (see above)"; fi
+if grep -qE "$TROUBLE" "$log"; then die "the game reported errors (see above)"; fi
 grep -q '^state end: Playing' "$log" || die "the script never got into the bay"
 # A blank window compresses to almost nothing; a real view of the bay is well over this.
 [ "$(wc -c <"$shot")" -gt 20000 ] || die "the picture is blank"

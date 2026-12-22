@@ -17,6 +17,7 @@ Read [DESIGN.md](DESIGN.md) for the rules, the architecture and the asset contra
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lints; must be clean |
 | `cargo test --workspace` | Tests, including whole players on a real server |
 | `cargo test --release -p dassie-server --test performance -- --ignored --nocapture` | CPU time per tick and system over a game day with 16 bots (Linux); budget p99 10 ms, max 25 ms |
+| `scripts/gallery.sh folder` | Photograph every screen of the interface with made-up data; fails if one panics |
 | `scripts/smoke.sh picture.png` | Play a few seconds unattended; fails on errors or a blank picture |
 
 To work in the Godot editor, run `scripts/play.sh` once, then open `game/`. The scripts copy the library to `game/bin/<platform>/`, where
@@ -79,13 +80,15 @@ scripts/export.sh linux windows    # on Linux; the Windows one needs mingw-w64
 scripts/export.sh macos            # on a Mac
 ```
 Archives appear in `build/dist`. The first run downloads Godot's export templates (1.3 GB) and checks them. `--debug` skips the slow
-optimised build. The macOS app is signed ad hoc and not notarised, and the Windows program is unsigned, so both systems warn on first start.
+optimised build. Every archive carries `THIRD_PARTY.txt`, the notices of Godot and of the crates, which `scripts/notices.py` collects; it
+stops when a crate comes under a licence it doesn't know yet. The macOS app is signed ad hoc and not notarised, and the Windows program is unsigned, so both systems warn on first start.
 
 ## Continuous integration and releases
-`ci.yml` runs on every push to `main` and every pull request: lints and tests, builds on Windows and macOS, the picture and map
-generators, an exported Linux game played for a few seconds (its pictures are attached to the run), and the server image.
+`ci.yml` runs on every push to `main` and every pull request: lints, tests on Linux, Windows and macOS, the picture and map generators
+(their output must be what is committed), every screen of the interface, an exported Linux game played for a few seconds (the pictures of
+both are attached to the run), and the server image.
 
-`release.yml` runs on tags. To release:
+`release.yml` runs on tags, does all of that again first, and checks the version numbers. To release:
 1. Set the version in `Cargo.toml`, `game/project.godot` and the macOS entries of `game/export_presets.cfg`. If network messages changed,
    raise `PROTOCOL_VERSION`.
 2. Start *Release* by hand from the Actions page for a rehearsal. It builds everything and publishes nothing.
