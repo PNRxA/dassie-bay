@@ -22,6 +22,24 @@ def T(*a):
     return [col(v) if not v.startswith("#") else H(v) for v in a]
 
 
+# The client lights window glass at night by looking for the exact colours water1..4 (crates/client/src/world/paint.rs), so only
+# glass may end up with them. Glass is painted in marker colours G; `glazed` turns G into water1..4 and nudges other water pixels.
+G = [None] + [(*c("water", i)[:2], c("water", i)[2] - 1, 255) for i in range(1, 5)]
+
+
+def glazed(fn):
+    def f(s, d):
+        out = fn(s, d)
+        for t in out if isinstance(out, list) else [out]:
+            old = t.a.copy()
+            for i in range(1, 5):
+                w = np.array(c("water", i), np.uint8)
+                t.a[(old == w).all(-1)] = (w[0], w[1] + 1, w[2], 255)
+                t.a[(old == np.array(G[i], np.uint8)).all(-1)] = w
+        return out
+    return f
+
+
 # roof / wall tone sets, dark -> light
 ROOF = {
     "teal": T("teal0", "#2a6d72", "teal1", "#459a90", "teal2"),
@@ -96,7 +114,7 @@ def snow_on(t, m, frac=.62, seed=0):
         if len(ys) < 3:
             continue
         a, b = ys[0], ys[-1]
-        k = (b - a + 1) * frac + math.sin(x * .45 + seed) * 2 + math.sin(x * .21 + seed * 2) * 1.6
+        k = (b - a + 1) * frac + math.sin(x * .33 + seed) * 1.3 + math.sin(x * .13 + seed * 2) * 1.4
         n = int(max(3, min(b - a + 1, k)))
         for y in range(a, a + n):
             if m[y, x]:
@@ -200,7 +218,7 @@ def window(t, x, y, w, h, frame=None, glass="day", arch=False, cross=True, curta
         m = t.m_rect(x, y + w // 2, w, h - w // 2) | (t.m_ell(x + w / 2 - .5, y + w / 2 - .3, w / 2, w / 2 + .3) & t.m_rect(x, y, w, w))
     inner = m & np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1)
     t.put(m, fr[2]); t.put(m & ~np.roll(m, 1, 0), fr[3]); t.put(m & ~np.roll(m, -1, 1), fr[1])
-    g = {"day": T("water1", "water2", "water3", "water4"), "warm": T("orange1", "orange2", "yellow2", "yellow3"), "dark": T("#241f33", "ink0", "ink1", "ink2")}[glass]
+    g = {"day": G[1:], "dark": T("#241f33", "ink0", "ink1", "ink2")}[glass]
     t.put(inner, g[2])
     X, Y = t.grid()
     t.put(inner & ((X - x) + (Y - y) < (w + h) * .38), g[3]); t.put(inner & ((X - x) + (Y - y) > (w + h) * .72), g[1])
@@ -256,8 +274,8 @@ def door(t, cx, y1, w, h, tn, arch=True, glass=True, step=True, trim=None, knob=
     t.put(d & ~np.roll(d, 1, 0), tn[0])
     if glass:
         gx, gy = cx - 4, y + round(h * .2)
-        t.rect(gx, gy, 8, 7, tn[0]); t.rect(gx + 1, gy - 1, 6, 1, tn[0]); t.rect(gx + 1, gy + 1, 6, 5, "yellow2"); t.rect(gx + 2, gy, 4, 1, "yellow2")
-        t.rect(gx + 1, gy + 1, 2, 2, "yellow3"); t.rect(gx + 2, gy, 1, 1, "yellow3"); t.rect(cx - 1, gy, 1, 6, tn[1]); t.rect(gx + 1, gy + 3, 6, 1, tn[1])
+        t.rect(gx, gy, 8, 7, tn[0]); t.rect(gx + 1, gy - 1, 6, 1, tn[0]); t.rect(gx + 1, gy + 1, 6, 5, G[2]); t.rect(gx + 2, gy, 4, 1, G[2])
+        t.rect(gx + 1, gy + 1, 2, 2, G[4]); t.rect(gx + 2, gy, 1, 1, G[4]); t.rect(cx - 1, gy, 1, 6, tn[1]); t.rect(gx + 1, gy + 3, 6, 1, tn[1])
     t.rect(x + w - 4, y + int(h * .62), 2, 2, knob); t.px(x + w - 3, y + int(h * .62) + 1, dark(col(knob)))
     if step:
         t.rect(cx - w // 2 - 3, y1, w + 6, 3, WALL["stone"][2]); t.rect(cx - w // 2 - 3, y1, w + 6, 1, WALL["stone"][3]); t.rect(cx - w // 2 - 3, y1 + 2, w + 6, 1, WALL["stone"][1])
@@ -660,7 +678,7 @@ def town_hall(s, d):
     door(t, 62, 137, 20, 30, ROOF["red"], trim=WALL["white"], glass=False)
     t.rect(61, 112, 2, 25, ROOF["red"][0])
     for x in (54, 66):
-        t.rect(x, 116, 4, 7, "yellow2"); t.rect(x, 116, 4, 1, "yellow3")
+        t.rect(x, 116, 4, 7, G[2]); t.rect(x, 116, 4, 1, G[4])
     # flags
     for x, q in ((12, "red"), (111, "teal")):
         t.rect(x, 50, 2, 22, "wood1"); t.rect(x, 49, 2, 1, "yellow2")
@@ -716,7 +734,7 @@ def lighthouse(s, lit):
     # windows and door
     for x, y in ((29, 54), (25, 76), (34, 92)):
         b = Cv(64, 144)
-        b.ell(x + 3, y + 3, 4.4, 4.4, W[3]); b.ell(x + 3, y + 3, 3, 3, "yellow2" if lit else "ink1"); b.px(x + 2, y + 2, "yellow3" if lit else "ink2"); b.rect(x + 3, y, 1, 7, "wood1")
+        b.ell(x + 3, y + 3, 4.4, 4.4, W[3]); b.ell(x + 3, y + 3, 3, 3, G[3] if lit else "ink1"); b.px(x + 2, y + 2, G[4] if lit else "ink2"); b.rect(x + 3, y, 1, 7, "wood1")
         b.outline(); t.blit(b, 0, 0)
     door(t, 32, 138, 14, 22, ROOF["blue"] if lit else ROOF["drab"], trim=WALL["wood"] if lit else WALL["log"], glass=lit)
     if lit:
@@ -808,9 +826,9 @@ def choir(s, ruin):
     t.rect(77, 92, 2, 29, "wood0" if not ruin else "ink1")
     if not ruin:
         for x in (69, 83):
-            t.rect(x, 98, 5, 8, "yellow2"); t.rect(x, 98, 5, 1, "yellow3"); t.rect(x + 2, 98, 1, 8, "wood1")
+            t.rect(x, 98, 5, 8, G[2]); t.rect(x, 98, 5, 1, G[4]); t.rect(x + 2, 98, 1, 8, "wood1")
     for x in (15, 32, 113, 130):
-        window(t, x - 1, 84, 13, 24, tr, arch=True, season=s, glass="dark" if ruin else "warm", board=ruin, box=None if ruin else "wood")
+        window(t, x - 1, 84, 13, 24, tr, arch=True, season=s, glass="dark" if ruin else "day", board=ruin, box=None if ruin else "wood")
     if ruin:
         crack(t, 58, 100, [(0, 0), (1, 1), (1, 2), (2, 3), (1, 4), (2, 5), (3, 6), (3, 7)], "ink2"); crack(t, 28, 92, [(0, 0), (0, 1), (1, 2), (1, 3), (0, 4), (1, 5)], "ink2")
         ivy(t, [(12, 80, 5), (10, 90, 4), (13, 100, 4), (143, 84, 5), (145, 95, 4), (104, 60, 4), (107, 72, 4), (108, 84, 3)], s)
@@ -866,9 +884,9 @@ def spa(s, ruin):
     # round windows
     for x in (24, 100):
         b = Cv(124, 100)
-        b.ell(x - .5, 73, 8.4, 8.4, "wood2" if not ruin else "ink3"); b.ell(x - .5, 73, 6.6, 6.6, "yellow2" if not ruin else "ink1")
+        b.ell(x - .5, 73, 8.4, 8.4, "wood2" if not ruin else "ink3"); b.ell(x - .5, 73, 6.6, 6.6, G[3] if not ruin else "ink1")
         if not ruin:
-            b.ell(x - 2, 71, 3.6, 3.6, "yellow3")
+            b.ell(x - 2, 71, 3.6, 3.6, G[4])
         for k in (-3, 0, 3):
             b.rect(x + k - 1, 67, 1, 13, "wood2" if not ruin else "ink3")
         b.rect(x - 7, 73, 13, 1, "wood2" if not ruin else "ink3")
@@ -942,8 +960,8 @@ def great_baobab(s, d):
             for x, y in ((24, 34), (44, 28), (70, 18), (96, 12), (122, 24), (148, 34), (88, 34), (58, 38), (132, 42), (16, 44), (110, 14)):
                 t.art(x - 2, y - 2, [".ww.", "wwww", "wyyw", ".ww."], dict(w="white3", y="yellow2"))
     else:
-        for x, y, a in ((18, 56, 2.7), (158, 56, .45), (44, 28, 2.1), (132, 28, 1.05), (88, 20, 1.57), (20, 40, 2.3), (156, 40, .85), (70, 30, 1.9), (106, 30, 1.2)):
-            branches(t, x, y, a, 11, 5, int(x), 2, bark, .6)
+        for x, y, a in ((18, 56, 2.7), (158, 56, .45), (44, 28, 2.1), (132, 28, 1.05), (88, 20, 1.57), (20, 40, 2.3), (156, 40, .85), (86, 42, 2.25), (90, 36, .85)):
+            branches(t, x, y, a, 7 if x in (18, 158, 20, 156) else 11, 5, int(x), 2, bark, .6)
     t.outline()
     if s == "winter":
         t.snowcap(3, m=t.m_rect(0, 0, W, 100), minrun=4)
@@ -1031,7 +1049,7 @@ def cottage_dino(s, d):
     eave(t, 2, 91, 51, WALL["wood"], s)
     for x in (24, 68):  # eyebrow dormers
         b = Cv(92, 88)
-        b.put(b.m_ell(x - .5, 42, 9, 9) & b.m_rect(0, 0, 92, 43), g[1]); b.put(b.m_ell(x - .5, 42, 6, 6) & b.m_rect(0, 0, 92, 43), "wood3"); b.put(b.m_ell(x - .5, 42, 5, 5) & b.m_rect(0, 0, 92, 43), "yellow2"); b.rect(x - 1, 37, 1, 6, "wood2"); b.px(x - 3, 40, "yellow3")
+        b.put(b.m_ell(x - .5, 42, 9, 9) & b.m_rect(0, 0, 92, 43), g[1]); b.put(b.m_ell(x - .5, 42, 6, 6) & b.m_rect(0, 0, 92, 43), "wood3"); b.put(b.m_ell(x - .5, 42, 5, 5) & b.m_rect(0, 0, 92, 43), G[3]); b.rect(x - 1, 37, 1, 6, "wood2"); b.px(x - 3, 40, G[4])
         b.outline(); t.blit(b, 0, 0)
     door(t, 46, 83, 14, 22, ROOF["terracotta"])
     window(t, 15, 61, 13, 12, curtain="yellow2", box="wood", season=s); window(t, 64, 61, 13, 12, curtain="yellow2", box="wood", season=s)
@@ -1067,7 +1085,7 @@ def cottage_seal(s, d):
     door(t, 46, 83, 14, 22, ROOF["red"], trim=WALL["white"])
     for x in (22, 70):
         b = Cv(92, 88)
-        b.ell(x, 66, 7.4, 7.4, "yellow1"); b.put(b.m_ell(x, 66, 7.4, 7.4) & ~b.m_ell(x + 1, 67, 7.4, 7.4), "yellow3"); b.ell(x, 66, 5.4, 5.4, "water3"); b.ell(x - 1.4, 64.6, 3, 3, "water4"); b.pts([(x - 5, 66), (x + 5, 66), (x, 61), (x, 71)], "yellow0")
+        b.ell(x, 66, 7.4, 7.4, "yellow1"); b.put(b.m_ell(x, 66, 7.4, 7.4) & ~b.m_ell(x + 1, 67, 7.4, 7.4), "yellow3"); b.ell(x, 66, 5.4, 5.4, G[3]); b.ell(x - 1.4, 64.6, 3, 3, G[4]); b.pts([(x - 5, 66), (x + 5, 66), (x, 61), (x, 71)], "yellow0")
         b.outline(); t.blit(b, 0, 0)
     # net, floats and an anchor
     t.ell(83, 78, 4, 4, "orange2"); t.ell(82, 77, 2, 2, "orange3"); t.ell(8, 80, 3.4, 3.4, "teal2"); t.px(7, 79, "teal3"); t.ell(13, 81, 2.6, 2.6, "pink2")
@@ -1111,11 +1129,11 @@ def cottage_hyrax(s, d):
     b = Cv(92, 88)  # round door
     b.ell(45.5, 71, 14, 14, "wood3"); b.put(b.m_ell(45.5, 71, 14, 14) & ~b.m_ell(46.5, 72, 14, 14), "wood4"); b.ell(45.5, 71, 11, 11, ROOF["yellow"][2]); b.put(b.m_ell(45.5, 71, 11, 11) & b.m_ell(42, 67, 10, 10), ROOF["yellow"][3])
     q = b.m_ell(45.5, 71, 11, 11); X2, Y2 = b.grid(); b.put(q & (X2 % 5 == 0), ROOF["yellow"][1]); b.rect(52, 72, 2, 2, "red1")
-    b.ell(45.5, 66, 3.4, 3.4, "wood1"); b.ell(45.5, 66, 2.4, 2.4, "water4")
+    b.ell(45.5, 66, 3.4, 3.4, "wood1"); b.ell(45.5, 66, 2.4, 2.4, G[4])
     b.a[84:] = 0
     b.outline(); t.blit(b, 0, 0)
     t.rect(34, 83, 24, 3, rk[3]); t.rect(34, 83, 24, 1, rk[4]); t.rect(34, 85, 24, 1, rk[1])
-    window(t, 61, 60, 8, 8, glass="warm", season=s)
+    window(t, 61, 60, 8, 8, glass="day", season=s)
     t = done(t, 6, 88, s)
     puff(t, [(32, 6, 3), (37, 3, 2.4)])
     return t
@@ -1280,3 +1298,7 @@ def windmill(s, d):
         t.a[m] = c("ink", 0, 70)
         out.append(t)
     return out
+
+
+for _k in D:
+    D[_k] = glazed(D[_k])
