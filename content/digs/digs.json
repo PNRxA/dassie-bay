@@ -53,5 +53,13 @@
   {"item": "starry_egg", "regions": ["crystal_grotto", "moonlit_lagoon"], "weight": 2},
   {"item": "golden_egg", "regions": ["kopje_highlands"], "weight": 1},
   {"item": "map_half_left", "weight": 6},
-  {"item": "map_half_right", "weight": 6}
+  {"item": "map_half_right", "weight": 6},
+  {"item": "mosaic_tile", "regions": ["sunken_garden"], "weight": 34},
+  {"item": "old_dive_lamp", "regions": ["sunken_garden"], "weight": 10},
+  {"item": "founders_cup", "regions": ["sunken_garden"], "weight": 3},
+  {"item": "clay_pot", "regions": ["sunken_garden"], "weight": 30},
+  {"item": "shark_tooth", "regions": ["sunken_garden"], "weight": 50},
+  {"item": "clay", "regions": ["sunken_garden"], "weight": 40},
+  {"item": "message_bottle", "regions": ["sunken_garden"], "weight": 20},
+  {"item": "bronze_bell", "regions": ["sunken_garden"], "weight": 3}
 ]

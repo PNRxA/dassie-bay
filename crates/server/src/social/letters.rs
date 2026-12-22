@@ -3,7 +3,7 @@ use crate::game::*;
 use dassie_shared::*;
 
 /// (npc, subject, body, present), sent at friendship level 5.
-const HALFWAY: [(&str, &str, &str, (&str, u32)); 24] = [
+const HALFWAY: [(&str, &str, &str, (&str, u32)); 26] = [
     ("bronwyn", "I wrote this down so I'd remember", "Dear {name}, I had something important to say and walked all the way to the pond before it left me. It came back! It's this: the bay is better with you in it. Please keep this letter in case I forget I sent it. I may send another.", ("flower_bouquet", 1)),
     ("tilly", "From the good end of the field", "{name}, I put a row aside for you this year. You don't have to weed it. That's the present. Well, that and what's in the envelope. Mind the soil, it gets everywhere. Tilly", ("strawberry_seeds", 8)),
     ("rexford", "A pastry crisis (solved)", "My dear {name}! Last night the croissants refused to rise. I despaired. I lay on the floor. Then I thought, what would {name} do? You would have a biscuit. So I did. Triumph! Yours, dustily, Rexford", ("strawberry_cake", 1)),
@@ -28,6 +28,8 @@ const HALFWAY: [(&str, &str, &str, (&str, u32)); 24] = [
     ("granny", "Knit one, think of one", "Little {name}, I dropped a stitch when I heard you laugh outside, and I've left it in, for luck. Wrap up. Eat. Bring a friend next time, there's always room on the rock. Granny Kopje", ("striped_scarf", 1)),
     ("yowl", "FORTISSIMO", "{name}! I have been told my letters are too loud. I AM WRITING THIS QUIETLY. You have an ear, a voice, and heart enough for a back row. Never let anyone tell you to sing softer. Unless it's after midnight. Maestro Yowl", ("music_box", 1)),
     ("sunny", "Doctor's orders (I'm not a doctor)", "Hiya {name}! Coach's plan for the week: Monday, lie down. Tuesday, turn over. Wednesday is a rest day. You're doing brilliantly, I've never seen anybody progress this fast at doing nothing. Shine on, Sunny", ("sun_lounger", 1)),
+    ("marlow", "Regarding the lettuce", "Dear {name}, I am told that letters go up in a bubble, so I hope that this is dry. The sea lettuce has come on. I told it that you had asked after it. You had not, but you would have, and it stood up straighter at once. There is no hurry to reply. There is no hurry about anything. Marlow", ("kelp_curtain", 1)),
+    ("dulse", "You left a scarf", "Hello, love. You left a scarf down here, so I have put it in with this. Then I saw that it was not your scarf. I don't know whose scarf it is. I have counted everybody's necks. Keep it warm for them, would you? It gave me a reason to write, and I had been wanting one. Dulse", ("rainbow_scarf", 1)),
 ];
 
 pub fn friend_level(g: &mut Game, p: PlayerId, n: &NpcDef, level: u32) {

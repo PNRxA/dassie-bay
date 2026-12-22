@@ -10,5 +10,8 @@
   {"id": "star_chart", "name": "Star Chart", "desc": "Every constellation is a different seal. This was clearly made by a seal.", "kind": {"type": "relic"}, "sell": 180, "tags": ["ancient", "star", "book"], "rarity": 3},
   {"id": "ancient_whistle", "name": "Ancient Whistle", "desc": "Too high for you to hear. Three beetles and a bat have just arrived, though.", "kind": {"type": "relic"}, "sell": 90, "tags": ["ancient", "music"], "rarity": 2},
   {"id": "porcelain_seal", "name": "Porcelain Seal", "desc": "Hand-painted and very round. One flipper has been glued back on, with enormous care.", "kind": {"type": "relic"}, "sell": 160, "tags": ["ancient", "seal", "cute", "art"], "rarity": 3},
-  {"id": "sunken_crown", "name": "Sunken Crown", "desc": "It belonged to a queen who gave up ruling to go rock-pooling. No regrets were recorded.", "kind": {"type": "relic"}, "sell": 520, "tags": ["ancient", "ocean", "shiny", "treasure"], "rarity": 5}
+  {"id": "sunken_crown", "name": "Sunken Crown", "desc": "It belonged to a queen who gave up ruling to go rock-pooling. No regrets were recorded.", "kind": {"type": "relic"}, "sell": 520, "tags": ["ancient", "ocean", "shiny", "treasure"], "rarity": 5},
+  {"id": "mosaic_tile", "name": "Mosaic Tile", "desc": "One blue piece of a big picture. On the back somebody has written \"left of the whale\".", "kind": {"type": "relic"}, "sell": 80, "tags": ["ancient", "ocean", "art"], "rarity": 2},
+  {"id": "old_dive_lamp", "name": "Old Dive Lamp", "desc": "Dented, green, and scratched all round with tally marks. Whoever carried it always came back up.", "kind": {"type": "relic"}, "sell": 150, "tags": ["ancient", "ocean", "light"], "rarity": 3},
+  {"id": "founders_cup", "name": "Founders' Cup", "desc": "It has three handles. You can't drink from it unless two other people are holding on.", "kind": {"type": "relic"}, "sell": 300, "tags": ["ancient", "treasure", "fancy"], "rarity": 4}
 ]

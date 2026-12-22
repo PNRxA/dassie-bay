@@ -140,8 +140,24 @@ fn crowd(g: &Game, x: f32, y: f32) -> impl Iterator<Item = (f32, f32)> {
     })
 }
 
+/// Some neighbours never leave a place that has yet to be opened. Until then nobody up here has heard of them.
+fn still_away<'a>(g: &Game, n: &'a NpcDef) -> Option<&'a ScheduleDef> {
+    let last = n.schedule.last().filter(|e| e.zone != OVERWORLD)?;
+    let one_place = n.schedule.iter().chain(&n.rainy_schedule).all(|e| e.zone == last.zone);
+    // Only behind something that is still to be built: a shop's keeper minds the site instead (see `plan`).
+    let gated = g.c.map(OVERWORLD).is_some_and(|m| m.objects.iter().any(|o| o.if_project.is_some()
+        && g.c.objects.get(&o.kind).is_some_and(|d| matches!(&d.interact, Interact::Door { zone, .. } if *zone == last.zone))));
+    let open = g.social.npc.open.as_ref().is_some_and(|(_, open)| open.contains(&last.zone));
+    (one_place && gated && !open).then_some(last)
+}
+pub fn is_about(g: &Game, id: &str) -> bool { g.c.npcs.get(id).is_some_and(|n| still_away(g, n).is_none()) }
+
 fn plan(g: &Game, id: &str) -> Option<Plan> {
     let n = g.c.npcs.get(id)?;
+    if let Some(e) = still_away(g, n) {
+        let (x, y) = g.spot(&e.zone, &e.spot)?;
+        return Some(Plan { zone: e.zone.clone(), spot: e.spot.clone(), x, y, activity: NpcActivity::Sleep, look: None });
+    }
     if let Some(f) = festivals::current(g).and_then(|f| g.c.festivals.get(&f)) && let Some((x, y)) = g.spot(OVERWORLD, &f.spot) {
         let i = g.c.npcs.keys().position(|k| k == id)?;
         let at = crowd(g, x, y).nth(i).unwrap_or((x, y));
@@ -797,6 +813,24 @@ pub mod tests {
                 assert!((2.5..15.0).contains(&d), "{}: {d}", f.id);
                 assert!(at[..i].iter().all(|b| (a.0 - b.0).hypot(a.1 - b.1) > 1.2), "{}", f.id);
             }
+        }
+    }
+
+    /// Who lives at the bottom of the sea is not seen before there is a way down, and comes up for festivals after.
+    #[test]
+    fn those_below_wait_for_the_bell() {
+        let mut g = Game::new(WorldSave::default());
+        let (id, zone) = ("marlow", "sunken_garden");
+        // The first day of a festival, at noon.
+        let f = g.c.festivals["blossom_picnic"].clone();
+        for (day, done) in [(0, false), (f.day - 1, false), (f.day - 1, true)] {
+            g.world.time = day as f64 * MINUTES_PER_DAY as f64 + 12.0 * 60.0;
+            if done { g.world.projects.entry("diving_bell".into()).or_default().done = true; }
+            for _ in 0..HALF_SECOND * 2 { g.tick += 1; tick(&mut g); }
+            let a = &g.social.npc.actors[id];
+            assert_eq!(is_about(&g, id), done);
+            assert!(is_about(&g, "sunny"), "a keeper whose shop is not built minds the site");
+            if done { assert!(!a.hidden() && a.plan.spot.starts_with("festival:"), "{:?}", a.plan.spot); } else { assert!(a.hidden() && a.zone == zone, "{} {:?}", a.zone, a.plan.spot); }
         }
     }
 }

@@ -5,9 +5,9 @@ use dassie_shared::*;
 
 const CURATOR: &str = "dassington";
 /// (exhibits, present) for everyone in the bay.
-const MILESTONES: [(usize, &str); 10] = [
+const MILESTONES: [(usize, &str); 11] = [
     (10, "bookcase"), (25, "globe"), (40, "writing_desk"), (60, "telescope"), (80, "dino_statue"), (100, "seal_statue"),
-    (120, "hyrax_statue"), (135, "star_projector"), (150, "golden_hyrax"), (160, "golden_dino"),
+    (120, "hyrax_statue"), (135, "star_projector"), (150, "golden_hyrax"), (160, "golden_dino"), (175, "golden_seal"),
 ];
 
 #[derive(Default)]

@@ -14,7 +14,7 @@ Tone: warm, funny, short sentences, sincere under the jokes. British/South Afric
    friendships, inventory and home are per player. Nobody can grief: only owners harvest/pick up their things; helping
    (watering a friend's crops) is rewarded.
 3. **Always something to do.** Fish, bugs, fossils, shells, minerals, relics; farming, cooking, crafting, decorating;
-   24 neighbours; 9 projects; 9 festivals; races; rhythm choir; egg hatching; daily tasks; achievements.
+   26 neighbours; 10 projects; 9 festivals; races; rhythm choir; egg hatching; daily tasks; achievements.
 
 ## Story
 The Great Baobab at the heart of the bay has fallen asleep, and the four Pearls that kept it awake (Tide, Sun, Ember,

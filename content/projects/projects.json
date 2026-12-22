@@ -117,6 +117,37 @@
   }
  },
  {
+  "id": "diving_bell",
+  "name": "The Diving Bell",
+  "desc": "There is a garden under the bay, and nobody has been down to it since the storm took the old bell. Cast a new one, hang it on a crane by the surf rock, and give it a window, a bench and a very good rope.",
+  "requires": [
+   {"type": "project", "project": "rebuild_choir_hall"}
+  ],
+  "pebbles": 5000,
+  "items": [
+   ["glass", 12],
+   ["copper_bar", 8],
+   ["vine_rope", 10],
+   ["fabric", 4]
+  ],
+  "effect": "The bell hangs by the surf rock, with a window, a bench and a very good rope. The way down to the Sunken Garden is open.",
+  "reward": {
+   "title": "Bell Ringer",
+   "pebbles": 800,
+   "sunstones": 4,
+   "items": [
+    ["bubble_helm", 1]
+   ],
+   "friendship": [
+    ["nerida", 80],
+    ["saltwick", 40]
+   ],
+   "xp": [
+    ["fishing", 60]
+   ]
+  }
+ },
+ {
   "id": "clear_mine",
   "name": "The Old Mine",
   "desc": "Boulder shut it on the night of the storm. It is time to open it, gently, with good timber props and somebody holding the other end.",

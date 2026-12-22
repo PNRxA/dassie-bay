@@ -20,25 +20,25 @@ the rest on neighbours, quests, decorating and lying on rocks.
 | Forage and shells | 137 | 122 | 130 | 134 |
 | Fishing | 123 | 163 | 295 | 476 |
 | Bugs | 48 | 80 | 85 | 121 |
-| Digging | 75 | 128 | 112 | 139 |
-| Trees and bushes | 94 | 93 | 82 | 47 |
-| Mining | 21 | 128 | 501 | 1316 |
+| Digging | 73 | 124 | 108 | 134 |
+| Trees and bushes | 94 | 92 | 82 | 47 |
+| Mining | 18 | 128 | 504 | 1319 |
 | Crops, after seeds | 99 | 236 | 518 | 854 |
 | Cooking | 0 | 27 | 93 | 192 |
-| Daily tasks | 148 | 148 | 148 | 148 |
-| A race and a song | 107 | 107 | 107 | 107 |
-| **Total** | **852** | **1231** | **2072** | **3533** |
-| Without crops or dailies | 605 | 820 | 1312 | 2339 |
+| Daily tasks | 149 | 149 | 149 | 149 |
+| A race and a song | 106 | 106 | 106 | 106 |
+| **Total** | **847** | **1226** | **2071** | **3530** |
+| Without crops or dailies | 599 | 815 | 1310 | 2335 |
 
 Racing and singing in full, gold and top scores every time: at most 528 a day, then 5 a go.
 
 | Days of income for | Week 1 | Weeks 2-3 | Weeks 4-7 | Week 8 on |
 |---|---:|---:|---:|---:|
-| a tier 2 tool (2,000) | 2.3 | 1.6 | 1.0 | 0.6 |
+| a tier 2 tool (2,000) | 2.4 | 1.6 | 1.0 | 0.6 |
 | home tier 2 (3,000) | 3.5 | 2.4 | 1.4 | 0.8 |
 | a tier 3 tool (8,000) | 9.4 | 6.5 | 3.9 | 2.3 |
-| home tier 3 (12,000) | 14.1 | 9.7 | 5.8 | 3.4 |
-| home tier 4 (40,000) | 46.9 | 32.5 | 19.3 | 11.3 |
+| home tier 3 (12,000) | 14.2 | 9.8 | 5.8 | 3.4 |
+| home tier 4 (40,000) | 47.2 | 32.6 | 19.3 | 11.3 |
 
 | Crop | Seed | Sells | Days | Again after | Profit per plot per day |
 |---|---:|---:|---:|---:|---:|
@@ -67,10 +67,33 @@ Racing and singing in full, gold and top scores every time: at most 528 a day, t
 | Turnip | 12 | 35 x 1-1 | 3 |  | 6.9 |
 | Ice Lettuce | 13 | 30 x 1-1 | 2 |  | 6.8 |
 | Parsley | 9 | 22 x 1-1 | 2 |  | 5.2 |
+
+| The Sunken Garden, pebbles per day | Week 1 | Weeks 2-3 | Weeks 4-7 | Week 8 on |
+|---|---:|---:|---:|---:|
+| Netting there, in the time spent fishing | 200 | 260 | 300 | 320 |
+| Fishing, for comparison | 123 | 163 | 295 | 476 |
+| Forage there, in the time spent foraging | 225 | 197 | 140 | 112 |
+| Digging there, in the time spent digging | 68 | 102 | 102 | 137 |
+
+| The ranch, pebbles per day | Left alone | Brushed daily and glowing | Shop eggs cost | Paid back in days |
+|---|---:|---:|---:|---:|
+| 4 animals | 143 | 179 | 3,800 | 27, or 21 |
+| 8 animals | 296 | 370 | 8,300 | 28, or 22 |
+
+| Together, pebbles per day | Week 1 | Weeks 2-3 | Weeks 4-7 | Week 8 on |
+|---|---:|---:|---:|---:|
+| Torn maps, 319 a chest | 38 | 41 | 42 | 46 |
+| A big dig every 5 days | 68 | 68 | 68 | 68 |
 <!-- /simulated -->
 
 A crop's profit assumes planting on the first day of a season and one crop per plot. Friends watering for each other, double
 drops from skill and rain all improve on it. Starfruit is the reward for reaching Farming 5: it costs the most and pays best.
+
+**The Sunken Garden, the ranch and things done together** are beside the table and not in it, because nobody does all of it every day. The garden is a change of
+scene: about the same as fishing for somebody who has settled in, and less than fishing once the rod is better. It is generous to a newcomer who is taken down in
+the first week, which is meant kindly. The ranch is about a tenth of a day's income for a minute's work, and it waits: nothing is lost by staying away, and
+baskets stop at three rounds. A chest from a torn map is worth about 320, and holds one for each of the two who joined the halves.
+Assumed: a net lands four times in five, and swimming from one fish to the next takes twice as long as running.
 
 ## Hard rules (tested)
 1. **Buying is never a way to make money.** Every pebble price is at least 1.25 x the sale value. Shops pay a 20% bonus on what
@@ -98,7 +121,7 @@ drops from skill and rain all improve on it. Starfruit is the reward for reachin
 | Furniture | shop price is 3.5-4.5 x sale value | crafting is far cheaper and most of the fun |
 
 ## Sunstones
-Three daily tasks give 2 or 3 each: about 6 or 7 a day, so 60 to 70 a season, plus achievements (about 600 in all, most of them
+Three daily tasks give 2 or 3 each: about 6 or 7 a day, so 60 to 70 a season, plus achievements (about 625 in all, most of them
 long-term) and festivals. Selkie's cheap things cost 3 to 15 (every day or two), recipe cards 15 to 45 (a few times a season),
 eggs 25 to 60. Every egg can also be dug up in the right region, so sunstones are a shortcut and never a gate.
 

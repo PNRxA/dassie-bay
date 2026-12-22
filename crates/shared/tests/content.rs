@@ -21,7 +21,7 @@ impl Drop for Problems {
     }
 }
 
-const CAVES: [&str; 3] = ["tide_caves", "ember_caves", "crystal_grotto"];
+const CAVES: [&str; 4] = ["tide_caves", "ember_caves", "crystal_grotto", "sunken_garden"];
 /// Places every player can walk to on day one.
 const EARLY: [&str; 6] = ["pebble_village", "burrow_lane", "sunrise_beach", "clover_meadow", "kopje_highlands", "whisper_woods"];
 
@@ -207,7 +207,7 @@ fn ids_match_the_canonical_list() {
     both("Songs", c.songs.keys().collect());
     both("Companions", c.companions.keys().collect());
     for n in c.npcs.keys() { p.need(words.contains(n.as_str()), || format!("npc `{n}` is not in IDS.md")); }
-    if !c.npcs.is_empty() { p.need(c.npcs.len() == 24, || format!("{} neighbours", c.npcs.len())); }
+    if !c.npcs.is_empty() { p.need(c.npcs.len() == 26, || format!("{} neighbours", c.npcs.len())); }
     for o in c.objects.keys() {
         let family = ["exit_", "project_", "flag_"].iter().any(|f| o.starts_with(f));
         p.need(family || words.contains(o.as_str()), || format!("object `{o}` is not in IDS.md"));
@@ -367,7 +367,7 @@ fn shops_keep_their_keepers_hours() {
         let stalls: Vec<(&str, f32, f32)> = c.maps.values().flat_map(|m| m.objects.iter().map(move |o| (m, o)))
             .filter(|(_, o)| c.objects.get(&o.kind).is_some_and(|d| matches!(&d.interact, Interact::Shop { shop } if *shop == s.id)))
             .map(|(m, o)| (m.id.as_str(), o.x as f32, o.y as f32)).collect();
-        let at_work = |e: &ScheduleDef| match c.maps.get(&e.zone).and_then(|m| m.spots.get(&e.spot)) {
+        let at_work = |e: &ScheduleDef| e.activity != NpcActivity::Sleep && match c.maps.get(&e.zone).and_then(|m| m.spots.get(&e.spot)) {
             Some(at) if !stalls.is_empty() => stalls.iter().any(|w| w.0 == e.zone && (w.1 - at.x).hypot(w.2 - at.y) <= 6.0),
             Some(_) => e.zone != "overworld" && e.spot.starts_with("counter"),
             None => false,
@@ -562,7 +562,7 @@ fn songs_can_be_sung() {
         for part in ["lead", "harmony", "bass"] { p.need(score.iter().any(|n| n.3 == part), || format!("{at}: no {part}")); }
         for n in &s.notes { p.need(score.iter().any(|x| x.3 == "lead" && (x.0 - n.0).abs() < 0.01), || format!("{at}: no tune under the note at {}", n.0)); }
     }
-    p.need(c.songs.len() == 6, || format!("{} songs", c.songs.len()));
+    p.need(c.songs.len() == 7, || format!("{} songs", c.songs.len()));
 }
 
 // ---------------------------------------------------------------- maps

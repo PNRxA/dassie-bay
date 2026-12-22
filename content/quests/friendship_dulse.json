@@ -1,0 +1,125 @@
+[
+  {
+  "id": "dulse_1",
+  "name": "Agnes and the Others",
+  "kind": "friendship",
+  "giver": "dulse",
+  "summary": "There are two hundred and fifty knots on the bell rope, and Dulse knows them all by name. She needs one more.",
+  "requires": [
+   {"type": "friendship", "npc": "dulse", "level": 2},
+   {"type": "quest", "quest": "down_the_rope"}
+  ],
+  "offer": [
+   "Every knot's a safe trip, love. Agnes was my first. She was a lobster woman. She talked all the way down, and she cried all the way up. Happy crying.",
+   "I'm at the end of the rope. I've been putting off the splice. A new piece wants somebody new to start it, or it's only rope."
+  ],
+  "steps": [
+   {
+    "text": "Bring Dulse four vine ropes for the splice",
+    "goal": {"type": "deliver", "npc": "dulse", "what": "vine_rope", "count": 4},
+    "say": ["That's good rope. That's got some hold in it. Now you tie the first one. Go on. Over, and round, and... well. It's certainly a knot."]
+   }
+  ],
+  "complete": [
+   "I'm calling that one {name}. I'll know it in the dark. It's the only one with an ear.",
+   "Folk think that the rope's for pulling. It hardly ever is. It's so you can put your hand out, down here, and there's somebody on the end."
+  ],
+  "reward": {
+   "pebbles": 400,
+   "items": [["hot_cocoa", 2]],
+   "friendship": [["dulse", 60]]
+  }
+ },
+ {
+  "id": "dulse_2",
+  "name": "Lost Overboard",
+  "kind": "friendship",
+  "giver": "dulse",
+  "summary": "Dulse has a shelf of things that she won't sell. Each one has a date on it, and a guess at whose it is.",
+  "requires": [
+   {"type": "friendship", "npc": "dulse", "level": 5},
+   {"type": "quest", "quest": "dulse_1"},
+   {"type": "quest", "quest": "seven_years_of_evenings"}
+  ],
+  "offer": [
+   "That shelf's not for sale, love. Those are the ones that were missed. You can tell. A dropped hat just falls. A missed one gets looked for.",
+   "I never sent them back. I'd have had to say where I'd been keeping them, and why I hadn't come up. You could take them. You'd do it nicely."
+  ],
+  "steps": [
+   {
+    "text": "Give Captain Saltwick back his first pipe",
+    "goal": {"type": "talk", "npc": "saltwick"},
+    "say": [
+     "My PIPE! I told folk a whale took it! I told them the whale still SMOKES it! ... I leaned over that rail for a week. It was my father's.",
+     "Whoever kept this has polished it. Seven years, and it's been polished. You tell her there's a berth on my ferry with her name on, any day she likes."
+    ]
+   },
+   {
+    "text": "Give Nibbles back his very first sale",
+    "goal": {"type": "talk", "npc": "nibbles"},
+    "say": [
+     "It's the PEBBLE! The first one! I sold a button to Boulder, and he paid me with this, and I ran about on the dock with it, and... plop!",
+     "It's worth one pebble! It's the most valuable thing I've ever had! What do I owe her? Don't tell me \"nothing\"! I'm a PROFESSIONAL!"
+    ]
+   }
+  ],
+  "complete": [
+   "A berth? With my name on it? He'd not say that if he... no. Well. He would. He'd have it painted on by now.",
+   "I thought that they'd be cross that I'd had them so long. It never crossed my mind that they'd be glad somebody had.",
+   "You keep a thing safe for years, and you think of it as a thing you haven't done. Funny. It was a thing I was doing."
+  ],
+  "reward": {
+   "pebbles": 1000,
+   "items": [["old_dive_lamp", 1], ["anchor_decor", 1]],
+   "friendship": [["dulse", 80], ["saltwick", 30], ["nibbles", 30]]
+  }
+ },
+ {
+  "id": "dulse_3",
+  "name": "Nine, They Said",
+  "kind": "friendship",
+  "giver": "dulse",
+  "summary": "Dulse has counted everyone in the bay, every day, for as long as anyone can say. There's a reason why she started.",
+  "requires": [
+   {"type": "friendship", "npc": "dulse", "level": 8},
+   {"type": "quest", "quest": "dulse_2"},
+   {"type": "quest", "quest": "supper_on_the_sand"}
+  ],
+  "offer": [
+   "There were nine of us, when I was small. We'd come up through the ice to breathe, and my dad would count. \"Nine,\" he'd say, and off we'd go.",
+   "One day he said \"nine\", and I was still under the ice. He'd counted a neighbour's lad. They came back at a gallop. But I'd heard him say it.",
+   "So I count. Out loud, and twice. I've never told that to anybody. You go and get your tea, love. I'm all right. I'm just checking the rope."
+  ],
+  "steps": [
+   {
+    "text": "Ask Granny Kopje who counts Dulse",
+    "goal": {"type": "talk", "npc": "granny"},
+    "say": [
+     "Who counts the one who counts? Now, there's a dropped stitch, and I never saw it. Leave it with me, my pebble. I'll have it round the lane by supper."
+    ]
+   },
+   {
+    "text": "Ask Pip to learn a new number",
+    "goal": {"type": "talk", "npc": "pip"},
+    "say": ["Do I just say it at the end? \"And Dulse\"? Every time? Even if she's not there? Oh! ESPECIALLY if she's not there! That's how it WORKS!"]
+   },
+   {
+    "text": "Bring Dulse a cup of hot cocoa",
+    "goal": {"type": "deliver", "npc": "dulse", "what": "hot_cocoa", "count": 1},
+    "say": ["What's this in aid of? ... Why are you looking at me like that? What's Pip doing with a megaphone?"]
+   }
+  ],
+  "complete": [
+   "Did you hear it? It came down the pipe. All of them. They did the whole bay, one after another. And then they all said... they said, \"and Dulse\".",
+   "I've been doing it wrong. No, I have, love. All those years, I never put myself in. I'd get to the end, and I'd think, that's everybody.",
+   "Go on, then. From the top. ... And {name}. And Marlow. And me. There. That's everybody. That's the first time it's ever come out right."
+  ],
+  "reward": {
+   "title": "That's Everybody",
+   "pebbles": 2000,
+   "sunstones": 4,
+   "items": [["pearl_necklace", 1], ["sunken_crown", 1]],
+   "friendship": [["dulse", 100], ["pip", 30], ["granny", 30]]
+  }
+ }
+]

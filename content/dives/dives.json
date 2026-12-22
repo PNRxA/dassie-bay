@@ -1,0 +1,17 @@
+[
+  {"item": "garden_eel", "regions": ["sunken_garden"], "weight": 110, "difficulty": 2, "habitat": "ground", "size": [25, 40]},
+  {"item": "parrotfish", "regions": ["sunken_garden"], "weight": 95, "difficulty": 3, "habitat": "flying", "size": [25, 60]},
+  {"item": "moon_jelly", "regions": ["sunken_garden"], "weight": 48, "difficulty": 2, "habitat": "flying", "size": [8, 35]},
+  {"item": "sea_slug", "regions": ["sunken_garden"], "weight": 30, "difficulty": 2, "habitat": "ground", "size": [3, 9]},
+  {"item": "cuttlefish", "regions": ["sunken_garden"], "weight": 18, "difficulty": 5, "habitat": "flying", "size": [15, 45]},
+  {"item": "lamp_squid", "regions": ["sunken_garden"], "hours": [20, 5], "weight": 14, "difficulty": 5, "habitat": "flying", "size": [10, 28]},
+  {"item": "leafy_dragon", "regions": ["sunken_garden"], "weight": 4, "difficulty": 4, "habitat": "flying", "size": [20, 35]},
+  {"item": "glass_octopus", "regions": ["sunken_garden"], "weight": 2, "difficulty": 7, "habitat": "flying", "size": [25, 45]},
+  {"item": "lullaby_ray", "regions": ["sunken_garden"], "hours": [20, 5], "weight": 2, "difficulty": 7, "habitat": "flying", "size": [90, 220]},
+  {"item": "dawn_oarfish", "regions": ["sunken_garden"], "hours": [5, 8], "weight": 2, "difficulty": 9, "habitat": "flying", "size": [300, 800]},
+  {"item": "seahorse", "regions": ["sunken_garden"], "weight": 4, "difficulty": 3, "habitat": "flying", "size": [5, 15]},
+  {"item": "clownfish", "regions": ["sunken_garden"], "weight": 9, "difficulty": 3, "habitat": "flying", "size": [6, 11]},
+  {"item": "blue_tang", "regions": ["sunken_garden"], "weight": 5, "difficulty": 4, "habitat": "flying", "size": [12, 30]},
+  {"item": "pufferfish", "regions": ["sunken_garden"], "weight": 5, "difficulty": 3, "habitat": "flying", "size": [10, 30]},
+  {"item": "octopus", "regions": ["sunken_garden"], "weight": 4, "difficulty": 6, "habitat": "ground", "size": [30, 90]}
+]

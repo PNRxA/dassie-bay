@@ -70,7 +70,7 @@ fn check() -> Check<'static> { Check { c: content(), bad: vec![], seen: HashMap:
 fn neighbours() {
     let mut k = check();
     let c = k.c;
-    assert_eq!(c.npcs.len(), 24);
+    assert_eq!(c.npcs.len(), 26);
     let mut birthdays = HashSet::new();
     for n in c.npcs.values() {
         let at = n.id.as_str();
@@ -149,6 +149,7 @@ fn quests() {
                 ("tide_caves", _) => "a_lamp_for_small_places",
                 ("ember_caves", _) => "clear_mine",
                 ("crystal_grotto", _) => "moon_gate",
+                ("sunken_garden", _) => "diving_bell",
                 _ => continue,
             };
             k.that(had.contains(gate), at, &format!("goes to {region}{course} before {gate}"));
@@ -174,7 +175,7 @@ fn quests() {
 fn projects_and_festivals() {
     let mut k = check();
     let c = k.c;
-    assert_eq!((c.projects.len(), c.festivals.len()), (9, 9));
+    assert_eq!((c.projects.len(), c.festivals.len()), (10, 9));
     for p in c.projects.values() {
         for r in &p.requires { k.requirement(&p.id, r); }
         for (i, n) in &p.items { k.that(*n > 0 && c.items.contains_key(i), &p.id, &format!("material `{i}`")); }

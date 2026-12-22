@@ -90,5 +90,13 @@
   {"item": "basalt_chunk", "regions": ["ember_caves"], "weight": 35},
   {"item": "coal", "regions": ["ember_caves"], "weight": 30},
   {"item": "moss", "regions": ["crystal_grotto"], "weight": 30},
-  {"item": "amethyst", "regions": ["crystal_grotto"], "weight": 5}
+  {"item": "amethyst", "regions": ["crystal_grotto"], "weight": 5},
+  {"item": "kelp", "regions": ["sunken_garden"], "weight": 60},
+  {"item": "coral_piece", "regions": ["sunken_garden"], "weight": 45},
+  {"item": "sea_glass", "regions": ["sunken_garden"], "weight": 35},
+  {"item": "scallop", "regions": ["sunken_garden"], "weight": 30},
+  {"item": "conch", "regions": ["sunken_garden"], "weight": 14},
+  {"item": "sun_star", "regions": ["sunken_garden"], "weight": 20},
+  {"item": "wentletrap", "regions": ["sunken_garden"], "weight": 4},
+  {"item": "pearl_oyster", "regions": ["sunken_garden"], "weight": 1}
 ]

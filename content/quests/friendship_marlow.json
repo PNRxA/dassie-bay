@@ -1,0 +1,130 @@
+[
+  {
+  "id": "marlow_1",
+  "name": "Slow Gardening",
+  "kind": "friendship",
+  "giver": "marlow",
+  "summary": "Marlow would like to show you how the founders planted things. It will take as long as it takes. He has brought a cushion.",
+  "requires": [
+   {"type": "friendship", "npc": "marlow", "level": 2},
+   {"type": "quest", "quest": "down_the_rope"}
+  ],
+  "offer": [
+   "I thought, if you weren't busy, I might show you how to plant a sponge. It's not difficult. You put it down, and then you're nice about it.",
+   "We'll want kelp, for the shade. And some glass that the sea has finished with. The founders put it in the paths, so the light has something to do."
+  ],
+  "steps": [
+   {
+    "text": "Bring Marlow five strands of kelp",
+    "goal": {"type": "deliver", "npc": "marlow", "what": "kelp", "count": 5},
+    "say": ["Lovely. Now, we lay it over, like so. And now we wait. ... That's it. You're doing it. You're a natural at this part."]
+   },
+   {
+    "text": "Bring Marlow three pieces of sea glass",
+    "goal": {"type": "deliver", "npc": "marlow", "what": "sea_glass", "count": 3},
+    "say": ["Look, there. Green on the sand, and it moves about. Somebody thought of that, once, and then they went home for their tea."]
+   }
+  ],
+  "complete": [
+   "There. It doesn't look like much. It won't, until spring. That's the hard bit. People do a kind thing, and then they look at it too soon.",
+   "I shall tell it that you'll be back. You don't have to be. But it does help them to grow."
+  ],
+  "reward": {
+   "pebbles": 400,
+   "items": [["kelp_curtain", 1]],
+   "friendship": [["marlow", 60]],
+   "xp": [["farming", 40]]
+  }
+ },
+ {
+  "id": "marlow_2",
+  "name": "Strictly Speaking",
+  "kind": "friendship",
+  "giver": "marlow",
+  "summary": "A committee of two has been sitting for weeks on the question of what Marlow is. Nobody has thought to send him the minutes.",
+  "requires": [
+   {"type": "friendship", "npc": "marlow", "level": 5},
+   {"type": "quest", "quest": "marlow_1"},
+   {"type": "quest", "quest": "an_answer"}
+  ],
+  "offer": [
+   "The Professor and Mr. Pterry have made a committee about me. It seems I'm not a dinosaur. I'm a lizard. A large one. I'd rather thought I was.",
+   "It's only that I'd told people. I put it on the gate. If they've found out that I'm the wrong thing, would you... would you see if they're cross?"
+  ],
+  "steps": [
+   {
+    "text": "Ask Professor Dassington what the committee has found",
+    "goal": {"type": "talk", "npc": "dassington"},
+    "say": [
+     "CROSS? My dear {name}, we are ENCHANTED! He is a lizard who went to sea! We've had to order a longer table! And a longer room to put it in!",
+     "People have told me all my life that I look like a guinea pig. I am a cousin of the ELEPHANT. One learns that a label is only where you start!"
+    ]
+   },
+   {
+    "text": "Ask Pterry for the committee's ruling",
+    "goal": {"type": "talk", "npc": "pterry"},
+    "say": [
+     "Technically, I'm not a dinosaur either! I've got it on a badge! For years I thought it was a sort of... a door I was on the wrong side of.",
+     "Then I found out who else was out here. It's a very good crowd. Take him this. It's a badge. We had it made extra large."
+    ]
+   }
+  ],
+  "complete": [
+   "\"Technically Not.\" Oh. It's got a pin. It's got a little picture of me on it, and I'm waving.",
+   "I thought that they were deciding whether I could stay on the gate. They were only finding out who I was. Those feel so alike, from behind a wreck.",
+   "I'd better put it on where people can see it. That's the front, I believe. I shall have to come round to the front."
+  ],
+  "reward": {
+   "pebbles": 900,
+   "items": [["painting_dino", 1]],
+   "friendship": [["marlow", 80], ["dassington", 30], ["pterry", 30]]
+  }
+ },
+ {
+  "id": "marlow_3",
+  "name": "The Empty Row",
+  "kind": "friendship",
+  "giver": "marlow",
+  "summary": "One row in the founders' garden was left bare, with no label. Marlow has weeded round it all his life. He has decided to ask.",
+  "requires": [
+   {"type": "friendship", "npc": "marlow", "level": 8},
+   {"type": "quest", "quest": "marlow_2"},
+   {"type": "quest", "quest": "supper_on_the_sand"}
+  ],
+  "offer": [
+   "There's that row by the wall. Every bed has a label but that one. I've kept it clear. I was afraid they'd meant to plant something, and I'd lost it.",
+   "I'd like to know now. I think I could bear it. Selkie's people were there when it was dug, and Granny Kopje remembers what she's been told."
+  ],
+  "steps": [
+   {
+    "text": "Ask Selkie, at the lagoon, about the empty row",
+    "goal": {"type": "talk", "npc": "selkie"},
+    "say": [
+     "The bare one, by the wall. In my grandmother's telling, three dug, and there were four rows. I always thought she'd miscounted. She never miscounted."
+    ]
+   },
+   {
+    "text": "Ask Granny Kopje about the empty row",
+    "goal": {"type": "talk", "npc": "granny"},
+    "say": ["Four rows? That's just laying the table, my pebble. You always put one extra. You don't put a name on it. How would you know the name?"]
+   },
+   {
+    "text": "Dig up three things while you think it over",
+    "goal": {"type": "dig", "count": 3}
+   }
+  ],
+  "complete": [
+   "It wasn't forgotten. It was for whoever came next. All this time, I've been keeping somebody's place for them, and I thought that I'd lost it.",
+   "I had wondered if it might be mine. I'll be honest. I'd got as far as standing in it. But I had the whole garden, didn't I? They left me the rest.",
+   "So it's yours, {name}. I've made a label. It has your name on, and the ink's run a bit. I'll do you another one every year.",
+   "Plant whatever you like. Plant something silly. Come and look at it with me. That's what the row's for, I think. It's for coming to look at."
+  ],
+  "reward": {
+   "title": "Next in the Row",
+   "pebbles": 2000,
+   "sunstones": 4,
+   "items": [["coral_arch", 1], ["garden_arch", 1]],
+   "friendship": [["marlow", 100]]
+  }
+ }
+]

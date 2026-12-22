@@ -110,5 +110,8 @@
   {"id": "golden_seal", "station": "furnace", "inputs": [["gold_bar", 5], ["aquamarine", 2], ["opal", 1]], "output": "golden_seal", "unlock": {"type": "skill", "skill": "fishing", "level": 9}},
   {"id": "golden_dino", "station": "furnace", "inputs": [["gold_bar", 5], ["jade", 2], ["fire_opal", 1]], "output": "golden_dino", "unlock": {"type": "skill", "skill": "foraging", "level": 9}},
   {"id": "fleece_rug", "station": "loom", "inputs": [["tuft_fleece", 2]], "output": "fleece_rug", "unlock": {"type": "quest", "quest": "small_thunder"}},
-  {"id": "quill_mobile", "station": "workbench", "inputs": [["quill_plume", 3], ["vine_rope", 1]], "output": "quill_mobile", "unlock": {"type": "quest", "quest": "small_thunder"}}
+  {"id": "quill_mobile", "station": "workbench", "inputs": [["quill_plume", 3], ["vine_rope", 1]], "output": "quill_mobile", "unlock": {"type": "quest", "quest": "small_thunder"}},
+  {"id": "reef_lamp", "station": "workbench", "inputs": [["glass", 2], ["sea_glass", 3]], "output": "reef_lamp", "unlock": {"type": "quest", "quest": "down_the_rope"}},
+  {"id": "bubble_chair", "station": "workbench", "inputs": [["glass", 3], ["coral_piece", 2]], "output": "bubble_chair", "unlock": {"type": "quest", "quest": "down_the_rope"}},
+  {"id": "kelp_curtain", "station": "loom", "inputs": [["kelp", 6], ["vine_rope", 1]], "output": "kelp_curtain", "unlock": {"type": "quest", "quest": "marlow_1"}}
 ]

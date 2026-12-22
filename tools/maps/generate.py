@@ -2,6 +2,7 @@
 import sys
 
 import interiors
+import garden
 import overworld
 import places
 import ranch
@@ -13,7 +14,7 @@ def main(only):
     if not only or "overworld" in only:
         maps.append(overworld.build())
         places.add(maps[0])
-    maps += [f() for name, f in {**interiors.ALL, **ranch.ALL}.items() if not only or name in only]
+    maps += [f() for name, f in {**interiors.ALL, **ranch.ALL, **garden.ALL}.items() if not only or name in only]
     for m in maps: m.save()
     sys.exit(validate.main())
 

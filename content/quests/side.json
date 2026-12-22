@@ -1540,5 +1540,316 @@
    "friendship": [["clementine", 60]],
    "xp": [["farming", 60]]
   }
+ },
+  {
+  "id": "a_round_for_two_shores",
+  "name": "A Round for Two Shores",
+  "kind": "side",
+  "giver": "yowl",
+  "summary": "Maestro Yowl has written a round. Half of it is sung on the hill, and half of it under the sea. He would like it to come out even.",
+  "requires": [
+   {"type": "quest", "quest": "an_answer"},
+   {"type": "quest", "quest": "wake_the_baobab"}
+  ],
+  "offer": [
+   "(Con moto) I have COMPOSED! It is a ROUND! The hill begins, and the sea comes in on the second bar! It is called \"Low Tide Round\"!",
+   "I've never written anything with a GAP in it before! A gap where somebody ELSE goes! (Sotto voce.) Will you take it down to them?"
+  ],
+  "steps": [
+   {
+    "text": "Give Marlow his part, in the Sunken Garden",
+    "goal": {"type": "talk", "npc": "marlow"},
+    "say": [
+     "For me? It's got my name on the bottom line. It says, \"Marlow, as low as he likes.\" Nobody's ever... as low as I like?",
+     "I'd better warn the sponges."
+    ]
+   },
+   {
+    "text": "Give Dulse her part, in the Sunken Garden",
+    "goal": {"type": "talk", "npc": "dulse"},
+    "say": ["It's all numbers! \"One, two, and in on three.\" Oh, that's not singing, love, that's only my job with a tune on. I can do that."]
+   },
+   {
+    "text": "Sing \"Low Tide Round\" at a choir stage",
+    "goal": {"type": "sing", "song": "low_tide_round", "min_score": 50}
+   }
+  ],
+  "complete": [
+   "Did you HEAR it? We went up, and they came in UNDERNEATH! I could feel it in my FEET! The sea has a BASS SECTION! It has had one ALL ALONG!",
+   "Clementine says that a round hasn't got an end. You only agree to stop. I said, who's agreed? NOBODY'S agreed! The gulls have got it now!",
+   "(Dolce) I used to hold the last note until somebody clapped. Tonight I let go of it, and it went on without me. That's better. Isn't that better?"
+  ],
+  "reward": {
+   "title": "Second Shore",
+   "pebbles": 1500,
+   "sunstones": 4,
+   "items": [["music_stand", 1]],
+   "friendship": [["yowl", 60], ["marlow", 40], ["dulse", 40]]
+  }
+ },
+  {
+  "id": "the_green_room",
+  "name": "The Green Room",
+  "kind": "side",
+  "giver": "nerida",
+  "summary": "Under the bay there is a garden, and somebody is keeping it tidy. Dr. Nerida has four reasons to build a bell, and has only written down three.",
+  "requires": [
+   {"type": "quest", "quest": "the_tide_pearl"},
+   {"type": "project", "project": "rebuild_choir_hall"}
+  ],
+  "offer": [
+   "I've a finding. One: there is a garden on the seabed, past the surf rock. Two: it's old. Three: the paths have been raked.",
+   "Raked, {name}. This week. The sea doesn't do straight lines. Somebody is down there, being tidy, and I don't think they know that we're up here.",
+   "The storm took the old diving bell. I've drawn a new one. It has a window, a bench, and a rope with me on the end. The board is by the surf rock."
+  ],
+  "offer_if_done": [
+   "You've seen the bell, by the surf rock. One: it's sound. Two: it works. Three: there is a garden at the bottom, and the paths have been raked.",
+   "Raked, {name}. The sea doesn't do straight lines. Somebody lives there. I hold the rope, and people go down, and I'd like you to be one of them.",
+   "Anything that hangs in salt water wants looking after. Put something in, at the board by the surf rock. Then part of what brings you up is yours."
+  ],
+  "steps": [
+   {
+    "text": "Give something to the diving bell, at the board by the surf rock",
+    "goal": {"type": "contribute", "project": "diving_bell", "count": 1}
+   },
+   {
+    "text": "Bring Nerida two vine ropes, to test",
+    "goal": {"type": "deliver", "npc": "nerida", "what": "vine_rope", "count": 2},
+    "say": ["I'm going to hang from it for an hour. If it holds, it's rope. If it doesn't, it's data. Would you time me? You needn't stay. ... Please stay."],
+    "say_if_done": ["The bell is up, and it's sound. These are for the spare. One: ropes wear. Two: I'd like never to find out how fast. Thank you."]
+   }
+  ],
+  "complete": [
+   "It held. I had a sandwich while I was up there. That isn't part of the method, but I'm recommending it.",
+   "When everybody has put in, up it goes. Then one goes down, and one holds the rope. You go. I'll hold. I am extremely good at not letting go."
+  ],
+  "complete_if_done": [
+   "That's gone straight into the rope locker, with your name on the tag. I check the tags. It's my favourite part of the checking.",
+   "Then it's your turn. Somebody goes down, and somebody holds the rope. You go. I'll hold. I am extremely good at not letting go."
+  ],
+  "reward": {
+   "pebbles": 600,
+   "items": [["glass", 4]],
+   "friendship": [["nerida", 60]],
+   "xp": [["crafting", 40]]
+  }
+ },
+ {
+  "id": "down_the_rope",
+  "name": "Down the Rope",
+  "kind": "side",
+  "giver": "nerida",
+  "summary": "The bell is ready, and the bench is dry. Nerida will hold the rope. All you have to do is sit still and go somewhere nobody expects you.",
+  "requires": [
+   {"type": "quest", "quest": "the_green_room"},
+   {"type": "project", "project": "diving_bell"}
+  ],
+  "offer": [
+   "Three tugs means \"pull me up\". Two means \"all well\". One means that you've leaned on the rope. People do lean on it. I don't panic until four.",
+   "Go down and say hello to whoever's been raking. Take your net, for the fish. And tell me what the light does. I'd like it in somebody else's words."
+  ],
+  "steps": [
+   {
+    "text": "Ride the bell down to the Sunken Garden, from the surf rock",
+    "goal": {"type": "visit", "region": "sunken_garden"}
+   },
+   {
+    "text": "Say hello to Dulse, who is holding the other end of the rope",
+    "goal": {"type": "talk", "npc": "dulse"},
+    "say": [
+     "ONE! One down! Oh, look at you, you're a proper one, with a face! I've had the kettle on for seven years, love. It's a bit stewed.",
+     "I thought they'd done with us, up there. Never mind that now. There's a great big fellow behind the wreck who's going to pretend he isn't in."
+    ]
+   },
+   {
+    "text": "Find Marlow, in the garden or behind the wreck",
+    "goal": {"type": "talk", "npc": "marlow"},
+    "say": [
+     "Oh. Oh, dear. I'd got a speech. It's gone. ... Did you come down on purpose? To here?",
+     "Only, we thought that you'd all... that is, one doesn't like to be a bother. If folk stop coming, one supposes that they've got a reason."
+    ]
+   }
+  ],
+  "complete": [
+   "Two of them? And one's a MOSASAUR? I need to sit down. I am sitting down. I need to sit down more.",
+   "They thought that we'd stopped coming. And we thought there was nobody to come to. Seven years, and thirty metres. I could have shouted.",
+   "What did the light do? ... \"It leaned.\" Yes. Yes, that's better than what I had. I've crossed mine out."
+  ],
+  "reward": {
+   "pebbles": 600,
+   "items": [["reef_lamp", 1]],
+   "friendship": [["nerida", 60], ["marlow", 30], ["dulse", 30]],
+   "xp": [["fishing", 40]]
+  }
+ },
+ {
+  "id": "the_one_who_rang",
+  "name": "The One Who Rang",
+  "kind": "side",
+  "giver": "marlow",
+  "summary": "There is a great bronze bell in the garden, up to its shoulders in sand. Marlow keeps walking round it and talking about eelgrass.",
+  "requires": [
+   {"type": "quest", "quest": "down_the_rope"}
+  ],
+  "offer": [
+   "You'll have seen the bell. The big one, in the sand. It's only an ornament, really. It isn't in anybody's way. How's your eelgrass?",
+   "... It used to ring. If somebody wanted to dig it out, I shouldn't stop them. I'd stand over there. I'd just stand over there and not look."
+  ],
+  "steps": [
+   {
+    "text": "Dig up three things, starting with the sand round the garden bell",
+    "goal": {"type": "dig", "count": 3}
+   },
+   {
+    "text": "Bring Marlow a copper bar, for a new clapper",
+    "goal": {"type": "deliver", "npc": "marlow", "what": "copper_bar", "count": 1},
+    "say": ["That's the note. That's nearly the note. The founders hung her for calling people in to supper. You could hear her from the beach, they said."]
+   }
+  ],
+  "complete": [
+   "I'll tell you, since you've got sand in your ears on my account. I rang her. After the storm. Every evening, at dusk, for seven years.",
+   "I thought, they'll be busy. Then I thought, they'll be tired. And then the sand came up round her, and she went quiet, and I thought... well.",
+   "I thought I must have offended somebody. I went right through everything I'd ever said to anyone. It didn't take long. I've not said much.",
+   "It wasn't the sand that I minded, you know. I could have dug. I just didn't like to go on ringing at people who'd rather I didn't."
+  ],
+  "reward": {
+   "pebbles": 700,
+   "items": [["mosaic_tile", 1], ["sun_star", 1]],
+   "friendship": [["marlow", 70]],
+   "xp": [["mining", 40]]
+  }
+ },
+ {
+  "id": "seven_years_of_evenings",
+  "name": "Seven Years of Evenings",
+  "kind": "side",
+  "giver": "dulse",
+  "summary": "Marlow rang the garden bell at dusk for seven years. Dulse wants to know who was listening. Sound goes up, she says. Everything does, if you leave go of it.",
+  "requires": [
+   {"type": "quest", "quest": "the_one_who_rang"}
+  ],
+  "offer": [
+   "He told you, then. He never told me. I only live next door. I thought it was for the fish. I used to knit to it.",
+   "Now, a bell like that doesn't just stop at the top of the water. SOMEBODY heard it, love. Somebody who's up at dusk, facing the sea. Go and ask."
+  ],
+  "steps": [
+   {
+    "text": "Ask Old Bristle, at the lighthouse, about the evenings",
+    "goal": {"type": "talk", "npc": "bristle"},
+    "say": [
+     "A bell? No. No, there's no... Hold on. At dusk? Low, like a big door closing a long way off? That's my ears. I've had that for years.",
+     "Look. Here. \"Dusk. Wind south-west. My ears.\" \"Dusk. Calm. My ears again.\" It's on every page. It got so that I'd wait for it, before I lit up.",
+     "Then it stopped. I wrote, \"Ears better.\" ... I'd missed it, {name}. I thought that was a daft thing to miss. Here, take the book down."
+    ]
+   },
+   {
+    "text": "Ask Selkie, at the lagoon, whether she heard it too",
+    "goal": {"type": "talk", "npc": "selkie"},
+    "say": ["Every night. I took it for the sea, saying grace. I never told a soul. One doesn't like to be the only person who can hear a thing."]
+   }
+  ],
+  "complete": [
+   "Let's have a look. \"My ears.\" \"My ears.\" \"My ears, and very fine tonight.\" Oh, bless the man. He's given it a MARK.",
+   "Seven years. Two thousand and more, and he's got every one. Every single one of them got there. Marlow never lost a number.",
+   "They each thought there was something the matter with them. One's upstairs with his ears, and one's downstairs with his manners. It'd make you spit.",
+   "I'll read it to Marlow tonight. All of it. I'll do the voices. You find somebody up there who can make a noise, love. It's our turn to get an answer."
+  ],
+  "reward": {
+   "pebbles": 800,
+   "items": [["wentletrap", 1]],
+   "friendship": [["dulse", 70], ["bristle", 40]]
+  }
+ },
+ {
+  "id": "an_answer",
+  "name": "An Answer",
+  "kind": "side",
+  "giver": "marlow",
+  "summary": "The bell is clear, and the book has been read. Marlow would like to ring again. He would also like to be somewhere else while he does it.",
+  "requires": [
+   {"type": "quest", "quest": "seven_years_of_evenings"}
+  ],
+  "offer": [
+   "She read me the book. We were up until the lamp squid went home. He wrote \"very fine tonight\", on a day I nearly didn't go.",
+   "I'll ring at dusk. I've decided. Only, I know what it is if nobody answers. I've had practice. I don't know what I do if somebody DOES."
+  ],
+  "steps": [
+   {
+    "text": "Ask Maestro Yowl how to answer a bell",
+    "goal": {"type": "talk", "npc": "yowl"},
+    "say": [
+     "A BELL? Under the SEA? For SEVEN YEARS, and nobody came in on the SECOND BAR? That is the longest rest in the history of MUSIC!",
+     "I know about singing and not being answered. (Piano.) I would not wish it on a trombone. Get up on a stage. I'll have the whole hill with you!"
+    ]
+   },
+   {
+    "text": "Sing at a choir stage, loud enough to be heard downstairs",
+    "goal": {"type": "sing", "song": "", "min_score": 50}
+   },
+   {
+    "text": "Tell Bristle to listen out at dusk",
+    "goal": {"type": "talk", "npc": "bristle"},
+    "say": ["I'll do better than listen. I've a fog bell up here that's not been rung since the lens was mended. I'll not write it down as my ears this time."]
+   }
+  ],
+  "complete": [
+   "I rang once. I thought, just the one, and then I'd go in. And I waited. And there was nothing, and I thought, well, that's all right.",
+   "And then it came down through the green. There were so many of you. It was all in bits, and at least one of you was flat. And then a bell.",
+   "A bell, {name}. From up there. It rang once, and it waited. It had been wondering if it would get an answer as well.",
+   "So I rang again. And so did he. We went on until it was dark. I don't believe that either of us knew how to stop."
+  ],
+  "reward": {
+   "pebbles": 1000,
+   "sunstones": 2,
+   "items": [["bell_collar", 1]],
+   "friendship": [["marlow", 80], ["bristle", 40], ["yowl", 30]]
+  }
+ },
+ {
+  "id": "supper_on_the_sand",
+  "name": "Supper on the Sand",
+  "kind": "side",
+  "giver": "dulse",
+  "summary": "Everybody's asked to supper on the beach, upstairs and downstairs both. Dulse is doing the numbers. She has left one out.",
+  "requires": [
+   {"type": "quest", "quest": "an_answer"}
+  ],
+  "offer": [
+   "They want us up for supper! All of us, on the sand, round a pot! Marlow's been combing his fringe. He hasn't got a fringe. He's combing the wreck.",
+   "You get the pot going, up by the beach fire. I'll do the numbers and hold the rope. I'm not stopping up there, love. Who'd be down here, to say \"one\"?"
+  ],
+  "steps": [
+   {
+    "text": "Cook together at the big pot by the beach fire",
+    "goal": {"type": "together", "what": "pot", "count": 1}
+   },
+   {
+    "text": "Ask Nerida who could hold a rope for an evening",
+    "goal": {"type": "talk", "npc": "nerida"},
+    "say": ["Me. One: I've the arms. Two: I've the knots. Three: when I was six, I'd have given a great deal for somebody who counted. Send her up."]
+   },
+   {
+    "text": "Bring Dulse something hot from upstairs, a soup or a stew",
+    "goal": {"type": "deliver", "npc": "dulse", "what": "tag:soup", "count": 1},
+    "say": [
+     "That's... that's off the fire. It's still got sand in. You carried it all the way down here so that I'd not miss it.",
+     "Nerida's on the rope? And she's counted me? She's written it DOWN? ... Give me a minute, love. I've got to find my going-up hat."
+    ]
+   }
+  ],
+  "complete": [
+   "Well. I'm up. It's very big, isn't it? There's no lid on it. I kept looking for the rope, and there was a bowl in my hand instead.",
+   "I've never told the others. My book's one out. One down, the night of the storm, and never up again. Seven years I've been looking for them.",
+   "I did it over again tonight, on my flippers, by the fire. Everyone was there. And it came right. It was me, love. I was the one down.",
+   "One up. There. I've written it in. Pass me the ladle. And don't let me catch anybody going in for a paddle without telling me first."
+  ],
+  "reward": {
+   "title": "One Up",
+   "pebbles": 1500,
+   "sunstones": 4,
+   "items": [["tide_bell", 1]],
+   "friendship": [["dulse", 100], ["marlow", 60], ["nerida", 40]],
+   "xp": [["friendship", 60]]
+  }
  }
 ]

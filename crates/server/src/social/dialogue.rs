@@ -92,7 +92,7 @@ pub fn heard_news(g: &mut Game, p: PlayerId, quest: &str) {
 
 pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) {
     if matches!(e, GameEvent::DayStarted | GameEvent::Joined) {
-        for n in g.c.npcs.values().filter(|n| is_birthday(g, n)) {
+        for n in g.c.npcs.values().filter(|n| is_birthday(g, n) && super::npc::is_about(g, &n.id)) {
             if gifted_today(g, p, &n.id) { continue; }
             g.notice(p, NoticeKind::Social, format!("It's {}'s birthday today! A present would mean three times as much.", n.name));
         }

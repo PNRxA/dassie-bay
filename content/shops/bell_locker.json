@@ -1,0 +1,31 @@
+[
+  {
+    "id": "bell_locker",
+    "name": "The Bell Locker",
+    "npc": "dulse",
+    "hours": [6, 22],
+    "greeting": "Mind the step, love, it's a clam. Everything on this shelf fell off something. I've given it all a wipe.",
+    "rotating_slots": 3,
+    "favours": ["shell"],
+    "stock": [
+      {"item": "bubble_helm", "price": 460},
+      {"item": "snorkel_mask", "price": 380},
+      {"item": "beach_towel", "price": 120},
+      {"item": "vine_rope", "price": 45},
+      {"item": "glass", "price": 60},
+      {"item": "reef_lamp", "price": 330},
+      {"item": "bubble_chair", "price": 380},
+      {"item": "coral_arch", "price": 1200, "requires": {"type": "friendship", "npc": "marlow", "level": 4}}
+    ],
+    "rotating": [
+      {"item": "anchor_decor", "price": 430},
+      {"item": "kelp_curtain", "price": 240},
+      {"item": "coral_shelf", "price": 480},
+      {"item": "message_bottle", "price": 160},
+      {"item": "captain_hat", "price": 990},
+      {"item": "sailor_cap", "price": 300},
+      {"item": "ship_bookcase", "price": 840},
+      {"item": "shell_lamp", "price": 350}
+    ]
+  }
+]

@@ -13,5 +13,8 @@
   {"id": "cone_shell", "name": "Cone Shell", "desc": "Patterned like a very small carpet. The former owner had excellent taste.", "kind": {"type": "shell"}, "sell": 28, "tags": ["ocean", "beach"], "rarity": 2},
   {"id": "golden_cowrie", "name": "Golden Cowrie", "desc": "Islanders gave these to people they trusted completely. So, who are you thinking of?", "kind": {"type": "shell"}, "sell": 300, "tags": ["ocean", "shiny", "treasure"], "rarity": 4},
   {"id": "ghost_murex", "name": "Ghost Murex", "desc": "White, spiny and half see-through. On foggy nights it whistles a tune, always the same one.", "kind": {"type": "shell"}, "sell": 240, "tags": ["ocean", "spooky"], "rarity": 4},
-  {"id": "rainbow_abalone", "name": "Rainbow Abalone", "desc": "Selkie says it's where the aurora sleeps in summer. Selkie says a lot of things, but look at it.", "kind": {"type": "shell"}, "sell": 500, "tags": ["ocean", "shiny", "treasure", "magic"], "rarity": 5}
+  {"id": "rainbow_abalone", "name": "Rainbow Abalone", "desc": "Selkie says it's where the aurora sleeps in summer. Selkie says a lot of things, but look at it.", "kind": {"type": "shell"}, "sell": 500, "tags": ["ocean", "shiny", "treasure", "magic"], "rarity": 5},
+  {"id": "sun_star", "name": "Sun Star", "desc": "Eleven arms, and it waved all of them. It would have been rude not to pick it up.", "kind": {"type": "shell"}, "sell": 35, "tags": ["ocean", "shiny"], "rarity": 2},
+  {"id": "wentletrap", "name": "Wentletrap", "desc": "A spiral staircase for somebody very small, who has gone out and left it spotless.", "kind": {"type": "shell"}, "sell": 95, "tags": ["ocean", "fancy"], "rarity": 3},
+  {"id": "pearl_oyster", "name": "Pearl Oyster", "desc": "A bit of grit got in, and it was kind to it for years. Look what happened.", "kind": {"type": "shell"}, "sell": 260, "tags": ["ocean", "shiny", "treasure", "jewel"], "rarity": 4}
 ]

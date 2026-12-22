@@ -10,12 +10,12 @@ from lib import IDS, ROOT, SIZES, ZONES, load_solids
 from places import DIGS
 
 CHARS = set(" DwhsdgmjfrbnipkCvFWcL")
-PROJECTS = ["fix_fountain", "repair_bridge", "relight_lighthouse", "rebuild_choir_hall", "clear_mine", "restore_springs", "mend_ferry", "moon_gate", "grand_baobab"]
+PROJECTS = ["fix_fountain", "repair_bridge", "relight_lighthouse", "rebuild_choir_hall", "clear_mine", "restore_springs", "mend_ferry", "moon_gate", "grand_baobab", "diving_bell"]
 NPCS = re.findall(r"^\| ([a-z]+) \|", (ROOT / "docs/IDS.md").read_text(), re.M)[1:]
 NEED = """spawn plaza plaza_bench plaza_stage fountain market dock dock_end baobab beach_fire beach_towels tidepools surf_rock farm_gate farm_field farm_barn
 orchard beehives kopje_top kopje_sunrock kopje_sunrock2 kopje_mine kopje_lookout choir_rocks vale_gate vale_nest vale_swamp vale_ruins vale_falls woods_glade woods_pond
 woods_shrine woods_hollow skerries_dock skerries_ice skerries_igloo skerries_floe ember_foot ember_springs ember_rim ember_forge lagoon_shore lagoon_isle lagoon_glow
-lighthouse_point""".split() + [f"door_{z}" for z in ZONES] + ["door_ranch", *DIGS] + [f"home_{n}" for n in NPCS] + [
+lighthouse_point""".split() + [f"door_{z}" for z in ZONES] + ["door_ranch", "door_sunken_garden", *DIGS] + [f"home_{n}" for n in NPCS] + [
     f"{c}_{i}" for c, n in (("slide", 6), ("dash", 7), ("swim", 6), ("climb", 6), ("jungle", 7)) for i in range(1, n + 1)]
 # What each place may ask of a player. Everything not listed must be reachable on day one with bare paws.
 VALE = {"vale_gate", "vale_nest", "vale_swamp", "vale_ruins", "vale_falls", "ember_foot", "ember_springs", "ember_rim", "ember_forge", "ember_secret", "home_moss", "door_spa"} | {f"jungle_{i}" for i in range(1, 8)}
@@ -188,7 +188,7 @@ class Check:
 
 def main():
     maps = {p.stem: json.loads(p.read_text()) for p in (ROOT / "content/maps").glob("*.json")}
-    err = [f"missing map {z}" for z in ["overworld", *ZONES, *(f"home_{i}" for i in (1, 2, 3, 4)), *(f"ranch_{i}" for i in (1, 2, 3))] if z not in maps]
+    err = [f"missing map {z}" for z in ["overworld", *ZONES, *(f"home_{i}" for i in (1, 2, 3, 4)), *(f"ranch_{i}" for i in (1, 2, 3)), "sunken_garden"] if z not in maps]
     for name, d in sorted(maps.items()):
         c = Check(d)
         c.basics()

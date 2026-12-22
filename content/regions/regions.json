@@ -12,5 +12,6 @@
   {"id": "open_sea", "name": "The Open Sea", "desc": "Deep, blue and in no hurry at all. Something very large says hello, slowly, from below.", "music": "beach", "farmable": false, "decoratable": false},
   {"id": "tide_caves", "name": "Tide Caves", "desc": "The sea carved these out while humming to itself, and the hum is still in here.", "music": "cave", "farmable": false, "decoratable": false},
   {"id": "ember_caves", "name": "Ember Caves", "desc": "Warm walls, copper freckles and Boulder's lunch tin, hung on a stalactite.", "music": "cave", "farmable": false, "decoratable": false},
-  {"id": "crystal_grotto", "name": "Crystal Grotto", "desc": "Every wall is a hundred small mirrors, and in each one the moon is up.", "music": "cave", "farmable": false, "decoratable": false}
+  {"id": "crystal_grotto", "name": "Crystal Grotto", "desc": "Every wall is a hundred small mirrors, and in each one the moon is up.", "music": "cave", "farmable": false, "decoratable": false},
+  {"id": "sunken_garden", "name": "The Sunken Garden", "desc": "Raked paths, coral in rows and a bell in the middle, thirty metres down. Whoever planted it meant to have visitors.", "music": "garden", "farmable": false, "decoratable": false}
 ]

@@ -63,14 +63,14 @@ def ranch_gate(m):
 
 def bell_shore(m):
     """The crane that lowers the diving bell, on the sand behind the surf rock."""
-    x, y = 243, 194
-    m.clear(x - 3, y - 2, x + 5, y + 3, LOOSE)
+    x, y = 243, 195
+    m.clear(x - 3, y - 2, x + 5, y + 4, LOOSE)
     m.put("door_sunken_garden", x, y, only="diving_bell")
     m.put("project_diving_bell", x + 3, y)
     m.spots["door_sunken_garden"] = (x, y + 1)
 
 
-def add(m, garden=False):
+def add(m):
     together(m)
     ranch_gate(m)
-    if garden: bell_shore(m)
+    bell_shore(m)

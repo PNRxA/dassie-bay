@@ -15,7 +15,7 @@ their first winter). Awake, she hums; you feel it in your pillow. Their lullaby 
 **The Big Blow, seven years ago.** What each person remembers is a fragment:
 - Lightning cracked the lighthouse lens. **Bristle** carried the flame down in a hand lantern and rowed out to **Saltwick's** ferry.
 - Aboard was one passenger: a nameless pup with a label reading "Fragile". That is **Pip**.
-- All twenty-four neighbours sheltered in the baobab's hollow. She sent the Pearls into the storm to mind what she could not reach:
+- All twenty-four neighbours up here sheltered in the baobab's hollow. She sent the Pearls into the storm to mind what she could not reach:
   Sun kept an egg warm in the Vale nest, Ember kept the hot springs alive, Frost kept the Skerries frozen, Tide went to the sea.
 - Then she wrapped round everyone and hummed. **Yowl** sang. They slept, and so did she. By morning nobody could remember the night, and
   each quietly decided it had been them.
@@ -37,6 +37,20 @@ the only one who answered.
 **Afterwards.** `a_year_of_you` (Bronwyn, after 40 days of your own): she gave her speech about you away in three pieces, so that she would only have to
 remember who it was for. `the_second_letter` (Pterry, from the bay's second year): three people write to whoever finished the first letter. None of them comes,
 and nobody expects them to; their thanks come by post, one each season. Everybody who stays gets a letter from everybody, once a year.
+
+**Below.** The founders also planted a garden on the seabed and hung a bell in it, to call people in to supper. The storm took the diving bell that went
+down there. **Marlow** rang the garden's own bell at dusk every evening for seven years; nobody rang back, and he decided that he must have offended someone.
+**Bristle** heard it every time and wrote it in the log as "my ears". When it stopped he missed it, and thought that a daft thing to miss. **Dulse** keeps the rope,
+and her book has been one out since the storm: one down, never up. It is herself. Told on the side, from `the_tide_pearl` on: the_green_room, down_the_rope,
+the_one_who_rang, seven_years_of_evenings, an_answer, supper_on_the_sand; then `a_round_for_two_shores` (Yowl, after wake_the_baobab).
+Nobody up here has heard of the two until the bell hangs: they keep out of sight, birthdays included. From then on they come up for festivals. Dulse does so
+because everybody is up then, so nobody can come down and not be counted; she never *stays* up before `supper_on_the_sand`.
+
+**The herd** (`small_thunder`, `a_roof_with_low_beams`, `the_colour_book`) are beasts, not neighbours. They are never eaten, sold or put to work: they shed, moult
+and share. No eggs as food, ever: in this bay an egg hatches into somebody.
+
+**Together.** a_pot_this_big (Rexford: soup is just whoever turned up), a_very_long_plank (Coralie, at night, alone, for weeks), something_large_below (Dassington),
+half_a_beetle (Twitch: one parent draws the front, one the back), the_visitors_book (Granny). Each can be finished alone, with a barrel or a neighbour.
 
 ## The neighbours
 | Who | Voice | Wants | Secret, and where it goes |
@@ -64,10 +78,12 @@ and nobody expects them to; their thanks come by post, one each season. Everybod
 | Twitch | CAPITALS and leg counts | Everything with legs | Afraid of the dark; misses his map-making parents |
 | Granny | "My pebble", knitting, gossip | Everybody in close | Losing her sight. One scarf row for every night the tree slept |
 | Yowl | Musical directions, very loud | To be answered | Has not sung the top note since the storm |
+| Marlow | Slow gardening advice, "one does", trails off | Not to loom, or be a bother | Rang the garden bell for seven years, and thought that nobody wanted to answer |
+| Dulse | "Love", numbers, toffees | Nobody left uncounted | Was miscounted once, when small. Has never counted herself |
 | Sunny | Fitness coach for lying down | Everyone to rest | Cannot sleep; has been "watching for the sun" since a childhood flood |
 
-Pronouns: she: Bronwyn, Tilly, Ankie, Veloria, Coralie, Nerida, Selkie, Clementine, Granny, Sunny. He: Rexford, Stig, Pterry,
-Saltwick, Flop, Bristle, Dassington, Nibbles, Boulder, Twitch, Yowl, Parker, Moss. Pip: use the name or "they".
+Pronouns: she: Bronwyn, Tilly, Ankie, Veloria, Coralie, Nerida, Selkie, Clementine, Granny, Sunny, Dulse. He: Rexford, Stig, Pterry,
+Saltwick, Flop, Bristle, Dassington, Nibbles, Boulder, Twitch, Yowl, Parker, Moss, Marlow. Pip: use the name or "they".
 
 **Ties.** Pip lives with Coralie. Twitch lives with Granny. Granny raised Dassington. Nibbles and Boulder are brothers. Clementine and Yowl are
 siblings who stopped singing together (each thought they had hurt the other). Tilly and Ankie. Saltwick and Bristle. Moss and Sunny run the springs together.

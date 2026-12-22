@@ -90,5 +90,7 @@
   {"id": "both_halves", "name": "Both Halves", "desc": "Follow 5 whole beetles to 5 crosses.", "goal": {"type": "together", "what": "map", "count": 5}, "reward": {"pebbles": 500, "sunstones": 2, "title": "Beetle Follower"}},
   {"id": "good_company", "name": "Good Company", "desc": "Have 15 visits written down in a book, going out or coming in.", "goal": {"type": "together", "what": "visit", "count": 15}, "reward": {"pebbles": 300, "sunstones": 2, "title": "Good Company"}},
   {"id": "small_herd", "name": "Small Herd, Large Noise", "desc": "Have six of them at home at once. Breakfast is now an event.", "goal": {"type": "herd", "count": 6}, "reward": {"pebbles": 400, "sunstones": 3, "title": "Herd Friend"}},
-  {"id": "all_the_colours", "name": "All the Colours", "desc": "Raise every coat of every kind. Clementine has had to start a second book.", "goal": {"type": "coats", "count": 18}, "reward": {"pebbles": 1000, "sunstones": 4, "title": "Keeper of Colours"}}
+  {"id": "all_the_colours", "name": "All the Colours", "desc": "Raise every coat of every kind. Clementine has had to start a second book.", "goal": {"type": "coats", "count": 18}, "reward": {"pebbles": 1000, "sunstones": 4, "title": "Keeper of Colours"}},
+  {"id": "long_way_down", "name": "The Long Way Down", "desc": "Ride the bell to the Sunken Garden. Dulse has written you in as \"one\".", "goal": {"type": "visit", "region": "sunken_garden"}, "reward": {"pebbles": 300, "sunstones": 2, "title": "Bubble Head"}},
+  {"id": "garden_curator", "name": "Garden Curator", "desc": "Net a Leafy Dragon. It was sure that it looked like seaweed.", "goal": {"type": "catch", "what": "leafy_dragon", "count": 1}, "reward": {"pebbles": 500, "sunstones": 3, "title": "Garden Curator"}}
 ]

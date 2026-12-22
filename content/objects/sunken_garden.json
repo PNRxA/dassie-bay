@@ -1,0 +1,16 @@
+[
+  {"id": "project_diving_bell", "name": "Project Board", "solid": [2, 1], "interact": {"type": "project_board", "project": "diving_bell"}},
+  {"id": "door_sunken_garden", "name": "The Diving Bell", "solid": [0, 0], "interact": {"type": "door", "zone": "sunken_garden", "spot": "entry"}, "light": 2},
+  {"id": "exit_sunken_garden", "name": "Bell Rope", "solid": [0, 0], "interact": {"type": "door", "zone": "overworld", "spot": "door_sunken_garden"}, "light": 1, "flat": true},
+  {"id": "bell_stall_obj", "name": "Dulse's Bell Locker", "solid": [3, 1], "interact": {"type": "shop", "shop": "bell_locker"}},
+  {"id": "founders_bell", "name": "The Founders' Bell", "solid": [3, 1], "interact": {"type": "none"}, "light": 1.5},
+  {"id": "kelp_tall", "name": "Tall Kelp", "solid": [1, 1], "interact": {"type": "none"}},
+  {"id": "coral_fan", "name": "Fan Coral", "solid": [1, 1], "interact": {"type": "none"}},
+  {"id": "coral_fan_gold", "name": "Golden Fan Coral", "solid": [1, 1], "interact": {"type": "none"}},
+  {"id": "coral_fan_rose", "name": "Rose Fan Coral", "solid": [1, 1], "interact": {"type": "none"}},
+  {"id": "coral_branch", "name": "Staghorn Coral", "solid": [1, 1], "interact": {"type": "none"}},
+  {"id": "coral_tower", "name": "Coral Tower", "solid": [2, 1], "interact": {"type": "none"}},
+  {"id": "anemone", "name": "Anemone", "solid": [0, 0], "interact": {"type": "none"}},
+  {"id": "sunken_arch", "name": "Sunken Arch", "solid": [0, 0], "interact": {"type": "none"}},
+  {"id": "bubble_vent", "name": "Bubble Vent", "solid": [0, 0], "interact": {"type": "none"}}
+]
