@@ -72,7 +72,12 @@
    {"text": "Did you HEAR her? Did you hear my SISTER? I came in soft. ME! So that nobody would miss it.", "after_quest": "clementine_3"},
    {"text": "TONIGHT! It is TONIGHT! Nobody speak! Everybody SING! Why is nobody CRYING yet?", "festival": "long_night_choir"},
    {"text": "(Pianissimo) For this one, I'll whisper. Only this one.", "festival": "lantern_night"},
-   {"text": "Fireworks! Percussion for the SKY! At LAST, somebody else is being loud!", "festival": "new_tide"}
+   {"text": "Fireworks! Percussion for the SKY! At LAST, somebody else is being loud!", "festival": "new_tide"},
+   {"text": "(A tempo) You cover your EARS just before I start! With such TIMING! That's MUSICIANSHIP! That's practically a DOWNBEAT!", "min_days": 40, "min_level": 3},
+   {"text": "You clapped in the RIGHT PLACE yesterday! NOT in the pause! Do you know how long that takes? I've got RELATIVES who can't do it!", "min_days": 40, "min_level": 5},
+   {"text": "(Cantabile) One learns a voice. I'd know yours from the far end of the lane, in a gale, with a bucket on. Don't ask about the bucket.", "min_days": 40, "min_level": 7},
+   {"text": "I've told EVERYONE! \"I could hear both of you!\" It's going on the POSTER! It's going at the TOP of the poster!", "after_scene": ["scene_yowl", 0]},
+   {"text": "We've kept the MIDDLE open for you! Nobody ELSE is to hum it! I had to shush a NIGHTJAR!", "after_scene": ["scene_yowl", 1]}
   ],
   "gift_love": ["BRAVO! Encore! No, that's greedy! Yes! ENCORE!", "(Molto tenero) I have a very large voice, and just now I can't find it anywhere."],
   "gift_like": ["A charming little overture! I am moved! I've moved over THERE!", "Splendid! It has RHYTHM! I don't know how, but it has!"],

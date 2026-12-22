@@ -28,7 +28,7 @@ const EARLY: [&str; 6] = ["pebble_village", "burrow_lane", "sunrise_beach", "clo
 fn item_like(what: &str) -> bool { what.is_empty() || c().items.keys().any(|i| c().matches(what, i)) }
 fn shops_stock() -> impl Iterator<Item = (&'static str, &'static StockDef)> {
     c().shops.values().flat_map(|s| s.stock.iter().chain(&s.rotating).map(move |d| (s.id.as_str(), d)))
-        .chain(c().festivals.values().flat_map(|f| f.shop.iter().map(move |d| (f.id.as_str(), d))))
+        .chain(c().festivals.values().flat_map(|f| f.shop.iter().chain(f.encore.iter().flat_map(|e| &e.stall)).map(move |d| (f.id.as_str(), d))))
 }
 fn rewards() -> impl Iterator<Item = (String, &'static Reward)> {
     let c = c();
@@ -38,6 +38,7 @@ fn rewards() -> impl Iterator<Item = (String, &'static Reward)> {
         .chain(c.achievements.values().map(|a| (format!("achievement {}", a.id), &a.reward)))
         .chain(c.dailies.values().map(|d| (format!("daily {}", d.id), &d.reward)))
         .chain(c.festivals.values().map(|f| (format!("festival {}", f.id), &f.reward)))
+        .chain(c.scenes.values().map(|s| (format!("scene {}", s.id), &s.reward)))
 }
 fn spawns() -> impl Iterator<Item = (&'static str, &'static SpawnRule)> {
     let c = c();
@@ -230,6 +231,7 @@ fn every_item_can_be_obtained() {
         taught.extend(r.recipes.iter().map(|i| i.as_str()));
     }
     for f in c().festivals.values() { if let FestivalActivity::Hunt { item, .. } = &f.activity { have.insert(item); } }
+    have.extend(c().festivals.values().filter_map(|f| f.encore.as_ref()).map(|e| e.keepsake.as_str()));
     loop {
         let before = have.len();
         for d in c().herd.values() { if have.contains(d.egg.as_str()) { have.insert(&d.produce); } }

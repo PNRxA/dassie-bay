@@ -67,7 +67,12 @@
    {"text": "It wasn't the digging. She sighed because she was tired. I know that sigh now. I do it myself.", "after_quest": "the_night_in_the_logbook"},
    {"text": "I'm not in costume.", "festival": "spooky_kopje"},
    {"text": "I sing. Low. Feel it in your feet? That's me.", "festival": "long_night_choir"},
-   {"text": "Brought soup.", "festival": "harvest_potluck"}
+   {"text": "Brought soup.", "festival": "harvest_potluck"},
+   {"text": "You sit down without asking. Good. Asking's most of the noise.", "min_days": 40, "min_level": 3},
+   {"text": "You said a thing last week. About clouds. Still got it.", "min_days": 40, "min_level": 5},
+   {"text": "Don't hear you coming any more. You sound like part of here.", "min_days": 40, "min_level": 7},
+   {"text": "Say it to myself, going down the mine. Slow. The way you asked for it.", "after_scene": ["scene_boulder", 0]},
+   {"text": "Rock's got room for two. Always did have. Took me a while to notice.", "after_scene": ["scene_boulder", 1]}
   ],
   "gift_love": ["... ... ... Thank you. That's three thank-yous. I just only said one.", "Oh. Going to need a new page for this."],
   "gift_like": ["Good. That's good.", "Hm! Nice weight."],

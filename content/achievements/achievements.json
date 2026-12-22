@@ -82,5 +82,6 @@
   {"id": "ice_breaker", "name": "Ice Breaker", "desc": "Set foot on the Seal Skerries.", "goal": {"type": "visit", "region": "seal_skerries"}, "reward": {"pebbles": 200, "sunstones": 3}},
   {"id": "warm_toes", "name": "Warm Toes", "desc": "Set foot on Emberpeak.", "goal": {"type": "visit", "region": "emberpeak"}, "reward": {"pebbles": 200, "sunstones": 3}},
   {"id": "moonstruck", "name": "Moonstruck", "desc": "Set foot by the Moonlit Lagoon.", "goal": {"type": "visit", "region": "moonlit_lagoon"}, "reward": {"pebbles": 200, "sunstones": 3, "title": "Moonstruck"}},
-  {"id": "crystal_clear", "name": "Crystal Clear", "desc": "Find the Crystal Grotto. Something was left just inside, humming.", "goal": {"type": "visit", "region": "crystal_grotto"}, "reward": {"pebbles": 400, "sunstones": 5, "items": [["ancient_key", 1]]}}
+  {"id": "crystal_clear", "name": "Crystal Clear", "desc": "Find the Crystal Grotto. Something was left just inside, humming.", "goal": {"type": "visit", "region": "crystal_grotto"}, "reward": {"pebbles": 400, "sunstones": 5, "items": [["ancient_key", 1]]}},
+  {"id": "a_year_in_the_bay", "name": "A Year in the Bay", "desc": "Be here for 40 days, all told. Nobody was counting. Bronwyn was counting.", "goal": {"type": "stay", "days": 40}, "reward": {"pebbles": 1000, "sunstones": 4, "title": "Old Hand"}}
 ]

@@ -67,7 +67,10 @@
    {"text": "They came for three whole days! Dad's beard had an EARWIG in it! Best visit EVER!", "after_quest": "twitch_3"},
    {"text": "Not the painted ones! I'm after REAL eggs! Lacewing eggs! They're on little STALKS!", "festival": "egg_hunt"},
    {"text": "I'm a mantis! Granny did the arms! I'm not scared! I'm standing here by you for a DIFFERENT reason!", "festival": "spooky_kopje"},
-   {"text": "Everybody's cross about the ants! I've made the ants their OWN picnic! It's over there! It's going really well!", "festival": "blossom_picnic"}
+   {"text": "Everybody's cross about the ants! I've made the ants their OWN picnic! It's over there! It's going really well!", "festival": "blossom_picnic"},
+   {"text": "You check your pockets before you sit down now! For PASSENGERS! I never even told you to! You're a BUG PERSON! It's OFFICIAL!", "min_days": 40, "min_level": 3},
+   {"text": "You know how ants have a special path and always go the same way? That's you, coming here! You're SUCH an ant! It's the best thing to be!", "min_days": 40, "min_level": 5},
+   {"text": "There's only two people Kevin'll walk on without doing his stompy legs! I'm one! Guess the other one! GUESS! It's YOU!", "min_days": 40, "min_level": 7}
   ],
   "gift_love": ["NO WAY. NO WAY! Look at its FACE! Look at its little KNEES! I'm going to EXPLODE!", "This is the best thing anyone's given me that didn't crawl out of my own hat!"],
   "gift_like": ["Whoa, cool! I'm going to look at it REALLY close!", "Yesss! Thank you! Can I eat it, or does it live in a jar?"],

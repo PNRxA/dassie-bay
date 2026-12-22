@@ -67,7 +67,12 @@
    {"text": "I turn to that page some evenings. It's only a page. There's a tea ring on it now, and it's all the better for it.", "after_quest": "the_night_in_the_logbook"},
    {"text": "Marta started this. Did you know that? One lantern, one summer. She said the sea should have some lights of its own.", "festival": "lantern_night"},
    {"text": "I don't sing. I hum, somewhere under the rest. Yowl says it'd fall over without me.", "festival": "long_night_choir"},
-   {"text": "I'm keeping the score. In ink. No arguments with ink.", "festival": "fish_derby"}
+   {"text": "I'm keeping the score. In ink. No arguments with ink.", "festival": "fish_derby"},
+   {"text": "Heard you on the stairs. You take them in two goes now, with a stop at the window. So do I. It's a good window.", "min_days": 40, "min_level": 3},
+   {"text": "I've caught myself saving things up to tell you. A ship. A funny cloud. It's a while since I'd anybody to save things up for.", "min_days": 40, "min_level": 5},
+   {"text": "There's a good deal of you in the log, now I look back. \"Fair. Light wind. {name} called.\" It reads very well.", "min_days": 40, "min_level": 7},
+   {"text": "I've put a cushion on that chair of yours. Don't read anything into it. It's a cushion.", "after_scene": ["scene_bristle", 0]},
+   {"text": "Kettle still goes on at half past three. Some nights you're here, and some you're not. It's company either way.", "after_scene": ["scene_bristle", 1]}
   ],
   "gift_love": ["Well, now. Well. I'll... I'll put it by the lamp. Where I can see it. Where it'll be warm.", "It's a long time since anyone thought what I might like. I'd half forgotten I liked things."],
   "gift_like": ["That's kind. You climbed all those steps with it, too.", "I'll make good use of that. Sit down a minute. There's tea."],

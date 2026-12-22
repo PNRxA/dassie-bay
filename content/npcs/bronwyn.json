@@ -74,7 +74,10 @@
    {"text": "Do you know, not one of us can remember who first said \"let's mend it\". I've put you down for it, dear. Somebody has to be.", "after_quest": "wake_the_baobab"},
    {"text": "I've brought a dish! It is under one of these blankets, or it is still at home, having a lovely time.", "festival": "blossom_picnic"},
    {"text": "Eat, eat! I have a long neck and I can see your plate from anywhere.", "festival": "harvest_potluck"},
-   {"text": "Every year on New Tide I make the same wish. This year I don't seem to need it.", "festival": "new_tide"}
+   {"text": "Every year on New Tide I make the same wish. This year I don't seem to need it.", "festival": "new_tide"},
+   {"text": "I've stopped writing your name on my hand, dear. It's stayed in by itself. That hardly ever happens.", "min_days": 40, "min_level": 3},
+   {"text": "We've had the same conversation about ducks four times now. It gets better. I think, last time, the duck won.", "min_days": 40, "min_level": 5},
+   {"text": "You finish my sentences now, dear. It's a great help. I'm often just as curious as anybody how they'll... yes. Come out.", "min_days": 40, "min_level": 7}
   ],
   "gift_love": [
    "Oh, {name}. I shall not label this one. This one I'd know anywhere.",

@@ -58,9 +58,65 @@ pub fn welcome(g: &mut Game, p: PlayerId) {
         &[("apple", 5), ("wooden_chair", 1)]);
 }
 
+/// From everybody, for every full year somebody has been here: (subject, body, present), round and round.
+const YEARLY: [(&str, &str, (&str, u32)); 3] = [
+    ("Signed by a great many people", "Dear {name}, there is a card going round the plaza with your name on it. It has forty signatures, one hoofprint, a splash of squid and a drawing of a beetle. Rexford has used up two lines on his R. It says thank you for staying. It is still going round, so here is the cake that came with it.", ("strawberry_cake", 1)),
+    ("Item one: {name}", "Dear {name}, at the last town meeting there was one item, and it was you. Everybody was for it. Boulder spoke. He said \"Yes.\" The rest was tea. It is written down in the big book now, and I am told that means it has to go on being true. Your friends in {bay}", ("flower_bouquet", 2)),
+    ("We tried to count", "Dear {name}, we tried to add up the good mornings. Pip did the counting, and got as far as a hundred and six, twice. So we have put down \"lots\", and under it \"more, please\". Something for the shelf is enclosed. Everyone here in {bay}", ("snow_globe", 1)),
+];
+
+/// From people who read what was written in `the_second_letter`. One each season, on its third morning.
+const THANKS: [(&str, &str, &str, (&str, u32)); 3] = [
+    ("The nineteenth floor", "It is louder", "Dear {name}, I held the shell to my ear at the window. The sea won. I have lent it to the lady downstairs, and she has lent it to her brother. We take turns. I am not ready for a boat, but I have found out where the boats go from. Thank you.", ("message_bottle", 1)),
+    ("Somebody with a windowsill", "It took", "Dear {name}, I watered it, as the label said. Then I bought it a friend. There are five of them now, and I have had to move the clock. I wrote to you that I used to grow things. I would like to correct that. These are from the first one.", ("sunflower_seeds", 6)),
+    ("Me again", "I got better at one thing", "Dear {name}, I read your letter so often that it came apart, and I mended it. The mend is really good. So that is a thing I am good at! I have not told anybody else yet. You did not say I had to be good at things. That was the best bit.", ("paper", 5)),
+];
+
+/// How many of a row of letters somebody has had is kept beside the festivals, which count in years as well.
+fn sent(g: &Game, p: PlayerId, row: &str) -> u32 { g.save(p).and_then(|s| s.festival_done.get(row)).copied().unwrap_or(0) }
+
+fn yearly(g: &mut Game, p: PlayerId) {
+    let years = g.days_here(p) / (4 * DAYS_PER_SEASON);
+    if years <= sent(g, p, "yearly_letter") { return; }
+    let (subject, body, present) = YEARLY[(years as usize - 1) % YEARLY.len()];
+    let subject = subject.replace("{name}", &g.name(p));
+    if let Some(s) = g.save_mut(p) { s.festival_done.insert("yearly_letter".into(), years); }
+    post(g, p, "Everybody", &subject, body, &[present]);
+}
+
+fn thanks(g: &mut Game, p: PlayerId) {
+    let n = sent(g, p, "thanks_letter");
+    let Some((from, subject, body, present)) = THANKS.get(n as usize) else { return };
+    if g.time().day_of_season() != 3 || !g.save(p).is_some_and(|s| s.quests.done.contains("the_second_letter")) { return; }
+    if let Some(s) = g.save_mut(p) { s.festival_done.insert("thanks_letter".into(), n + 1); }
+    post(g, p, from, subject, body, &[*present]);
+}
+
+pub fn on_join(g: &mut Game, p: PlayerId) { yearly(g, p); }
+pub fn on_new_day(g: &mut Game) { for p in g.player_ids() { yearly(g, p); thanks(g, p); } }
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testkit::*;
+
+    #[test]
+    fn a_year_brings_one_letter_and_the_second_letter_is_answered_by_post() {
+        let mut g = game();
+        let (p, mut rx) = join(&mut g, "Bo");
+        let from = |g: &Game, who: &str| g.save(p).unwrap().mail.iter().filter(|l| l.from == who).count();
+        for _ in 0..39 { g.skip_to_dawn(); drain(&mut rx); }
+        assert_eq!(from(&g, "Everybody"), 0);
+        g.skip_to_dawn();
+        assert_eq!(from(&g, "Everybody"), 1);
+        on_join(&mut g, p);
+        g.save_mut(p).unwrap().quests.done.insert("the_second_letter".into());
+        for _ in 0..79 { g.skip_to_dawn(); drain(&mut rx); }
+        assert_eq!(from(&g, "Everybody"), 2);
+        for t in THANKS { assert_eq!(from(&g, t.0), 1, "{}", t.0); }
+        assert!(g.save(p).unwrap().mail.iter().all(|l| !l.subject.contains('{') && !l.body.contains('{')));
+    }
+
 
     #[test]
     fn presents_exist_once_content_is_in() {
@@ -69,6 +125,10 @@ mod tests {
         for (npc, subject, body, (item, n)) in HALFWAY {
             assert!(c.items.contains_key(item), "{npc}: {item}");
             assert!(n > 0 && subject.len() < 48 && body.len() < 480, "{npc}");
+        }
+        let years = YEARLY;
+        for (subject, body, (item, n)) in THANKS.map(|(_, s, b, i)| (s, b, i)).into_iter().chain(years) {
+            assert!(c.items.contains_key(item) && n > 0 && subject.len() < 48 && body.len() < 480, "{subject}");
         }
         for i in ["friendship_bracelet", "apple", "wooden_chair"] { assert!(c.items.contains_key(i), "{i}"); }
     }

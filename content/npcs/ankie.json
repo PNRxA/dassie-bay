@@ -70,7 +70,10 @@
    {"text": "It was a good shelf, {name}. It held up four Pearls and it only wobbled a BIT. I've decided to be proud of it.", "after_quest": "the_night_in_the_logbook"},
    {"text": "I built the table! Nobody lean on the... no, it's fine! Lean! LEAN! See? It's a good table!", "festival": "harvest_potluck"},
    {"text": "I've been told to stand very still in the middle of the field until everybody's found all the eggs.", "festival": "egg_hunt"},
-   {"text": "Tilly's here. In a hat. I need to sit down on something I haven't built.", "festival": "blossom_picnic"}
+   {"text": "Tilly's here. In a hat. I need to sit down on something I haven't built.", "festival": "blossom_picnic"},
+   {"text": "You duck when I turn round! You don't even stop talking! We're like a DANCE! A dance with a club on the end of it!", "min_days": 40, "min_level": 3},
+   {"text": "I said sorry to you four times yesterday, and you said \"what for?\" four times! I'm down from eleven! It's working!", "min_days": 40, "min_level": 5},
+   {"text": "I used to build a thing and run off before anyone leaned on it. Now I stay and watch you lean. It holds! It keeps on HOLDING!", "min_days": 40, "min_level": 7}
   ],
   "gift_love": ["Oh! OH! I'm going to turn round so you don't see my... sorry! SORRY! I'll fix that! I love it!", "It's perfect. It's joined so nicely. I'm going to look at it from every angle."],
   "gift_like": ["Oh, brilliant! That'll fit just so. I'll make it a little shelf!", "You're so kind! Mind the tail, it wags!"],

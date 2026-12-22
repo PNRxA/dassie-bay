@@ -69,7 +69,12 @@
    {"text": "Do ask me where I studied. Go on. In the packing room, with one small lamp! I tell everybody. They can't get past me.", "after_quest": "dassington_3"},
    {"text": "Ghosts are merely history with the labels fallen off. Boo, incidentally.", "festival": "spooky_kopje"},
    {"text": "The yam! An underrated tuber! I've brought nine! And notes!", "festival": "harvest_potluck"},
-   {"text": "A plea! If any egg appears to be over sixty million years old, do NOT put it in the basket!", "festival": "egg_hunt"}
+   {"text": "A plea! If any egg appears to be over sixty million years old, do NOT put it in the basket!", "festival": "egg_hunt"},
+   {"text": "You correct ME now! \"Manatees, Professor. You've left out the manatees.\" I have never been so proud to be interrupted!", "min_days": 40, "min_level": 3},
+   {"text": "Strictly speaking, one ought to be able to classify a friend. I've tried you in four cabinets. You keep turning up in the tea room.", "min_days": 40, "min_level": 5},
+   {"text": "I find I'm writing labels for you. \"{name} will like this one.\" It's quite unscientific. I'm told they're my best.", "min_days": 40, "min_level": 7},
+   {"text": "The mark stands, half an inch and all! I have added a footnote. It merely says \"Ha!\"", "after_scene": ["scene_dassington", 0]},
+   {"text": "It's in the diary! \"Measure {name}.\" And the year after, and the year after that. I'm afraid I got carried away and bought a second diary.", "after_scene": ["scene_dassington", 1]}
   ],
   "gift_love": ["Is it... may I... oh, I must sit down. This is significant! YOU are significant!", "In all my years of curating I've never been given an acquisition for my own mantelpiece."],
   "gift_like": ["A most discerning choice! I shall catalogue it under \"Joys, Minor to Middling\"!", "Ah! Now THAT has provenance! It has provenance because you gave it to me!"],

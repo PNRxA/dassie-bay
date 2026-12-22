@@ -87,6 +87,7 @@ fn neighbours() {
             k.that(l.after_quest.as_ref().is_none_or(|q| c.quests.contains_key(q)), at, &format!("after_quest {:?}", l.after_quest));
             k.that(l.until_quest.as_ref().is_none_or(|q| c.quests.contains_key(q)), at, &format!("until_quest {:?}", l.until_quest));
             k.that(l.after_project.as_ref().is_none_or(|x| c.projects.contains_key(x)), at, &format!("after_project {:?}", l.after_project));
+            k.that(l.after_scene.as_ref().is_none_or(|(x, n)| c.scenes.get(x).is_some_and(|s| s.npc == *at && options(s) > *n as usize)), at, &format!("after_scene {:?}", l.after_scene));
             k.that(l.festival.as_ref().is_none_or(|f| c.festivals.contains_key(f)), at, &format!("festival {:?}", l.festival));
         }
         for gifts in [&n.gift_love, &n.gift_like, &n.gift_neutral, &n.gift_dislike] {
@@ -179,12 +180,20 @@ fn projects_and_festivals() {
         for (i, n) in &p.items { k.that(*n > 0 && c.items.contains_key(i), &p.id, &format!("material `{i}`")); }
         k.reward(&p.id, &p.reward);
     }
-    let mut days = HashSet::new();
+    let (mut days, mut keepsakes) = (HashSet::new(), HashSet::new());
     for f in c.festivals.values() {
         let at = f.id.as_str();
         k.that(days.insert((f.season, f.day)), at, "two festivals on one day");
         k.that(c.map("overworld").is_some_and(|m| m.spots.contains_key(&f.spot)), at, "spot");
-        for s in &f.shop {
+        k.that(f.encore.is_some(), at, "the second year is like the first");
+        if let Some(e) = &f.encore {
+            k.that((40..=400).contains(&e.desc.len()) && e.desc != f.desc, at, "encore description");
+            k.that(c.items.get(&e.keepsake).is_some_and(|d| matches!(d.kind, ItemKind::Furniture { .. })) && keepsakes.insert(&e.keepsake), at, "keepsake missing, or given twice");
+            k.that(!e.stall.is_empty() && e.stall.iter().all(|x| f.shop.iter().all(|s| s.item != x.item)), at, "nothing new on the stall");
+            // A keepsake is for having been there.
+            k.that(!c.shops.values().flat_map(|s| s.stock.iter().chain(&s.rotating)).chain(&f.shop).chain(&e.stall).any(|s| s.item == e.keepsake), at, "keepsake for sale");
+        }
+        for s in f.shop.iter().chain(f.encore.iter().flat_map(|e| &e.stall)) {
             k.that(c.items.contains_key(&s.item), at, &format!("stall item `{}`", s.item));
             if let (Some(d), Currency::Pebbles) = (c.items.get(&s.item), s.currency) { k.that(s.price * 5 > d.sell * 6, at, &format!("`{}` sells for more than it costs", s.item)); }
         }
@@ -196,5 +205,76 @@ fn projects_and_festivals() {
         }, at, "activity");
         k.reward(at, &f.reward);
     }
+    k.done();
+}
+
+fn options(s: &SceneDef) -> usize { s.beats.iter().map(|b| if let Beat::Choice { options, .. } = b { options.len() } else { 0 }).sum() }
+
+/// A scene plays by itself on somebody's screen: everyone in it exists, stands and walks on free ground, and it ends.
+#[test]
+fn scenes() {
+    let mut k = check();
+    let c = k.c;
+    assert!(c.scenes.len() >= 7);
+    let mut hosts = HashSet::new();
+    for s in c.scenes.values() {
+        let at = s.id.as_str();
+        k.that(c.npcs.contains_key(&s.npc) && hosts.insert(&s.npc), at, "no such neighbour, or a second scene for one");
+        k.that((1..=10).contains(&s.level) && s.hour < 24, at, "level or hour");
+        k.that(!s.name.is_empty() && s.name.is_ascii() && s.name.len() <= 40, at, "name");
+        for r in &s.requires { k.requirement(at, r); }
+        k.reward(at, &s.reward);
+        k.that(s.reward.items.len() == 1 && s.reward.sunstones > 0, at, "one thing to keep, and sunstones");
+        let Some((m, spot)) = c.map(&s.map).and_then(|m| Some((m, m.spots.get(&s.spot)?))) else { k.that(false, at, "place"); continue };
+        let blocked = Blocked::build(c, m, &|_| true, &|_| false, []);
+        let free = |x: f32, y: f32| passable(m, &blocked, &MoveCaps::default(), (spot.x + x).floor() as i32, (spot.y + y).floor() as i32);
+        let mut places: HashMap<&str, (f32, f32)> = HashMap::new();
+        for who in &s.cast {
+            k.that(who.who == "you" || who.who.starts_with("extra_") || c.npcs.contains_key(&who.who), at, &format!("cast `{}`", who.who));
+            k.that(places.insert(&who.who, who.at).is_none(), at, &format!("`{}` twice", who.who));
+            k.that(free(who.at.0, who.at.1), at, &format!("`{}` starts in something solid", who.who));
+        }
+        k.that(places.contains_key("you") && places.contains_key(s.npc.as_str()), at, "you and the neighbour are both there");
+        k.that((8..=60).contains(&s.beats.len()), at, "too short or too long");
+        let mut choices = 0;
+        for b in &s.beats {
+            match b {
+                Beat::Say { who, .. } | Beat::Walk { who, .. } | Beat::Face { who, .. } | Beat::Pose { who, .. } | Beat::Emote { who, .. } =>
+                    k.that(places.contains_key(who.as_str()), at, &format!("`{who}` is not in the cast")),
+                _ => {}
+            }
+            match b {
+                Beat::Say { who, text, mood } => {
+                    k.page(at, text);
+                    k.that(who != "you" && *mood <= 2, at, "words put in the player's mouth, or no such mood");
+                }
+                Beat::Walk { who, to } => {
+                    let Some(from) = places.insert(who, *to) else { continue };
+                    let steps = ((to.0 - from.0).hypot(to.1 - from.1) * 8.0).ceil().max(1.0);
+                    let clear = (0..=steps as u32).all(|i| { let t = i as f32 / steps; free(from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t) });
+                    k.that(clear, at, &format!("`{who}` walks through something from {from:?} to {to:?}"));
+                }
+                Beat::Wait { seconds } => k.that((0.2..=5.0).contains(seconds), at, "a very long or short wait"),
+                Beat::Choice { options, replies } => {
+                    choices += 1;
+                    k.that((2..=4).contains(&options.len()) && options.len() == replies.len() && replies.iter().all(|r| !r.is_empty()), at, "a reply for every option");
+                    for o in options { k.that(!o.is_empty() && o.len() <= 60 && o.is_ascii(), at, &format!("option: {o}")); }
+                    for t in replies.iter().flatten() { k.page(at, t); }
+                }
+                _ => {}
+            }
+        }
+        k.that(choices == 1, at, "exactly one choice");
+        let lines = c.npcs.get(&s.npc).map_or(0, |n| n.lines.iter().filter(|l| l.after_scene.as_ref().is_some_and(|x| x.0 == s.id)).count());
+        k.that(lines >= options(s), at, "nobody remembers what was said");
+    }
+    k.done();
+}
+
+/// Everybody has something to say to those who stayed, and nobody says it to a newcomer.
+#[test]
+fn those_who_stay_are_known() {
+    let mut k = check();
+    for n in k.c.npcs.values() { k.that(n.lines.iter().filter(|l| l.min_days >= 40).count() >= 3, &n.id, "three lines for a friend of a year"); }
     k.done();
 }

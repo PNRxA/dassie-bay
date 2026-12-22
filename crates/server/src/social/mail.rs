@@ -95,10 +95,12 @@ pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 pub fn on_join(g: &mut Game, p: PlayerId) {
     // The very first visit.
     if g.save(p).is_some_and(|s| s.mail.is_empty() && s.quests.done.is_empty() && s.play_seconds < 1.0) { letters::welcome(g, p); }
+    letters::on_join(g, p);
 }
 pub fn on_leave(g: &mut Game, p: PlayerId) { g.social.mail.sent.remove(&p); }
 /// Old letters that have been read and emptied go to the compost, oldest first.
 pub fn on_new_day(g: &mut Game) {
+    letters::on_new_day(g);
     for p in g.player_ids() {
         let Some(s) = g.save_mut(p) else { continue };
         let mut extra = s.mail.len().saturating_sub(BOX / 2);

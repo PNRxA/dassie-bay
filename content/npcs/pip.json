@@ -67,7 +67,10 @@
    {"text": "I asked the tree a question and it hummed! I don't know what it meant. I'm going to ask it ninety-nine more.", "after_quest": "wake_the_baobab"},
    {"text": "I know where ALL of them are. I'm not telling. Is it behind the... no! I'm not telling!", "festival": "egg_hunt"},
    {"text": "Flop says I can start at the front this year! What if I win? What if I win and it's my face on the poster?", "festival": "belly_slide_cup"},
-   {"text": "Everybody's allowed to stay up! Even me! Even the sun's late!", "festival": "long_night_choir"}
+   {"text": "Everybody's allowed to stay up! Even me! Even the sun's late!", "festival": "long_night_choir"},
+   {"text": "Did you know you've answered a hundred and six of my questions? I kept count! Nine of them were right!", "min_days": 40, "min_level": 3},
+   {"text": "When did you stop being new? Was it a Tuesday? Did it tickle?", "min_days": 40, "min_level": 5},
+   {"text": "When I draw the bay, I do you without looking now. Is that because you're easy, or because I'm good? You can say both!", "min_days": 40, "min_level": 7}
   ],
   "gift_love": ["For ME? For no reason? That's the BEST reason!", "I'm going to sleep with it! And have breakfast with it! And tell it things!"],
   "gift_like": ["Ooh! What does it do? Does it do anything? It doesn't have to do anything!", "Thank you! I'm putting it in my box of Good Things! It's nearly a drawer!"],

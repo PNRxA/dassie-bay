@@ -43,7 +43,13 @@ fn explore(g: &Game, p: PlayerId) -> Reach {
         for o in map.objects.iter().filter(|o| object_present(o, &done)) {
             let Some(Interact::Door { zone: to, spot }) = c.objects.get(&o.kind).map(|d| &d.interact) else { continue };
             if !(-1..=1).any(|dx| (-1..=2).any(|dy| here.contains(&(o.x + dx, o.y + dy)))) { continue; }
-            let to = if to == "home" { "home_1".to_string() } else { to.clone() };
+            let to = match (to.as_str(), g.save(p).map_or(0, |s| s.ranch.tier)) {
+                ("home", _) => "home_1".to_string(),
+                // The gate only opens for somebody who has a paddock behind it.
+                ("ranch", 0) => continue,
+                ("ranch", tier) => format!("ranch_{tier}"),
+                _ => to.clone(),
+            };
             let Some((x, y)) = g.spot(&to, spot) else { panic!("{zone}: {} leads to missing {to}/{spot}", o.kind) };
             todo.push((to, x as i32, y as i32));
         }
@@ -61,11 +67,21 @@ impl Run {
             .find(|(_, o)| object_present(o, &|id| self.g.project_done(id)) && c.objects.get(&o.kind).is_some_and(|d| want(&d.interact)) && self.reach.near(z, o.x, o.y, 2))
             .map(|(i, _)| (z.clone(), i as u32)))
     }
-    /// Requirements met now, or by waiting for the season.
+    /// Requirements met now, or by waiting for the season. (Years are waited for in `play`.)
     fn ok(&self, r: &Requirement) -> bool { matches!(r, Requirement::Season { .. }) || self.g.meets(self.p, r) }
     fn station(&self, s: Station) -> bool {
         s == Station::Hand || self.object(|i| matches!(i, Interact::Craft { station } if *station == s)).is_some()
             || self.items.iter().any(|i| matches!(self.g.c.item(i).map(|d| &d.kind), Some(ItemKind::Furniture { station: Some(x), .. }) if *x == s))
+    }
+    /// Does this turn up anywhere within reach?
+    fn found(&self, r: &SpawnRule) -> bool {
+        let wet = |x: &str| self.g.c.map(x).is_some_and(|m| m.underwater);
+        self.reach.regions.iter().any(|x| r.fits_place(x, wet(x)))
+    }
+    /// Kinds of small wild dinosaur that can be raised from here: a nursery, and an egg to put in it.
+    fn herd(&self) -> Vec<&'static HerdDef> {
+        if self.object(|i| *i == Interact::RanchNursery).is_none() { return vec![]; }
+        self.g.c.herd.values().filter(|d| self.items.contains(&d.egg)).collect()
     }
     fn has(&self, what: &str) -> bool { self.items.iter().any(|i| self.g.c.matches(what, i)) }
     fn me(&self) -> &PlayerSave { self.g.save(self.p).expect("online") }
@@ -75,8 +91,8 @@ impl Run {
         self.reach = explore(&self.g, self.p);
         let c = self.g.c;
         self.items.clear();
-        for r in [&c.fish, &c.bugs, &c.forage, &c.digs].into_iter().flatten() {
-            if r.regions.is_empty() || r.regions.iter().any(|x| self.reach.regions.contains(x)) { self.items.insert(r.item.clone()); }
+        for r in [&c.fish, &c.bugs, &c.forage, &c.digs, &c.dives].into_iter().flatten() {
+            if self.found(r) { self.items.insert(r.item.clone()); }
         }
         loop {
             let before = self.items.len();
@@ -97,6 +113,7 @@ impl Run {
                 for l in s.stock.iter().chain(&s.rotating) { if l.requires.as_ref().is_none_or(|r| self.ok(r)) { self.items.insert(l.item.clone()); } }
             }
             for d in c.crops.values() { if self.items.contains(&d.seed) { self.items.insert(d.produce.clone()); } }
+            for d in self.herd() { self.items.insert(d.produce.clone()); }
             for r in c.recipes.values() {
                 let known = self.me().recipes.contains(&r.id)
                     || self.items.iter().any(|i| matches!(c.item(i).map(|d| &d.kind), Some(ItemKind::RecipeCard { recipe }) if *recipe == r.id));
@@ -167,8 +184,7 @@ impl Run {
         use GameEvent as E;
         let (p, c) = (self.p, self.g.c);
         let need = |ok: bool, why: &str| if ok { Ok(()) } else { Err(why.to_string()) };
-        let wild = |s: &Self, rules: &[SpawnRule], what: &str| rules.iter().find(|r| c.matches(what, &r.item)
-            && (r.regions.is_empty() || r.regions.iter().any(|x| s.reach.regions.contains(x)))).map(|r| r.item.clone());
+        let wild = |s: &Self, rules: &[SpawnRule], what: &str| rules.iter().find(|r| c.matches(what, &r.item) && s.found(r)).map(|r| r.item.clone());
         let seeds = |s: &Self, what: &str| c.crops.values().find(|d| (what.is_empty() || d.id == what || c.matches(what, &d.seed) || c.matches(what, &d.produce)) && s.items.contains(&d.seed));
         let mut events: Vec<E> = vec![];
         let mut many = |n: u32, e: E| events.resize(n as usize, e);
@@ -194,7 +210,7 @@ impl Run {
             },
             Goal::Visit { region } => { need(self.reach.regions.contains(region), &format!("cannot get to {region}"))?; many(1, E::Visited { region: region.clone() }) }
             Goal::Catch { what, count } => {
-                let item = wild(self, &c.fish, what).or(wild(self, &c.bugs, what)).ok_or(format!("cannot catch {what}"))?;
+                let item = wild(self, &c.fish, what).or(wild(self, &c.bugs, what)).or(wild(self, &c.dives, what)).ok_or(format!("cannot catch {what}"))?;
                 many(*count, E::Caught { item, size: 10.0 });
             }
             Goal::Gather { what, count } => {
@@ -226,7 +242,29 @@ impl Run {
             Goal::Contribute { project, .. } => self.give_to(project, 1)?,
             Goal::Donate { count } => for _ in 0..*count { self.donate()?; },
             Goal::Hatch { .. } => { need(self.object(|i| *i == Interact::Nest).is_some() && self.has("tag:egg"), "no egg or nest")?; many(1, E::Hatched { companion: "x".into() }) }
-            Goal::Together { .. } | Goal::Tend { .. } | Goal::Herd { .. } | Goal::Coats { .. } | Goal::Pair { .. } | Goal::Stay { .. } => return Err("does not know how to do that yet".into()),
+            Goal::Together { what, count } => {
+                let what = *TOGETHER.iter().find(|t| (what.is_empty() || what == *t) && self.can_do(t)).ok_or(format!("nowhere to do {what} together"))?;
+                many(*count, E::Together { what });
+            }
+            Goal::Tend { count } => { need(!self.herd().is_empty(), "no herd to look after")?; many(*count, E::Tended) }
+            Goal::Pair { count } => { need(!self.herd().is_empty(), "nobody to pair")?; many(*count, E::Paired) }
+            Goal::Herd { count } => {
+                let room = self.herd().len() as u32 * 2 * self.me().ranch.tier + 2;
+                need(!self.herd().is_empty() && *count <= room, "no room for so many animals")?;
+                let kind = self.herd()[0].id.clone();
+                let ranch = &mut self.g.save_mut(p).expect("online").ranch;
+                while (ranch.herd.len() as u32) < *count {
+                    ranch.next_id += 1;
+                    ranch.herd.push(HerdAnimal { id: ranch.next_id, kind: kind.clone(), ..Default::default() });
+                }
+            }
+            Goal::Coats { count } => {
+                let kinds = self.herd();
+                need(*count as usize <= kinds.len() * HERD_COATS as usize, "not that many coats")?;
+                let coats = kinds.iter().flat_map(|d| (0..HERD_COATS).map(|i| (d.id.clone(), i))).take(*count as usize).collect::<Vec<_>>();
+                self.g.save_mut(p).expect("online").ranch.coats.extend(coats);
+            }
+            Goal::Stay { days } => self.wait(days.saturating_sub(self.g.days_here(p))),
             Goal::Friendship { .. } => return Err("needs more friendship".into()),
             Goal::Place { count } => { need(self.has("tag:furniture"), "nothing to place")?; many(*count, E::Placed { item: "x".into() }) }
             Goal::Eat { count } => { need(self.has("tag:food"), "nothing to eat")?; many(*count, E::Ate { item: "x".into() }) }
@@ -239,6 +277,20 @@ impl Run {
         for e in events { self.g.emit(p, e); }
         pump(&mut self.g);
         Ok(())
+    }
+
+    fn wait(&mut self, days: u32) { self.g.world.time += days as f64 * 1440.0; }
+    /// One of `TOGETHER`: is there a place for it, and what it takes?
+    fn can_do(&self, what: &str) -> bool {
+        match what {
+            "pot" => self.object(|i| *i == Interact::Pot).is_some(),
+            "seesaw" => self.object(|i| *i == Interact::Seesaw).is_some(),
+            "dig" => self.object(|i| *i == Interact::BigDig).is_some(),
+            "visit" => self.object(|i| *i == Interact::Guestbook).is_some(),
+            "map" => [false, true].iter().all(|want| self.items.iter().chain(self.me().inventory.slots.iter().flatten().map(|s| &s.item))
+                .any(|i| matches!(self.g.c.item(i).map(|d| &d.kind), Some(ItemKind::MapHalf { right }) if right == want))),
+            _ => false,
+        }
     }
 
     fn donate(&mut self) -> Result<(), String> {
@@ -277,6 +329,9 @@ impl Run {
     /// Takes every quest on offer and does every step that can be done. True if anything moved.
     fn round(&mut self, stuck: &mut BTreeMap<Id, String>) -> bool {
         let (p, c) = (self.p, self.g.c);
+        // Tilly's gate opens with her quest.
+        let ranch = self.me().quests.done.contains("small_thunder");
+        if let Some(s) = self.g.save_mut(p) && ranch { s.ranch.tier = s.ranch.tier.max(1); }
         self.restock();
         stuck.clear();
         let mut moved = false;
@@ -350,6 +405,11 @@ fn play(world: WorldSave) -> Run {
         let todo: Vec<Id> = c.projects.keys().filter(|id| !r.g.project_done(id)).cloned().collect();
         let next: Vec<Result<(), String>> = todo.iter().map(|id| r.give_to(id, 0)).collect();
         if next.iter().any(|n| n.is_ok()) { continue; }
+        // Something waits for a longer stay, or for the bay's next year.
+        let (g, me) = (&r.g, r.p);
+        let later = c.quests.values().filter(|q| !r.me().quests.done.contains(&q.id)).flat_map(|q| &q.requires)
+            .any(|x| matches!(x, Requirement::Stayed { .. } | Requirement::BayYear { .. }) && !g.meets(me, x));
+        if later { r.wait(DAYS_PER_SEASON); continue; }
         let before = r.standing();
         for n in c.npcs.keys() { if r.meet(n) { dialogue::befriend(&mut r.g, p, n, 100); } }
         for s in [Skill::Farming, Skill::Fishing, Skill::Foraging, Skill::Mining, Skill::Bugs, Skill::Cooking, Skill::Crafting, Skill::Friendship] { achievements::add_xp(&mut r.g, p, s, 400); }

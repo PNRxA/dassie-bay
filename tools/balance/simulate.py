@@ -16,6 +16,8 @@ DAY = 1440  # real seconds
 # Seconds per action, walking between things included.
 T = dict(forage=8, bush=6, tree=9, rock=9, fish=21, bug=15, dig=22, plot=3.2, harvest=1.5)
 REEL_SUCCESS = 0.85
+# Under water you swim at about half the speed you run at, so the way from one fish to the next takes twice as long.
+T["dive"] = 22
 # One of each a day, a silver medal and a decent score. The pay is what races.rs and songs.rs give; both pay in full
 # PAID_TURNS times a day (rewards.rs), so the most there is in it is printed below the table.
 PAID_TURNS = 3
@@ -78,6 +80,54 @@ def expected(rules, region, season, habitat=None):
             w = sum(r["weight"] for r in ok)
             if w: total += p * sum(r["weight"] * SELL[r["item"]] for r in ok) / w
     return total / len(HOURS)
+
+
+def named(rules, region):
+    """Under water only the rules that name the place count (`SpawnRule::fits_place`)."""
+    return [r for r in rules if region in r.get("regions", [])]
+
+
+# The ranch: (what lives there, share of days with a second piece). Brushed every day and fond of you: a quarter.
+HERDS = [("4 animals", dict(tuftback=2, quillhen=1, dapplebill=1)), ("8 animals", dict(tuftback=3, quillhen=2, dapplebill=3))]
+GLOWING = .25
+# Together, from social/coop: spadefuls and pebbles of a big dig, days between two, and what a chest holds.
+BIG_DIG = dict(pebbles=150, days=5)
+CHEST = dict(pebbles=200, stardust=2)
+POST_HALVES = 2 / 10  # one in days 1-5 and one in days 6-10 of a season
+
+
+def extras(res):
+    """What the later parts of the game pay beside the table above: nobody does all of it every day."""
+    L = []
+    if dives := load("dives"):
+        where = sorted({x for r in dives for x in r["regions"]})
+        L += ["", "| The Sunken Garden, pebbles per day | " + " | ".join(s["name"].split(":")[0] for s in STAGES) + " |", "|---|" + "---:|" * len(STAGES)]
+        value = {s["season"]: mean(expected(named(dives, w), w, s["season"]) for w in where) for s in STAGES}
+        net = [st["share"]["fish"] * DAY / T["dive"] * .8 * value[st["season"]] for st in STAGES]
+        L.append("| Netting there, in the time spent fishing | " + " | ".join(str(round(x)) for x in net) + " |")
+        L.append("| Fishing, for comparison | " + " | ".join(str(round(r["Fishing"])) for r in res) + " |")
+        for name, key in (("forage", "forage"), ("digs", "dig")):
+            rules, label = load(name), {"forage": "Forage there, in the time spent foraging", "digs": "Digging there, in the time spent digging"}[name]
+            L.append(f"| {label} | " + " | ".join(str(round(st["share"][key] * DAY / T[key] * mean(expected(named(rules, w), w, st["season"]) for w in where))) for st in STAGES) + " |")
+    if herd := {h["id"]: h for h in load("herd")}:
+        L += ["", "| The ranch, pebbles per day | Left alone | Brushed daily and glowing | Shop eggs cost | Paid back in days |", "|---|---:|---:|---:|---:|"]
+        for name, mix in HERDS:
+            day = sum(n * SELL[herd[k]["produce"]] / herd[k]["every"] for k, n in mix.items())
+            eggs = sum(n * SEED_PRICE[herd[k]["egg"]] for k, n in mix.items())
+            L.append(f"| {name} | {day:.0f} | {day * (1 + GLOWING):.0f} | {eggs:,} | {eggs / day:.0f}, or {eggs / day / (1 + GLOWING):.0f} |")
+    digs = load("digs")
+    if halves := sum(r["weight"] for r in digs if ITEMS[r["item"]]["kind"]["type"] == "map_half"):
+        relics = [SELL[r["item"]] for r in digs if ITEMS[r["item"]]["kind"]["type"] == "relic" and ITEMS[r["item"]]["rarity"] <= 3]
+        chest = CHEST["pebbles"] + mean([mean(relics), CHEST["stardust"] * SELL["stardust"]])
+        L += ["", "| Together, pebbles per day | " + " | ".join(s["name"].split(":")[0] for s in STAGES) + " |", "|---|" + "---:|" * len(STAGES)]
+        row = []
+        for st in STAGES:
+            every = mean(sum(r["weight"] for r in digs if x in r.get("regions", [x])) for x in st["regions"])
+            row.append((POST_HALVES + st["share"]["dig"] * DAY / T["dig"] * halves / every) / 2 * chest)
+        L.append(f"| Torn maps, {chest:.0f} a chest | " + " | ".join(str(round(x)) for x in row) + " |")
+        finds = [SELL[r["item"]] for r in digs if ITEMS[r["item"]]["kind"]["type"] in ("fossil", "relic") and ITEMS[r["item"]]["rarity"] in (3, 4)]
+        L.append(f"| A big dig every {BIG_DIG['days']} days | " + " | ".join([str(round((BIG_DIG["pebbles"] + mean(finds)) / BIG_DIG["days"]))] * len(STAGES)) + " |")
+    return L
 
 
 def drops_value(d):
@@ -152,6 +202,7 @@ def main():
     for c in sorted(CROPS, key=lambda c: -crop_per_plot_day(c)):
         d = CROPS[c]
         L.append(f"| {d['name']} | {SEED_PRICE[d['seed']]} | {SELL[d['produce']]} x {d['yields'][0]}-{d['yields'][1]} | {sum(d['stages'])} | {d.get('regrow_days', '')} | {crop_per_plot_day(c):.1f} |")
+    L += extras(res)
     text = "\n".join(L)
     print(text)
     if "--write" in sys.argv:

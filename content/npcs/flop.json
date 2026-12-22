@@ -70,7 +70,10 @@
    {"text": "You remember when I lost? Best race of my LIFE. I'd got somebody to hug at the bottom!", "after_quest": "flop_3"},
    {"text": "Ladies! Gentlemen! Puddles! It's the BELLY! SLIDE! CUP! I might be sick! With JOY!", "festival": "belly_slide_cup"},
    {"text": "I'm in the back row. I'm told I have \"enthusiasm\". Yowl said it with his eyes shut.", "festival": "long_night_choir"},
-   {"text": "New year! New record attempts! Same tummy!", "festival": "new_tide"}
+   {"text": "New year! New record attempts! Same tummy!", "festival": "new_tide"},
+   {"text": "And here they come, folks! Same time, same grin, same terrible wave! It's a CLASSIC! Flop never gets tired of it!", "min_days": 40, "min_level": 3},
+   {"text": "I told a gull all about our training! What training? We hang about! Flop calls that an ENDURANCE event! We're UNBEATEN!", "min_days": 40, "min_level": 5},
+   {"text": "I ran out of crowd noise yesterday, and you did it for me. Quietly. I, er. ... The crowd goes home happy, folks. It does.", "min_days": 40, "min_level": 7}
   ],
   "gift_love": ["And the crowd goes WILD! That's me! I'm the crowd! I'm going WILD!", "I... hang on. The commentator needs a second. He's got something in both his eyes."],
   "gift_like": ["A solid nine point five! The judge is smiling! He never smiles! He's smiling at YOU!", "Yes! Straight onto the podium! I'll shuffle up!"],

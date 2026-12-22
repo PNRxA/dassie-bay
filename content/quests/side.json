@@ -1116,5 +1116,120 @@
     ["bronwyn", 40]
    ]
   }
+ },
+  {
+  "id": "a_year_of_you",
+  "name": "A Speech for Somebody",
+  "kind": "side",
+  "giver": "bronwyn",
+  "summary": "Mayor Bronwyn has a speech to give about somebody who came on a boat, and stayed. She wrote it on three cards. She put them somewhere safe.",
+  "requires": [
+   {"type": "stayed", "days": 40},
+   {"type": "quest", "quest": "small_wonders"}
+  ],
+  "offer": [
+   "There you are, dear. I've a speech to give, and it's about... now, don't tell me. It's about somebody who came here on a boat. And stayed.",
+   "It's on three cards. I gave each one a place where I'd be sure to come across it. Would you look? You're better at finding than I am at putting."
+  ],
+  "steps": [
+   {
+    "text": "Ask Rexford, at the bakery by the plaza, about the first card",
+    "goal": {"type": "talk", "npc": "rexford"},
+    "say": [
+     "A CARD! Yes! It is under the short leg of my table! I have not had a level bun since Tuesday! Here! Take it! Let them ROLL!",
+     "It says, \"They thanked the bun.\" And so you DID! Your very first morning! I had to go and stand in the pantry!"
+    ]
+   },
+   {
+    "text": "Ask Twitch about the second card",
+    "goal": {"type": "talk", "npc": "twitch"},
+    "say": [
+     "It's in my beetle box! It's being a ROOF! It says, \"Never trod on ANYBODY, not even by accident, and they always look down first!\"",
+     "That's not Bronwyn's writing! That's MY writing! ... Oh! I wasn't meant to say that! You didn't hear it! I'm a different Twitch!"
+    ]
+   },
+   {
+    "text": "Ask Boulder about the third card",
+    "goal": {"type": "talk", "npc": "boulder"},
+    "say": [
+     "Here. Kept it dry. \"Came up the hill. Sat down. Came back again.\"",
+     "... What? She lost it. I found it. That's all I'm saying. That's four more words than I was told to."
+    ]
+   }
+  ],
+  "complete": [
+   "Three cards! Let me find my glasses. ... Now, that isn't my writing. Nor is that. That one's mostly gravel.",
+   "I didn't lose the speech, dear. I gave it away. I knew that I'd forget some of it. So I asked them all to hold on to one thing each, about you.",
+   "Then I'd only have to remember who it was for. And I do. I did it first thing this morning, before my tea, just to be sure.",
+   "\"They thanked the bun. They never trod on anybody. They came up the hill, and sat down, and came back again.\"",
+   "It wants an ending. I've put, \"We had a place, and it turned out to be yours.\" There. That's the speech. Sit down, dear. There's cake."
+  ],
+  "reward": {
+   "title": "Part of the Furniture",
+   "pebbles": 1200,
+   "sunstones": 4,
+   "items": [["strawberry_cake", 1], ["painting_bay", 1]],
+   "friendship": [["bronwyn", 60], ["rexford", 30], ["twitch", 30], ["boulder", 30]]
+  }
+ },
+ {
+  "id": "the_second_letter",
+  "name": "The Second Letter",
+  "kind": "side",
+  "giver": "pterry",
+  "summary": "Three letters have come to the post office, from three people who are not coming on the next boat. They only want to ask whoever wrote the first one something.",
+  "requires": [
+   {"type": "quest", "quest": "side_next_boat"},
+   {"type": "bay_year", "year": 2}
+  ],
+  "offer": [
+   "Regulation one: a postie never reads the post. But he may read the OUTSIDE, and the outside of these says, \"To Whoever Finished The Letter\".",
+   "That's you! You finished it! There are three of them, {name}. Nobody's coming, not yet. They only want to know if it's all true.",
+   "I could look it up in the handbook. But I think they'd sooner hear it from the author. I've put the kettle on, and I've cleared a desk."
+  ],
+  "steps": [
+   {
+    "text": "Find a shell for the first envelope and give it to Pterry",
+    "goal": {"type": "deliver", "npc": "pterry", "what": "tag:shell", "count": 1},
+    "say": [
+     "The first one's from a nineteenth floor. \"There is a road under my window,\" it says. \"Is the sea really louder than a road?\"",
+     "Well. Now they can check. I'll pack it in moss. I'll write THIS WAY UP on all the sides."
+    ]
+   },
+   {
+    "text": "Find a flower for the second envelope and give it to Pterry",
+    "goal": {"type": "deliver", "npc": "pterry", "what": "tag:flower", "count": 1},
+    "say": [
+     "This one's got a very tidy hand. \"I used to grow things.\" That's all. That's the whole letter. Used to.",
+     "Oh, that's a good answer. Roots and all? I'll put a label on: \"Water me.\" No return address needed. They'll know."
+    ]
+   },
+   {
+    "text": "Ask Bronwyn about the third letter",
+    "goal": {"type": "talk", "npc": "bronwyn"},
+    "say": [
+     "\"Is there room for somebody who isn't very good at things?\" Oh. That's a small person's writing, dear. Look how hard they've pressed.",
+     "You had that on your face when you got off the ferry, you know. They all do. And I never answer it. I just say that there's cake."
+    ]
+   },
+   {
+    "text": "Bring Pterry three sheets of paper, and write back",
+    "goal": {"type": "deliver", "npc": "pterry", "what": "paper", "count": 3},
+    "say": ["One sheet each? No. All three for the last one. Quite right. I'll look out of the window while you write. I'm very good at it."]
+   }
+  ],
+  "complete": [
+   "Signed, sealed and weighed. The last one's over the limit. I've let it through. There isn't a regulation. I looked, and then I didn't write one.",
+   "They won't be on Saturday's boat. That's all right. I used to think a letter was a thing you finished by delivering it.",
+   "Have you seen Bronwyn's post book? There's a column that says \"Answered\". It's got something in it. She's drawn a little sun round every one.",
+   "They'll write again. People do, once somebody has. I'll keep your pigeonhole dusted."
+  ],
+  "reward": {
+   "title": "Return of Post",
+   "pebbles": 1500,
+   "sunstones": 4,
+   "items": [["writing_desk", 1]],
+   "friendship": [["pterry", 60], ["bronwyn", 40]]
+  }
  }
 ]

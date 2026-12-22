@@ -69,7 +69,10 @@
    {"text": "I cast off, you know. After all that. Then I got new needles, and cast on. It's yellow. I'm told it's VERY yellow.", "after_quest": "granny_3"},
    {"text": "Eat up. You're all elbows. I've a pie behind me I've not told the others about.", "festival": "harvest_potluck"},
    {"text": "I've lit a few of these in my time. You put their name on it, and you say, \"off you go, then, love\".", "festival": "lantern_night"},
-   {"text": "My first Long Night I was six. I sat on my father's head. I could see the whole song.", "festival": "long_night_choir"}
+   {"text": "My first Long Night I was six. I sat on my father's head. I could see the whole song.", "festival": "long_night_choir"},
+   {"text": "I dropped a stitch, and you'd picked it up before I'd sworn. That's the two of us well run in, my pebble.", "min_days": 40, "min_level": 3},
+   {"text": "You know where the good biscuits are. You've known for ages. I've been counting. I've been buying more.", "min_days": 40, "min_level": 5},
+   {"text": "Folk ask me which one of mine you are. I say, the one who holds the wool. And they nod, as if they'd always known it.", "min_days": 40, "min_level": 7}
   ],
   "gift_love": ["Oh, my pebble. Come here. No, right here. I want to thank you with both arms.", "I'll have this on my lap all evening, and if anyone asks to hold it, they can't."],
   "gift_like": ["Aren't you good! I'll tell everyone. I was going to tell them something about you anyway.", "That's lovely, that is. Somebody raised you with manners. I'll be taking the credit."],

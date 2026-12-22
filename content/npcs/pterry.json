@@ -81,7 +81,10 @@
    {"text": "Outgoing post has trebled. \"To whoever needs a place.\" I hold every one of them up to the light and hope.", "after_quest": "where_letters_go"},
    {"text": "I'll watch the fireworks from the... no. No, I'll watch from HERE. With you lot.", "until_quest": "pterry_3", "festival": "new_tide"},
    {"text": "All those little lights and not one stamp on them. Where do you suppose they're delivered?", "festival": "lantern_night"},
-   {"text": "I'm not competing. I'm just standing extremely near the bucket.", "festival": "fish_derby"}
+   {"text": "I'm not competing. I'm just standing extremely near the bucket.", "festival": "fish_derby"},
+   {"text": "I don't check your address any more. Technically I should. Technically, my feet just go there.", "min_days": 40, "min_level": 3},
+   {"text": "I've a pigeonhole with your name on. There's never anything left in it by lunchtime. I consider that our joint record.", "min_days": 40, "min_level": 5},
+   {"text": "If there's good news in the bag, I do your door first. That's against the route. I wrote the route. I've amended the route.", "min_days": 40, "min_level": 7}
   ],
   "gift_love": ["Is this... it's addressed to ME? I deliver these. I don't GET these. Give me a moment.", "Oh, first class. Oh, that's absolutely first class."],
   "gift_like": ["Very nice! Signed for with pleasure.", "Handled with care, I see. I'll do the same."],

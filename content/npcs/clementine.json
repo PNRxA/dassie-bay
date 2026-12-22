@@ -68,7 +68,10 @@
    {"text": "We got to the end of the song. He started it, I finished it. It's been stuck in my head all week. I'm leaving it there.", "after_quest": "clementine_3"},
    {"text": "I know every tree here. That one's showing off a bit, because you're looking.", "festival": "blossom_picnic"},
    {"text": "I'm in the front row. The FRONT. My ears are bright red. It's all right, though. It's dark.", "festival": "long_night_choir"},
-   {"text": "I brought a salad. We were close, but it was ready.", "festival": "harvest_potluck"}
+   {"text": "I brought a salad. We were close, but it was ready.", "festival": "harvest_potluck"},
+   {"text": "Gerald leans when you come in. He does! He used to only do it for the window.", "min_days": 40, "min_level": 3},
+   {"text": "I started talking before I'd looked up. Because it was your step. I just, um. Started. I never do that.", "min_days": 40, "min_level": 5},
+   {"text": "You've come this way so often that the path's got wider. The moss has gone round you. It doesn't do that for, um, just anyone.", "min_days": 40, "min_level": 7}
   ],
   "gift_love": ["Oh... oh, it's beautiful. I'm going to be very quiet about it. That's how you'll know.", "You remembered. I only said it once, and I barely said it out loud."],
   "gift_like": ["That's lovely. Look, Gerald, look what we've been given.", "Thank you. I'll find it a spot with morning light."],

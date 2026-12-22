@@ -65,7 +65,10 @@
    {"text": "It's not just a hum any more, is it? It's got a tune. I think it's been learning ours.", "after_quest": "wake_the_baobab"},
    {"text": "Longest night of the year. That's just more room for the slow ones.", "festival": "long_night_choir"},
    {"text": "I'm playing for the lanterns. They're a good crowd. Bit drifty.", "festival": "lantern_night"},
-   {"text": "Fireworks are just drums that got excited.", "festival": "new_tide"}
+   {"text": "Fireworks are just drums that got excited.", "festival": "new_tide"},
+   {"text": "You walk in time these days. You didn't, at first. Nobody taught you. The lane just gets into your feet.", "min_days": 40, "min_level": 3},
+   {"text": "We've sat here and not said anything so many times now, I reckon we could put it out on a record. Side one. Side two.", "min_days": 40, "min_level": 5},
+   {"text": "I know where you are most evenings, just listening. There's a gap in the quiet, about your size. Then there isn't.", "min_days": 40, "min_level": 7}
   ],
   "gift_love": ["Oh, wow. Wow. That's gone straight in the ribs, that has.", "Friend. That's a whole song, right there. You just handed me a song."],
   "gift_like": ["Mmm, nice one. That's got a good hum to it.", "Aw, thanks. That's a warm sort of thing to do."],

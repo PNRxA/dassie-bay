@@ -68,7 +68,12 @@
    {"text": "So Selkie had it. Hm. You can't scold a person for loving the sea. I did try.", "after_quest": "the_tide_pearl"},
    {"text": "I'm the judge. I can't be bribed. I can be brought a hot drink.", "festival": "fish_derby"},
    {"text": "I'm having a lovely time. This is what it looks like.", "festival": "blossom_picnic"},
-   {"text": "Pip made mine. It's shaped like me. It's got the smile on it.", "festival": "lantern_night"}
+   {"text": "Pip made mine. It's shaped like me. It's got the smile on it.", "festival": "lantern_night"},
+   {"text": "You've stopped asking if they're biting. You just look at the water. I'd nothing to do with it. I'd like that on record.", "min_days": 40, "min_level": 3},
+   {"text": "There's a worn bit on that bollard the shape of you. I could sand it out. I've not got round to it.", "min_days": 40, "min_level": 5},
+   {"text": "Set three mugs out this morning. Nobody'd said you were coming. ... You came, though. So I wasn't wrong. I was early.", "min_days": 40, "min_level": 7},
+   {"text": "Sent that clerk a fish. No note. ... I stuck the stamp on the fish. Pterry had a lot to say about it.", "after_scene": ["scene_coralie", 0]},
+   {"text": "Got that old form out again. Read it. Put it back. Then Pip came in, so now it's behind the squid.", "after_scene": ["scene_coralie", 1]}
   ],
   "gift_love": ["... You'd better come round this side of the counter. I'm not doing this face in front of customers.", "Well, that's inconvenient. I'll have to be nice all week now."],
   "gift_like": ["That's decent. You're decent. That's the end of the speech.", "Good. I like it. You can stop looking nervous."],

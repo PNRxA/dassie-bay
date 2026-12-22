@@ -29,6 +29,15 @@
     ["cooking", 30],
     ["friendship", 30]
    ]
+  },
+  "encore": {
+   "desc": "The petals are back, and so are the blankets. Last year's crumbs have come up as something nobody can identify. Bring a dish, and sit next to whoever you sat next to last time, unless you didn't, in which case it's their turn.",
+   "keepsake": "picnic_quilt",
+   "stall": [
+    {"item": "hammock", "price": 490},
+    {"item": "bird_bath", "price": 330},
+    {"item": "wind_chime_small", "price": 330}
+   ]
   }
  },
  {
@@ -58,6 +67,15 @@
    ],
    "xp": [
     ["foraging", 40]
+   ]
+  },
+  "encore": {
+   "desc": "Granny Kopje has hidden the eggs again, and this time she drew a map of where they are. She has also hidden the map. One of last year's eggs turned up behind the beehives. It has been given a name and nobody is to eat it.",
+   "keepsake": "painted_eggs",
+   "stall": [
+    {"item": "garden_gnome", "price": 370},
+    {"item": "toy_box", "price": 380},
+    {"item": "bow_tie", "price": 360}
    ]
   }
  },
@@ -90,6 +108,15 @@
    "xp": [
     ["friendship", 40]
    ]
+  },
+  "encore": {
+   "desc": "The Cup is back, and so is the slide, which has had a whole year to think about what it did. Flop has added a second step to the podium, and a third, and then a very wide one for everybody else.",
+   "keepsake": "sledge_trophy",
+   "stall": [
+    {"item": "snowdino", "price": 300},
+    {"item": "ice_table", "price": 550},
+    {"item": "bobble_hat", "price": 420}
+   ]
   }
  },
  {
@@ -120,6 +147,15 @@
    ],
    "xp": [
     ["friendship", 50]
+   ]
+  },
+  "encore": {
+   "desc": "Out they go again, one for everybody you are thinking of. Some of last year's came home on the tide, and Bristle has hung them along the yellow rail. He says that they know the way now, and the new ones can follow.",
+   "keepsake": "lantern_string",
+   "stall": [
+    {"item": "scented_candle", "price": 240},
+    {"item": "star_rug", "price": 670},
+    {"item": "poetry_book", "price": 280}
    ]
   }
  },
@@ -153,6 +189,15 @@
     ["cooking", 50],
     ["farming", 30]
    ]
+  },
+  "encore": {
+   "desc": "They have put another leaf in the table. It goes right round the fountain now, and has a corner in it. Rexford has promised to keep his speech to one page. Stig has seen the page. It is folded.",
+   "keepsake": "corn_garland",
+   "stall": [
+    {"item": "scarecrow", "price": 240},
+    {"item": "picnic_table", "price": 340},
+    {"item": "mushroom_cap", "price": 500}
+   ]
   }
  },
  {
@@ -185,6 +230,15 @@
    "xp": [
     ["foraging", 40]
    ]
+  },
+  "encore": {
+   "desc": "The candles are out among the rocks, and so are the ghosts. There were three last year. Stig owns two sheets. Nobody has liked to bring it up, because the third one waved, and it seemed very nice.",
+   "keepsake": "friendly_ghost",
+   "stall": [
+    {"item": "leaf_cape", "price": 460},
+    {"item": "volcano_lamp", "price": 760},
+    {"item": "plush_hyrax", "price": 460}
+   ]
   }
  },
  {
@@ -214,6 +268,15 @@
    ],
    "xp": [
     ["fishing", 60]
+   ]
+  },
+  "encore": {
+   "desc": "The scales are oiled, the book has a clean page, and the fish have been told. Several have come back on purpose. Coralie says that isn't allowed. Nerida says it's the best data she has ever had.",
+   "keepsake": "derby_plaque",
+   "stall": [
+    {"item": "snorkel_mask", "price": 400},
+    {"item": "anchor_decor", "price": 460},
+    {"item": "ship_bookcase", "price": 880}
    ]
   }
  },
@@ -246,6 +309,15 @@
    "xp": [
     ["friendship", 60]
    ]
+  },
+  "encore": {
+   "desc": "The longest night has come round again, and this time people remember how it goes. Yowl has written the words out regardless, in very large letters. The last page says KEEP GOING. Nobody is sure if that is part of the song.",
+   "keepsake": "carol_book",
+   "stall": [
+    {"item": "scented_candle", "price": 240},
+    {"item": "rainbow_scarf", "price": 800},
+    {"item": "gramophone", "price": 1200}
+   ]
   }
  },
  {
@@ -276,6 +348,15 @@
    ],
    "xp": [
     ["friendship", 60]
+   ]
+  },
+  "encore": {
+   "desc": "Out goes another old tide, and another new one slips in under it. Saltwick has bought twice the fireworks, from the same man he won't name. Stand next to somebody. If you stood next to them last time, stand a bit closer.",
+   "keepsake": "tide_glass",
+   "stall": [
+    {"item": "beach_umbrella", "price": 300},
+    {"item": "star_rug", "price": 670},
+    {"item": "telescope", "price": 1450}
    ]
   }
  }

@@ -34,6 +34,10 @@ the only one who answered.
 5. **The ice.** a_ferry_with_ambitions, the_ice_remembers, the_frost_pearl. Flop gives up his Cup, and the ice holds anyway.
 6. **Our turn.** four_pearls (nothing happens), the_moon_gate, the_grotto_verse (it is a lullaby, not a waking song), everyones_fault, the_night_in_the_logbook, roof_over_root, wake_the_baobab, where_letters_go (epilogue: you write the next letter). `side_next_boat` closes the circle.
 
+**Afterwards.** `a_year_of_you` (Bronwyn, after 40 days of your own): she gave her speech about you away in three pieces, so that she would only have to
+remember who it was for. `the_second_letter` (Pterry, from the bay's second year): three people write to whoever finished the first letter. None of them comes,
+and nobody expects them to; their thanks come by post, one each season. Everybody who stays gets a letter from everybody, once a year.
+
 ## The neighbours
 | Who | Voice | Wants | Secret, and where it goes |
 |---|---|---|---|
@@ -82,4 +86,10 @@ Moss does Nibbles' books. Pip and Twitch are best friends. Rexford and Stig swap
 - A step text names the place and the direction from the plaza, and fits in the tracker (about 76 characters).
 - The first hour has its own script: `docs/FIRST_HOUR.md`. Check it when changing Act 1.
 - Any `talk` step has `say` pages: that is where the middle of a quest happens.
+- **Scenes** (`content/scenes`): one for a neighbour, at ten hearts and after their third quest. The player never speaks except through one choice,
+  whose reply is the neighbour's own. Both options are kind; neither is better. Every option has a line with `after_scene`, so that the neighbour remembers.
+  A scene is about one small thing (a second chair, a second hook, half an inch on a wall), and it stops before anybody explains it.
+- **Lines with `min_days: 40`** are for people who have been here a year: about things done together, never about the calendar, and true for anybody.
+- **Encores.** From the bay's second year each festival has another description, more on the stall and a keepsake. A newcomer in year three reads
+  the same words, so they never say "you remember"; they say "last year", which is true of the bay.
 - Quests never need a season unless the summary says so, and never need a region or gear the chain has not already opened.
