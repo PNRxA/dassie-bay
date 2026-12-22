@@ -1,0 +1,834 @@
+[
+  {
+    "id": "favour_ankie_summer",
+    "name": "It Folds",
+    "kind": "favour",
+    "giver": "ankie",
+    "summary": "Ankie has built a deck chair for the summer. It folds beautifully. The difficulty is when.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "ankie", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "It's summer, and I've made a deck chair, and it FOLDS! It folds when you fold it! It also folds when you sit down!",
+      "And once when I said \"lunch\"! It needs four new planks and a firm talking to! I'll do the talking to!"
+    ],
+    "offer_again": [
+      "The deck chair! It's hardly folded anybody! And now TILLY sits in it! Tilly! Sitting DOWN! So it's got to be perfect! For EVER!",
+      "Four planks? Really good ones? Sorry! Not that yours aren't always good ones!"
+    ],
+    "steps": [
+      {"text": "Bring Ankie four planks", "goal": {"type": "deliver", "npc": "ankie", "what": "plank", "count": 4}}
+    ],
+    "complete": [
+      "Thank you! Stand back! I'm going to sit! I'm sitting! It's... I'm STILL sitting!",
+      "It creaked, but I creaked first. We're all right. We're only getting to know each other."
+    ],
+    "complete_again": [
+      "I've sanded the arms, so that nobody gets a splinter! I've sanded them three times! They're quite thin!",
+      "She fell asleep in it, you know. With her hat over her face. The sun came round, so I went and stood in the way. It was only an hour."
+    ],
+    "reward": {"pebbles": 75, "friendship": [["ankie", 40]]}
+  },
+  {
+    "id": "favour_boulder_summer",
+    "name": "On Shift",
+    "kind": "favour",
+    "giver": "boulder",
+    "summary": "It's summer, and the best rock on the kopje is warm right through. Boulder is at work. Somebody ought to be lying on it.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "boulder", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Sun's on the big rock. I'm down the mine.",
+      "Seems a waste. Go and lie on it. A minute'll do."
+    ],
+    "offer_again": [
+      "Warm out.",
+      "My shift. Your rock. You know the one."
+    ],
+    "steps": [
+      {"text": "Lie on a sun rock for a minute. The kopje has the best ones", "goal": {"type": "sunbathe", "seconds": 60}}
+    ],
+    "complete": [
+      "... Hm. Good. You've got the print of it on your cheek.",
+      "Rock does that, if it likes you."
+    ],
+    "complete_again": [
+      "Went up after work. Rock was still warm where you'd been.",
+      "Had my soup there. Good soup. Better rock."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["boulder", 40]]}
+  },
+  {
+    "id": "favour_bristle_summer",
+    "name": "Counting the Boats",
+    "kind": "favour",
+    "giver": "bristle",
+    "summary": "There are more boats in summer than Bristle can see from the tower. He would like somebody to look from the other end.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "bristle", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "There's a corner of the beach that I can't see from up here. The tower's in the way. Nobody tells you that about towers.",
+      "Would you walk along it, and see what boats there are? I like to have them all in the book before dark."
+    ],
+    "offer_again": [
+      "Long days again. I've had the glass on that beach since breakfast, and there's still the corner.",
+      "You'd noticed the gentleman in the barrel, that time. I'd have missed him altogether. I've wondered since how he got on."
+    ],
+    "steps": [
+      {"text": "Look along Sunrise Beach, down in the south-east", "goal": {"type": "visit", "region": "sunrise_beach"}}
+    ],
+    "complete": [
+      "The ferry. The little blue one. And a gentleman in a barrel. ... Right. I'll put him under \"other\".",
+      "That's the page full. It's a comfort, is a full page. Mind the fourth stair, going down."
+    ],
+    "complete_again": [
+      "He's put a sail on it? On the barrel? Well, well. Some folk do get on.",
+      "I'll give him a line to himself, then. \"Barrel, one. Under way. In good spirits.\" I hope he knows that somebody's got him written down."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["bristle", 40]]}
+  },
+  {
+    "id": "favour_bronwyn_summer",
+    "name": "A Wave, Overdue",
+    "kind": "favour",
+    "giver": "bronwyn",
+    "summary": "Bronwyn meant to wave to Pip one summer morning, and then a cloud came by. It has been on her mind, or near it.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "bronwyn", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "I was about to wave to Pip this morning, dear, and a cloud came along. When I'd finished with the cloud, Pip had gone.",
+      "So I owe somebody a wave. I've written it on my hand. Would you deliver it? Any cheerful sort will do."
+    ],
+    "offer_again": [
+      "Dear, there's a note on my hand. It says \"wave, Pip, STILL\". I believe that we've been here before, you and I.",
+      "Would you? You did it so well that Pip came and told me all about it. Twice. With actions. I had to stand back."
+    ],
+    "steps": [
+      {"text": "Deliver Bronwyn's wave: use any emote beside Pip", "goal": {"type": "emote", "near_npc": "pip"}}
+    ],
+    "complete": [
+      "Did Pip wave back? With both flippers? Oh, that's more than I sent. Now I owe one again.",
+      "I don't mind a bit. It's much the nicest kind of debt."
+    ],
+    "complete_again": [
+      "There, that's settled, until the next cloud.",
+      "I could go and do it myself, I suppose. But I do like to think of a wave of mine going right across the bay with somebody nice."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["bronwyn", 40]]}
+  },
+  {
+    "id": "favour_clementine_summer",
+    "name": "For a Bee",
+    "kind": "favour",
+    "giver": "clementine",
+    "summary": "A bee has had a hard day in the summer heat. Clementine has put it on a leaf, in the shade, and would like to give it something.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "clementine", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Shh. There's a bee. She's just, um, sitting down. It's so hot, and I think that every flower was shut by the time she got there.",
+      "If I had some honey, I could give her a drop of it back. It'd only be fair. It was hers."
+    ],
+    "offer_again": [
+      "It's another bee. Or, um, it's the same one. I didn't like to ask. She went and sat on the very same leaf.",
+      "I think they've told each other. That there's a leaf. Would you fetch some honey? I gave them all of the last lot."
+    ],
+    "steps": [
+      {"text": "Bring Clementine wild honey, from the hives in the meadow", "goal": {"type": "deliver", "npc": "clementine", "what": "wild_honey", "count": 1}}
+    ],
+    "complete": [
+      "There. On the end of a bit of grass. Look, she's found it! She's got her whole face in.",
+      "There's rather a lot left over. I'll leave the lid off, and then I'll go and stand somewhere else."
+    ],
+    "complete_again": [
+      "Thank you. I've put out three leaves. There was a bit of a queue, and they do get so embarrassed.",
+      "One of them stayed all night. In the morning she flew round me twice, quite slowly. I've, um. I've written it down as \"conversation\"."
+    ],
+    "reward": {"pebbles": 75, "friendship": [["clementine", 40]]}
+  },
+  {
+    "id": "favour_coralie_summer",
+    "name": "As a Ruler",
+    "kind": "favour",
+    "giver": "coralie",
+    "summary": "Captain Saltwick says that mackerel can't swim straight. It's summer, it's quiet, and Coralie has decided to have it out with him.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "coralie", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Saltwick says that mackerel can't swim straight. Says it's the wiggly pattern. Says it goes all the way through.",
+      "Catch two. Watch how they go. Then come back here and tell me. Say it loudly. He's behind that crate."
+    ],
+    "offer_again": [
+      "Mackerel. He's drawn a diagram now. It's got arrows on. One of the arrows is a mermaid.",
+      "Two more. And watch which way they turn. It's not about him any more. I want to know."
+    ],
+    "steps": [
+      {"text": "Catch two mackerel off the shore, by day", "goal": {"type": "catch", "what": "mackerel", "count": 2}}
+    ],
+    "complete": [
+      "Straight as a ruler. The pair of them. Hear that, crate?",
+      "... The crate says that you must have caught the two clever ones. I can see how I'll be spending the summer."
+    ],
+    "complete_again": [
+      "One went left and one went right. So we've both been wrong for years. He's not to hear it from you.",
+      "He brought me a tea, to argue over. We had it on the crate. I'd be sorry to win this one."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["coralie", 40]]}
+  },
+  {
+    "id": "favour_dassington_summer",
+    "name": "Who Is in the Shell",
+    "kind": "favour",
+    "giver": "dassington",
+    "summary": "Professor Dassington has a theory about the noise inside a conch. It came to him one summer afternoon, while he was lying down.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "dassington", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "They say that one hears the SEA in a conch. Preposterous! The sea is over THERE! So who, {name}, is in the SHELL?",
+      "I require a specimen. They wash up on Sunrise Beach, in the warm months. I've a stethoscope, and I have cleared my afternoon."
+    ],
+    "offer_again": [
+      "My paper on the conch has had a REPLY! A single line! \"Have you tried a second shell?\" The impertinence! The... well. It's a fair point.",
+      "One more, if you'd be so good! If this one says \"shh\" as well, then I believe that we may call it a consensus!"
+    ],
+    "steps": [
+      {"text": "Bring Dassington a conch, from Sunrise Beach", "goal": {"type": "deliver", "npc": "dassington", "what": "conch", "count": 1}}
+    ],
+    "complete": [
+      "Shh. ... Extraordinary. It says \"shh\" as well. We have been shushing one another for some minutes.",
+      "I shall call the paper \"On Being Asked to Be Quiet by a Snail\". Dr. Nerida will be FURIOUS."
+    ],
+    "complete_again": [
+      "One to each ear. ... Oh. Oh, my dear {name}, it was never me that they were shushing. They're shushing each OTHER.",
+      "I've been stood between them for an hour. It's quite the best conversation that I have ever been left out of."
+    ],
+    "reward": {"pebbles": 85, "friendship": [["dassington", 40]]}
+  },
+  {
+    "id": "favour_dulse_summer",
+    "name": "Forty Foot Long",
+    "kind": "favour",
+    "giver": "dulse",
+    "summary": "Everybody's a diver in summer, and all of them wave to Dulse. She thinks that it's somebody else's turn.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "dulse", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "They all wave to me, love. Well, I've got the rope. I'm the first thing they see. Then they look at the garden, and that's that.",
+      "Nobody waves at Marlow. He thinks it's because he's hard to spot. He's forty foot long. Go and give him one from me."
+    ],
+    "offer_again": [
+      "Marlow's been stood where folk can see him. Not all of him. An elbow. It's a hopeful sort of elbow, love.",
+      "He's still talking about that wave of yours. He asked me whether I thought it was MEANT. Go and do him another."
+    ],
+    "steps": [
+      {"text": "Give Marlow a wave: use any emote beside him, in the garden", "goal": {"type": "emote", "near_npc": "marlow"}}
+    ],
+    "complete": [
+      "Did he look behind him, to see who you meant? He does that. It's only ever a wall.",
+      "He went by just now, and he never said a word. But he'd got his tail up. That's how you can tell."
+    ],
+    "complete_again": [
+      "He waved back? With the whole arm? I thought the tide had changed.",
+      "I've put it in the book. \"Waves, one. Returned, one.\" There wasn't a column. I've ruled him a column."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["dulse", 40]]}
+  },
+  {
+    "id": "favour_flop_summer",
+    "name": "The Team Snack",
+    "kind": "favour",
+    "giver": "flop",
+    "summary": "Flop has a team for the summer season. It is Flop, a gull, and you, if you're free. The team would like some gooseberries.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "flop", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "TEAM NEWS! There's a TEAM! It's me, and it's a gull, and it's you if you're not busy! And the team needs a SNACK!",
+      "Gooseberries! They've got STRIPES! FLOP'S got stripes! Get six! That's not a snack, that's a UNIFORM!"
+    ],
+    "offer_again": [
+      "The team's back! Same squad! There's been talks with the gull! He wanted SEVEN gooseberries! He walked out! He walked back IN!",
+      "It's SIX! Two each! And this time you're sitting in the middle, so that there's no funny business!"
+    ],
+    "steps": [
+      {"text": "Bring Flop six gooseberries, off the bushes on Burrow Lane", "goal": {"type": "deliver", "npc": "flop", "what": "gooseberry", "count": 6}}
+    ],
+    "complete": [
+      "Six! That's two each! And the gull's had four! ... Folks, there'll be a meeting about the gull!",
+      "Mmf! SOUR! His whole face has gone! The champion can't see! The champion's having ANOTHER one!"
+    ],
+    "complete_again": [
+      "Two for you, two for me, two for the... he's gone! He's got the BAG! After him, team! AFTER HIM!",
+      "... We never catch him. It's brilliant. It's the best training we do."
+    ],
+    "reward": {"pebbles": 95, "friendship": [["flop", 40]]}
+  },
+  {
+    "id": "favour_granny_summer",
+    "name": "Where the Sea Goes",
+    "kind": "favour",
+    "giver": "granny",
+    "summary": "Granny Kopje's blanket of the bay has a boat on it, and the boat is sitting on nothing. She wants summer blueberries. It isn't for a pie.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "granny", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "This blanket of mine's got a beach, and it's got a boat, and that boat's sat on nothing at all. Saltwick'd have a turn.",
+      "Blueberries, for the dye. Eight good ones. And don't go eating them, my pebble. I'll hear it in your voice."
+    ],
+    "offer_again": [
+      "I washed that blanket, and the tide went OUT. Right out, past the boat. I laughed till I had to be sat down.",
+      "Eight blueberries, my pebble, and we'll fetch it back in. You know which pot."
+    ],
+    "steps": [
+      {"text": "Bring Granny eight blueberries, from the wild bushes", "goal": {"type": "deliver", "npc": "granny", "what": "blueberry", "count": 8}}
+    ],
+    "complete": [
+      "Into the pot with them. Now give me your thumb. There, you've dyed as well. That'll be with you till Sunday.",
+      "It'll come out different in every row. So it ought. I never knew the sea wear the same thing twice."
+    ],
+    "complete_again": [
+      "There she comes. That's high water. Now, show me that thumb. SAME thumb! You'd think you'd learn. Don't you ever.",
+      "My mother said that you could tell a good summer by the hands. Let's have a hold, then. Yes. That's been a good one."
+    ],
+    "reward": {"pebbles": 130, "friendship": [["granny", 40]]}
+  },
+  {
+    "id": "favour_marlow_summer",
+    "name": "An Encouraging Example",
+    "kind": "favour",
+    "giver": "marlow",
+    "summary": "The warm summer tide has muddled Marlow's kelp, and it's all growing sideways. He has been too polite to say so.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "marlow", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "The kelp's growing sideways. It's the warm water. It's meant to go up. I've hinted. I've stood beside it, being tall.",
+      "I wondered if it might like an example. Six strands, from somewhere that they went the right way. I could just... leave them about."
+    ],
+    "offer_again": [
+      "It did go up, that kelp, in the end. It got to the top, and it had a look round, and then it came back down again.",
+      "I don't blame it. But the young ones have gone sideways now. Would you find me six more? You do pick such encouraging ones."
+    ],
+    "steps": [
+      {"text": "Bring Marlow six kelp. It grows in the shallows, all round the bay", "goal": {"type": "deliver", "npc": "marlow", "what": "kelp", "count": 6}}
+    ],
+    "complete": [
+      "Thank you. I'll prop them where it can see. I shan't point. Nobody cares to be pointed at.",
+      "And if it still goes sideways, well. I've been going up for years, and it's never got me anywhere in particular."
+    ],
+    "complete_again": [
+      "Lovely. I'll put them in the usual place. The old kelp still goes and leans on it. I think that they'd got to be friends.",
+      "I had a lie down next to the sideways ones, to see what they saw in it. It was very pleasant. I was there until Thursday."
+    ],
+    "reward": {"pebbles": 80, "friendship": [["marlow", 40]]}
+  },
+  {
+    "id": "favour_moss_summer",
+    "name": "A Report, in No Detail",
+    "kind": "favour",
+    "giver": "moss",
+    "summary": "Moss would like somebody to lie in the summer sun, and to report on it afterwards. There is a form. It is blank.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "moss", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "The sun is out. I should like a report on it. Forty-five seconds, on a warm rock. Leave nothing out, and put nothing in.",
+      "I have prepared a form. You will see that there are no questions on it. It took me some time to remove them."
+    ],
+    "offer_again": [
+      "I have read your last report many times. It holds up. The sun has asked for a second edition.",
+      "A warm rock, forty-five seconds, or until you forget to count. Forget, if you can. I have never managed it."
+    ],
+    "steps": [
+      {"text": "Lie on a warm rock for three quarters of a minute", "goal": {"type": "sunbathe", "seconds": 45}}
+    ],
+    "complete": [
+      "\"It was warm.\" ... Yes. I would not change a word. I would not add a figure.",
+      "I shall file it with the others. There is a great deal of room in that drawer. It is my favourite drawer."
+    ],
+    "complete_again": [
+      "\"Still warm.\" Ah. You have introduced a theme.",
+      "I laid it beside the other one, and there is a small variance. I looked at it all afternoon, and nothing in me stood up."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["moss", 40]]}
+  },
+  {
+    "id": "favour_nerida_summer",
+    "name": "The Spiral Question",
+    "kind": "favour",
+    "giver": "nerida",
+    "summary": "Dr. Nerida has a question about spirals. It turns up every summer, with the cone shells. So far, it has won.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "nerida", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "One: nearly every cone shell turns the same way. Two: nobody told it to. Three: I was awake until four about this.",
+      "Would you bring me one? They wash up on the beach in summer. I'd like to put it on my desk, and see which of us blinks."
+    ],
+    "offer_again": [
+      "The spiral question's back. I nearly had it, last time. I'd got the answer written down, and I put my tea on it.",
+      "One cone shell, please. I've a new theory. What if they aren't turning at all? What if they're holding still, and it's me?"
+    ],
+    "steps": [
+      {"text": "Bring Nerida a cone shell, from Sunrise Beach", "goal": {"type": "deliver", "npc": "nerida", "what": "cone_shell", "count": 1}}
+    ],
+    "complete": [
+      "Right-handed. Of course it is. Look at it sitting there, KNOWING.",
+      "I've turned it round nine times, to see if that helps. It does help. It doesn't help with the question. I'm just a good deal calmer."
+    ],
+    "complete_again": [
+      "Thank you. I've lined it up with the old one. They go the same way round. One: as predicted. Two: I was still on the edge of my seat.",
+      "I've stopped wanting to solve it. I think I'd sooner that it kept coming round."
+    ],
+    "reward": {"pebbles": 75, "friendship": [["nerida", 40]]}
+  },
+  {
+    "id": "favour_nibbles_summer",
+    "name": "Jam, at Cost",
+    "kind": "favour",
+    "giver": "nibbles",
+    "summary": "Nibbles is making raspberry jam this summer, and he's selling it at cost. He has asked three people what that means.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "nibbles", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "JAM! The Summer Special! And I'm selling it AT COST! I read about it! It's when you don't make any money! I'm a NATURAL!",
+      "Six raspberries! I've got the jar, I've got the label, I've got a little cloth HAT for it! It's only the jam that's missing!"
+    ],
+    "offer_again": [
+      "Jam's back! And I've fixed the price! I left out the hat! AND the sugar! AND the bit where I had to lie down!",
+      "Six raspberries, the good squashy ones, and it'll be on the shelf by lunchtime! I've cleared a SPACE! I've lit a CANDLE!"
+    ],
+    "steps": [
+      {"text": "Bring Nibbles six raspberries. The meadow and the woods have them", "goal": {"type": "deliver", "npc": "nibbles", "what": "raspberry", "count": 6}}
+    ],
+    "complete": [
+      "BEAUTIFUL! So! One jar, at cost! That's what I paid you, and the sugar, and the jar, and the hat... and carry the hat...",
+      "It's eleven hundred pebbles! For JAM! How does anybody DO this? Quick, have some off the spoon before I have to charge you for it!"
+    ],
+    "complete_again": [
+      "Done! One jar! Two pebbles! SOLD! To ME! I came round the corner, and I saw it on the shelf, and I couldn't HELP myself!",
+      "I had it on toast! What a PRODUCT! What a lovely SHOP! They really look after you in there!"
+    ],
+    "reward": {"pebbles": 85, "friendship": [["nibbles", 40]]}
+  },
+  {
+    "id": "favour_parker_summer",
+    "name": "What Note It's In",
+    "kind": "favour",
+    "giver": "parker",
+    "summary": "The lagoon hums a bit on summer nights. Parker would like to know what note it's in. It's too warm to go and look.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "parker", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Too hot to walk and think. I can do one. So I've been thinking about the lagoon. What note's it in, d'you reckon?",
+      "Could you go stand by it for me? Don't write anything down. Just let it soak in, and come on back."
+    ],
+    "offer_again": [
+      "Remember when you came back all in E? I've been writing stuff in E ever since. Goes with everything. Goes with toast.",
+      "Might've moved, though. It's been a warm one. You want to go stand by it again?"
+    ],
+    "steps": [
+      {"text": "Go and stand by the Moonlit Lagoon, in the far south-west", "goal": {"type": "visit", "region": "moonlit_lagoon"}}
+    ],
+    "complete": [
+      "Don't tell me. Stand there. ... Hold on. ... That's an E. You're all in E. You weren't before.",
+      "That's so nice. You brought the whole lagoon back, and you didn't even need a bucket."
+    ],
+    "complete_again": [
+      "Let's see. ... Yep. Still E. Little bit more relaxed about it.",
+      "Could be that's you, friend. Gets kind of hard to tell where the lagoon stops. I wouldn't worry about it."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["parker", 40]]}
+  },
+  {
+    "id": "favour_pip_summer",
+    "name": "What If It Rings",
+    "kind": "favour",
+    "giver": "pip",
+    "summary": "If you can hear the sea in a conch, can the sea hear you? Pip means to find out this summer, and has been practising what to say.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "pip", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "If you can hear the sea in a conch, can the sea hear YOU? What if you've got to say your name? What if it's having its TEA?",
+      "Can you find me one? I've been practising. \"Hello, it's Pip. Is that the sea? Did you want your crab back?\""
+    ],
+    "offer_again": [
+      "I put the conch back on the beach, in case the sea wanted to ring somebody ELSE! And now I can't find it! What if it's been RINGING?",
+      "Can you get me another one? What if it's ringing right NOW, and there's only a WHELK there to get it?"
+    ],
+    "steps": [
+      {"text": "Bring Pip a conch, from Sunrise Beach", "goal": {"type": "deliver", "npc": "pip", "what": "conch", "count": 1}}
+    ],
+    "complete": [
+      "Shhh! It's going! HELLO? IT'S PIP! ... It's just breathing. Do you think it's the sea's little brother?",
+      "I'll ask him to fetch somebody! Are you allowed to say \"over\"? Over!"
+    ],
+    "complete_again": [
+      "HELLO? ... It's for YOU! It is! It went \"hhhhh\", and that's how your name starts in Sea!",
+      "It's all right, I said that you were busy. I said you'd ring back! What are you going to SAY?"
+    ],
+    "reward": {"pebbles": 85, "friendship": [["pip", 40]]}
+  },
+  {
+    "id": "favour_pterry_summer",
+    "name": "No Fixed Address",
+    "kind": "favour",
+    "giver": "pterry",
+    "summary": "A postcard has come this summer with no name and no street, only a drawing of some steam. Pterry has narrowed it down.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "pterry", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "One postcard. No name, no street. A drawing of some steam, and \"Glad you got out\". I haven't read it. It was face up.",
+      "It's either for Moss or it's for a kettle. Would you ask him? I can't deliver on a hunch. Well, I can. But I'd fret."
+    ],
+    "offer_again": [
+      "It's here. No name, no street. Rather less steam than usual. I'm fairly confident, but I'd like it confirmed.",
+      "He's at the springs, as a rule. Do ask him as if you'd never seen one before. I believe that he enjoys that part."
+    ],
+    "steps": [
+      {"text": "Ask Moss about the postcard. He's up at the hot springs until three", "goal": {"type": "talk", "npc": "moss"}, "say": ["Steam, and no name. Yes. That is my own handwriting. I post one every summer, to see whether I can be found.", "You may tell him that I was in. It is good to hear from oneself. One so seldom writes."], "say_again": ["It has come? Good. I put in less steam this time. I wondered whether anybody would still know me.", "Tell him that the address was sufficient. It nearly always is, if somebody is looking."]}
+    ],
+    "complete": [
+      "He sends them to HIMSELF? And I've been asking at every KETTLE in the... no. No, it's stamped. That's entirely in order.",
+      "I'll take it up at once. And I'll knock, as though I'd no idea. That's what we call the service."
+    ],
+    "complete_again": [
+      "Confirmed! I've opened a file for it. \"Moss, from Moss, by way of whoever's passing.\" You're in it. You're most of it.",
+      "I tried it, you know. I posted a card to myself. It said \"Nice work\". I was out when it came. I had to go and sign for it."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["pterry", 40]]}
+  },
+  {
+    "id": "favour_rexford_summer",
+    "name": "Red, for a Scene",
+    "kind": "favour",
+    "giver": "rexford",
+    "summary": "It is too hot for velvet, so Rexford is casting his summer tragedy from the larder. He has a king. He has no crowd.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "rexford", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "I am staging a TRAGEDY! On the COUNTER! In this heat, one works with a smaller cast! The king is a loaf! The queen is a BUN!",
+      "But the last act cries out for RED, {name}! Four tomatoes! Ripe! With PRESENCE! One of them has a line!"
+    ],
+    "offer_again": [
+      "You recall the tragedy? \"A triumph!\" said Boulder! He said \"nice\", but I know what he MEANT! There must be a REVIVAL!",
+      "Four tomatoes! And I have rewritten it as a ROMANCE! I couldn't put you through all that grief again! I couldn't put the BUN through it!"
+    ],
+    "steps": [
+      {"text": "Bring Rexford four tomatoes. They grow in summer", "goal": {"type": "deliver", "npc": "rexford", "what": "tomato", "count": 4}}
+    ],
+    "complete": [
+      "They are PERFECT! This one has a brow! This one has a PAST! Places, everybody! PLACES!",
+      "... It ran for eleven minutes, and then the king was toasted. It was always going to end that way. We ate the cast. That's TRADITION."
+    ],
+    "complete_again": [
+      "Look how they lean together. I haven't given them one word of direction. That's not training. That is a GIFT.",
+      "It ends with a picnic. I gave the last line to the smallest one. It says nothing at all. There isn't a dry eye on the plate."
+    ],
+    "reward": {"pebbles": 200, "friendship": [["rexford", 40]]}
+  },
+  {
+    "id": "favour_saltwick_summer",
+    "name": "Two Brothers and a Hat",
+    "kind": "favour",
+    "giver": "saltwick",
+    "summary": "Captain Saltwick has a new story for the summer crowd. It has two fish in it, and he feels that he ought to have met them.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "saltwick", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "I've a new one for the summer trade! Two tilapia! Brothers! They fall out over a hat! But I've never had a good look at a tilapia.",
+      "Catch me a couple, up the river, and take note of the faces! It's all in the faces!"
+    ],
+    "offer_again": [
+      "Folk want the tilapia! \"What did they do NEXT, Captain?\" Next! I never had a NEXT! Nobody's ever stayed for it!",
+      "Catch me another couple, and have a good look. See if there's a family likeness. See if there's a SISTER."
+    ],
+    "steps": [
+      {"text": "Catch two tilapia by day, in the river or a pond. Mind the faces", "goal": {"type": "catch", "what": "tilapia", "count": 2}}
+    ],
+    "complete": [
+      "Cross? The both of them? Like they'd sat in something? Oh, that's GOLD! That's my whole second half!",
+      "They make it up, at the end. I'd not planned on it. I was only doing the voices, and one of them said sorry."
+    ],
+    "complete_again": [
+      "A sister! With a hat shop! Course she has! It was staring me in the face, with its mouth open!",
+      "I've put you in it, too. You're the river. You've no lines, but nothing'd happen without you. I do you with a tablecloth."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["saltwick", 40]]}
+  },
+  {
+    "id": "favour_selkie_summer",
+    "name": "One Hour on the Clock",
+    "kind": "favour",
+    "giver": "selkie",
+    "summary": "The nights are short in summer, and Selkie keeps missing them. She would like a moonflower to hang over her door.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "selkie", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "The nights are so short now. I've hardly sat down before some bird starts being optimistic.",
+      "Pick me a moonflower, once it's dark. They stay shut till the light goes. I'll hang it over my door, and it can tell me when to come out."
+    ],
+    "offer_again": [
+      "My door's been bare for a while. I've been reduced to looking at the SKY, to see if it's night.",
+      "One moonflower. It's my favourite thing to send a person for. It can't be done in a hurry, and it can't be done by day."
+    ],
+    "steps": [
+      {"text": "Bring Selkie a moonflower. They open at night, by the lagoon", "goal": {"type": "deliver", "npc": "selkie", "what": "moonflower", "count": 1}}
+    ],
+    "complete": [
+      "There. A clock with only one hour on it. It's the only sort that I've ever been able to keep.",
+      "You'll be tired. It's a long way to go in the dark for somebody else's evening."
+    ],
+    "complete_again": [
+      "Thank you. I kept the old one, you know. It's as dry as paper, and it still has a try, at about nine o'clock.",
+      "I'll hang this one beside it. I think that it would like to be shown how."
+    ],
+    "reward": {"pebbles": 100, "friendship": [["selkie", 40]]}
+  },
+  {
+    "id": "favour_stig_summer",
+    "name": "Hot",
+    "kind": "favour",
+    "giver": "stig",
+    "summary": "It's summer, and it's cooler by the furnace than it is outside. Stig intends to stay where he is.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "stig", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Hot.",
+      "Nobody asks for anything, this weather. So I get to the jobs they've not asked for. Need five coal."
+    ],
+    "offer_again": [
+      "Hot again. You'll be wanting the doorway.",
+      "Doing buckles. Somebody's sandals have gone. Not saying whose. He's a musician. Five coal."
+    ],
+    "steps": [
+      {"text": "Bring Stig five coal. Look for black seams on the kopje", "goal": {"type": "deliver", "npc": "stig", "what": "coal", "count": 5}}
+    ],
+    "complete": [
+      "That'll see me to the weekend. ... Sit in the doorway. There's a draught. Found it in June.",
+      "You've got coal on your nose. Leave it. Looks like you've been somewhere."
+    ],
+    "complete_again": [
+      "Good. That's the sandals seen to. He'll not notice till he's walked home in them.",
+      "Put another stool in that draught, by the way. It's had a mayor on it. And a goose. Busy little stool."
+    ],
+    "reward": {"pebbles": 75, "friendship": [["stig", 40]]}
+  },
+  {
+    "id": "favour_sunny_summer",
+    "name": "Through the Wall",
+    "kind": "favour",
+    "giver": "sunny",
+    "summary": "Sunny's summer basking class has gone up a level. It's a minute and a half long. It isn't for beginners.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "sunny", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "SUMMER! Peak season! We're going ADVANCED! That's NINETY SECONDS! In a ROW! But look at your SHOULDERS! You're READY!",
+      "Around sixty, your nose is going to itch! That's the WALL! Don't fight it! You go THROUGH the wall! Lying DOWN!"
+    ],
+    "offer_again": [
+      "My ADVANCED student! People ask about you! They say, \"Who's that on the rock? Are they all RIGHT?\" And I say, \"They're ELITE!\"",
+      "Ninety seconds, champ! And this time, try it with your MOUTH OPEN! It's a real thing! It's how the lizards do it!"
+    ],
+    "steps": [
+      {"text": "Lie on a sun rock for a minute and a half. Don't stop at the itch", "goal": {"type": "sunbathe", "seconds": 90}}
+    ],
+    "complete": [
+      "NINETY! Did you hit the wall? Did you go through it? What's on the other SIDE? ... Nothing! It's LOVELY there, isn't it?",
+      "I'm so proud that I've got to sit down! Which is ALSO training!"
+    ],
+    "complete_again": [
+      "You didn't even scratch your NOSE! I saw it itch from over HERE! You just let it GO! It went and bothered somebody else!",
+      "That's it! I've got nothing left to teach you! So I'm coming to lie down NEXT to you! That's the level after! There's only ever been the one!"
+    ],
+    "reward": {"pebbles": 60, "friendship": [["sunny", 40]]}
+  },
+  {
+    "id": "favour_tilly_summer",
+    "name": "Not My Geese",
+    "kind": "favour",
+    "giver": "tilly",
+    "summary": "There are geese on the farm this summer. They aren't Tilly's. They eat there, and they sleep there, but they aren't hers.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "tilly", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Those geese aren't mine. They turned up. I've done nothing to encourage them.",
+      "They'll want wheat. Five'd do it. That's one each. Not that I've counted."
+    ],
+    "offer_again": [
+      "Those geese are back. Walked in like they'd left something on the stove. They're still not mine.",
+      "Five of wheat. And don't go making a fuss of them. They'll think they live here."
+    ],
+    "steps": [
+      {"text": "Bring Tilly five wheat. It grows in summer and autumn", "goal": {"type": "deliver", "npc": "tilly", "what": "wheat", "count": 5}}
+    ],
+    "complete": [
+      "That'll hold them. Look at that, no manners at all. Not you, Margaret. You're all right.",
+      "... They've not got names. That was a cough."
+    ],
+    "complete_again": [
+      "There you go, you daft lot. Budge up, let Kenneth in.",
+      "All right. They've got names. There was a hard frost, and I'd gone out with a lantern, and one thing led to another."
+    ],
+    "reward": {"pebbles": 140, "friendship": [["tilly", 40]]}
+  },
+  {
+    "id": "favour_twitch_summer",
+    "name": "More Mites",
+    "kind": "favour",
+    "giver": "twitch",
+    "summary": "On summer nights, Twitch likes to read by firefly. He only needs two, and only for a chapter. Somebody has to ask them.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "twitch", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "I've got a book about MITES! It's so good that I can't stop at BEDTIME! But a lamp makes the pages all YELLOW!",
+      "If you catch two fireflies and ask them really nicely, they might come to my window! It's only for a CHAPTER!"
+    ],
+    "offer_again": [
+      "There's a SEQUEL! It's called \"MORE MITES\"! I need the reading light! Can you ask two of them?",
+      "If it's the same ones, tell them that the little mite was FINE! They had to go home before the END!"
+    ],
+    "steps": [
+      {"text": "Catch two fireflies, on a summer evening in the meadow or woods", "goal": {"type": "catch", "what": "firefly", "count": 2}}
+    ],
+    "complete": [
+      "They CAME! Two of them! They did the whole chapter! One of them did the PICTURES!",
+      "And I said good night, and they did one big blink, BOTH TOGETHER, and I was asleep before I'd shut the BOOK!"
+    ],
+    "complete_again": [
+      "They knew where to SIT! One on this page and one on that page! I went slower, so that they could keep UP!",
+      "I think it's really me reading to THEM, now. I do all the voices. Mites are quite high."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["twitch", 40]]}
+  },
+  {
+    "id": "favour_veloria_summer",
+    "name": "A Shirt You Could Find in the Dark",
+    "kind": "favour",
+    "giver": "veloria",
+    "summary": "Veloria is dyeing linen for the summer. She isn't going by how it looks.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "veloria", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Linen, heat, windows open, everything smells of hot iron, I can't work in it, I won't. So! Idea! A dye that you can SMELL!",
+      "Sea lavender, three, off the beach. I want somebody to walk past you in the lane, and you think, oh! The seaside!"
+    ],
+    "offer_again": [
+      "The shirt, darling, the seaside one, I sold eleven, people keep stopping to sniff each other in the lane. It's done wonders for morale.",
+      "Three more sea lavender! And there's a trick to picking it. You don't look. You walk along with your eyes shut until you're happy."
+    ],
+    "steps": [
+      {"text": "Bring Veloria three sea lavender, from Sunrise Beach", "goal": {"type": "deliver", "npc": "veloria", "what": "sea_lavender", "count": 3}}
+    ],
+    "complete": [
+      "Mmm. Yes. In the pot, lid on, don't lift the lid, everyone lifts the lid. ... I've lifted the lid. Oh, that's HEAVEN.",
+      "That's a shirt you could find in the dark, darling. It's more than you can say for most shirts."
+    ],
+    "complete_again": [
+      "There, that's it, that's the one. I knew you'd been on the beach before the bell went. You came in like a weather front.",
+      "I've put a sprig in my own cuff. Every time I reach for the scissors, I'm on holiday. It's cost me a sleeve already."
+    ],
+    "reward": {"pebbles": 85, "friendship": [["veloria", 40]]}
+  },
+  {
+    "id": "favour_yowl_summer",
+    "name": "(He Points at the Beehives)",
+    "kind": "favour",
+    "giver": "yowl",
+    "summary": "Warm air carries, and Maestro Yowl has made full use of it since the summer began. His throat would like a word with him.",
+    "requires": [
+      {"type": "season", "season": "summer"},
+      {"type": "friendship", "npc": "yowl", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "(Hoarse) It is SUMMER. The air CARRIES. I sang to the mainland. ALL of it. It took a WEEK.",
+      "(Barely) Honey. One jar. I'm down to my last... (He points at his throat. He points at you. He points at the beehives.)"
+    ],
+    "offer_again": [
+      "(In a whisper) You find me at the end of a LONG PHRASE. They told me that the altos couldn't be heard from the lighthouse. They can NOW.",
+      "(Smaller) The honey, old friend. I'd ask the bees myself. But they will only hum the ONE note, and we've had WORDS."
+    ],
+    "steps": [
+      {"text": "Bring Yowl some wild honey, from the hives in the meadow", "goal": {"type": "deliver", "npc": "yowl", "what": "wild_honey", "count": 1}}
+    ],
+    "complete": [
+      "(Dolce) Ahhh. (Testing) Mi. Mi. MI! It's BACK! Cover the BUTTER!",
+      "While I was quiet, the whole lane sent me flowers. I was so TOUCHED. One of the cards said, \"Take your time.\""
+    ],
+    "complete_again": [
+      "(Crescendo) It is going DOWN! It is coming back UP! (Fortissimo) {name}! I can hear the ROOF!",
+      "(Normal voice) I was quiet for one whole morning, you know, and I heard the lane. It's rather good. I may do it again. (Pause.) I SHAN'T!"
+    ],
+    "reward": {"pebbles": 75, "friendship": [["yowl", 40]]}
+  }
+]
