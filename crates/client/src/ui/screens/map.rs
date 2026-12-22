@@ -86,15 +86,19 @@ fn npc_spot(npc: &str, s: &ClientState) -> Option<(f32, f32)> { whereabouts(npc,
 /// Corners of the bay that people know by name, closer than a region.
 const CORNERS: [(&str, &str); 10] = [("dock", "The dock"), ("dock_end", "The end of the dock"), ("plaza_bench", "The plaza"), ("plaza", "The plaza"), ("plaza_stage", "The plaza"),
     ("farm_gate", "Tilly's farm"), ("farm_barn", "Tilly's farm"), ("beach_fire", "The beach campfire"), ("baobab_roots", "The great baobab"), ("tidepools", "The tidepools")];
-/// "Town Hall", "The dock" or "Burrow Lane": where to look for a neighbour just now.
+/// "now at the plaza", "now in Fern Vale" or "asleep until 7:00": where to look for a neighbour. The "now" matters: a quest may
+/// well name the place where they usually are, and it is evening.
 pub fn npc_place(npc: &str, s: &ClientState) -> Option<String> {
     if let Some((e, until)) = content().npcs.get(npc).and_then(|n| diary(n, s)) && e.activity == NpcActivity::Sleep && s.world.festival.is_none() { return Some(format!("asleep until {until}:00")); }
     let (zone, (x, y)) = whereabouts(npc, s)?;
-    if zone != "overworld" { return content().maps.get(zone).map(|m| m.name.clone()); }
+    // "The" only has a capital at the start.
+    let now = |at: &str, name: &str| format!("now {at} {}", name.strip_prefix("The ").map_or(name.to_string(), |n| format!("the {n}")));
+    let inside = |id: &str| if ["burrow_lane", "sunrise_beach", "seal_skerries", "emberpeak", "moonlit_lagoon"].contains(&id) { "at" } else { "in" };
+    if zone != "overworld" { return content().maps.get(zone).map(|m| now(if content().regions.contains_key(zone) { "in" } else { "at" }, &m.name)); }
     let m = content().maps.get(zone)?;
     let far = |spot: &str| m.spots.get(spot).map_or(f32::MAX, |p| (p.x - x).hypot(p.y - y));
-    if let Some((_, name)) = CORNERS.iter().filter(|(spot, _)| far(spot) < 7.0).min_by(|a, b| far(a.0).total_cmp(&far(b.0))) { return Some((*name).into()); }
-    m.region_at(x as i32, y as i32).map(|r| text::region_name(r))
+    if let Some((_, name)) = CORNERS.iter().filter(|(spot, _)| far(spot) < 7.0).min_by(|a, b| far(a.0).total_cmp(&far(b.0))) { return Some(now("at", name)); }
+    m.region_at(x as i32, y as i32).map(|r| now(inside(r), &text::region_name(r)))
 }
 
 /// The chart in a frame, with pins. `scale` pixels per tile; `view` = top-left tile.

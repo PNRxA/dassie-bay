@@ -319,7 +319,7 @@ fn feet(s: &ClientState, view: f32) -> f32 {
     y - if room <= 0.0 { room / 2.0 } else { (y - 10.0 - view / 2.0).clamp(0.0, room) }
 }
 
-/// Words about somebody to see, and where they are at this hour.
+/// Words about somebody to see, and where they are at this hour, said so that it cannot be taken for a part of the words.
 fn about(words: String, npc: &str, s: &ClientState) -> String {
     match super::screens::npc_place(npc, s) { Some(place) => format!("{words} ({place})"), None => words }
 }
@@ -694,4 +694,38 @@ fn race(p: &mut Painter, w: f32, h: f32, r_: &Race) {
 /// Used by the players screen.
 pub fn ping_word(ms: Option<u32>) -> (String, Color) {
     match ms { None => ("Connected".into(), col::SOFT), Some(m) if m < 90 => (format!("{m} ms"), col::GREEN), Some(m) if m < 220 => (format!("{m} ms"), col::ORANGE), Some(m) => (format!("{m} ms"), col::RED) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The words name the place where somebody usually is; what follows has to be about this hour, whichever it is.
+    #[test]
+    fn the_tracker_says_where_they_are_now() {
+        let c = content();
+        let mut said = 0;
+        for q in c.quests.values() {
+            for (step, d) in q.steps.iter().enumerate().filter(|(_, d)| matches!(d.goal, Goal::Talk { .. })) {
+                let mut s = ClientState::default();
+                s.me.quests.active.insert(q.id.clone(), QuestProgress { step, ..Default::default() });
+                s.me.quests.tracked = Some(q.id.clone());
+                for hour in 0..24 {
+                    for weather in [Weather::Sunny, Weather::Rain] {
+                        (s.world.time, s.world.weather) = ((hour * 60 + 40) as f64, weather);
+                        let words = tracked(&s).expect("followed").1;
+                        let place = words.strip_prefix(&text::step_words(d, &s.world.big_dig)).unwrap_or_else(|| panic!("{}: {words}", q.id));
+                        assert!([" (now at ", " (now in ", " (asleep until "].iter().any(|p| place.starts_with(p)) && !place.contains(" The "), "{}, {hour}:40: {words}", q.id);
+                        said += 1;
+                    }
+                }
+            }
+        }
+        assert!(said > 1000);
+        let mut s = ClientState::default();
+        s.me.quests.active.insert("welcome_to_the_bay".into(), QuestProgress { step: c.quests["welcome_to_the_bay"].steps.iter().position(|d| text::goal_npc(&d.goal).is_some_and(|n| n == "nibbles")).unwrap(), ..Default::default() });
+        s.me.quests.tracked = Some("welcome_to_the_bay".into());
+        s.world.time = 21.0 * 60.0 + 40.0;
+        assert_eq!(tracked(&s).unwrap().1, "Say hello to Nibbles, just west of the plaza (now at the plaza)");
+    }
 }
