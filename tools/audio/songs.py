@@ -19,9 +19,10 @@ ARRANGE = {
     "pebble_shuffle": (["hyrax", "seal"], "marimba", "epiano", "bass", "room", {42: "hat"}),
     "kelp_lullaby": (["seal"], "celesta", "epiano", "bass", "hall", {36: "drum_lo", 42: "swish"}),
     "tiny_arms_blues": (["dino"], "clarinet", "guitar", "bass", "room", {42: "hat"}),
-    "long_night_carol": (["seal", "hyrax", "dino"], "celesta", "felt", "bass", "hall", {54: "triangle"}),
+    "long_night_carol": (["seal", "hyrax", "dino"], "celesta", "felt", "bass", "hall", {}),
     "stampede_stomp": (["dino", "hyrax", "seal"], "reed", "ukulele", "bass", "room", {36: "drum_lo"}),
 }
+VOICE_LEAD = 2.0  # dB
 VOICE_PAN = {"hyrax": .12, "seal": -.14, "dino": 0.0}
 
 
@@ -57,17 +58,17 @@ def render(name):
     spb = 60 / song["bpm"]
     singers, double, harmony, low, room, swap = ARRANGE[name]
     n = length(name)
-    dry, send = np.zeros((2, n)), np.zeros((2, n))
+    buses = {k: (np.zeros((2, n)), np.zeros((2, n))) for k in ("voices", "band")}  # dry, reverb send
     rng = dsp.rng_for("song", name)
     parts = {}
     for b, m, d, p in score(name):
         parts.setdefault(p, []).append((b, m, d))
 
-    def put(y, beat, pan, gain, wet, late=0.0):
+    def put(y, beat, pan, gain, wet, late=0.0, bus="band"):
         s = dsp.pan(y, pan) * gain
         i = int(round((beat * spb + late) * SR))
-        dsp.add_at(dry, s, i)
-        dsp.add_at(send, s * wet, i)
+        dsp.add_at(buses[bus][0], s, i)
+        dsp.add_at(buses[bus][1], s * wet, i)
 
     lead = sorted(parts["lead"])
     for k, phrase in enumerate(phrases(lead)):
@@ -76,11 +77,11 @@ def render(name):
         for b, m, d in phrase:
             slide = prev[1] if prev and abs(prev[0] + prev[2] - b) < .02 and abs(prev[1] - m) <= 5 else None
             y = sing(who, m, max(.12, d * spb * .96 - .02), .8, rng, slide)
-            put(y, b, VOICE_PAN[who], .95, .22)
+            put(y, b, VOICE_PAN[who], .95, .22, bus="voices")
             # In the last third the others join in, a little behind and to the sides.
             if k >= len(phrases(lead)) * 2 / 3:
                 for j, other in enumerate(s for s in ("hyrax", "seal", "dino") if s != who):
-                    put(sing(other, m, max(.12, d * spb * .94 - .03), .8, rng, slide), b, (-.55, .55)[j], .36, .35, .012 + .01 * j)
+                    put(sing(other, m, max(.12, d * spb * .94 - .03), .8, rng, slide), b, (-.55, .55)[j], .36, .35, .012 + .01 * j, "voices")
             prev = (b, m, d)
             put(play(double, m, d * spb, .55, int(rng.integers(3))), b, .3, .30 * I.CHANNEL[double][0], .3)
     for b, m, d in parts.get("harmony", []):
@@ -93,6 +94,9 @@ def render(name):
         inst = swap.get(m, GM[m])
         put(play(inst, 60, .3, .62 + .1 * (b % 2 == 0) + rng.normal(0, .03), int(rng.integers(3))), b, I.CHANNEL[inst][1], I.CHANNEL[inst][0] * .8,
             I.CHANNEL[inst][2])
+    # The singers stand a little in front of the band in every song.
+    up = dsp.db(dsp.lufs(buses["band"][0]) + VOICE_LEAD - dsp.lufs(buses["voices"][0]))
+    dry, send = (buses["band"][i] + buses["voices"][i] * up for i in (0, 1))
     y = dry + dsp.reverb(dsp.shape(send, dsp.highpass(180, 1)), room)
     k = int(.6 * SR)
     y[:, -k:] *= .5 + .5 * np.cos(np.linspace(0, np.pi, k))

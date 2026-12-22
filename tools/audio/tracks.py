@@ -313,7 +313,7 @@ add("cave", "A", 58, {
     "T": sec("1maj9 | 4maj7 | 6m9 | 3m7 | 2m9 | 57s | 6m9 | 6m9", {
         "glass": mel("3 5:.5 6:2.5 | 1':1.5 5:.5 6:2 | 3 5:.5 6:2.5 | 7:1.5 5:.5 3:2 | 4 6:.5 1':2.5 | 2':1.5 1':.5 5:2 | 3:4 | r:4", .62),
         "pad": pad(48, 65, 3, .5), "kalimba": arp("r:2 3 2 | r:4", 1, 67, 84, 4, .36, 2), "bass": bass("R:4", hold=1, vel=.5)}, key="C"),
-}, ["A", "T"], reverb="cave", human=.016, lufs=-21, tilt=-2, echo=(.75, .45, .45, ("kalimba",)))
+}, ["A", "T"], reverb="cave", human=.016, lufs=-21, tilt=-2, gains={"pad": .6, "bass": .7}, echo=(.75, .45, .45, ("kalimba",)))
 
 _hal_bch = "4 | 1/3 | 2m7 | 1 | 4 | 1/3 | 27/#4 | 5s4 5"
 _hal_b = "1':1.5 7:.5 6 4 | 5:3 r | 4:1.5 5:.5 6 4 | 3:3 r | 1':1.5 7:.5 6 1' | 5:2 1':2 | 2':1.5 1':.5 6 #4 | 1':2 7:2"
@@ -325,7 +325,7 @@ add("hall", "C", 84, {
               "guitar": arp("0 1 2 3 2 1 3 2", .5, 52, 69, 4, .4)}),
     "B": sec(_hal_bch, {"reed": pad(50, 67, 4, .48), "oohs": mel(_hal_b, .8, harm=[-2]), "bass": bass("R:2 5:2", vel=.62),
                         "guitar": comp("x:2 x:2", 1, 52, 69, 4, .4, .02)}),
-}, ["T", "B", "T2"], reverb="hall", lufs=-19)
+}, ["T", "B", "T2"], reverb="hall", lufs=-19, gains={"oohs": 1.3, "bass": .85})
 
 _spa = {"pad": pad(50, 68, 3, .55), "bass": bass("R:4", hold=1, vel=.5)}
 add("spa", "E", 60, {

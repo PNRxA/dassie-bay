@@ -3,7 +3,7 @@
 Everything under `game/assets/audio/` is generated. Never edit it by hand: change the generator and rebuild.
 
 ```
-python3 tools/audio/build.py                 # all of it, two processes, about eight minutes
+python3 tools/audio/build.py                 # all of it, two processes, about ten minutes
 python3 tools/audio/build.py village_day     # by name, or by group: music, sfx, ambience, songs
 python3 tools/audio/check.py score|files|balance|sheet
 ```

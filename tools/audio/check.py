@@ -4,6 +4,8 @@
   check.py score            notation, length and semitone-rub report for every track
   check.py balance [NAMES]  gated loudness of every instrument relative to the lead
   check.py files [NAMES]    duration, LUFS, true peak, DC, loop joint and range for everything rendered
+  check.py pitch [NAMES]    is what was rendered in tune, and does every bar contain the notes that were written?
+  check.py songs            chart against score, timing of beat 0 and of every sung note, pitch of the lead
   check.py sheet OUT NAMES  spectrogram contact sheet (PNG)
 """
 import sys
@@ -82,6 +84,73 @@ def files(names):
     print(f"total {total / 1e6:.1f} MB")
 
 
+def chroma(seg):
+    """Energy per pitch class from spectral peaks 110-2100 Hz, and how far (cents) those peaks sit from equal temperament."""
+    n = 32768
+    f = np.abs(np.fft.rfft(seg * np.hanning(len(seg)), n))
+    k = np.arange(int(110 * n / dsp.SR), int(2100 * n / dsp.SR))
+    k = k[(f[k] > f[k - 1]) & (f[k] >= f[k + 1]) & (f[k] > f[k].max() * .03)]
+    a, b, c = np.log(f[k - 1] + 1e-12), np.log(f[k]), np.log(f[k + 1] + 1e-12)
+    m = 69 + 12 * np.log2((k + (a - c) / (2 * (a - 2 * b + c))) * dsp.SR / n / 440)
+    out = np.zeros(12)
+    np.add.at(out, np.round(m).astype(int) % 12, f[k] ** 2)
+    return out / out.sum(), np.average((m - np.round(m)) * 100, weights=f[k]), np.sqrt(np.average(((m - np.round(m)) * 100) ** 2, weights=f[k]))
+
+
+def pitch(names):
+    from sequencer import compile_track
+    from tracks import TRACKS
+    for name in names or TRACKS:
+        tr = TRACKS[name]
+        notes, _, beats = compile_track(tr)
+        x = dsp.read_audio(ROOT / f"music/{name}.ogg").mean(axis=0)
+        spb = len(x) / dsp.SR / beats
+        stray, off, spread, worst = [], [], [], (0, 0)
+        for bar in range(int(beats / tr.meter)):
+            a, b = bar * tr.meter, (bar + 1) * tr.meter
+            i = int(a * spb * dsp.SR)
+            c, o, s = chroma(x[i:i + min(int(tr.meter * spb * dsp.SR), 32768)])
+            pcs = {n.midi % 12 for n in notes if n.role != "drum" and n.t < b and n.t + n.dur + 1.5 / spb > a}
+            pcs |= {n.midi % 12 for n in notes if n.role != "drum" and n.t + n.dur + 1.5 / spb - beats > a}  # tails over the joint
+            r = 1 - sum(c[p] for p in pcs)
+            stray.append(r), off.append(o), spread.append(s)
+            worst = max(worst, (r, bar + 1))
+        print(f"{name:14} energy on unwritten pitch classes: mean {np.mean(stray) * 100:4.1f}% worst {worst[0] * 100:4.1f}% (bar {worst[1]}); "
+              f"tuning {np.mean(off):+.1f} cents, spread {np.mean(spread):.1f}")
+
+
+def songs():
+    import songs as S
+    for name, song in S.load().items():
+        spb = 60 / song["bpm"]
+        sc = S.score(name)
+        lead = {round(b, 2): m for b, m, _, p in sc if p == "lead"}
+        chart = [round(n[0], 2) for n in song["notes"]]
+        lost = [b for b in chart if min(abs(b - q) for q in lead) > .02]
+        full = dsp.read_audio(ROOT / f"songs/{name}.ogg")
+        x = full.mean(axis=0)
+        # Onsets: energy rise in 5 ms frames of the whitened signal, looked for within 60 ms of each lead note.
+        h = 220
+        y = dsp.shape(x, dsp.highpass(350, 2))
+        e = np.sqrt(np.add.reduceat(y ** 2, np.arange(0, len(y), h)) / h)
+        lag, tuned = [], []
+        for b, m in lead.items():
+            i = int(b * spb * dsp.SR)
+            j = i // h
+            if j > 14:
+                w = e[j - 12:j + 14]
+                lag.append((np.argmax(w[2:] - w[:-2]) + 1 - 12) * h / dsp.SR * 1000)
+            seg = x[i + int(.08 * dsp.SR):i + int(.30 * dsp.SR)]
+            f = np.abs(np.fft.rfft(seg * np.hanning(len(seg)), 65536))
+            fr = np.arange(len(f)) * dsp.SR / 65536
+            def lev(mm):
+                return max(f[np.abs(fr / dsp.midi_hz(mm + o) - 1) < .012].max() for o in (0, 12))
+            tuned.append(lev(m) > 1.5 * max(lev(m - 1), lev(m + 1)))
+        print(f"{name:17} {full.shape[1]} samples = {full.shape[1] / dsp.SR:.4f} s (planned {S.length(name)}), chart notes without a lead note: {lost[:5]}, "
+              f"onset lag median {np.median(lag):+.0f} ms (p10 {np.percentile(lag, 10):+.0f}, p90 {np.percentile(lag, 90):+.0f}), lead note clear of its neighbours: "
+              f"{np.mean(tuned) * 100:.0f}%")
+
+
 def spectrogram(x, w=900, h=220, fmax=12000, fmin=40):
     from PIL import Image
     m = x.mean(axis=0)
@@ -113,4 +182,4 @@ def sheet(out, names):
 
 if __name__ == "__main__":
     cmd, rest = sys.argv[1], sys.argv[2:]
-    {"score": score, "balance": lambda: balance(rest), "files": lambda: files(rest), "sheet": lambda: sheet(rest[0], rest[1:])}[cmd]()
+    {"score": score, "balance": lambda: balance(rest), "pitch": lambda: pitch(rest), "songs": songs, "files": lambda: files(rest), "sheet": lambda: sheet(rest[0], rest[1:])}[cmd]()

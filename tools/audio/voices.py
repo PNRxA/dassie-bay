@@ -11,7 +11,7 @@ SAMPLES = Path(__file__).resolve().parent / "samples"
 # species: sample, search range Hz, steady part (s), onset scoop (semitones), vibrato cents, octave relative to the written tune, tone,
 # level of an added fundamental (the recordings are all overtones)
 SINGERS = {
-    "hyrax": ("hyrax_yowl_a", (600, 1100), (.12, 1.45), -3.0, 28, 0, dsp.chain(dsp.lowpass(5200, 2), dsp.bell(3000, -5, 1.4)), .09),
+    "hyrax": ("hyrax_yowl_a", (600, 1100), (.12, 1.45), -3.0, 28, 0, dsp.chain(dsp.lowpass(3400, 2), dsp.bell(2900, -4, 1.2)), .12),
     "seal": ("seal_arf_a", (380, 560), (.10, .50), -1.6, 18, 0, dsp.chain(dsp.lowpass(4200, 2), dsp.bell(900, 2, 1)), .07),
     "dino": ("dino_hoot_b", (140, 200), (.58, 1.60), -1.0, 14, -12, dsp.chain(dsp.lowpass(2600, 1), dsp.bell(700, 5, 1.6)), 0),
 }
@@ -48,6 +48,11 @@ def flat(species):
     e = np.sqrt(np.maximum(dsp.shape(y ** 2, dsp.lowpass(12, 1)), 1e-9))
     level = np.median(e[int(a * SR):int(b * SR)])
     y = y / np.maximum(e, level * .25) * .2
+    # The pitch is constant now, so breath and room noise between the harmonics can be combed out.
+    fr = np.fft.rfftfreq(dsp.smooth_len(len(y) + 4096), 1 / SR)
+    away = np.abs(fr - np.round(fr / med) * med)
+    comb = .12 + .88 * np.exp(-.5 * (away / (9 + .004 * fr)) ** 2)
+    y = np.fft.irfft(np.fft.rfft(y, (len(fr) - 1) * 2) * comb)[:len(y)]
     # Loop between the two most alike places, a whole number of cycles apart.
     s, w = int((a + .06) * SR), int(.03 * SR)
     ref = y[s:s + w]
@@ -95,6 +100,8 @@ def sing(species, midi, dur, vel, rng, slide_from=None):
     pos = int(.03 * SR) + np.cumsum(ratio)
     src, _ = _extended(species, int(pos[-1]) + 8)
     y = dsp.shape(lerp(src, pos), tone) + body * np.sin(TAU * np.cumsum(hz) / SR)
+    if species == "dino":
+        y = np.tanh(3.5 * y) / 2.4  # the crest hums almost a pure tone: warm it up
     e = np.clip(t / .014, 0, 1) * np.clip((dur + rel - t) / rel, 0, 1) ** 1.3
     e *= 1 + .35 * np.exp(-t / .07)
     if dur > .7:
