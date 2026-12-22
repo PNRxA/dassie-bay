@@ -10,5 +10,9 @@
   {"id": "wall_dino", "name": "Dino Wallpaper", "desc": "Tiny marching sauropods, all the way round the room. One is facing the wrong way. Find him.", "kind": {"type": "wallpaper"}, "sell": 110, "tags": ["dino", "cute"], "rarity": 2},
   {"id": "wall_snow", "name": "Snowfall Wallpaper", "desc": "Flakes falling for ever and never needing to be shovelled.", "kind": {"type": "wallpaper"}, "sell": 110, "tags": ["cold"], "rarity": 2},
   {"id": "wall_map", "name": "Map Wallpaper", "desc": "The whole bay, more or less. There's a cross on it by the door. That's just where the shelf goes.", "kind": {"type": "wallpaper"}, "sell": 70, "tags": ["treasure", "clever"], "rarity": 2},
-  {"id": "wall_ember", "name": "Ember Wallpaper", "desc": "Black rock with a glow in the cracks. Nothing's on fire. Put your paws on it, though. Nice, isn't it?", "kind": {"type": "wallpaper"}, "sell": 70, "tags": ["ember", "warm"], "rarity": 2}
+  {"id": "wall_ember", "name": "Ember Wallpaper", "desc": "Black rock with a glow in the cracks. Nothing's on fire. Put your paws on it, though. Nice, isn't it?", "kind": {"type": "wallpaper"}, "sell": 70, "tags": ["ember", "warm"], "rarity": 2},
+  {"id": "wall_reef", "name": "Reef Wallpaper", "desc": "Coral all the way up. The room's no wetter than it was. You keep checking.", "kind": {"type": "wallpaper"}, "sell": 70, "tags": ["ocean", "reef"], "rarity": 2},
+  {"id": "wall_quilt", "name": "Quilted Wallpaper", "desc": "Patches from everybody's old curtains. Good for leaning on after breakfast.", "kind": {"type": "wallpaper"}, "sell": 70, "tags": ["cozy", "handmade"], "rarity": 2},
+  {"id": "wall_night", "name": "Moth Wallpaper", "desc": "Pale wings on a dark blue evening. They've all settled on the side with the lamp.", "kind": {"type": "wallpaper"}, "sell": 70, "tags": ["moth", "magic"], "rarity": 2},
+  {"id": "wall_fern", "name": "Fern Wallpaper", "desc": "Spring, unrolling slowly in every direction. It's the only wall that smells of rain.", "kind": {"type": "wallpaper"}, "sell": 70, "tags": ["plant", "jungle"], "rarity": 2}
 ]

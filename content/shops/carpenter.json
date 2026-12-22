@@ -22,7 +22,15 @@
       {"item": "workbench", "price": 240},
       {"item": "kitchen_stove", "price": 520},
       {"item": "loom", "price": 480},
-      {"item": "recipe_piano", "price": 3800, "requires": {"type": "friendship", "npc": "ankie", "level": 5}}
+      {"item": "recipe_piano", "price": 3800, "requires": {"type": "friendship", "npc": "ankie", "level": 5}},
+      {"item": "wall_fern", "price": 280, "requires": {"type": "achievement", "achievement": "album_spring_basket"}},
+      {"item": "floor_reed", "price": 280, "requires": {"type": "achievement", "achievement": "album_summer_basket"}},
+      {"item": "floor_fern", "price": 280, "requires": {"type": "achievement", "achievement": "album_autumn_basket"}},
+      {"item": "floor_ice", "price": 280, "requires": {"type": "achievement", "achievement": "album_winter_basket"}},
+      {"item": "wall_reef", "price": 280, "requires": {"type": "achievement", "achievement": "album_reef_colours"}},
+      {"item": "floor_shellstone", "price": 280, "requires": {"type": "achievement", "achievement": "album_lost_in_time"}},
+      {"item": "wall_night", "price": 280, "requires": {"type": "achievement", "achievement": "album_night_wings"}},
+      {"item": "wall_quilt", "price": 280, "requires": {"type": "achievement", "achievement": "album_breakfast"}}
     ],
     "rotating": [
       {"item": "log_stool", "price": 45},

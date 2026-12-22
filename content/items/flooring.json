@@ -10,5 +10,9 @@
   {"id": "floor_carpet_blue", "name": "Blue Carpet", "desc": "Deep pile, deep blue. Lie face down for the full benefit.", "kind": {"type": "flooring"}, "sell": 120, "tags": ["cozy", "ocean"], "rarity": 2},
   {"id": "floor_cloud", "name": "Cloud Flooring", "desc": "It holds you up through good manners alone.", "kind": {"type": "flooring"}, "sell": 220, "tags": ["star", "magic"], "rarity": 3},
   {"id": "floor_patchwork", "name": "Patchwork Flooring", "desc": "Bits of nine other floors. None of them were speaking to begin with.", "kind": {"type": "flooring"}, "sell": 70, "tags": ["cozy", "handmade"], "rarity": 2},
-  {"id": "floor_ember", "name": "Ember Flooring", "desc": "Warm flagstones, straight off the volcano. Bread rises on it if you leave some lying about.", "kind": {"type": "flooring"}, "sell": 70, "tags": ["ember", "warm", "stone"], "rarity": 2}
+  {"id": "floor_ember", "name": "Ember Flooring", "desc": "Warm flagstones, straight off the volcano. Bread rises on it if you leave some lying about.", "kind": {"type": "flooring"}, "sell": 70, "tags": ["ember", "warm", "stone"], "rarity": 2},
+  {"id": "floor_reed", "name": "Reed Flooring", "desc": "Woven flat by the pond. It creaks like somebody sitting down in a sunhat.", "kind": {"type": "flooring"}, "sell": 70, "tags": ["pond", "handmade"], "rarity": 2},
+  {"id": "floor_shellstone", "name": "Shellstone Flooring", "desc": "Every slab has somebody very old curled up in it. Mind where you hop.", "kind": {"type": "flooring"}, "sell": 70, "tags": ["ancient", "stone"], "rarity": 2},
+  {"id": "floor_fern", "name": "Forest Floor", "desc": "Moss, leaves and one twig that always goes snap. It's been swept. That's how it looks swept.", "kind": {"type": "flooring"}, "sell": 70, "tags": ["woods", "nature"], "rarity": 2},
+  {"id": "floor_ice", "name": "Ice Flooring", "desc": "Clear right down to the blue. It isn't slippery. Flop was very disappointed.", "kind": {"type": "flooring"}, "sell": 70, "tags": ["ice", "cold"], "rarity": 2}
 ]
