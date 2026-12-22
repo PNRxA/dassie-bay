@@ -219,6 +219,11 @@ pub fn object_present(o: &MapObject, done: &dyn Fn(&str) -> bool) -> bool {
     o.if_project.as_deref().is_none_or(done) && !o.unless_project.as_deref().is_some_and(done)
 }
 
+/// Will it stand there once a project is done that is not done yet?
+pub fn object_coming(o: &MapObject, done: &dyn Fn(&str) -> bool) -> bool {
+    o.if_project.as_deref().is_some_and(|p| !done(p)) && !o.unless_project.as_deref().is_some_and(done)
+}
+
 /// Solid tiles of a map object: footprint extends right and up from its tile.
 pub fn object_tiles(c: &Content, o: &MapObject) -> impl Iterator<Item = (i32, i32)> + use<> {
     let (w, h) = c.objects.get(&o.kind).map_or((0, 0), |d| d.solid);

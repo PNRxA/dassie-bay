@@ -33,11 +33,15 @@ pub fn unlocked(c: &Content, player: PlayerId, t: GameTime) -> Vec<&QuestDef> {
     all.into_iter().map(|(_, q)| q).collect()
 }
 
-/// Favours this player may be asked now, at most `OPEN`, in order. `meets` answers the other requirements.
-pub fn open(c: &Content, s: &PlayerSave, t: GameTime, meets: &dyn Fn(&Requirement) -> bool) -> Vec<Id> {
+/// Asked to look at a place by somebody who stands in it, one has to get this many steps away from them, or leave and come back.
+pub const WALK: f32 = 25.0;
+
+/// Favours this player may be asked now, at most `OPEN`, in order. `meets` answers the other requirements. `busy`: has this
+/// neighbour a quest of another kind to offer? They keep their favour for later, and somebody else has their place.
+pub fn open(c: &Content, s: &PlayerSave, t: GameTime, meets: &dyn Fn(&Requirement) -> bool, busy: &dyn Fn(&str) -> bool) -> Vec<Id> {
     unlocked(c, s.id, t).into_iter()
         .filter(|q| !s.quests.active.contains_key(&q.id) && !done_now(s, &q.id, t))
-        .filter(|q| q.requires.iter().all(|r| matches!(r, Requirement::Season { .. }) || meets(r)))
+        .filter(|q| q.requires.iter().all(|r| matches!(r, Requirement::Season { .. }) || meets(r)) && !busy(&q.giver))
         .take(OPEN).map(|q| q.id.clone()).collect()
 }
 
@@ -56,6 +60,7 @@ mod tests {
         })).map(|q| (q.id.clone(), q)).collect();
         c
     }
+    fn nobody(_: &str) -> bool { false }
     fn at(day: u32, hour: u32) -> GameTime { GameTime((day * MINUTES_PER_DAY + hour * 60) as f64) }
     fn ann(id: PlayerId) -> PlayerSave { PlayerSave { id, ..Default::default() } }
     fn finish(s: &mut PlayerSave, id: &str, t: GameTime) { let f = s.favours.entry(id.into()).or_default(); *f = Favour { times: f.times + 1, last: season_no(t) }; }
@@ -86,7 +91,7 @@ mod tests {
         let mut asked = BTreeSet::new();
         for day in 10..20 {
             loop {
-                let open = open(&c, &s, at(day, 9), &|_| true);
+                let open = open(&c, &s, at(day, 9), &|_| true, &nobody);
                 assert!(open.len() <= OPEN);
                 let Some(id) = open.first() else { break };
                 assert!(asked.insert(id.clone()), "{id} twice in one season");
@@ -96,30 +101,39 @@ mod tests {
         assert_eq!(asked.len(), 26);
         assert!(asked.iter().all(|i| i.ends_with("_summer")));
         // And again next year.
-        assert_eq!(open(&c, &s, at(59, 9), &|_| true).len(), OPEN);
+        assert_eq!(open(&c, &s, at(59, 9), &|_| true, &nobody).len(), OPEN);
     }
 
     #[test]
     fn back_after_a_week_three_are_waiting_then_three_more() {
         let c = bay();
         let mut s = ann(9);
-        let first = open(&c, &s, at(7, 12), &|_| true);
+        let first = open(&c, &s, at(7, 12), &|_| true, &nobody);
         assert_eq!(first.len(), 3);
         for id in &first { finish(&mut s, id, at(7, 12)); }
-        let next = open(&c, &s, at(7, 12), &|_| true);
+        let next = open(&c, &s, at(7, 12), &|_| true, &nobody);
         assert!(next.len() == 3 && next.iter().all(|i| !first.contains(i)));
         // One on the way makes room for another.
         s.quests.active.insert(next[0].clone(), QuestProgress::default());
-        assert!(!open(&c, &s, at(7, 12), &|_| true).contains(&next[0]));
+        assert!(!open(&c, &s, at(7, 12), &|_| true, &nobody).contains(&next[0]));
     }
 
     #[test]
     fn everybody_has_their_own_and_strangers_are_not_asked() {
         let c = bay();
-        let of = |p| open(&c, &ann(p), at(0, 9), &|_| true);
+        let of = |p| open(&c, &ann(p), at(0, 9), &|_| true, &nobody);
         assert!((1..9).map(of).collect::<BTreeSet<_>>().len() > 6);
         let only_tilly = |r: &Requirement| matches!(r, Requirement::Friendship { npc, .. } if npc == "tilly");
-        assert_eq!(open(&c, &ann(1), at(9, 9), &only_tilly), ["favour_tilly_spring"]);
-        assert!(open(&c, &ann(1), at(9, 9), &|_| false).is_empty());
+        assert_eq!(open(&c, &ann(1), at(9, 9), &only_tilly, &nobody), ["favour_tilly_spring"]);
+        assert!(open(&c, &ann(1), at(9, 9), &|_| false, &nobody).is_empty());
+    }
+
+    #[test]
+    fn whoever_keeps_theirs_for_later_does_not_keep_the_place() {
+        let (c, s, t) = (bay(), ann(5), at(9, 9));
+        let first = open(&c, &s, t, &|_| true, &nobody);
+        let givers: Vec<&str> = first.iter().map(|i| c.quests[i].giver.as_str()).collect();
+        let next = open(&c, &s, t, &|_| true, &|n| givers.contains(&n));
+        assert!(next.len() == OPEN && next.iter().all(|i| !first.contains(i)));
     }
 }

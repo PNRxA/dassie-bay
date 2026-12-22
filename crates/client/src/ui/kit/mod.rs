@@ -208,6 +208,8 @@ pub trait Screen: Any {
     fn closed(&mut self, _cx: &mut Cx) {}
     /// Escape / B.
     fn back(&mut self, cx: &mut Cx) { cx.close(); }
+    /// The × of the window. All of it goes, where `back` takes one step at a time.
+    fn shut(&mut self, cx: &mut Cx) { self.back(cx); }
     /// The page of the satchel menu this is, for the tab strip.
     fn page(&self) -> Option<super::screens::Page> { None }
     /// Dim the world behind.

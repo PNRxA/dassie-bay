@@ -67,7 +67,9 @@ fn region_centres(m: &WorldMap) -> Vec<(Id, f32, f32)> {
 /// Where a neighbour is right now by their diary: the place's id, and the spot in the overworld to walk to.
 fn whereabouts(npc: &str, s: &ClientState) -> Option<(&'static str, (f32, f32))> {
     let (n, m) = (content().npcs.get(npc)?, content().maps.get("overworld")?);
-    if s.zone.zone == "overworld" && let Some(e) = s.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id, .. } if id == npc)) { return Some(("overworld", (e.x, e.y))); }
+    if s.zone.zone == "overworld" && let Some(e) = s.sees(npc) { return Some(("overworld", (e.x, e.y))); }
+    // At somebody's table: all burrows are in the one tree.
+    if s.visiting.contains_key(npc) { return m.spots.get("baobab").map(|p| ("overworld", (p.x, p.y))); }
     // On the day of a festival everybody is there.
     if let Some(p) = s.world.festival.as_ref().and_then(|f| m.spots.get(&content().festivals.get(f)?.spot)) { return Some(("overworld", (p.x, p.y))); }
     let (e, _) = diary(n, s)?;
@@ -89,6 +91,10 @@ const CORNERS: [(&str, &str); 10] = [("dock", "The dock"), ("dock_end", "The end
 /// "now at the plaza", "now in Fern Vale" or "asleep until 7:00": where to look for a neighbour. The "now" matters: a quest may
 /// well name the place where they usually are, and it is evening.
 pub fn npc_place(npc: &str, s: &ClientState) -> Option<String> {
+    if s.zone.zone != "overworld" && s.sees(npc).is_some() { return Some("right here".into()); }
+    if let Some(host) = s.visiting.get(npc) && s.sees(npc).is_none() {
+        return Some(if *host == s.my_id { "now at yours, for tea".into() } else { match s.world.players.iter().find(|p| p.id == *host) { Some(p) => format!("now at {}'s, for tea", p.name), None => "now out to tea".into() } });
+    }
     if let Some((e, until)) = content().npcs.get(npc).and_then(|n| diary(n, s)) && e.activity == NpcActivity::Sleep && s.world.festival.is_none() { return Some(format!("asleep until {until}:00")); }
     let (zone, (x, y)) = whereabouts(npc, s)?;
     // "The" only has a capital at the start.
@@ -294,9 +300,33 @@ fn go(i: u32, ok: bool, cx: &mut Cx) { if ok { cx.send(ClientMsg::Travel(i)); cx
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    fn guest(id: EntityId) -> EntityInfo { EntityInfo { id, kind: EntityKind::Npc { id: "rexford".into(), marker: Marker::None }, x: 5.0, y: 5.0, facing: Facing::Down, anim: Anim::Sit } }
+    #[test]
+    fn a_neighbour_at_tea_is_not_at_the_bakery() {
+        let mut s = ClientState { my_id: 1, ..Default::default() };
+        (s.world.time, s.zone.zone) = (10.0 * 60.0, "overworld".into());
+        s.world.players = vec![PlayerInfo { id: 2, name: "Ada".into(), appearance: Appearance::default(), zone: "home:2".into(), title: None }];
+        let door = content().maps["overworld"].spots["baobab"].clone();
+        assert!(!npc_place("rexford", &s).unwrap().contains("tea"));
+        s.apply(&ServerMsg::World(WorldUpdate::Tea { npc: "rexford".into(), host: Some(2) }));
+        assert_eq!((npc_place("rexford", &s).as_deref(), npc_spot("rexford", &s)), (Some("now at Ada's, for tea"), Some((door.x, door.y))));
+        // Still on the way there, in plain sight.
+        s.entities.insert(9, guest(9));
+        assert_eq!(npc_spot("rexford", &s), Some((5.0, 5.0)));
+        assert!(!npc_place("rexford", &s).unwrap().contains("tea"));
+        // One's own guest, from the same room and from outside.
+        s.apply(&ServerMsg::World(WorldUpdate::Tea { npc: "rexford".into(), host: Some(1) }));
+        s.zone.zone = "home:1".into();
+        assert_eq!(npc_place("rexford", &s).as_deref(), Some("right here"));
+        s.entities.clear();
+        assert_eq!(npc_place("rexford", &s).as_deref(), Some("now at yours, for tea"));
+        s.apply(&ServerMsg::World(WorldUpdate::Tea { npc: "rexford".into(), host: None }));
+        assert!(!npc_place("rexford", &s).unwrap().contains("tea"));
+    }
     #[test]
     fn corners_are_on_the_map() {
         let m = &dassie_shared::content::content().maps["overworld"];
-        for (spot, _) in super::CORNERS { assert!(m.spots.contains_key(spot), "{spot}"); }
+        for (spot, _) in CORNERS { assert!(m.spots.contains_key(spot), "{spot}"); }
     }
 }

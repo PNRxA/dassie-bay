@@ -23,7 +23,7 @@ mod turns;
 
 use crate::state::ClientState;
 use dassie_shared::*;
-use godot::classes::{CanvasLayer, Control, Input, InputEvent, InputEventMouse, LineEdit, ScrollContainer, TextEdit};
+use godot::classes::{CanvasLayer, Control, Input, InputEvent, InputEventKey, InputEventMouse, LineEdit, ScrollContainer, TextEdit};
 use godot::prelude::*;
 use kit::{Core, Cx, Nav, Queued, Screen, Window};
 use std::any::Any;
@@ -474,8 +474,18 @@ impl Ui {
         true
     }
 
+    /// A field of one line has no use for up and down, and would keep them: out of it, to what is there.
+    fn leave_field(&self, e: &Gd<InputEvent>) -> bool {
+        use godot::{builtin::Side, global::Key};
+        let Ok(k) = e.clone().try_cast::<InputEventKey>() else { return false };
+        let side = match k.get_keycode() { Key::UP => Side::TOP, Key::DOWN => Side::BOTTOM, _ => return false };
+        let Some(f) = self.root.get_viewport().and_then(|v| v.gui_get_focus_owner()).filter(|f| k.is_pressed() && f.is_class("LineEdit")) else { return false };
+        if let Some(mut to) = f.find_valid_focus_neighbor(side) { to.grab_focus(); }
+        true
+    }
+
     fn typing(&self) -> bool {
-        self.root.get_viewport().and_then(|v| v.gui_get_focus_owner()).is_some_and(|f| f.clone().try_cast::<LineEdit>().is_ok_and(|e| e.is_editing()) || f.try_cast::<TextEdit>().is_ok())
+        self.root.get_viewport().and_then(|v| v.gui_get_focus_owner()).is_some_and(|f| f.clone().try_cast::<LineEdit>().is_ok_and(|e| e.is_editable()) || f.try_cast::<TextEdit>().is_ok())
     }
 
     /// First refusal on input events (unhandled ones reach the world). True = consumed.
@@ -496,8 +506,9 @@ impl Ui {
         if self.hud.chatting() { return false; }
         let mut cx = Cx { s, core: &mut self.core };
         if let Some(o) = self.stack.last_mut() && o.screen.input(e, &mut cx) { return true; }
-        if !self.stack.is_empty() && self.scroll(e) { return true; }
-        let typing = self.typing();
+        // Letters belong to a field with the focus. The buttons of a pad never do.
+        let typing = e.clone().try_cast::<InputEventKey>().is_ok() && self.typing();
+        if !self.stack.is_empty() && (typing && self.leave_field(e) || !typing && self.scroll(e)) { return true; }
         let pressed = |a: &str| e.is_action_pressed(a);
         if !self.stack.is_empty() {
             let mut cx = Cx { s, core: &mut self.core };

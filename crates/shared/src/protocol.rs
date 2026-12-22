@@ -312,6 +312,8 @@ pub enum WorldUpdate {
     RaceBoard(Id, Vec<(String, f32)>),
     SongBoard(Id, Vec<(String, u32)>),
     BigDig(BigDig),
+    /// A neighbour has set out for tea in this player's burrow, or sits there. `None` when they are about their own day again.
+    Tea { npc: Id, host: Option<PlayerId> },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -31,9 +31,9 @@ fn under_pointer() -> Option<SlotRef> {
     k.strip_prefix('b').and_then(n).map(SlotRef::Bag).or_else(|| k.strip_prefix('s').and_then(n).map(SlotRef::Storage))
 }
 
-fn cells<S: Moves>(s: &mut S, slots: &[Option<Stack>], make: fn(u8) -> SlotRef, range: impl Iterator<Item = usize>, columns: i32) -> Gd<Control> {
+fn cells<S: Moves>(s: &mut S, slots: &[Option<Stack>], make: fn(u8) -> SlotRef, range: impl Iterator<Item = usize>, columns: i32, first: Option<SlotRef>) -> Gd<Control> {
     let carry = s.mover().carry;
-    let kids = range.filter(|i| *i < slots.len()).map(|i| {
+    let kids: Kids = range.filter(|i| *i < slots.len()).map(|i| {
         let r_ = make(i as u8);
         let mut look = Look::stack(slots[i].as_ref());
         look.on = s.mover().sel.is(&r_);
@@ -44,7 +44,8 @@ fn cells<S: Moves>(s: &mut S, slots: &[Option<Stack>], make: fn(u8) -> SlotRef, 
         let tag = match r_ { SlotRef::Bag(i) => format!("b{i}"), SlotRef::Storage(i) => format!("s{i}") };
         // With something in hand the pointer is looking for a place, not at things.
         let looker = Looker::new(move |s: &mut S| { let m = s.mover(); m.carry.is_none() && m.sel.look(r_) }, |s: &mut S| { let m = s.mover(); m.carry.is_none() && m.sel.left() });
-        slot(look, Some(looker), move |s: &mut S, cx| press(s, r_, cx)).key(&tag)
+        let c = slot(look, Some(looker), move |s: &mut S, cx| press(s, r_, cx)).key(&tag);
+        if first == Some(r_) { c.first() } else { c }
     }).collect();
     grid(columns, 1, kids)
 }
@@ -184,8 +185,8 @@ impl Screen for Bag {
         // Looking at something else, or the stack being swapped for another, takes the question back.
         self.confirm = self.confirm.take().filter(|(i, item)| shown == Some(SlotRef::Bag(*i)) && at(SlotRef::Bag(*i), &me).is_some_and(|s| s.item == *item));
         let bag = me.inventory.slots.clone();
-        let hot = cells(self, &bag, SlotRef::Bag, 0..10, 10);
-        let rest = cells(self, &bag, SlotRef::Bag, 10..bag.len(), 10);
+        let hot = cells(self, &bag, SlotRef::Bag, 0..10, 10, None);
+        let rest = cells(self, &bag, SlotRef::Bag, 10..bag.len(), 10, None);
         // you, and what you are wearing
         let look = me.appearance.clone();
         let compact = bag.len() > 40;
@@ -231,6 +232,7 @@ impl Screen for Bag {
         drag_end(self, e, cx)
     }
     fn back(&mut self, cx: &mut Cx) { if self.m.carry.take().is_some() { cx.dirty = true; } else { cx.close(); } }
+    fn shut(&mut self, cx: &mut Cx) { cx.close(); }
     fn page(&self) -> Option<Page> { Some(Page::Bag) }
 }
 
@@ -253,6 +255,8 @@ pub fn search<S: Screen>(typed: &str, f: impl Fn(&mut S, String) + 'static) -> G
 #[derive(Default)]
 pub struct Storage { m: Mover, find: String, /** Only what one can put down somewhere. */ furniture: bool }
 impl Storage {
+    /// Where keys and pads begin: at the first place shown in the chest, never at the tools above it.
+    fn start(shown: &[usize]) -> SlotRef { shown.first().map_or(SlotRef::Bag(0), |i| SlotRef::Storage(*i as u8)) }
     #[cfg(debug_assertions)]
     pub fn finding(what: &str, furniture: bool) -> Storage { Storage { find: what.into(), furniture, ..Default::default() } }
     fn shows(&self, st: &Stack) -> bool { finds(&self.find, &st.item) && (!self.furniture || matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. }))) }
@@ -277,14 +281,16 @@ impl Screen for Storage {
         // While looking for something the empty places are out of the way.
         let looking = self.furniture || !self.find.trim().is_empty();
         let range: Vec<usize> = (0..chest.len()).filter(|i| !looking || chest[*i].as_ref().is_some_and(|st| self.shows(st))).collect();
-        let list = if range.is_empty() { nothing(if self.find.trim().is_empty() { "No furniture in here just now." } else { "Nothing like that in here." }, 170.0) } else { scroll("chest", cells(self, &chest, SlotRef::Storage, range.into_iter(), 9)) };
+        // A grid cannot take the focus, only what is in it.
+        let first = self.m.sel.get().is_none().then(|| Storage::start(&range));
+        let list = if range.is_empty() { nothing(if self.find.trim().is_empty() { "No furniture in here just now." } else { "Nothing like that in here." }, 170.0) } else { scroll("chest", cells(self, &chest, SlotRef::Storage, range.into_iter(), 9, first)) };
         let only = self.furniture;
         let tools = row_of(3, vec![search(&self.find, |s: &mut Storage, v| s.find = v),
             chip("Furniture", only, move |s: &mut Storage, _| s.furniture = !only).mid(),
             button("Sort", |s: &mut Storage, cx| { s.m.carry = None; cx.send(ClientMsg::Home(HomeMsg::SortStorage)); }).key("sort").mid()]);
         let left = col_of(4, vec![head("Chest", &chest), tools, list]).min(206.0, 0.0);
         let stow = button("Put away what has a place here", |s: &mut Storage, cx| { s.m.carry = None; cx.send(ClientMsg::Home(HomeMsg::Stow)); }).key("stow").tip("Your hotbar stays as it is").grow();
-        let right = col_of(4, vec![head("Bag", &bag), row_of(3, vec![stow]), scroll("bag", cells(self, &bag, SlotRef::Bag, 0..bag.len(), 9).first())]).min(206.0, 0.0);
+        let right = col_of(4, vec![head("Bag", &bag), row_of(3, vec![stow]), scroll("bag", cells(self, &bag, SlotRef::Bag, 0..bag.len(), 9, first))]).min(206.0, 0.0);
         let shown = self.m.carry.map(|c| c.0).or(self.m.sel.get().copied()).and_then(|r| Some((r, at(r, &me)?)));
         let mut foot = vec![cut(&shown.map_or(String::new(), |s| text::item_name(&s.1.item)), col::WOOD)];
         if let Some((from, st)) = shown && matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. })) {
@@ -303,6 +309,7 @@ impl Screen for Storage {
         // What is in hand goes back first, then what was typed.
         if self.m.carry.take().is_some() || !std::mem::take(&mut self.find).is_empty() { cx.dirty = true; } else { cx.close(); }
     }
+    fn shut(&mut self, cx: &mut Cx) { cx.close(); }
 }
 
 /// Choose something from the bag to give a neighbour.
@@ -357,6 +364,7 @@ mod tests {
         assert!(finds("", "wood") && finds("  ", "wood"));
         assert!(finds("CHAIR wood", "wooden_chair") && !finds("chair shell", "wooden_chair"));
         assert!(finds("furn", "wooden_chair") && !finds("furn", "sardine"));
+        assert_eq!((Storage::start(&[4, 7]), Storage::start(&[])), (SlotRef::Storage(4), SlotRef::Bag(0)));
         let s = Storage::finding("wood", true);
         let st = |i: &str| Stack { item: i.into(), count: 1 };
         assert!(s.shows(&st("wooden_chair")) && !s.shows(&st("wood")));

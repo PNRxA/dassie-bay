@@ -232,6 +232,8 @@ pub struct NpcDef {
     pub schedule: Vec<ScheduleDef>,
     /// Replaces `schedule` in rain, storm or snow, when not empty.
     #[serde(default)] pub rainy_schedule: Vec<ScheduleDef>,
+    /// Does not come to tea before this quest is done.
+    #[serde(default)] pub tea_after: Option<Id>,
     pub lines: Vec<LineDef>,
     pub gift_love: Vec<String>,
     pub gift_like: Vec<String>,
@@ -279,7 +281,7 @@ pub struct LineDef {
     #[serde(default)] pub intro: bool,
     /// Only to a player who arrived at least this many days ago.
     #[serde(default)] pub min_days: u32,
-    /// Only said while they are a guest at somebody's burrow, about a piece of furniture placed there: an item id, `tag:<tag>`, or "" for anything.
+    /// Only said while they are a guest at somebody's burrow, about a piece of furniture placed there: an item id, `tag:<tag>`, or "" for anything. The words are said if a single such piece is there, so a tag has to hold for each piece that has it.
     #[serde(default)] pub tea: Option<String>,
 }
 

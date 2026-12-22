@@ -53,6 +53,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
 fn complete(def: &ProjectDef, s: &ProjectState) -> bool { s.pebbles >= def.pebbles && def.items.iter().all(|(i, n)| s.items.get(i).copied().unwrap_or(0) >= *n) }
 
 fn finish(g: &mut Game, def: &ProjectDef, state: &ProjectState) {
+    crate::systems::placement::make_room(g, &def.id);
     g.projects_changed();
     g.send_all(ServerMsg::ProjectDone(def.id.clone()));
     for p in g.player_ids() { g.fx_on(p, Fx::Firework); super::travel::unlock_built(g, p); }

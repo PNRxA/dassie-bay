@@ -21,6 +21,7 @@
    {"hour": 18, "spot": "bell_rope", "zone": "sunken_garden", "activity": "idle"},
    {"hour": 22, "spot": "home_dulse", "zone": "sunken_garden", "activity": "sleep"}
   ],
+  "tea_after": "supper_on_the_sand",
   "lines": [
    {"text": "One down. That's you. I'm Dulse. I hold the rope, and I do the counting. Don't go wandering off, or I'll be a number short and I'll fret.", "intro": true, "zone": "sunken_garden"},
    {"text": "One more! That's you. I'm Dulse. I do the bell rope, down below, and I do the counting. I've popped up to check that you're all still here.", "intro": true, "zone": "overworld"},

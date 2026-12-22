@@ -28,6 +28,11 @@ pub fn rewards(r_: &Reward, w: f32) -> Gd<Control> {
 
 #[derive(Default)]
 pub struct QuestLog { sel: Pick<Id>, finished: bool }
+impl QuestLog {
+    /// The other tab, with a favour that has been taken on again.
+    #[cfg(debug_assertions)]
+    pub fn done() -> QuestLog { QuestLog { sel: Pick::default(), finished: true } }
+}
 impl Screen for QuestLog {
     fn window(&self) -> Window { Window::Quests }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
@@ -36,12 +41,14 @@ impl Screen for QuestLog {
         let rank = |k: QuestKind| match k { QuestKind::Main => 0, QuestKind::Friendship => 1, QuestKind::Side => 2, QuestKind::Favour => 3 };
         let favours = &cx.s.me.favours;
         let mut ids: Vec<&QuestDef> = if self.finished { q.done.iter().chain(favours.keys()).filter_map(|i| c.quests.get(i)).collect() } else { q.active.keys().filter_map(|i| c.quests.get(i)).collect() };
-        ids.sort_by_key(|d| (!q.active.get(&d.id).is_some_and(|p| p.ready), rank(d.kind), d.name.clone()));
+        // A favour that is on again stands under both headings, and under Done as what was done.
+        let doing = |id: &str| if self.finished { None } else { q.active.get(id) };
+        ids.sort_by_key(|d| (!doing(&d.id).is_some_and(|p| p.ready), rank(d.kind), d.name.clone()));
         self.sel.always(|s| ids.iter().any(|d| d.id == *s), q.tracked.clone().filter(|t| ids.iter().any(|d| d.id == *t)).or_else(|| ids.first().map(|d| d.id.clone())));
         let rows: Kids = ids.iter().map(|d| {
             let (id, id2, name, giver) = (d.id.clone(), d.id.clone(), d.name.clone(), d.giver.clone());
-            let ready = q.active.get(&d.id).is_some_and(|p| p.ready);
-            let tracked = q.tracked.as_ref() == Some(&d.id);
+            let ready = doing(&d.id).is_some_and(|p| p.ready);
+            let tracked = !self.finished && q.tracked.as_ref() == Some(&d.id);
             let (done, main) = (self.finished, d.kind == QuestKind::Main);
             line(24.0, self.sel.is(&d.id), move |p| {
                 let w = p.size.x;
@@ -66,7 +73,7 @@ impl Screen for QuestLog {
             ]).grow().mid()]));
             let qw = if big() { 232.0 } else { 226.0 };
             let mut inner: Kids = vec![read_para(&d.summary, qw, col::INK)];
-            let p = q.active.get(&d.id);
+            let p = doing(&d.id);
             for (i, s) in d.steps.iter().enumerate() {
                 let now_ = p.map_or(d.steps.len(), |p| if p.ready { d.steps.len() } else { p.step });
                 if i > now_ { break; }
@@ -205,7 +212,7 @@ pub fn waiting(s: &ClientState) -> Vec<&'static QuestDef> {
 /// Who has a small thing to ask, as far as their other business lets them: the favours that a talk would bring up now.
 pub fn asking(s: &ClientState) -> Vec<&'static QuestDef> {
     let busy = waiting(s);
-    favours::open(content(), &s.me, s.time(), &|r| met(r, s)).iter().filter_map(|id| content().quests.get(id)).filter(|d| !busy.iter().any(|b| b.giver == d.giver)).collect()
+    favours::open(content(), &s.me, s.time(), &|r| met(r, s), &|npc| busy.iter().any(|b| b.giver == npc)).iter().filter_map(|id| content().quests.get(id)).collect()
 }
 /// The one to suggest when nothing else is being followed.
 pub fn next_up(s: &ClientState) -> Option<&'static QuestDef> { if s.me.quests.tracked.is_some() { None } else { waiting(s).first().copied() } }

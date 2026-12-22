@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, HashSet, VecDeque};
 const SECOND: u64 = TICK_HZ as u64;
 /// At this many hearts a neighbour can be asked.
 const HEARTS: u32 = 6;
+/// Asked between these hours. Whoever is asked in the evening still comes that evening, or not at all (`on_new_day`).
 const HOURS: (u32, u32) = (8, 20);
 /// How long they wait for the host to get home, and the most the way there may take.
 const PATIENCE: u64 = 180 * SECOND;
@@ -69,9 +70,12 @@ pub fn plan(g: &Game, npc: &str) -> Option<Place> {
 /// Is "Come to tea?" worth asking? Not at somebody else's table; whoever is only promised elsewhere says so when asked.
 pub fn offered(g: &Game, p: PlayerId, npc: &str) -> bool {
     g.save(p).and_then(|s| s.friends.get(npc)).is_some_and(|f| f.level() >= HEARTS) && hour_in(HOURS, g.time().hour()) && !feast_day(g)
-        && npc::is_about(g, npc) && rewards::turns(g, p, TURN) == 0 && !g.social.coop.tea.teas.contains_key(&p)
+        && npc::is_about(g, npc) && comes_up(g, p, npc) && rewards::turns(g, p, TURN) == 0 && !g.social.coop.tea.teas.contains_key(&p)
         && host_of(g, npc).is_none_or(|(_, t)| !matches!(t.stage, Stage::Here(_)))
 }
+
+/// Dulse does not stop up here, until she has once (`NpcDef.tea_after`).
+fn comes_up(g: &Game, p: PlayerId, npc: &str) -> bool { g.c.npcs.get(npc).and_then(|n| n.tea_after.as_ref()).is_none_or(|q| g.save(p).is_some_and(|s| s.quests.done.contains(q))) }
 
 /// Nobody has time for tea on the day of a festival.
 fn feast_day(g: &Game) -> bool { let t = g.time(); g.c.festivals.values().any(|f| (f.season, f.day) == (t.season(), t.day_of_season())) }
@@ -128,7 +132,8 @@ fn step(g: &mut Game, p: PlayerId) {
         t.stage = if arrived { Stage::Here(s) } else { Stage::OnTheWay(s) };
     }
     if !arrived {
-        if here {
+        // It counts once they meet. With nobody in, the guest looks round the door and the invitation waits.
+        if here && home {
             rewards::turn(g, p, TURN);
             set(g, p, Stage::Here(seat));
         } else if alone && patient { set(g, p, Stage::Asked); }
@@ -147,13 +152,27 @@ fn step(g: &mut Game, p: PlayerId) {
 }
 
 fn set(g: &mut Game, p: PlayerId, stage: Stage) {
-    let now = g.tick;
-    if let Some(t) = g.social.coop.tea.teas.get_mut(&p) { (t.stage, t.since) = (stage, now); }
+    let (now, out) = (g.tick, !matches!(stage, Stage::Asked));
+    let Some(t) = g.social.coop.tea.teas.get_mut(&p) else { return };
+    let was = !matches!(t.stage, Stage::Asked);
+    (t.stage, t.since) = (stage, now);
+    if out != was { let npc = t.npc.clone(); g.send_all(news(npc, out.then_some(p))); }
 }
+
+/// Everybody hears who has gone to tea, and with whom: somebody may be looking for them.
+fn news(npc: Id, host: Option<PlayerId>) -> ServerMsg { ServerMsg::World(WorldUpdate::Tea { npc, host }) }
 
 /// It is over, or came to nothing. Their schedule has them back.
 fn forget(g: &mut Game, p: PlayerId) {
-    if g.social.coop.tea.teas.remove(&p).is_some() { g.send(p, ServerMsg::Me(SelfUpdate::Tea(None))); }
+    let Some(t) = g.social.coop.tea.teas.remove(&p) else { return };
+    if !matches!(t.stage, Stage::Asked) { g.send_all(news(t.npc, None)); }
+    g.send(p, ServerMsg::Me(SelfUpdate::Tea(None)));
+}
+
+/// Yesterday's invitations are over, unless the guest is here already. Nobody has used up a new day by asking in the evening and going to bed.
+pub fn on_new_day(g: &mut Game) {
+    let late: Vec<PlayerId> = g.social.coop.tea.teas.iter().filter(|(_, t)| !matches!(t.stage, Stage::Here(_))).map(|(p, _)| *p).collect();
+    for p in late { forget(g, p); }
 }
 
 /// A free tile beside the table that is quickest to reach from the door, or else the middle of the main room.
@@ -222,9 +241,11 @@ pub fn line(g: &mut Game, p: PlayerId, n: &NpcDef) -> Option<String> {
 
 /// Their client has just started afresh.
 pub fn on_join(g: &mut Game, p: PlayerId) {
-    if let Some(t) = g.social.coop.tea.teas.get(&p) { g.send(p, ServerMsg::Me(SelfUpdate::Tea(Some(t.npc.clone())))); }
+    let teas = &g.social.coop.tea.teas;
+    if let Some(t) = teas.get(&p) { g.send(p, ServerMsg::Me(SelfUpdate::Tea(Some(t.npc.clone())))); }
+    for (host, t) in teas.iter().filter(|(_, t)| !matches!(t.stage, Stage::Asked)) { g.send(p, news(t.npc.clone(), Some(*host))); }
 }
-pub fn on_leave(g: &mut Game, p: PlayerId) { g.social.coop.tea.teas.remove(&p); }
+pub fn on_leave(g: &mut Game, p: PlayerId) { forget(g, p); }
 
 #[cfg(test)]
 mod tests {
@@ -402,6 +423,81 @@ mod tests {
         assert_eq!(zone, zones::home_zone(a));
         assert!(zones::walkable(&g, &zone, &MoveCaps::default(), x as i32, y as i32));
         assert_eq!(rewards::turns(&g, a, TURN), 1);
+    }
+
+    fn told(rx: &mut Receiver<ServerMsg>) -> Vec<Option<PlayerId>> {
+        drain(rx).into_iter().filter_map(|m| match m { ServerMsg::World(WorldUpdate::Tea { npc, host }) => { assert_eq!(npc, "tilly"); Some(host) } _ => None }).collect()
+    }
+
+    /// The guest comes in just after the host has gone out: that is not a visit.
+    #[test]
+    fn a_guest_who_finds_nobody_in_does_not_count() {
+        let (mut g, [(a, mut ra), _]) = setup();
+        ask(&mut g, a, &mut ra);
+        go_home(&mut g, a, a);
+        while whereis(&g) != zones::home_zone(a) {
+            run(&mut g, 1);
+            if matches!(g.social.coop.tea.teas[&a].stage, Stage::OnTheWay(_)) && at_home(&g, a) { g.teleport(a, "museum", 4.5, 6.5); }
+            assert!(g.tick < 40 * SECOND, "she sets out");
+        }
+        wait(&mut g, 10);
+        assert!(!at_home(&g, a) && whereis(&g) == zones::home_zone(a));
+        assert_eq!(rewards::turns(&g, a, TURN), 0, "nobody has met anybody");
+        // Gone for too long: she goes, and waits to hear that the host is in after all.
+        wait(&mut g, 35);
+        assert!(matches!(g.social.coop.tea.teas[&a].stage, Stage::Asked));
+        go_home(&mut g, a, a);
+        wait(&mut g, 45);
+        assert_eq!((whereis(&g), rewards::turns(&g, a, TURN)), (zones::home_zone(a), 1));
+    }
+
+    #[test]
+    fn an_evening_invitation_does_not_use_up_tomorrow() {
+        for on_the_way in [false, true] {
+            let (mut g, [(a, mut ra), _]) = setup();
+            g.world.time = 19.5 * 60.0;
+            assert!(ask(&mut g, a, &mut ra).unwrap().contains("I'd love to"));
+            go_home(&mut g, a, a);
+            wait(&mut g, 2);
+            if on_the_way { let s = seat(&g, &zones::home_zone(a)).unwrap(); set(&mut g, a, Stage::OnTheWay(s)); }
+            g.skip_to_dawn();
+            assert!(g.social.coop.tea.teas.is_empty());
+            assert!(drain(&mut ra).iter().any(|m| matches!(m, ServerMsg::Me(SelfUpdate::Tea(None)))));
+            wait(&mut g, 60);
+            assert_eq!(rewards::turns(&g, a, TURN), 0);
+            g.world.time += 5.0 * 60.0;
+            assert!(offered(&g, a, "tilly"), "a new day, and nobody asked yet");
+        }
+    }
+
+    #[test]
+    fn some_do_not_come_up_before_they_have_once() {
+        let mut c = bay();
+        c.npcs.get_mut("tilly").unwrap().tea_after = Some("supper".into());
+        let mut g = game_with(c);
+        (g.world.time, g.world.weather) = (8.5 * 60.0, Weather::Sunny);
+        let (a, mut ra) = join(&mut g, "Ada");
+        g.save_mut(a).unwrap().friends.insert("tilly".into(), Friend { points: 600, met: true, ..Default::default() });
+        put(&mut g, a, 10.5, 10.5);
+        run(&mut g, S);
+        assert!(!offered(&g, a, "tilly") && ask(&mut g, a, &mut ra).is_none());
+        g.save_mut(a).unwrap().quests.done.insert("supper".into());
+        assert!(ask(&mut g, a, &mut ra).unwrap().contains("I'd love to"));
+    }
+
+    #[test]
+    fn everybody_hears_where_she_is() {
+        let (mut g, [(a, mut ra), (b, mut rb)]) = setup();
+        ask(&mut g, a, &mut ra);
+        assert_eq!(told(&mut rb), []);
+        go_home(&mut g, a, a);
+        wait(&mut g, 25);
+        assert_eq!((told(&mut ra), told(&mut rb)), (vec![Some(a)], vec![Some(a)]));
+        let (_c, mut rc) = join(&mut g, "Cleo");
+        assert_eq!(told(&mut rc), [Some(a)], "whoever comes later as well");
+        session::leave(&mut g, a);
+        assert_eq!(told(&mut rb), [None]);
+        let _ = b;
     }
 
     #[test]

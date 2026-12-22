@@ -383,7 +383,7 @@ impl Run {
             self.restock();
             loop {
                 while self.rx.try_recv().is_ok() {}
-                let open = favours::open(c, self.me(), self.g.time(), &|r| self.g.meets(p, r));
+                let open = favours::open(c, self.me(), self.g.time(), &|r| self.g.meets(p, r), &|_| false);
                 let Some(q) = open.first().map(|id| &c.quests[id]) else { break };
                 assert!(self.talk(&q.giver), "{}: cannot find {}", q.id, q.giver);
                 dispatch(&mut self.g, p, ClientMsg::AcceptQuest(q.id.clone()));

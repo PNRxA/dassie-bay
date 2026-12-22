@@ -306,7 +306,7 @@ fn replan(g: &mut Game, id: &str) {
 }
 
 /// The spot in the overworld in front of an interior. All burrows are in the one tree.
-fn door_to(zone: &str) -> Id { if zones::home_owner(zone).is_some() { "baobab".into() } else { format!("door_{zone}") } }
+pub fn door_to(zone: &str) -> Id { if zones::home_owner(zone).is_some() { "baobab".into() } else { format!("door_{zone}") } }
 /// A spot by the zone it is in, whatever map that has at the moment.
 fn spot_in(g: &Game, zone: &str, spot: &str) -> Option<(f32, f32)> { g.spot(&zones::template_of(g, zone)?, spot) }
 

@@ -31,6 +31,8 @@ impl Screen for Homes {
 const ROOMS: [&str; 3] = ["The room on the right", "The room on the left", "The room at the back"];
 /// The other rooms and what is on their walls and floors.
 fn rooms(s: &ClientState, w: f32) -> Kids {
+    // At a friend's desk the plans are for one's own burrow, and these rooms are the friend's.
+    if !s.at_home() { return vec![]; }
     let n = content().map(&s.zone.template).map_or(0, |m| m.rooms.len());
     if n == 0 { return vec![]; }
     let mut v = vec![dim("Wallpaper and flooring go up in the room you stand in")];
@@ -166,5 +168,16 @@ impl Screen for Wardrobe {
             if wear.is_empty() { nothing("No spare clothes. Veloria would be scandalised.", 200.0) } else { scroll("wear", grid(11, 1, wear)) },
         ]);
         centred(window::<Wardrobe>(410.0, 212.0, "icon_wardrobe", "Wardrobe", vec![], row_of(10, vec![doll.mid(), right.grow()])))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_friends_rooms_are_not_on_ones_own_plans() {
+        let mut s = ClientState::default();
+        (s.zone.zone, s.zone.template) = ("home:2".into(), "home_4".into());
+        assert!(rooms(&s, 200.0).is_empty());
     }
 }

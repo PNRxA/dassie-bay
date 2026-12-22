@@ -1,6 +1,7 @@
 //! Quest offers, progress and turn-in.
-use super::{bag, dialogue, goals, rewards};
+use super::{bag, dialogue, goals, npc, rewards};
 use crate::game::*;
+use crate::systems::zones;
 use dassie_shared::*;
 use std::collections::BTreeSet;
 
@@ -82,8 +83,10 @@ fn offerable(g: &Game, p: PlayerId, q: &QuestDef) -> bool {
 fn favour_open(g: &Game, p: PlayerId, q: &QuestDef) -> bool {
     let t = g.time();
     favours::season_of(q) == Some(t.season()) && q.requires.iter().all(|r| g.meets(p, r))
-        && g.save(p).is_some_and(|s| favours::open(g.c, s, t, &|r| g.meets(p, r)).contains(&q.id))
+        && g.save(p).is_some_and(|s| favours::open(g.c, s, t, &|r| g.meets(p, r), &|npc| has_quest(g, p, npc)).contains(&q.id))
 }
+/// Has this neighbour anything but a favour to ask?
+fn has_quest(g: &Game, p: PlayerId, npc: &str) -> bool { g.c.quests.values().any(|q| q.giver == npc && q.kind != QuestKind::Favour && offerable(g, p, q)) }
 
 /// How often a favour was done before. 0 for everything else.
 fn times(g: &Game, p: PlayerId, q: &QuestDef) -> u32 { g.save(p).and_then(|s| s.favours.get(&q.id)).map_or(0, |f| f.times) }
@@ -146,6 +149,8 @@ fn settle_beside(g: &mut Game, p: PlayerId, id: &str, beside: &str) -> bool {
                 if n >= want && pr.count < want { will_take(g, p, npc, what, want); }
                 n
             }
+            // Asked to go and look at a place by somebody who stands in it: being there with them is not yet going.
+            Goal::Visit { .. } if c.quests.get(id).is_some_and(|q| q.kind == QuestKind::Favour && !out_of_sight(g, p, &q.giver)) => pr.count,
             _ => { let n = pr.count.max(goals::standing(g, p, goal)); met |= n >= want; n }
         };
         if met { next_step(g, p, id); changed = true; continue; }
@@ -160,6 +165,13 @@ fn settle_beside(g: &mut Game, p: PlayerId, id: &str, beside: &str) -> bool {
         g.notice(p, NoticeKind::Good, format!("\u{201c}{}\u{201d} is done. Go and tell {name}!", q.name));
     }
     changed
+}
+
+/// Far enough from whoever asked, within the same region, to be a walk of one's own?
+fn out_of_sight(g: &Game, p: PlayerId, npc: &str) -> bool {
+    let Some(pl) = g.players.get(&p).filter(|pl| pl.save.zone == zones::OVERWORLD) else { return false };
+    let at = npc::place(g, npc).and_then(|(zone, x, y)| if zone == zones::OVERWORLD { Some((x, y)) } else { g.spot(zones::OVERWORLD, &npc::door_to(&zone)) });
+    at.is_none_or(|(x, y)| (pl.body.x - x).hypot(pl.body.y - y) >= favours::WALK)
 }
 
 fn name_of<'a>(c: &'a Content, npc: &'a str) -> &'a str { c.npcs.get(npc).map_or("The next neighbour you talk to", |n| n.name.as_str()) }
@@ -414,6 +426,36 @@ mod tests {
         dispatch(&mut g, p, ClientMsg::DropFavour("rug".into()));
         assert!(g.save(p).unwrap().quests.active.contains_key("rug"), "only favours can be put down");
         assert_eq!(talk(&mut g, p, &mut rx, "tilly").offers, [id]);
+    }
+
+    #[test]
+    fn a_visit_beside_whoever_asks_for_it_is_no_visit() {
+        let id = "favour_tilly_spring";
+        let (mut g, p, mut rx) = friends(json!([favour("tilly", "spring", json!({"type": "visit", "region": "clover_meadow"}))]));
+        assert_eq!(talk(&mut g, p, &mut rx, "tilly").offers, [id]);
+        dispatch(&mut g, p, ClientMsg::AcceptQuest(id.into()));
+        run(&mut g, 3 * TICK_HZ);
+        assert!(!g.save(p).unwrap().quests.active[id].ready, "they are standing next to her");
+        // Off and back again.
+        g.emit(p, GameEvent::Visited { region: "clover_meadow".into() });
+        pump(&mut g);
+        assert!(g.save(p).unwrap().quests.active[id].ready);
+    }
+
+    #[test]
+    fn a_walk_within_the_same_region_is_a_visit() {
+        let (mut g, p, _rx) = friends(json!([]));
+        g.world.time -= g.world.time % 1440.0 - 7.0 * 60.0;
+        run(&mut g, TICK_HZ);
+        let (zone, x, y) = npc::place(&g, "tilly").unwrap();
+        assert_eq!(zone, zones::OVERWORLD);
+        g.players.get_mut(&p).unwrap().body.x = x + favours::WALK - 1.0;
+        g.players.get_mut(&p).unwrap().body.y = y;
+        assert!(!out_of_sight(&g, p, "tilly"));
+        g.players.get_mut(&p).unwrap().body.x = x + favours::WALK;
+        assert!(out_of_sight(&g, p, "tilly"));
+        g.players.get_mut(&p).unwrap().save.zone = "museum".into();
+        assert!(!out_of_sight(&g, p, "tilly"), "indoors one is nowhere near a beach");
     }
 
     #[test]

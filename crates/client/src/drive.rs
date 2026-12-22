@@ -179,6 +179,10 @@ impl App {
                 for down in [true, false] {
                     let mut e = InputEventKey::new_gd();
                     e.set_unicode(ch as u32);
+                    // As on a keyboard: a key with a meaning of its own, and the letter on it.
+                    let key = Key::values().iter().copied().find(|k| k.as_str().eq_ignore_ascii_case(ch.encode_utf8(&mut [0; 4]))).unwrap_or(Key::NONE);
+                    e.set_keycode(key);
+                    e.set_physical_keycode(key);
                     e.set_pressed(down);
                     send(e);
                 }

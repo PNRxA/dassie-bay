@@ -30,6 +30,10 @@ pub struct ClientState {
     pub coop: BTreeMap<ObjectIdx, (CoopUpdate, std::time::Instant)>,
     /// Who is coming to tea.
     pub tea: Option<Id>,
+    /// Neighbours who have set out for tea or sit there, and whose burrow it is in.
+    pub visiting: BTreeMap<Id, PlayerId>,
+    /// The first of its kind for the collection, if that is what the last message told.
+    pub first_find: Option<Id>,
     /// The overworld's fields as last seen, and on which day (`today`): one asks about them at the kitchen table too.
     pub fields: Option<(u32, Vec<Soil>)>,
 }
@@ -45,6 +49,10 @@ impl ClientState {
         let mine = || soil.iter().filter(|q| q.owner == self.my_id && q.crop.is_some());
         (mine().filter(|q| ripe(q)).count() as u32, mine().filter(|q| !ripe(q) && !q.watered).count() as u32)
     }
+    /// A neighbour we can see from here.
+    pub fn sees(&self, npc: &str) -> Option<&EntityInfo> { self.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id, .. } if id == npc)) }
+    /// In one's own burrow?
+    pub fn at_home(&self) -> bool { self.zone.owned && self.zone.zone.starts_with("home:") }
     pub fn days_here(&self) -> u32 { self.me.arrived_day.map_or(0, |d| self.today().saturating_sub(d)) }
     pub fn count(&self, what: &str) -> u32 {
         // Only what the bay would really take for it.
@@ -56,6 +64,7 @@ impl ClientState {
 
     /// Fold a message into the mirror. Called for every message, before world and UI see it.
     pub fn apply(&mut self, m: &ServerMsg) {
+        self.first_find = None;
         match m {
             ServerMsg::Welcome { you, entity, bay, save, world } => {
                 self.connected = true;
@@ -67,6 +76,7 @@ impl ClientState {
                 self.world = world.clone();
                 self.coop.clear();
                 self.tea = None;
+                self.visiting.clear();
                 self.fields = None;
             }
             ServerMsg::EnterZone(z) => {
@@ -117,6 +127,7 @@ impl ClientState {
                 WorldUpdate::Players(p) => self.world.players = p.clone(),
                 WorldUpdate::RaceBoard(id, b) => { self.world.race_board.insert(id.clone(), b.clone()); }
                 WorldUpdate::BigDig(d) => self.world.big_dig = d.clone(),
+                WorldUpdate::Tea { npc, host } => { match host { Some(p) => self.visiting.insert(npc.clone(), *p), None => self.visiting.remove(npc) }; }
                 WorldUpdate::SongBoard(id, b) => { self.world.song_board.insert(id.clone(), b.clone()); }
             },
             ServerMsg::Coop(u) => match u {
@@ -141,7 +152,7 @@ impl ClientState {
             SelfUpdate::Friend(k, v) => { me.friends.insert(k, v); }
             SelfUpdate::Quests(v) => me.quests = v,
             SelfUpdate::Dailies(v) => me.dailies = v,
-            SelfUpdate::Found { item, times, best } => { me.collection.found.insert(item, (times, best)); }
+            SelfUpdate::Found { item, times, best } => { if times > 0 && me.collection.found.get(&item).is_none_or(|f| f.0 == 0) { self.first_find = Some(item.clone()); } me.collection.found.insert(item, (times, best)); }
             SelfUpdate::Collection(v) => me.collection = v,
             SelfUpdate::Recipes(v) => me.recipes = v,
             SelfUpdate::Buffs(v) => me.buffs = v,
@@ -168,6 +179,13 @@ impl ClientState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_first_find_is_one_even_if_there_were_two() {
+        let mut s = ClientState::default();
+        let mut found = |times| { s.apply(&ServerMsg::Me(SelfUpdate::Found { item: "conch".into(), times, best: 0.0 })); s.first_find.is_some() };
+        assert!(found(2) && !found(3));
+    }
 
     #[test]
     fn the_fields_are_remembered_until_dawn() {

@@ -125,6 +125,7 @@ pub fn on_new_day(g: &mut Game) {
     bigdig::on_new_day(g);
     maps::on_new_day(g);
     visits::on_new_day(g);
+    tea::on_new_day(g);
 }
 
 #[cfg(test)]

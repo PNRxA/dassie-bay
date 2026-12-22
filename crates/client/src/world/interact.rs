@@ -21,7 +21,9 @@ impl Act {
 }
 
 /// Furniture being placed or moved.
-pub struct Ghost { /** hotbar slot in hand when it began */ held: u8, pub item: Id, from: Option<SlotRef>, pub moving: Option<u32>, x: i32, y: i32, rot: u8, tint: u8, ok: bool }
+pub struct Ghost { /** hotbar slot in hand when it began */ held: u8, pub item: Id, from: Option<SlotRef>, pub moving: Option<u32>, x: i32, y: i32, rot: u8, ok: bool }
+/// Its colour as the bay has it. What was asked for may be refused.
+fn tint_of(s: &ClientState, id: Option<u32>) -> u8 { s.zone.placed.iter().find(|q| Some(q.id) == id).map_or(0, |q| q.tint) }
 
 fn paintable(item: &str) -> bool { matches!(content().item(item).map(|d| &d.kind), Some(ItemKind::Furniture { paint: true, .. })) }
 /// Things on walls only face one way.
@@ -61,7 +63,7 @@ impl World {
     pub fn begin_place(&mut self, from: SlotRef, s: &ClientState) {
         let Some(st) = stack_at(s, from) else { return };
         if !matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. })) { return; }
-        self.ghost = Some(Ghost { held: s.held_slot, item: st.item.clone(), from: Some(from), moving: None, x: 0, y: 0, rot: 0, tint: 0, ok: false });
+        self.ghost = Some(Ghost { held: s.held_slot, item: st.item.clone(), from: Some(from), moving: None, x: 0, y: 0, rot: 0, ok: false });
     }
 
     fn mouse_world(&self) -> Vector2 { self.root.get_global_mouse_position() + self.snapped() }
@@ -423,7 +425,7 @@ impl World {
 
     pub(super) fn draw_aim(&mut self, map: &'static WorldMap, s: &ClientState, t: f32, list: &mut SortList) {
         if self.posing { return; }
-        if self.ghost.is_some() { self.update_ghost(map, s); self.draw_ghost(t, list); return; }
+        if self.ghost.is_some() { self.update_ghost(map, s); self.draw_ghost(s, t, list); return; }
         if let Some(a) = &self.aim {
             // A little bouncing bracket under the target.
             let q = v2(a.at.x.round(), a.at.y.round() - 1.0);
@@ -474,7 +476,7 @@ impl World {
 
     fn start_move(&mut self, id: u32, s: &ClientState) {
         let Some(q) = s.zone.placed.iter().find(|q| q.id == id) else { return };
-        self.ghost = Some(Ghost { held: s.held_slot, item: q.item.clone(), from: None, moving: Some(id), x: q.x, y: q.y, rot: q.rot, tint: q.tint, ok: true });
+        self.ghost = Some(Ghost { held: s.held_slot, item: q.item.clone(), from: None, moving: Some(id), x: q.x, y: q.y, rot: q.rot, ok: true });
         self.audio.ui("pickup");
     }
 
@@ -484,8 +486,7 @@ impl World {
             g.rot = (g.rot + if click == Some(MouseButton::WHEEL_UP) { 3 } else { 1 }) % 4;
             self.audio.ui("ui_hover");
         } else if let Some(id) = g.moving.filter(|_| paintable(&g.item) && e.is_action_pressed("photo")) {
-            g.tint = (g.tint + 1) % (TINTS + 1);
-            self.out.push(ClientMsg::Home(HomeMsg::Tint { id, tint: g.tint }));
+            self.out.push(ClientMsg::Home(HomeMsg::Tint { id, tint: (tint_of(s, Some(id)) + 1) % (TINTS + 1) }));
             self.audio.ui("ui_hover");
         } else if e.is_action_pressed("cancel") || click == Some(MouseButton::RIGHT) {
             self.ghost = None;
@@ -542,6 +543,8 @@ impl World {
         let fixture = |t: (i32, i32)| map.objects.iter().zip(&self.props).any(|(o, p)| p.present
             && c.objects.get(&o.kind).is_none_or(|d| d.interact != Interact::None || d.solid.0 > 0)
             && ((o.x, o.y) == t || object_tiles(c, o).any(|u| u == t)));
+        let planned = |t: (i32, i32)| map.objects.iter().any(|o| object_coming(o, &|id| s.project_done(id)) && c.objects.get(&o.kind).is_none_or(|d| d.interact != Interact::None || d.solid.0 > 0)
+            && ((o.x, o.y) == t || object_tiles(c, o).any(|u| u == t)));
         let someone = |t: (i32, i32)| here(self.pred.body.x, self.pred.body.y) == t
             || s.entities.values().any(|e| matches!(e.kind, EntityKind::Npc { .. } | EntityKind::Player { .. }) && e.id != s.my_entity && here(e.x, e.y) == t);
         let solid = matches!(placement, Placement::Floor | Placement::Surface);
@@ -558,6 +561,8 @@ impl World {
                 if solid && matches!(ground, Path | Plank) || !matches!(ground, Sand | Dirt | Grass | Meadow | Jungle | Forest | Rock | Basalt | Snow | Ice | Path | Plank) { return false; }
                 if s.zone.soil.iter().any(|q| (q.x, q.y) == t) { return false; }
             }
+            // The bay has plans for some places. Even a rug would lie under a lamp there.
+            if planned(t) { return false; }
             match placement {
                 Placement::Rug => return !covers(t, &|p, _| p == Placement::Rug) && !(self.blocked.0.contains(&t) && fixture(t)),
                 Placement::Surface if covers(t, &|_, top| top) => return !covers(t, &|p, _| p == Placement::Surface),
@@ -569,9 +574,9 @@ impl World {
         })
     }
 
-    fn draw_ghost(&mut self, t: f32, list: &mut SortList) {
+    fn draw_ghost(&mut self, s: &ClientState, t: f32, list: &mut SortList) {
         let Some(g) = &self.ghost else { return };
-        let (item, x, y, rot, paint, ok) = (g.item.clone(), g.x, g.y, g.rot, g.tint, g.ok);
+        let (item, x, y, rot, paint, ok) = (g.item.clone(), g.x, g.y, g.rot, tint_of(s, g.moving), g.ok);
         let Some(ItemKind::Furniture { size, .. }) = content().item(&item).map(|d| d.kind.clone()) else { return };
         let (w, h) = if rot % 2 == 1 { (size.1, size.0) } else { size };
         let tint = if ok { rgba(0xc8ffd0, 0.72 + 0.1 * (t * 5.0).sin()) } else { rgba(0xff9a8f, 0.6) };
@@ -587,6 +592,13 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_piece_in_hand_has_the_colour_the_bay_gave_it() {
+        let mut s = ClientState::default();
+        s.zone.placed = vec![Placed { id: 4, tint: 2, ..Default::default() }];
+        assert_eq!((tint_of(&s, Some(4)), tint_of(&s, Some(5)), tint_of(&s, None)), (2, 0, 0));
+    }
+
     #[test]
     fn tools_deep_in_the_bag_work_without_leaving_the_hotbar() {
         let mut s = ClientState::default();

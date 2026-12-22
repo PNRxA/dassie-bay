@@ -269,7 +269,7 @@ mod tests {
 
     /// What the dice brought about, so that this test cannot go quiet unnoticed.
     #[derive(Debug, Default)]
-    struct Done { ranch: bool, herd: bool, pot: bool, plank: bool, dig: bool, book: bool, scene: bool }
+    struct Done { ranch: bool, herd: bool, pot: bool, plank: bool, dig: bool, book: bool, scene: bool, tea: bool, tint: bool, favour: bool }
     impl Done {
         fn note(&mut self, g: &Game, p: PlayerId) {
             let Some(s) = g.save(p) else { return };
@@ -280,17 +280,63 @@ mod tests {
             self.dig |= !g.world.big_dig.helpers.is_empty();
             self.book |= !s.home.guestbook.is_empty();
             self.scene |= !s.scenes.is_empty();
+            self.tea |= social::rewards::turns(g, p, "tea") > 0;
+            self.tint |= g.placed_in(&s.zone).iter().any(|f| f.tint > 0);
         }
-        fn check(&self, seed: u64) { let Done { ranch, herd, pot, plank, dig, book, scene } = *self; assert!(ranch && herd && pot && plank && dig && book && scene, "seed {seed}: {self:?}"); }
+        fn check(&self, seed: u64) { let Done { ranch, herd, pot, plank, dig, book, scene, tea, tint, favour } = *self; assert!(ranch && herd && pot && plank && dig && book && scene && tea && tint && favour, "seed {seed}: {self:?}"); }
     }
 
     /// A small bay with one of everything.
     fn full_house() -> Content {
         let mut c = social::coop::tests::furnish(social::npc::tests::bay());
         let who = c.npcs.keys().next().unwrap().clone();
+        for d in c.items.values_mut() { if let ItemKind::Furniture { paint, .. } = &mut d.kind { *paint = true; } }
+        c.quests.extend(c.npcs.keys().flat_map(|n| Season::ALL.map(|s| {
+            let season = s.name().to_lowercase();
+            serde_json::from_value::<QuestDef>(serde_json::json!({"id": format!("favour_{n}_{season}"), "name": "x", "kind": "favour", "giver": n, "summary": "", "offer": ["o"], "steps": [{"text": "", "goal": {"type": "water", "count": 9}}], "complete": ["c"], "reward": {},
+                "requires": [{"type": "season", "season": season}, {"type": "friendship", "npc": n, "level": 3}]})).unwrap()
+        })).map(|q| (q.id.clone(), q)).collect::<Vec<_>>());
         c.scenes = list::<SceneDef>(serde_json::json!([{"id": "quiet", "name": "Quiet", "npc": who, "level": 10, "requires": [], "map": "overworld", "spot": "plaza", "hour": 6,
             "cast": [{"who": "you", "at": [0, 0]}, {"who": who, "at": [1, 0]}], "beats": [{"type": "say", "who": who, "text": "Hm."}], "reward": {"pebbles": 500}}])).into_iter().map(|d| (d.id.clone(), d)).collect();
         c
+    }
+
+    /// Beside a friend: "Come to tea?", and then home, more or less, for more or less long.
+    fn somebody_to_tea(g: &mut Game, r: &mut SmallRng, p: PlayerId, done: &mut Done) {
+        let about: Vec<(Id, Id, f32, f32)> = g.c.npcs.keys().filter_map(|n| social::npc::whereabouts(g, n).map(|(zone, _, x, y)| (n.clone(), zone, x, y))).collect();
+        let Some((npc, zone, x, y)) = about.choose(r).cloned() else { return };
+        g.save_mut(p).unwrap().friends.entry(npc.clone()).or_default().points = 1000;
+        g.teleport(p, &zone, x, y);
+        dispatch(g, p, ClientMsg::Home(HomeMsg::Invite(npc)));
+        if r.random_range(0..4) == 0 { return; }
+        g.teleport_spot(p, &zones::home_zone(p), "entry");
+        // Now and then somebody does wait for the knock at the door.
+        if r.random_range(0..4) == 0 { run(g, 45 * TICK_HZ); done.note(g, p); }
+        for _ in 0..r.random_range(1..5) { run(g, r.random_range(1..160)); done.note(g, p); }
+        match r.random_range(0..4) {
+            0 => { g.teleport_spot(p, zones::OVERWORLD, "plaza"); }
+            1 => g.skip_to_dawn(),
+            _ => {}
+        }
+    }
+
+    /// Whoever has one to ask: taken on, and as often as not put down again.
+    fn a_favour(g: &mut Game, r: &mut SmallRng, p: PlayerId, done: &mut Done) {
+        let ask: Vec<(Id, Id)> = g.c.quests.values().filter(|q| q.kind == QuestKind::Favour && social::npc::whereabouts(g, &q.giver).is_some()).map(|q| (q.id.clone(), q.giver.clone())).collect();
+        for (id, npc) in ask {
+            let s = g.save_mut(p).unwrap();
+            s.friends.entry(npc.clone()).or_default().points = 1000;
+            s.quests.done.insert("the_dry_fountain".into());
+            if !social::quests::offers(g, p, &npc).contains(&id) { continue; }
+            let Some((zone, e, x, y)) = social::npc::whereabouts(g, &npc) else { continue };
+            g.teleport(p, &zone, x, y);
+            dispatch(g, p, ClientMsg::Interact(Target::Entity(e)));
+            dispatch(g, p, ClientMsg::AcceptQuest(id.clone()));
+            let active = |g: &Game| g.save(p).unwrap().quests.active.contains_key(&id);
+            let had = active(g);
+            if r.random() { dispatch(g, p, ClientMsg::DropFavour(id.clone())); assert!(!active(g)); done.favour |= had; }
+            return;
+        }
     }
 
     /// Pebbles and slots must stay sane and nothing may panic, whatever is sent.
@@ -366,6 +412,23 @@ mod tests {
                         dispatch(&mut g, p, ClientMsg::Interact(Target::Entity(e)));
                         dispatch(&mut g, p, ClientMsg::PlayScene(d.id.clone()));
                         if r.random() { run(&mut g, 160); dispatch(&mut g, p, ClientMsg::SceneDone { scene: d.id.clone(), choice: r.random_range(0..3) }); }
+                    }
+                }
+                if r.random_range(0..60) == 0 { somebody_to_tea(&mut g, &mut r, p, &mut done); }
+                if r.random_range(0..60) == 0 { a_favour(&mut g, &mut r, p, &mut done); }
+                if r.random_range(0..60) == 0 {
+                    // One of their own pieces gets a coat of paint; at home there is always a chair to hand.
+                    if r.random() {
+                        g.teleport_spot(p, &zones::home_zone(p), "entry");
+                        let (slot, (x, y)) = (hold(&mut g, p, "wooden_chair"), g.players[&p].tile());
+                        dispatch(&mut g, p, ClientMsg::Place { from: SlotRef::Bag(slot), x: x + r.random_range(-3..4), y: y - r.random_range(1..4), rot: 0 });
+                        run(&mut g, 10);
+                    }
+                    let zone = g.players[&p].save.zone.clone();
+                    if let Some(f) = g.placed_in(&zone).iter().filter(|f| f.owner == p).cloned().collect::<Vec<_>>().choose(&mut r) {
+                        g.teleport(p, &zone, f.x as f32 + 0.5, f.y as f32 + 1.5);
+                        dispatch(&mut g, p, ClientMsg::Home(HomeMsg::Tint { id: f.id, tint: r.random_range(0..TINTS + 2) }));
+                        done.note(&g, p);
                     }
                 }
                 if r.random_range(0..200) == 0 {

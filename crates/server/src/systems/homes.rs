@@ -121,7 +121,8 @@ fn room_of(g: &Game, p: PlayerId) -> u8 {
 
 /// A side room follows the main one again, and its own rolls come back.
 pub fn strip(g: &mut Game, p: PlayerId, room: u8) {
-    if room == 0 || !at_home(g, p) { return; }
+    if !at_home(g, p) { return g.notice(p, NoticeKind::Info, "Try that at home, in your own burrow."); }
+    if room == 0 { return; }
     let Some(r) = g.save_mut(p).and_then(|s| s.home.rooms.remove(&room)) else { return };
     for roll in [r.wallpaper, r.flooring].into_iter().flatten() { g.give_or_mail(p, &roll, 1); }
     style_changed(g, p);
@@ -255,13 +256,15 @@ mod tests {
     fn nobody_papers_a_friends_room() {
         let mut g = with_rooms();
         let (a, _ra) = join(&mut g, "Ann");
-        let (b, _rb) = join(&mut g, "Bob");
+        let (b, mut rb) = join(&mut g, "Bob");
         g.save_mut(a).unwrap().home.tier = 3;
         g.save_mut(a).unwrap().home.rooms.insert(1, RoomStyle { wallpaper: Some("wall_reef".into()), flooring: None });
         go_home(&mut g, b, a);
         put(&mut g, b, 9.5, 5.5);
         roll(&mut g, b, "wall_leaf");
+        drain(&mut rb);
         dispatch(&mut g, b, ClientMsg::Home(HomeMsg::Strip(1)));
+        assert!(drain(&mut rb).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("in your own burrow"))), "and it says why");
         assert_eq!(g.save(a).unwrap().home.rooms[&1].wallpaper.as_deref(), Some("wall_reef"));
         assert_eq!((g.count_item(b, "wall_leaf"), g.count_item(b, "wall_reef")), (1, 0));
     }

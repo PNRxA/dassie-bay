@@ -21,7 +21,7 @@ pub fn till(g: &mut Game, p: PlayerId, zone: &str, x: i32, y: i32) {
     let Some(z) = g.zones.get(zone) else { return };
     let farmable = z.template.region_at(x, y).and_then(|r| g.c.regions.get(r)).is_some_and(|r| r.farmable);
     let clear = z.template.terrain(x, y).is_tillable() && !z.blocked.0.contains(&(x, y))
-        && !z.at.get(&(x, y)).is_some_and(|v| v.iter().any(|i| object_present(&z.template.objects[*i as usize], &|id| g.project_done(id))))
+        && !z.at.get(&(x, y)).is_some_and(|v| v.iter().any(|i| { let o = &z.template.objects[*i as usize]; object_present(o, &|id| g.project_done(id)) || object_coming(o, &|id| g.project_done(id)) }))
         && !super::placement::covered(g, zone, x, y)
         && !z.entities.values().any(|e| matches!(e.kind, EntityKind::Pickup { .. } | EntityKind::DigSpot) && (e.x.floor() as i32, e.y.floor() as i32) == (x, y));
     if farmable && crate::social::coop::bigdig::reserved(g, zone, x, y) { return g.notice(p, NoticeKind::Info, "Something large sleeps under here. Not a place for carrots."); }
@@ -37,6 +37,16 @@ pub fn till(g: &mut Game, p: PlayerId, zone: &str, x: i32, y: i32) {
     show(g, g.world.soil.len() - 1);
     g.fx(zone, Fx::Till, cx, cy, None);
     g.emit(p, GameEvent::Tilled);
+}
+
+/// Patches that had to make way: the seeds go back to whoever sowed them.
+pub fn send_back(g: &mut Game, lost: Vec<Soil>) {
+    let c = g.c;
+    let mut seeds: std::collections::BTreeMap<(PlayerId, Id), u32> = Default::default();
+    for s in lost { if let Some(d) = s.crop.and_then(|id| c.crops.get(&id)) { *seeds.entry((s.owner, d.seed.clone())).or_default() += 1; } }
+    for ((p, item), count) in seeds {
+        g.mail(p, "Tilly", "Your seeds", "Your patch got moved about, so I dug these up and saved them for you. Good soil's never far!", vec![Stack { item, count }]);
+    }
 }
 
 pub fn water(g: &mut Game, p: PlayerId, zone: &str, x: i32, y: i32) {

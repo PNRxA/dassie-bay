@@ -16,7 +16,7 @@ impl CraftScreen {
 fn known(r: &RecipeDef, cx: &Cx) -> bool { r.unlock == Unlock::Start || cx.s.me.recipes.contains(&r.id) }
 /// What there is for a recipe: in the bag, and in one's own burrow in the chest as well.
 fn at_hand(s: &ClientState, what: &str) -> (u32, u32) {
-    let chest = if s.zone.owned && s.zone.zone.starts_with("home:") { s.me.home.storage.slots.iter().flatten().filter(|q| content().pays_for(what, &q.item)).map(|q| q.count).sum() } else { 0 };
+    let chest = if s.at_home() { s.me.home.storage.slots.iter().flatten().filter(|q| content().pays_for(what, &q.item)).map(|q| q.count).sum() } else { 0 };
     (s.count(what), chest)
 }
 /// By what it makes, or what goes into it.
@@ -106,6 +106,7 @@ impl Screen for CraftScreen {
         else { centred(window::<CraftScreen>(440.0, 230.0, if matches!(self.station, Station::Kitchen | Station::Campfire) { "skill_cooking" } else { "icon_craft" }, title, vec![], body)) }
     }
     fn back(&mut self, cx: &mut Cx) { if std::mem::take(&mut self.find).is_empty() { cx.close(); } else { cx.dirty = true; } }
+    fn shut(&mut self, cx: &mut Cx) { cx.close(); }
     fn page(&self) -> Option<Page> { (self.station == Station::Hand).then_some(Page::Craft) }
 }
 impl CraftScreen {

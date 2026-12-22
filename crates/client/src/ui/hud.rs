@@ -196,7 +196,7 @@ impl Hud {
                 let extra = st.gains.len().saturating_sub(5);
                 st.gains.drain(..extra);
             }
-            ServerMsg::Me(SelfUpdate::Found { item, times: 1, .. }) => if c.wing(item).is_some() {
+            ServerMsg::Me(SelfUpdate::Found { item, .. }) => if s.first_find.as_ref() == Some(item) && c.wing(item).is_some() {
                 self.toast(Some(item.clone()), format!("New in your collection: {}", text::item_name(item)), col::ORANGE);
             },
             ServerMsg::Me(SelfUpdate::Mail(_) | SelfUpdate::Letter(_)) if s.me.mail.iter().any(|l| !l.read) && s.me.mail.iter().filter(|l| !l.read).count() > self.st.borrow().s.mail => {

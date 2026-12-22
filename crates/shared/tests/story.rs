@@ -102,6 +102,7 @@ fn neighbours() {
         }
         // One such piece is enough for the line, and these kinds are too mixed to say anything about: a globe is a `book`, a wreath a `plant`, a candle `cozy`.
         for l in n.lines.iter().filter_map(|l| l.tea.as_deref()) { k.that(!l.split('|').any(|w| ["tag:book", "tag:plant", "tag:cozy"].contains(&w)), at, &format!("{l} is too wide for a line at tea")); }
+        k.that(n.tea_after.as_ref().is_none_or(|q| c.quests.contains_key(q)), at, &format!("tea_after {:?}", n.tea_after));
         // At tea: something about whatever is there, and about things only they would notice.
         let tea: Vec<&str> = n.lines.iter().filter_map(|l| l.tea.as_deref()).collect();
         k.that(TEA_LINES.contains(&tea.len()) && tea.iter().collect::<HashSet<_>>().len() == tea.len() && (tea.is_empty() || tea.contains(&"")), at, &format!("lines for tea: {tea:?}"));
@@ -193,6 +194,18 @@ fn in_season(c: &Content, item: &str, season: Season) -> bool {
         || c.objects.values().any(|o| matches!(&o.interact, Interact::Node { drops, .. } | Interact::Pick { drops, .. } if drops.iter().any(|d| d.item == item)))
 }
 
+/// Can one get far enough away from here and still be in this region, with no gear at all?
+fn room_to_walk(c: &Content, m: &WorldMap, region: &str, (x, y): (f32, f32)) -> bool {
+    let (blocked, caps) = (Blocked::build(c, m, &|_| false, &|_| false, []), MoveCaps::default());
+    let mut seen = HashSet::from([(x as i32, y as i32)]);
+    let mut next: Vec<(i32, i32)> = seen.iter().copied().collect();
+    while let Some((a, b)) = next.pop() {
+        if m.region_at(a, b).is_some_and(|r| r == region) && (a as f32 + 0.5 - x).hypot(b as f32 + 0.5 - y) >= favours::WALK + 1.0 { return true; }
+        for t in [(a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)] { if passable(m, &blocked, &caps, t.0, t.1) && seen.insert(t) { next.push(t); } }
+    }
+    false
+}
+
 /// Every neighbour has the same small things to ask of everybody: one a season, two minutes, one price.
 #[test]
 fn favours() {
@@ -225,7 +238,13 @@ fn favours() {
             }
             Goal::Catch { what, .. } => k.that([&c.fish, &c.bugs].into_iter().flatten().any(|r| r.item == *what && (r.seasons.is_empty() || r.seasons.contains(&season))), at, &format!("no {what} in {name}")),
             Goal::Plant { what, .. } => k.that(c.crops.get(what).is_some_and(|d| d.seasons.contains(&season)), at, &format!("no planting {what} in {name}")),
-            Goal::Water { .. } | Goal::Dig { .. } | Goal::Sunbathe { .. } | Goal::Talk { .. } | Goal::Emote { .. } | Goal::Visit { .. } | Goal::Race { .. } | Goal::Sing { .. } => {}
+            // Wherever in it they stand, there is a walk to be had from there.
+            Goal::Visit { region } => for e in c.npcs[&q.giver].schedule.iter().chain(&c.npcs[&q.giver].rainy_schedule).filter(|e| e.zone == "overworld") {
+                let m = &c.maps["overworld"];
+                let at = &m.spots[&e.spot];
+                k.that(m.region_at(at.x as i32, at.y as i32) != Some(region) || room_to_walk(c, m, region, (at.x, at.y)), &q.id, &format!("nowhere to walk to in {region} from {}", e.spot));
+            },
+            Goal::Water { .. } | Goal::Dig { .. } | Goal::Sunbathe { .. } | Goal::Talk { .. } | Goal::Emote { .. } | Goal::Race { .. } | Goal::Sing { .. } => {}
             g => k.that(false, at, &format!("not a thing to do in passing: {g:?}")),
         }
         let want = Reward { pebbles, friendship: vec![(q.giver.clone(), 40)], ..Default::default() };

@@ -182,7 +182,7 @@ pub fn sources(item: &str) -> Vec<String> {
 }
 pub fn rules_for(item: &str) -> Vec<&'static SpawnRule> {
     let c = content();
-    [&c.fish, &c.bugs, &c.forage, &c.digs].into_iter().flatten().filter(|r| r.item == item).collect()
+    [&c.fish, &c.bugs, &c.forage, &c.digs, &c.dives].into_iter().flatten().filter(|r| r.item == item).collect()
 }
 /// Is it out there right now, somewhere?
 pub fn about_now(rules: &[&SpawnRule], t: GameTime, w: Weather) -> bool {
@@ -340,5 +340,14 @@ mod tests {
         for (item, says) in [("apple", "From the apple tree."), ("turnip", "Grown in"), ("luna_moth", "On the wing"), ("apple_pie", "Cooked in a kitchen.")] {
             assert!(sources(item).iter().any(|s| s.starts_with(says)), "{item}: {:?}", sources(item));
         }
+    }
+
+    #[test]
+    fn everything_in_an_album_says_where_it_is_found() {
+        for a in content().achievements.values() {
+            let Goal::Album { items } = &a.goal else { continue };
+            for i in items { assert!(!sources(i).is_empty(), "{}: {i}", a.id); }
+        }
+        assert!(sources("leafy_dragon")[0].contains("Garden"), "{:?}", sources("leafy_dragon"));
     }
 }

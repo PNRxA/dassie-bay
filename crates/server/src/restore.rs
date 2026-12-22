@@ -7,7 +7,7 @@
 //! up inside something are moved, mailed back or cleared.
 use crate::game::*;
 use crate::social::coop::bigdig;
-use crate::systems::{placement, zones};
+use crate::systems::{farming, placement, zones};
 use dassie_shared::*;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -134,11 +134,7 @@ fn outdoors(g: &mut Game, changed: bool) -> bool {
     placement::send_back(g, out, "The bay shifted a little in the night, as bays do, and these were in the way. All dusted off for you.");
     let (field, lost): (Vec<_>, Vec<_>) = std::mem::take(&mut g.world.soil).into_iter().partition(|s| clear(s.x, s.y) && (!changed || m.terrain(s.x, s.y).is_tillable()));
     g.world.soil = field;
-    let mut seeds: BTreeMap<(PlayerId, Id), u32> = BTreeMap::new();
-    for s in lost { if let Some(d) = s.crop.and_then(|id| c.crops.get(&id)) { *seeds.entry((s.owner, d.seed.clone())).or_default() += 1; } }
-    for ((p, item), count) in seeds {
-        g.mail(p, "Tilly", "Your seeds", "Your patch got moved about, so I dug these up and saved them for you. Good soil's never far!", vec![Stack { item, count }]);
-    }
+    farming::send_back(g, lost);
     had != (g.world.placed.len(), g.world.soil.len())
 }
 

@@ -47,7 +47,11 @@ fn check(g: &Game, p: PlayerId, zone: &str, f: &Placed) -> Result<(), &'static s
     let others: Vec<(Shape, Vec<(i32, i32)>)> = g.placed_in(zone).iter().filter(|o| o.id != f.id)
         .filter_map(|o| Some((shape(c, &o.item)?, tiles(c, o)))).collect();
     let on = |t: &(i32, i32), pred: &dyn Fn(&Shape) -> bool| others.iter().any(|(s, ts)| pred(s) && ts.contains(t));
-    // Even felled trees keep their ground: they grow back.
+    // Even felled trees keep their ground: they grow back. So does what the bay has yet to build.
+    let planned = |t: &(i32, i32)| z.at.get(t).is_some_and(|v| v.iter().any(|i| {
+        let o = &map.objects[*i as usize];
+        object_coming(o, &|id| g.project_done(id)) && c.objects.get(&o.kind).is_none_or(|d| d.interact != Interact::None || d.solid.0 > 0)
+    }));
     let fixture = |t: &(i32, i32)| z.at.get(t).is_some_and(|v| v.iter().any(|i| {
         let o = &map.objects[*i as usize];
         object_present(o, &|id| g.project_done(id)) && c.objects.get(&o.kind).is_none_or(|d| d.interact != Interact::None || d.solid.0 > 0)
@@ -61,6 +65,7 @@ fn check(g: &Game, p: PlayerId, zone: &str, f: &Placed) -> Result<(), &'static s
             if on(t, &|o| o.placement == Placement::Wall) { return Err("Something already hangs there."); }
             continue;
         }
+        if planned(t) { return Err("The bay has plans for this spot. A little to the side, perhaps?"); }
         if home {
             if terrain != Terrain::Floor { return Err("That doesn't fit there."); }
         } else {
@@ -103,8 +108,10 @@ fn keeps_ways_open(g: &Game, p: PlayerId, zone: &str, f: &Placed, mine: &[(i32, 
     // Without this piece: it may be moving.
     let mut old = g.placed_in(zone).iter().find(|o| o.id == f.id).filter(|o| is_solid(g.c, o)).map(|o| tiles(g.c, o)).unwrap_or_default();
     old.retain(|t| !super::zones::is_blocked(g, zone, *t, Some(f.id)));
-    let grown: HashSet<(i32, i32)> = z.objects.iter().filter(|(_, s)| **s == ObjectState::Depleted).filter_map(|(i, _)| map.objects.get(*i as usize))
+    // And everything planned built.
+    let mut grown: HashSet<(i32, i32)> = z.objects.iter().filter(|(_, s)| **s == ObjectState::Depleted).filter_map(|(i, _)| map.objects.get(*i as usize))
         .filter(|o| object_present(o, &|id| g.project_done(id))).flat_map(|o| object_tiles(g.c, o)).collect();
+    grown.extend(map.objects.iter().filter(|o| object_coming(o, &|id| g.project_done(id))).flat_map(|o| object_tiles(g.c, o)));
     // Fixtures are used from an adjacent tile.
     let beside_fixture = mine.iter().flat_map(|t| around(*t).into_iter().chain([*t]))
         .any(|t| z.at.get(&t).is_some_and(|v| v.iter().any(|i| { let o = &map.objects[*i as usize]; (o.x, o.y) == t && used(o) })));
@@ -251,7 +258,10 @@ fn on_map(g: &Game, p: PlayerId, x: i32, y: i32) -> bool {
 fn owned(g: &Game, p: PlayerId, id: u32) -> Option<(Id, Placed)> {
     let zone = g.players.get(&p)?.save.zone.clone();
     let f = g.placed_in(&zone).iter().find(|f| f.id == id)?.clone();
-    if !near(g, p, f.x, f.y) { return None; }
+    if !near(g, p, f.x, f.y) {
+        if f.owner == p { g.notice(p, NoticeKind::Info, "You've wandered too far from where it stands. Go a little closer."); }
+        return None;
+    }
     if f.owner != p {
         g.notice(p, NoticeKind::Info, format!("That belongs to {}.", g.name(f.owner)));
         return None;
@@ -335,6 +345,29 @@ pub fn refit(g: &mut Game, owner: PlayerId) {
     send_back(g, out, "These didn't fit after the building work, so I wrapped them up for you. Only dropped one. Lightly.");
 }
 
+/// Something was built outdoors: whatever stands where these objects are now goes back to its owner, and their seeds with it.
+/// Nothing new can be put there meanwhile (`check`), but pieces may be older than the plans.
+pub fn make_room(g: &mut Game, project: &str) {
+    let (c, zone) = (g.c, OVERWORLD);
+    let Some(m) = c.map(zone) else { return };
+    let new: HashSet<(i32, i32)> = m.objects.iter().filter(|o| o.if_project.as_deref() == Some(project) && object_present(o, &|id| g.project_done(id)))
+        .filter(|o| c.objects.get(&o.kind).is_none_or(|d| d.interact != Interact::None || d.solid.0 > 0))
+        .flat_map(|o| object_tiles(c, o).chain([(o.x, o.y)])).collect();
+    if new.is_empty() { return; }
+    let (out, stay): (Vec<_>, Vec<_>) = std::mem::take(&mut g.world.placed).into_iter().partition(|f| tiles(c, f).iter().any(|t| new.contains(t)));
+    // What stood on a table that goes cannot stay in the air.
+    let tops: HashSet<(i32, i32)> = out.iter().filter(|f| shape(c, &f.item).is_some_and(|s| s.tabletop)).flat_map(|f| tiles(c, f)).collect();
+    let (more, stay): (Vec<_>, Vec<_>) = stay.into_iter().partition(|f| shape(c, &f.item).is_some_and(|s| s.placement == Placement::Surface) && tiles(c, f).iter().any(|t| tops.contains(t)));
+    g.world.placed = stay;
+    let out: Vec<Placed> = out.into_iter().chain(more).collect();
+    for f in &out { super::zones::reblock(g, zone, &tiles(c, f)); g.send_zone(zone, ServerMsg::PlacedGone(f.id)); }
+    send_back(g, out, "We've been building, and these were in the way. All dusted off for you. I only sat on one of them.");
+    let (lost, field): (Vec<_>, Vec<_>) = std::mem::take(&mut g.world.soil).into_iter().partition(|s| new.contains(&(s.x, s.y)));
+    g.world.soil = field;
+    for s in &lost { g.send_zone(zone, ServerMsg::SoilGone(s.x, s.y)); }
+    super::farming::send_back(g, lost);
+}
+
 /// Furniture that lost its place goes to its owners by post.
 pub fn send_back(g: &mut Game, lost: Vec<Placed>, why: &str) {
     let mut by_owner: BTreeMap<PlayerId, Vec<Stack>> = BTreeMap::new();
@@ -390,6 +423,61 @@ pub fn interact(g: &mut Game, p: PlayerId, id: u32) {
 mod tests {
     use super::*;
     use crate::testkit::*;
+
+    /// A lamp to come at (15, 10), and a bench at (17, 10) once the bridge is repaired.
+    fn planned() -> Content {
+        let mut c = fixture();
+        let m = c.maps.get_mut("overworld").unwrap();
+        for (kind, x) in [("bench", 17), ("signpost", 15)] { m.objects.push(MapObject { kind: kind.into(), x, y: 10, text: None, if_project: Some("repair_bridge".into()), unless_project: None }); }
+        c
+    }
+
+    #[test]
+    fn sites_of_places_to_come_are_kept_free() {
+        let mut g = game_with(planned());
+        let (p, mut rx) = join(&mut g, "Ann");
+        put(&mut g, p, 16.5, 12.5);
+        for item in ["wooden_chair", "round_rug"] {
+            if g.c.item(item).is_none() { continue; }
+            drain(&mut rx);
+            for x in [15, 17] { assert_eq!(put_down(&mut g, p, item, x, 10, 0), None, "{item} at {x}"); run(&mut g, 20); }
+            assert!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("plans for this spot"))));
+        }
+        assert!(put_down(&mut g, p, "wooden_chair", 16, 13, 0).is_some() || put_down(&mut g, p, "wooden_chair", 15, 13, 0).is_some());
+    }
+
+    /// Pieces from before there were plans.
+    #[test]
+    fn a_finished_project_posts_what_stands_in_its_way() {
+        let mut g = game_with(planned());
+        let (_p, mut rx) = join(&mut g, "Ann");
+        g.offline.insert(77, PlayerSave { id: 77, name: "Gone".into(), ..Default::default() });
+        let chair = |id, x, owner| Placed { id, item: "wooden_chair".into(), x, y: 10, owner, tint: 1, ..Default::default() };
+        g.world.placed = vec![chair(1, 15, 77), chair(2, 17, 77), chair(3, 13, 77)];
+        g.world.soil = vec![Soil { x: 15, y: 10, crop: Some("turnip".into()), owner: 77, ..Default::default() }];
+        drain(&mut rx);
+        g.world.projects.insert("repair_bridge".into(), ProjectState { done: true, ..Default::default() });
+        make_room(&mut g, "repair_bridge");
+        g.projects_changed();
+        assert_eq!(g.world.placed.iter().map(|f| f.id).collect::<Vec<_>>(), [3]);
+        let post: Vec<(&str, u32)> = g.offline[&77].mail.iter().flat_map(|l| &l.attached).map(|s| (s.item.as_str(), s.count)).collect();
+        assert_eq!(post, [("wooden_chair", 1), ("wooden_chair", 1), ("turnip_seeds", 1)]);
+        let gone: Vec<u32> = drain(&mut rx).into_iter().filter_map(|m| match m { ServerMsg::PlacedGone(i) => Some(i), _ => None }).collect();
+        assert_eq!(gone, [1, 2]);
+        assert!(g.world.soil.is_empty() && g.zones[OVERWORLD].blocked.0.contains(&(17, 10)));
+    }
+
+    #[test]
+    fn too_far_to_paint_says_so() {
+        let mut g = game();
+        let (p, mut rx) = join(&mut g, "Ann");
+        put(&mut g, p, 16.5, 12.5);
+        let id = put_down(&mut g, p, "wooden_chair", 16, 13, 0).or_else(|| put_down(&mut g, p, "wooden_chair", 15, 13, 0)).unwrap();
+        put(&mut g, p, 5.5, 5.5);
+        drain(&mut rx);
+        dispatch(&mut g, p, ClientMsg::Home(HomeMsg::Tint { id, tint: 2 }));
+        assert!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("too far"))));
+    }
 
     fn put_down(g: &mut Game, p: PlayerId, item: &str, x: i32, y: i32, rot: u8) -> Option<u32> {
         let zone = g.players[&p].save.zone.clone();

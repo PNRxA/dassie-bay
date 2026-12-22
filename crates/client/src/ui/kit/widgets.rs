@@ -402,6 +402,11 @@ pub fn entry_with<S: Screen>(value: &str, hint: &str, max: i32, secret: bool, f:
     e.set_max_length(max);
     e.set_secret(secret);
     e.set_context_menu_enabled(false);
+    // Whoever gets here with keys or a pad can write at once, and still can after Enter: a field that has the focus but takes
+    // no letters would leave them to the menus.
+    e.set_keep_editing_on_text_submit(true);
+    let me = e.clone();
+    e.signals().focus_entered().connect(move || { let mut me = me.clone(); if !me.is_editing() { me.call_deferred("edit", &[]); } });
     let f = Rc::new(f);
     e.signals().text_changed().connect(move |s| {
         let (f, s) = (f.clone(), s.to_string());
@@ -549,7 +554,7 @@ pub fn window_below<S: Screen>(above: f32, w: f32, h_: f32, icon: &str, title: &
     if ui_frame(icon).is_some() { head.push(ui_icon(icon)); }
     head.push(cut_title(title, col::WOOD));
     head.extend(extra);
-    let mut x = button("×", |s: &mut S, cx| s.back(cx)).min(15.0, 15.0).mid();
+    let mut x = button("×", |s: &mut S, cx| s.shut(cx)).min(15.0, 15.0).mid();
     for st in ["normal", "hover", "pressed"] { x.add_theme_stylebox_override(st, &flat(if st == "normal" { hex(0xf1dcae) } else { col::CORAL }, hex(0xc98f62), [1; 4], 3, (0.0, 0.0))); }
     x.set_meta("last", &true.to_variant());
     head.push(x.key("close"));

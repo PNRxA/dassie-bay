@@ -131,7 +131,7 @@ fn someday(s: &mut ClientState) {
     s.me.quests.active.clear();
     s.me.friends = c.npcs.keys().map(|n| (n.clone(), Friend { points: 420, met: true, ..Default::default() })).collect();
     s.zone.soil = (0..9).map(|i| Soil { x: i, y: 0, crop: Some("tomato".into()), age: if i < 4 { 99 } else { 1 }, watered: i == 8, owner: s.my_id, ..Default::default() }).collect();
-    if let Some(id) = favours::open(c, &s.me, s.time(), &|_| true).pop() {
+    if let Some(id) = favours::open(c, &s.me, s.time(), &|_| true, &|_| false).pop() {
         s.me.favours.insert(id.clone(), Favour { times: 1, last: 0 });
         s.me.quests.tracked = Some(id.clone());
         s.me.quests.active.insert(id, QuestProgress::default());
@@ -185,6 +185,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("quests", |u, _| open(u, QuestLog::default())),
     ("quests_dig", |u, s| { digging(s); open(u, QuestLog::default()); }),
     ("quests_favour", |u, s| { someday(s); open(u, QuestLog::default()); }),
+    ("quests_done", |u, s| { someday(s); open(u, QuestLog::done()); }),
     ("dailies", |u, _| open(u, Dailies)),
     ("project", |u, s| { let id = content().projects.keys().next().cloned().unwrap_or("bridge".into()); if let Some(p) = content().projects.get(&id) { let st = ProjectState { pebbles: p.pebbles / 3, items: p.items.iter().map(|(i, n)| (i.clone(), n / 2)).collect(), contributors: [1, 2].into(), done: false }; s.world.projects.insert(id.clone(), st); } open(u, ProjectBoard::new(id)); }),
     ("neighbours", |u, _| open(u, Neighbours::on("tilly"))),
@@ -203,6 +204,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("homes", |u, _| open(u, Homes { list: vec![home(1, "Juniper", true, true), home(2, "Maximilian", true, true), home(3, "Nia", false, true), home(4, "Bo", false, false)] })),
     ("upgrade", |u, _| open(u, Upgrade { tier: Some(2), pebbles: 5000, items: vec![("wood".into(), 60), ("stone".into(), 40), ("clay".into(), 20)] })),
     ("upgrade_rooms", |u, s| { at_home(s); s.zone.rooms.insert(1, RoomStyle { wallpaper: Some("wall_leaf".into()), flooring: Some("floor_moss".into()) }); s.zone.template = "home_4".into(); open(u, Upgrade { tier: None, pebbles: 0, items: vec![] }); }),
+    ("upgrade_visitor", |u, s| { (s.zone.zone, s.zone.template) = ("home:2".into(), "home_4".into()); s.zone.rooms.insert(1, RoomStyle { wallpaper: Some("wall_leaf".into()), flooring: None }); open(u, Upgrade { tier: Some(2), pebbles: 5000, items: vec![("wood".into(), 60)] }); }),
     ("pot_empty", |u, s| { s.me.inventory.slots.iter_mut().for_each(|s| *s = None); open(u, BigPot::new(3)); }),
     ("pot_stew", |u, s| { larder(s); msg(u, s, ServerMsg::Coop(CoopUpdate::Pot { idx: 3, inside: larder_ids().into_iter().take(4).collect(), cooks: vec!["Juniper".into(), "Maximilian".into()], serve_in: 48 })); open(u, BigPot::new(3)); }),
     ("pot_full", |u, s| { larder(s); msg(u, s, ServerMsg::Coop(CoopUpdate::Pot { idx: 3, inside: larder_ids().into_iter().take(12).collect(), cooks: vec!["Juniper".into(), "Maximilian".into(), "Nia".into()], serve_in: 12 })); open(u, BigPot::new(3)); }),
@@ -228,6 +230,8 @@ const SHOTS: &[(&str, Setup)] = &[
     ("nursery_date", |u, s| { s.me.ranch = sample_ranch(); play_date(s); open(u, Nursery::with(1, 1)); }),
     ("wardrobe", |u, _| open(u, Wardrobe)),
     ("journal_today", |u, s| { someday(s); open(u, Journal::at(0)); }),
+    ("journal_today_tea", |u, s| { someday(s); s.visiting.insert("granny".into(), s.my_id); open(u, Journal::at(0)); }),
+    ("journal_album_garden", |u, _| open(u, Journal::album("album_pretends"))),
     ("journal_today_quiet", |u, s| { s.world.big_dig.finished = true; open(u, Journal::at(0)); }),
     ("journal_skills", |u, _| open(u, Journal::at(1))),
     ("journal_achievements", |u, _| open(u, Journal::at(2))),

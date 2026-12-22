@@ -20,6 +20,15 @@ impl Screen for Journal {
     }
     fn page(&self) -> Option<Page> { Some(Page::Journal) }
     fn back(&mut self, cx: &mut Cx) { match self.album.take() { Some(id) => { cx.dirty = true; cx.on_to(&format!("album {id}")); } None => cx.close() } }
+    fn shut(&mut self, cx: &mut Cx) { cx.close(); }
+}
+
+/// Asked, on the way, or at the table.
+fn tea(who: &str, s: &crate::state::ClientState) -> String {
+    let name = text::npc_name(who);
+    if s.at_home() && s.sees(who).is_some() { format!("{name} is here for tea.") }
+    else if s.visiting.contains_key(who) { format!("{name} has set out for tea at yours.") }
+    else { format!("{name} is coming to tea.") }
 }
 
 /// What there is to do and to know. What there isn't has no line, and nobody counts what was missed.
@@ -42,7 +51,7 @@ fn today(cx: &Cx) -> Gd<Control> {
         let fond = if fond.is_empty() { String::new() } else { format!(" Fond of {}.", names(fond)) };
         left.push(note(ui_icon("marker_birthday"), &format!("{}'s birthday!{fond}", n.name), col::INK));
     }
-    if let Some(who) = &s.tea { left.push(note(ui_icon("icon_home"), &format!("{} is coming to tea.", text::npc_name(who)), col::PURPLE)); }
+    if let Some(who) = &s.tea { left.push(note(ui_icon("icon_home"), &tea(who, s), col::PURPLE)); }
     let asking = asking(s);
     if let Some(first) = asking.first() {
         let who = names(asking.iter().map(|d| text::npc_name(&d.giver)).collect());
