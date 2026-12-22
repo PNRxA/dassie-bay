@@ -200,6 +200,7 @@ fn speech(npc: Id, name: String, talk: Rc<RefCell<Talk>>, mood: Rc<RefCell<u8>>,
 }
 
 impl Screen for DialogueBox {
+    fn window(&self) -> Window { Window::Dialogue }
     fn build(&mut self, _cx: &mut Cx) -> Gd<Control> {
         let (npc, name) = (self.d.npc.clone(), text::npc_name(&self.d.npc));
         let (talk, mood) = (self.talk.clone(), self.mood.clone());
@@ -236,9 +237,12 @@ impl Screen for DialogueBox {
 
 /// Speaks for a `Stage`: words, the one question, and a way out.
 #[derive(Default)]
-pub struct SceneBox { turn: Option<u32>, talk: Option<Rc<RefCell<Talk>>>, who: Id, mood: Rc<RefCell<u8>> }
+pub struct SceneBox { turn: Option<u32>, talk: Option<Rc<RefCell<Talk>>>, who: Id, mood: Rc<RefCell<u8>>, typed: bool }
 
 impl SceneBox {
+    /// With the first line all there already.
+    #[cfg(debug_assertions)]
+    pub fn staged() -> SceneBox { SceneBox { typed: true, ..Default::default() } }
     /// Turn the page, or tell the stage that this one has been read.
     fn read(&mut self, cx: &mut Cx) {
         if let Some(t) = &self.talk && t.borrow_mut().next() { cx.sfx("ui_hover"); return; }
@@ -247,6 +251,7 @@ impl SceneBox {
 }
 
 impl Screen for SceneBox {
+    fn window(&self) -> Window { Window::Scene }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let mut root = plain();
         let Some(q) = cx.s.stage.clone() else { return root };
@@ -279,6 +284,7 @@ impl Screen for SceneBox {
     fn msg(&mut self, _: &ServerMsg, _: &mut Cx) -> bool { false }
     fn tick(&mut self, cx: &mut Cx, dt: f64) {
         let Some(q) = cx.s.stage.clone() else { return cx.close() };
+        q.borrow_mut().cued = true;
         let q = q.borrow();
         // One layout before the curtain, one during, one after.
         let turn = if q.act == StageAct::Playing { q.turn + 1 } else { 0 };
@@ -288,7 +294,9 @@ impl Screen for SceneBox {
             if let Now::Say { who, text, mood } = &q.now {
                 self.who = who.clone();
                 *self.mood.borrow_mut() = *mood;
-                self.talk = Some(Rc::new(RefCell::new(Talk::new(std::slice::from_ref(text), TEXT_W, &read_width))));
+                let mut talk = Talk::new(std::slice::from_ref(text), TEXT_W, &read_width);
+                if std::mem::take(&mut self.typed) { talk.next(); }
+                self.talk = Some(Rc::new(RefCell::new(talk)));
             }
             cx.dirty = true;
         }

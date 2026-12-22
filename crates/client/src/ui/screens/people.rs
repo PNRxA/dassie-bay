@@ -3,9 +3,10 @@ use super::*;
 use crate::ui::{hud, text};
 
 #[derive(Default)]
-pub struct Neighbours { sel: Option<Id> }
-impl Neighbours { pub fn on(npc: &str) -> Neighbours { Neighbours { sel: Some(npc.into()) } } }
+pub struct Neighbours { sel: Pick<Id> }
+impl Neighbours { pub fn on(npc: &str) -> Neighbours { Neighbours { sel: Pick::on(npc.into()) } } }
 impl Screen for Neighbours {
+    fn window(&self) -> Window { Window::Neighbours }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let c = content();
         let me = &cx.s.me;
@@ -13,12 +14,12 @@ impl Screen for Neighbours {
         let friend = |id: &str| me.friends.get(id).cloned().unwrap_or_default();
         let mut all: Vec<&NpcDef> = c.npcs.values().collect();
         all.sort_by_key(|n| (!friend(&n.id).met, std::cmp::Reverse(friend(&n.id).points), n.name.clone()));
-        if self.sel.is_none() { self.sel = all.first().map(|n| n.id.clone()); }
+        self.sel.always(|_| true, all.first().map(|n| n.id.clone()));
         let met = all.iter().filter(|n| friend(&n.id).met).count();
         let cells: Kids = all.iter().map(|n| {
             let (id, id2) = (n.id.clone(), n.id.clone());
             let f = friend(&n.id);
-            let on = self.sel.as_ref() == Some(&n.id);
+            let on = self.sel.is(&n.id);
             let bday = n.birthday == (day.season(), day.day_of_season());
             line(42.0, on, move |p| {
                 if f.met {
@@ -27,11 +28,11 @@ impl Screen for Neighbours {
                     small(|| p.text_o(37.0, 33.0, &f.level().to_string(), col::CREAM, col::DARK));
                     if bday { p.ui("marker_birthday", 1.0, 1.0); }
                 } else { p.title_c(22.0, 15.0, "?", col::FAINT); }
-            }, Some(call({ let id = id2.clone(); move |s: &mut Neighbours, cx| if s.sel.as_ref() == Some(&id) { cx.keep() } else { s.sel = Some(id.clone()) } })), move |s: &mut Neighbours, _| s.sel = Some(id2.clone())).min(43.0, 42.0).key(&format!("n {}", n.id))
+            }, Some(looks(|s: &mut Neighbours| &mut s.sel, id2.clone())), move |s: &mut Neighbours, _| s.sel.press(id2.clone())).min(43.0, 42.0).key(&format!("n {}", n.id))
         }).collect();
         let mut side: Kids = vec![];
         let sw = if big() { 192.0 } else { 174.0 };
-        if let Some(n) = self.sel.as_ref().and_then(|s| c.npcs.get(s)) {
+        if let Some(n) = self.sel.get().and_then(|s| c.npcs.get(s)) {
             let f = friend(&n.id);
             if f.met {
                 let pts = f.points;
@@ -74,6 +75,7 @@ impl Screen for Neighbours {
 /// Everyone playing right now.
 pub struct Players;
 impl Screen for Players {
+    fn window(&self) -> Window { Window::Players }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let s = cx.s;
         let mut cards: Kids = vec![];
@@ -131,6 +133,7 @@ impl Trade {
     fn offer(&self, cx: &mut Cx) { cx.send(ClientMsg::TradeOffer { pebbles: self.pebbles, slots: self.mine.clone() }); }
 }
 impl Screen for Trade {
+    fn window(&self) -> Window { Window::Trade }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let me = &cx.s.me;
         let side = |name: &str, s: &TradeSide, mine: bool| {
@@ -170,8 +173,8 @@ impl Screen for Trade {
         ]);
         centred(window::<Trade>(388.0, 244.0, "icon_friends", &format!("Trading with {}", self.st.with), vec![], body))
     }
-    fn msg(&mut self, m: &ServerMsg, _cx: &mut Cx) -> bool {
-        match m { ServerMsg::Trade(Some(t_)) => { self.st = t_.clone(); true } ServerMsg::Me(_) => true, _ => false }
+    fn msg(&mut self, m: &ServerMsg, cx: &mut Cx) -> bool {
+        match m { ServerMsg::Trade(Some(t_)) => { self.st = t_.clone(); true } ServerMsg::Trade(None) => { cx.close(); false } ServerMsg::Me(_) => true, _ => false }
     }
     fn back(&mut self, cx: &mut Cx) { cx.send(ClientMsg::TradeAccept(false)); cx.close(); }
 }

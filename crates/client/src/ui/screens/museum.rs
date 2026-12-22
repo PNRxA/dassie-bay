@@ -3,8 +3,8 @@ use super::*;
 use crate::ui::text;
 
 #[derive(Default)]
-pub struct Collected { wing: usize, sel: Option<Id> }
-impl Collected { pub fn at(wing: usize, item: Option<&str>) -> Collected { Collected { wing, sel: item.map(Into::into) } } }
+pub struct Collected { wing: usize, sel: Pick<Id> }
+impl Collected { pub fn at(wing: usize, item: Option<&str>) -> Collected { Collected { wing, sel: item.map_or_else(Pick::default, |i| Pick::on(i.into())) } } }
 
 fn wing_items(w: MuseumWing) -> Vec<&'static ItemDef> {
     let c = content();
@@ -14,17 +14,18 @@ fn wing_items(w: MuseumWing) -> Vec<&'static ItemDef> {
 }
 
 impl Screen for Collected {
+    fn window(&self) -> Window { Window::Collection }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let me = &cx.s.me;
         let items = wing_items(text::WINGS[self.wing]);
-        if self.sel.as_ref().is_none_or(|s| !items.iter().any(|d| d.id == *s)) { self.sel = items.first().map(|d| d.id.clone()); }
-        let tabs: Kids = text::WINGS.iter().enumerate().map(|(i, w)| { let (k, n) = text::wing_info(*w); icon_chip(k, n, i == self.wing, move |s: &mut Collected, _| { s.wing = i; s.sel = None; }) }).collect();
+        self.sel.always(|s| items.iter().any(|d| d.id == *s), items.first().map(|d| d.id.clone()));
+        let tabs: Kids = text::WINGS.iter().enumerate().map(|(i, w)| { let (k, n) = text::wing_info(*w); icon_chip(k, n, i == self.wing, move |s: &mut Collected, _| { s.wing = i; s.sel = Pick::default(); }) }).collect();
         let found = items.iter().filter(|d| me.collection.found.contains_key(&d.id)).count();
         let given = items.iter().filter(|d| cx.s.world.museum.contains_key(&d.id)).count();
         let cells: Kids = items.iter().map(|d| {
             let id = d.id.clone();
-            let look = Look { item: Some(d.id.clone()), shadow: !me.collection.found.contains_key(&d.id), on: self.sel.as_ref() == Some(&d.id), tick: cx.s.world.museum.contains_key(&d.id), ..Default::default() };
-            slot(look, Some(call({ let id = id.clone(); move |s: &mut Collected, cx| if s.sel.as_ref() == Some(&id) { cx.keep() } else { s.sel = Some(id.clone()) } })), move |s: &mut Collected, _| s.sel = Some(id.clone())).key(&format!("i {}", d.id))
+            let look = Look { item: Some(d.id.clone()), shadow: !me.collection.found.contains_key(&d.id), on: self.sel.is(&d.id), tick: cx.s.world.museum.contains_key(&d.id), ..Default::default() };
+            slot(look, Some(looks(|s: &mut Collected| &mut s.sel, id.clone())), move |s: &mut Collected, _| s.sel.press(id.clone())).key(&format!("i {}", d.id))
         }).collect();
         let (key, name) = text::wing_info(text::WINGS[self.wing]);
         let mut row = tabs;
@@ -37,7 +38,7 @@ impl Screen for Collected {
         let _ = key;
         let mut side: Kids = vec![];
         let sw = if big() { 190.0 } else { 168.0 };
-        if let Some(d) = self.sel.as_ref().and_then(|s| content().item(s)) {
+        if let Some(d) = self.sel.get().and_then(|s| content().item(s)) {
             let rec = me.collection.found.get(&d.id).copied();
             let rules = text::rules_for(&d.id);
             let (id, seen) = (d.id.clone(), rec.is_some());
@@ -68,7 +69,7 @@ impl Screen for Collected {
 #[derive(Default)]
 pub struct Desk { sel: Pick<u8> }
 impl Screen for Desk {
-    fn left(&mut self) -> bool { self.sel.left() }
+    fn window(&self) -> Window { Window::Desk }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let c = content();
         let mut seen = std::collections::BTreeSet::new();
@@ -90,7 +91,7 @@ impl Screen for Desk {
         }).collect();
         let left = col_of(3, vec![row_of(6, vec![portrait("dassington", 1, 1.0), para(if able.is_empty() { "Nothing new today? No matter. Curiosity keeps." } else { "Oh! Oh my. Is that for us?" }, wide(98.0), col::INK)]), col_of(1, bars)]);
         let right = if able.is_empty() { nothing("Bring fish, bugs, fossils, shells, minerals and relics you haven't given yet.", 190.0) } else {
-            let kids = able.iter().map(|(i, s)| { let i = *i; slot(Look { on: self.sel.is(&i), ..Look::of(&s.item) }, Some(call(move |s: &mut Desk, cx| if !s.sel.look(i) { cx.keep() })), move |s: &mut Desk, cx| { s.sel.press(i); cx.on_to("give"); }).key(&format!("d{i}")) }).collect();
+            let kids = able.iter().map(|(i, s)| { let i = *i; slot(Look { on: self.sel.is(&i), ..Look::of(&s.item) }, Some(looks(|s: &mut Desk| &mut s.sel, i)), move |s: &mut Desk, cx| { s.sel.press(i); cx.on_to("give"); }).key(&format!("d{i}")) }).collect();
             let mut v = vec![scroll("give", grid(if big() { 10 } else { 9 }, 1, kids))];
             if let Some((i, st)) = self.sel.get().and_then(|i| able.iter().find(|a| a.0 == *i)).copied() {
                 let mut k: Kids = item_card(&st.item, 1, wide(196.0)).into_iter().take(2).collect();

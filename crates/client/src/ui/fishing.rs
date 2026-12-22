@@ -30,11 +30,14 @@ impl Fishing {
 fn score(end: Option<Outcome>) -> u8 { if let Some(Outcome::Landed(s)) = end { s } else { 0 } }
 
 impl Screen for Fishing {
+    fn window(&self) -> Window { Window::Fishing }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let v_ = self.v.clone();
         let me = cx.s.me.appearance.clone();
         full(anim(0.0, 0.0, move |p| small(|| draw(p, &v_.borrow(), &me))))
     }
+    /// The fish has waited politely if it had to.
+    fn opened(&mut self, cx: &mut Cx) { self.v.borrow_mut().start = now(); cx.sfx("bite"); }
     fn tick(&mut self, cx: &mut Cx, dt: f64) {
         if self.frozen { return; }
         let mut v = self.v.borrow_mut();

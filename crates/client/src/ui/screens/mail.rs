@@ -5,6 +5,7 @@ use crate::ui::text;
 #[derive(Default)]
 pub struct MailBox { sel: Option<u32>, sure: bool }
 impl Screen for MailBox {
+    fn window(&self) -> Window { Window::Mail }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let mut mail: Vec<Letter> = cx.s.me.mail.clone();
         mail.sort_by_key(|l| (l.read && l.attached.is_empty(), std::cmp::Reverse(l.id)));
@@ -72,6 +73,7 @@ impl Compose {
     }
 }
 impl Screen for Compose {
+    fn window(&self) -> Window { Window::Letter }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let me = &cx.s.me;
         let names: Kids = cx.s.world.players.iter().filter(|p| p.id != cx.s.my_id).take(5).map(|p| { let n = p.name.clone(); chip(&text::ellipsize(&p.name, wide(60.0), &width), self.d.to == p.name, move |s: &mut Compose, _| s.d.to = n.clone()) }).collect();

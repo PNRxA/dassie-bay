@@ -50,11 +50,14 @@ impl Choir {
 }
 
 impl Screen for Choir {
+    fn window(&self) -> Window { if self.results.is_some() { Window::SongResults } else { Window::Song } }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         if let Some(res) = &self.results { return results(&self.v.borrow(), res, &cx.s.me.name); }
         let v_ = self.v.clone();
         full(anim(0.0, 0.0, move |p| small(|| draw(p, &v_.borrow()))))
     }
+    /// The others need not wait for us.
+    fn missed(&mut self, cx: &mut Cx) { cx.send(ClientMsg::SongResult { song: self.song.clone(), score: 0 }); }
     fn tick(&mut self, cx: &mut Cx, _dt: f64) {
         let mut v = self.v.borrow_mut();
         if v.frozen.is_some() || self.results.is_some() { return; }

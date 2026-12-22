@@ -183,6 +183,7 @@ fn my_place(s: &ClientState) -> Option<(f32, f32)> {
 pub struct MapScreen { zoom: bool, look: Option<(f32, f32)> }
 impl MapScreen { pub fn close_up() -> MapScreen { MapScreen { zoom: true, look: None } } }
 impl Screen for MapScreen {
+    fn window(&self) -> Window { Window::Map }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let s = cx.s;
         let mut pins: Vec<Pin> = posts().into_iter().map(|(i, o)| Pin { x: o.x as f32 + 0.5, y: o.y as f32, what: What::Post(s.me.travel.contains(&i)) }).collect();
@@ -235,31 +236,33 @@ impl Screen for MapScreen {
 }
 
 #[derive(Default)]
-pub struct TravelScreen { sel: Option<u32> }
+pub struct TravelScreen { sel: Pick<u32> }
 impl Screen for TravelScreen {
+    fn window(&self) -> Window { Window::Travel }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         // Posts already found come first.
         let mut all = posts();
         all.sort_by_key(|p| !cx.s.me.travel.contains(&p.0));
         let me = my_place(cx.s).unwrap_or_default();
         let here = all.iter().min_by(|a, b| { let d = |o: &MapObject| (o.x as f32 - me.0).hypot(o.y as f32 - me.1); d(a.1).total_cmp(&d(b.1)) }).map(|a| a.0);
-        if self.sel.is_none() { self.sel = all.iter().map(|a| a.0).find(|i| Some(*i) != here && cx.s.me.travel.contains(i)).or(here); }
+        self.sel.always(|_| true, all.iter().map(|a| a.0).find(|i| Some(*i) != here && cx.s.me.travel.contains(i)).or(here));
+        let sel = self.sel.get().copied();
         let rows: Kids = all.iter().map(|(i, o)| {
             let (i, open, here) = (*i, cx.s.me.travel.contains(i), Some(*i) == here);
             let name = if open { post_name(o) } else { "Not found yet".into() };
-            line(20.0, self.sel == Some(i), move |p| {
+            line(20.0, sel == Some(i), move |p| {
                 let w = p.size.x;
                 p.ui_c(if open { "icon_travel" } else { "icon_lock" }, 12.0, 10.0);
                 p.text_fit(25.0, 7.0, w - if here { 38.0 + width("Here") } else { 30.0 }, &name, if open { col::INK } else { col::FAINT.darkened(0.1) });
                 if here { p.text_r(w - 5.0, 7.0, "Here", col::ORANGE); }
-            }, Some(call(move |s: &mut TravelScreen, cx| if s.sel == Some(i) { cx.keep() } else { s.sel = Some(i) })), move |_: &mut TravelScreen, cx| go(i, open && !here, cx)).key(&format!("p{i}"))
+            }, Some(looks(|s: &mut TravelScreen| &mut s.sel, i)), move |_: &mut TravelScreen, cx| go(i, open && !here, cx)).key(&format!("p{i}"))
         }).collect();
         let pins = all.iter().map(|(i, o)| Pin { x: o.x as f32 + 0.5, y: o.y as f32, what: What::Post(cx.s.me.travel.contains(i)) }).collect();
-        let chosen = self.sel.and_then(|s| all.iter().find(|a| a.0 == s)).map(|(_, o)| (o.x as f32 + 0.5, o.y as f32));
+        let chosen = sel.and_then(|s| all.iter().find(|a| a.0 == s)).map(|(_, o)| (o.x as f32 + 0.5, o.y as f32));
         let view = chart_view(cx, 236.0, 158.0, 1.0, chosen.unwrap_or(me), pins, chosen);
         let list = if rows.is_empty() { nothing("No travel posts yet.", 130.0) } else { scroll("posts", col_of(1, rows)) };
-        let can = self.sel.is_some_and(|s| Some(s) != here && cx.s.me.travel.contains(&s));
-        let sel = self.sel.unwrap_or(0);
+        let can = sel.is_some_and(|s| Some(s) != here && cx.s.me.travel.contains(&s));
+        let sel = sel.unwrap_or(0);
         let left = col_of(4, vec![list, primary("Off we go", move |_: &mut TravelScreen, cx| go(sel, true, cx)).key("go").off(!can)]).min(if big() { 190.0 } else { 156.0 }, 0.0);
         centred(window::<TravelScreen>(428.0, 206.0, "icon_travel", "Where to?", vec![dim("Touch a travel post once to add it ")], row_of(8, vec![left, view])))
     }

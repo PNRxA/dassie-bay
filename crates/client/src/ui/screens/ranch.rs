@@ -7,6 +7,7 @@ const W: f32 = 452.0;
 
 pub struct Ranches { pub list: Vec<HomeEntry> }
 impl Screen for Ranches {
+    fn window(&self) -> Window { Window::Ranches }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let mine = cx.s.my_id;
         let open = cx.s.me.home.open;
@@ -77,10 +78,15 @@ impl Shed {
         self
     }
 
+    /// The card is about this one now, whatever it was showing before.
+    fn about(&mut self, id: u32) { self.sel.press(id); (self.naming, self.leaving) = (None, None); }
+
     fn herd(&mut self, cx: &mut Cx) -> Gd<Control> {
         let (r, today) = (&cx.s.me.ranch, cx.s.today());
         self.sel.settle(|i| r.herd.iter().any(|a| a.id == *i), r.herd.first().map(|a| a.id));
         if r.herd.is_empty() { return nothing("Nobody lives here yet. An egg in the nursery would change that.", 220.0).tall(); }
+        // While a name is being written or a goodbye considered, the card stays with that one.
+        let busy = self.naming.is_some() || self.leaving.is_some();
         let rows: Kids = r.herd.iter().map(|a| {
             let (id, on, a) = (a.id, self.sel.is(&a.id), a.clone());
             let known = content().herd.contains_key(&a.kind);
@@ -92,7 +98,7 @@ impl Shed {
                     p.text_fit(33.0, 5.0, w - 38.0, &if known { called(&a) } else { "Somebody new to you".into() }, col::INK);
                     p.text_fit(33.0, 17.0, w - 38.0, &doing(&a, today), if a.mood(today) != Mood::Settled { col::GREEN } else { col::SOFT });
                 }
-            }, Some(call(move |s: &mut Shed, cx| if !s.sel.look(id) { cx.keep(); })), move |s: &mut Shed, cx| { s.sel.press(id); cx.on_to("rename"); }).key(&format!("a{id}"));
+            }, (!busy).then(|| looks(|s: &mut Shed| &mut s.sel, id)), move |s: &mut Shed, cx| { s.about(id); cx.on_to("rename"); }).key(&format!("a{id}"));
             animate(&row);
             row
         }).collect();
@@ -158,8 +164,8 @@ impl Shed {
             }, col::INK).mid()]),
             if big() { plain().tall() } else { col_of(0, vec![gap(0.0, 3.0), para(&d.desc, 224.0, col::SOFT)]).tall() },
             row_of(4, vec![
-                button(if nick.is_empty() { "Name" } else { "Rename" }, move |s: &mut Shed, cx| { s.naming = Some((id, nick.clone())); cx.write_in("name"); }).grow().key("rename"),
-                button("A new home…", move |s: &mut Shed, _| s.leaving = Some(id)).grow().key("leave"),
+                button(if nick.is_empty() { "Name" } else { "Rename" }, move |s: &mut Shed, cx| { s.about(id); s.naming = Some((id, nick.clone())); cx.write_in("name"); }).grow().key("rename"),
+                button("A new home…", move |s: &mut Shed, _| { s.about(id); s.leaving = Some(id); }).grow().key("leave"),
             ]),
         ])
     }
@@ -202,6 +208,7 @@ impl Shed {
     }
 }
 impl Screen for Shed {
+    fn window(&self) -> Window { Window::Shed }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let tabs = [(Tab::Herd, "The herd"), (Tab::Colours, "Colours"), (Tab::Paddock, "The paddock")].into_iter()
             .map(|(tab, name)| chip(name, self.tab == tab, move |s: &mut Shed, _| (s.tab, s.naming, s.leaving) = (tab, None, None)).mid()).collect();
@@ -235,7 +242,7 @@ impl Nursery {
         col_of(5, vec![
             anim(130.0, 74.0, move |p| {
                 p.disc(65.0, 42.0, 34.0, hex(0xf6dfa8));
-                let k = if ready { (now() * 22.0).sin() * if (now() * 0.8).fract() < 0.45 { 2.0 } else { 0.0 } } else { (now() * 1.4).sin() * 0.6 };
+                let k = if calm() { 0.0 } else if ready { (now() * 22.0).sin() * if (now() * 0.8).fract() < 0.45 { 2.0 } else { 0.0 } } else { (now() * 1.4).sin() * 0.6 };
                 p.item_x(&egg, 49.0 + k.round() as f32, 24.0, 2.0, Color::WHITE);
                 // Straw, in front.
                 for i in 0..30 { let x = 24.0 + i as f32 * 2.8; let y = 57.0 + ((i * 29) % 9) as f32 - ((x - 65.0) / 20.0).powi(2) * 1.4; p.line(v(x - 4.0, y + (i % 3) as f32 * 2.0 - 1.0), v(x + 5.0, y + 2.0 - (i % 2) as f32 * 3.0), hex([0xe8c66a, 0xd9a848, 0xf3dc92][i as usize % 3]), 1.0); }
@@ -264,6 +271,7 @@ impl Nursery {
     }
 }
 impl Screen for Nursery {
+    fn window(&self) -> Window { Window::Nursery }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let (c, me, today) = (content(), cx.s.my_id, cx.s.today());
         let owner = cx.s.zone.zone.strip_prefix("ranch:").and_then(|o| o.parse::<PlayerId>().ok()).unwrap_or(me);
@@ -315,5 +323,22 @@ impl Screen for Nursery {
         ]);
         let left = card(self.egg(cx, away)).min(158.0, 0.0);
         centred(window::<Nursery>(W, 226.0, "icon_ranch", if away { "A friend's nursery" } else { "The nursery" }, vec![], row_of(10, vec![left, right.grow()])))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// "Let go" went to whichever animal the pointer had crossed on its way to the button.
+    #[test]
+    fn the_buttons_are_about_the_pressed_animal() {
+        let mut s = Shed::new(None, 0, vec![]);
+        s.about(2);
+        assert!(s.sel.look(5) && s.sel.left());
+        assert_eq!(s.sel.get(), Some(&2), "back to the pressed one");
+        (s.naming, s.leaving) = (Some((2, "Pip".into())), Some(2));
+        s.about(5);
+        assert!(s.sel.get() == Some(&5) && s.naming.is_none() && s.leaving.is_none(), "a question about one is not put to another");
     }
 }

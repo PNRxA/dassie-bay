@@ -64,6 +64,7 @@ impl INode for UiGallery {
         if self.frame == 1 {
             self.state = sample();
             ui.phase = super::Phase::Playing;
+            ui.line.clear();
             ui.core.nav.push(Nav::CloseAll);
             ui.core.hosting = None;
             ui.core.settings.text_size = u8::from(large);
@@ -77,6 +78,7 @@ impl INode for UiGallery {
             let zone = ServerMsg::EnterZone(Box::new(self.state.zone.clone()));
             world.on_msg(&zone, &mut self.state);
             setup(ui, &mut self.state);
+            world.curtain_up(&self.state);
         }
         world.frame(&mut self.state, dt, false, true);
         if name.starts_with("hud") && !name.contains("race") { self.state.prompt = Some("Talk to Tilly".into()); }
@@ -84,7 +86,8 @@ impl INode for UiGallery {
         ui.take_actions();
         // By now everything has slid into place.
         if self.frame == 15 { super::kit::spilt(); }
-        if self.frame == 16 {
+        // A window that was built again this very moment, as a clock in it ticked, has no size yet.
+        if self.frame >= 16 && (self.frame == 24 || ui.crowded().is_empty()) {
             godot_print!("gallery: {name}");
             for s in super::kit::spilt() { godot_print!("  {name}: {s}"); }
             for s in ui.crowded() { godot_print!("  {name}: {s}"); }
@@ -224,6 +227,10 @@ const SHOTS: &[(&str, Setup)] = &[
     ("dialogue_choices", |u, _| { open(u, dialogue::DialogueBox::new(talk(vec!["Lovely day for it, whatever it is."])).staged(None)); }),
     ("dialogue_offer", |u, _| if let Some(q) = content().quests.values().find(|q| q.giver == "tilly") { open(u, dialogue::DialogueBox::new(talk(vec![""])).staged(Some(q.id.clone()))); }),
     ("dialogue_seal", |u, _| { let d = dialogue::DialogueBox::new(Dialogue { npc: "nerida".into(), pages: vec!["The tide brought something odd in last night. It hummed. I hummed back.".into()], shop: Some("bait_shop".into()), can_gift: true, mood: 1, ..Default::default() }).staged(None); open(u, d); }),
+    ("dialogue_scene", |u, _| { open(u, dialogue::DialogueBox::new(Dialogue { scene: Some("tilly".into()), ..talk(vec!["Lovely day for it, whatever it is."]) }).staged(None)); }),
+    ("scene_say", |u, s| { s.stage = crate::world::rehearsed(s, false, false); open(u, dialogue::SceneBox::staged()); }),
+    ("scene_ask", |u, s| { s.stage = crate::world::rehearsed(s, true, false); open(u, dialogue::SceneBox::staged()); }),
+    ("scene_again", |u, s| { s.stage = crate::world::rehearsed(s, false, true); open(u, dialogue::SceneBox::staged()); }),
     ("fishing", |u, _| open(u, fishing::Fishing::staged())),
     ("choir", |u, _| if let Some(d) = content().songs.get("pebble_shuffle") { open(u, choir::Choir::staged(d, 9.3)); }),
     ("choir_results", |u, _| open(u, choir::Choir::staged_results(vec![("Juniper".into(), 94), ("Maximilian".into(), 88), ("Nia".into(), 61)]))),

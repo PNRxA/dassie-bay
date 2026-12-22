@@ -232,7 +232,7 @@ pub fn need(what: &str, have: u32, want: u32, w: f32) -> Gd<Control> {
 // ---- interaction ----
 
 /// Common wiring: sounds, hover moves focus, focus scrolls into view for keys and pads.
-fn wire(b: &mut Gd<Button>, focus: Option<Callback>, press: Callback) {
+fn wire(b: &mut Gd<Button>, focus: Option<Looker>, press: Callback) {
     b.set_action_mode(base_button::ActionMode::PRESS);
     if focus.is_some() { b.set_meta("pick", &true.to_variant()); }
     b.signals().pressed().connect(move || { sfx("ui_click"); push(Queued::Call(press.clone())); });
@@ -245,12 +245,12 @@ fn wire(b: &mut Gd<Button>, focus: Option<Callback>, press: Callback) {
         // Somebody writing keeps the pen until they click.
         let writing = me.get_viewport().and_then(|v| v.gui_get_focus_owner()).is_some_and(|f| f.is_class("LineEdit") || f.is_class("TextEdit"));
         if !me.has_focus() && !writing { me.grab_focus(); }
-        if let Some(f) = &look { push(Queued::Call(f.clone())); }
+        if let Some(f) = &look { push(Queued::Look(f.clone())); }
     });
     let me = b.clone();
     b.signals().focus_entered().connect(move || if !mouse_mode() {
         reveal(&me.clone().upcast());
-        if let Some(f) = &focus { push(Queued::Call(f.clone())); }
+        if let Some(f) = &focus { push(Queued::Look(f.clone())); }
     });
 }
 /// Scroll the nearest list so `c` is visible.
@@ -302,7 +302,7 @@ pub fn icon_chip<S: Screen>(icon: &str, name: &str, on: bool, f: impl Fn(&mut S,
 }
 
 /// A list row that draws itself. `on` marks the selected one.
-pub fn line<S: Screen>(height: f32, on: bool, draw: impl Fn(&mut Painter) + 'static, focus: Option<Callback>, press: impl Fn(&mut S, &mut Cx) + 'static) -> Gd<Control> {
+pub fn line<S: Screen>(height: f32, on: bool, draw: impl Fn(&mut Painter) + 'static, focus: Option<Looker>, press: impl Fn(&mut S, &mut Cx) + 'static) -> Gd<Control> {
     let mut b = Button::new_alloc();
     let (bg, edge) = if on { (col::CREAM, hex(0xe8bf8a)) } else { (hex(0xf6e4b8), hex(0xf6e4b8)) };
     for st in ["normal", "hover", "pressed", "disabled"] { b.add_theme_stylebox_override(st, &flat(bg, edge, [1; 4], 2, (0.0, 0.0))); }
@@ -358,7 +358,7 @@ impl Look {
 }
 
 pub const SLOT: f32 = 21.0;
-pub fn slot<S: Screen>(look: Look, focus: Option<Callback>, press: impl Fn(&mut S, &mut Cx) + 'static) -> Gd<Control> {
+pub fn slot<S: Screen>(look: Look, focus: Option<Looker>, press: impl Fn(&mut S, &mut Cx) + 'static) -> Gd<Control> {
     let mut b = Button::new_alloc();
     let key = if look.on { "slot_selected" } else { "slot" };
     for st in ["normal", "hover", "pressed", "disabled"] { b.add_theme_stylebox_override(st, &skin().sb(key)); }
@@ -497,11 +497,17 @@ pub fn stepper<S: Screen>(n: u32, lo: u32, hi: u32, f: impl Fn(&mut S, &mut Cx, 
     ])
 }
 
+/// Anything in here that keys and pads can stop at?
+fn has_stops(c: &Gd<Control>) -> bool { c.get_focus_mode() == FocusMode::ALL || c.get_children().iter_shared().any(|k| k.try_cast::<Control>().is_ok_and(|k| has_stops(&k))) }
+/// The mouse has its wheel. With keys and pads up and down scroll once there is nothing further that way to go to (`Ui::scroll`);
+/// a list with nothing to stop at in it is itself a stop, unless all of it is in sight anyway (`Ui::rebuild`).
 pub fn scroll(name: &str, kid: Gd<Control>) -> Gd<Control> {
     let mut s = ScrollContainer::new_alloc();
     s.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
     s.set_meta("scroll", &name.to_variant());
-    s.set_focus_mode(FocusMode::NONE);
+    let read = !has_stops(&kid);
+    s.set_focus_mode(if read { FocusMode::ALL } else { FocusMode::NONE });
+    s.set_draw_focus_border(read);
     s.add_child(&margin_r(3, kid.grow()));
     let s: Gd<Control> = s.upcast();
     s.grow().tall()

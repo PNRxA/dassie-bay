@@ -3,8 +3,8 @@ use super::*;
 use crate::ui::text;
 use std::collections::HashSet;
 
-pub struct BigPot { pub idx: ObjectIdx, /** The ingredient looked at. */ sel: Option<u8>, /** Whole seconds shown. */ left: u32, /** Something was in it while we looked. */ cooking: bool }
-impl BigPot { pub fn new(idx: ObjectIdx) -> BigPot { BigPot { idx, sel: None, left: 0, cooking: false } } }
+pub struct BigPot { pub idx: ObjectIdx, /** The ingredient looked at. */ sel: Pick<u8>, /** Whole seconds shown. */ left: u32, /** Something was in it while we looked. */ cooking: bool }
+impl BigPot { pub fn new(idx: ObjectIdx) -> BigPot { BigPot { idx, sel: Pick::default(), left: 0, cooking: false } } }
 
 /// What is inside, who put it there, and seconds until it is served.
 fn state(idx: ObjectIdx, s: &crate::state::ClientState) -> (Vec<Id>, Vec<String>, u32) {
@@ -25,6 +25,7 @@ fn verdict(n: usize) -> String {
 }
 
 impl Screen for BigPot {
+    fn window(&self) -> Window { Window::Pot }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let c = content();
         let (inside, cooks, left) = state(self.idx, cx.s);
@@ -64,18 +65,18 @@ impl Screen for BigPot {
             let k = c.flavour(&st.item)?;
             seen.insert(st.item.clone()).then(|| (i as u8, st.item.clone(), k, cx.s.count(&st.item)))
         }).collect();
-        if !mine.iter().any(|m| Some(m.0) == self.sel) { self.sel = mine.iter().find(|m| !inside.contains(&m.1)).or(mine.first()).map(|m| m.0); }
+        self.sel.always(|i| mine.iter().any(|m| m.0 == *i), mine.iter().find(|m| !inside.contains(&m.1)).or(mine.first()).map(|m| m.0));
         let cells: Kids = mine.iter().map(|(i, id, _, count)| {
             let (i, had) = (*i, inside.contains(id));
-            slot(Look { count: *count, on: self.sel == Some(i), dim: had, tick: had, ..Look::of(id) }, Some(call(move |s: &mut BigPot, cx| if s.sel == Some(i) { cx.keep() } else { s.sel = Some(i) })), move |s: &mut BigPot, cx| {
-                s.sel = Some(i);
+            slot(Look { count: *count, on: self.sel.is(&i), dim: had, tick: had, ..Look::of(id) }, Some(looks(|s: &mut BigPot| &mut s.sel, i)), move |s: &mut BigPot, cx| {
+                s.sel.press(i);
                 if had { cx.sfx("ui_error"); } else { cx.send(ClientMsg::Coop(CoopMsg::PotAdd { slot: i })); }
             }).key(&format!("i{i}"))
         }).collect();
         let mut side: Kids = vec![dim("Drop in, one of each")];
         side.push(if cells.is_empty() { nothing("Nothing for a pot in your bag. Fruit, vegetables, mushrooms, herbs, fish and honey all go in.", 160.0) } else { scroll("cells", grid(8, 1, cells)) });
         if n > 0 && big() { side.push(cut(&format!("Cooking: {}", text::list(&cooks, "and")), col::SOFT)); }
-        if let Some((_, id, k, _)) = mine.iter().find(|m| Some(m.0) == self.sel) {
+        if let Some((_, id, k, _)) = mine.iter().find(|m| self.sel.is(&m.0)) {
             let (icon, _, what) = text::buff_info(*k);
             let words = if inside.contains(id) { "In the pot already. Something different?".to_string() } else { what.to_string() };
             side.push(card(col_of(2, vec![t(&text::item_name(id)), row_of(4, vec![ui_icon(icon), para(&words, 145.0, col::TEAL)])])).min(184.0, 0.0));

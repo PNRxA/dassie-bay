@@ -23,6 +23,7 @@ fn family(k: &ItemKind) -> &'static str {
 }
 
 impl Screen for CraftScreen {
+    fn window(&self) -> Window { Window::Craft }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let c = content();
         let count = |w: &str| cx.s.count(w);
@@ -35,9 +36,7 @@ impl Screen for CraftScreen {
         list.retain(|(r, k, n)| match self.show { Show::All => true, Show::Ready => *k && *n > 0, Show::Mine => *k } && self.family.is_none_or(|f| c.item(&r.output).is_some_and(|d| family(&d.kind) == f)));
         list.sort_by_key(|(r, k, n)| (!k, *n == 0, text::item_name(&r.output)));
         let was = self.sel.get().cloned();
-        self.sel.settle(|s| list.iter().any(|l| l.0.id == *s), list.first().map(|l| l.0.id.clone()));
-        // Nothing sells out here, so there is always something to show.
-        if self.sel.get().is_none() { self.sel = list.first().map_or_else(Pick::default, |l| Pick::on(l.0.id.clone())); }
+        self.sel.always(|s| list.iter().any(|l| l.0.id == *s), list.first().map(|l| l.0.id.clone()));
         if self.sel.get() != was.as_ref() { self.times = 1; }
         let rows: Kids = list.iter().map(|(rec, known, n)| {
             let (id, id2, out, known, n) = (rec.id.clone(), rec.id.clone(), rec.output.clone(), *known, *n);
@@ -49,7 +48,7 @@ impl Screen for CraftScreen {
                 if known { p.item_x(&out, 4.0, 2.0, 1.0, if n > 0 { Color::WHITE } else { Color::from_rgba(1.0, 1.0, 1.0, 0.5) }); } else { p.item_shadow(&out, 4.0, 2.0, 1.0, col::INK); }
                 p.text_fit(25.0, 7.0, w - 54.0, &if many > 1 { format!("{name} ×{many}") } else { name.clone() }, if known && n > 0 { col::INK } else { col::FAINT.darkened(0.12) });
                 if !known { p.ui("icon_lock", w - 20.0, 2.0); } else if n > 0 { p.text_r(w - 6.0, 7.0, &n.min(999).to_string(), col::GREEN); }
-            }, Some(call(move |s: &mut CraftScreen, cx| if s.sel.look(id.clone()) { s.times = 1; } else { cx.keep() })),
+            }, Some(Looker::new(move |s: &mut CraftScreen| s.other(|p| p.look(id.clone())), |s: &mut CraftScreen| s.other(Pick::left))),
                move |s: &mut CraftScreen, cx| { if !s.sel.is(&id2) { s.times = 1; } s.sel.press(id2.clone()); if !mouse_mode() { s.make(cx); } }).key(&format!("r {}", rec.id))
         }).collect();
         let list_pane = if rows.is_empty() { nothing(if self.show == Show::Ready { "Nothing you can make just yet. Go and gather a little!" } else { "No recipes here yet." }, 170.0) } else { scroll("recipes", col_of(1, rows)) };
@@ -88,10 +87,11 @@ impl Screen for CraftScreen {
         if self.station == Station::Hand { page_window::<CraftScreen>(Page::Craft, title, vec![], body) }
         else { centred(window::<CraftScreen>(440.0, 230.0, if matches!(self.station, Station::Kitchen | Station::Campfire) { "skill_cooking" } else { "icon_craft" }, title, vec![], body)) }
     }
-    fn left(&mut self) -> bool { let new = self.sel.left(); if new { self.times = 1; } new }
     fn page(&self) -> Option<Page> { (self.station == Station::Hand).then_some(Page::Craft) }
 }
 impl CraftScreen {
+    /// Another recipe starts at one again.
+    fn other(&mut self, f: impl FnOnce(&mut Pick<Id>) -> bool) -> bool { let new = f(&mut self.sel); if new { self.times = 1; } new }
     fn make(&mut self, cx: &mut Cx) {
         let Some(rec) = self.sel.get().and_then(|s| content().recipes.get(s)) else { return };
         let n = makeable(rec, &|w| cx.s.count(w));

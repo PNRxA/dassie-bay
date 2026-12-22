@@ -14,6 +14,7 @@ pub use pick::*;
 pub use skin::*;
 pub use widgets::*;
 
+pub use super::turns::Window;
 use super::{Settings, UiAction, book::Book};
 use crate::state::ClientState;
 use dassie_shared::*;
@@ -28,7 +29,7 @@ use std::rc::Rc;
 pub type Callback = Rc<dyn Fn(&mut dyn Any, &mut Cx)>;
 
 /// What widgets put in the queue; signals only ever do that, so nothing is borrowed while Godot is calling us.
-pub enum Queued { Call(Callback), Sfx(&'static str) }
+pub enum Queued { Call(Callback), /** Pointer or focus came to a row or slot with details. */ Look(Looker), Sfx(&'static str) }
 
 thread_local! {
     static QUEUE: RefCell<VecDeque<Queued>> = const { RefCell::new(VecDeque::new()) };
@@ -108,6 +109,18 @@ pub fn call<S: Screen>(f: impl Fn(&mut S, &mut Cx) + 'static) -> Callback {
     Rc::new(move |s, cx| if let Some(s) = s.downcast_mut::<S>() { f(s, cx) })
 }
 
+/// What a row or slot does when it is pointed at, and when the pointer goes elsewhere. There is no way to have one without the other.
+#[derive(Clone)]
+pub struct Looker { pub look: Callback, pub left: Callback }
+impl Looker {
+    /// For screens that do more than keep a `Pick`: both return whether that changes what is shown.
+    pub fn new<S: Screen>(look: impl Fn(&mut S) -> bool + 'static, left: impl Fn(&mut S) -> bool + 'static) -> Looker {
+        Looker { look: call(move |s: &mut S, cx| if !look(s) { cx.keep(); }), left: call(move |s: &mut S, cx| if !left(s) { cx.keep(); }) }
+    }
+}
+/// The usual one: `sel` is where the screen keeps its choice.
+pub fn looks<S: Screen, T: Clone + PartialEq + 'static>(sel: fn(&mut S) -> &mut Pick<T>, t: T) -> Looker { Looker::new(move |s: &mut S| sel(s).look(t.clone()), move |s: &mut S| sel(s).left()) }
+
 /// Interface state that outlives any one screen.
 pub struct Core {
     pub actions: Vec<UiAction>,
@@ -135,7 +148,7 @@ pub struct Core {
 pub struct Ask { pub from: PlayerId, pub name: String, pub until: f64 }
 
 pub enum Nav {
-    /// Replace whatever is open.
+    /// Ask for the screen: `turns` decides whether it goes to this window now, later or not at all.
     Open(Box<dyn Screen>),
     /// Put a small dialog above the open screen.
     Over(Box<dyn Screen>),
@@ -166,17 +179,21 @@ impl Cx<'_> {
 }
 
 pub trait Screen: Any {
+    /// Which window this is, and so who has to make way for whom.
+    fn window(&self) -> Window;
     fn build(&mut self, cx: &mut Cx) -> Gd<Control>;
     /// Return true to rebuild. By default anything about you or the bay does.
     fn msg(&mut self, m: &ServerMsg, _cx: &mut Cx) -> bool { matches!(m, ServerMsg::Me(_) | ServerMsg::World(_)) }
     fn tick(&mut self, _cx: &mut Cx, _dt: f64) {}
     fn input(&mut self, _e: &Gd<InputEvent>, _cx: &mut Cx) -> bool { false }
-    /// Pointer or focus has moved off the slots and rows that show details. True to rebuild.
-    fn left(&mut self) -> bool { false }
     /// Every key goes to this screen's `input` first, even those with a job elsewhere.
     fn listening(&self) -> bool { false }
     /// Which of its layouts is up. The focus starts afresh on another one.
     fn layout(&self) -> u32 { 0 }
+    /// It has the screen now, perhaps after waiting for it.
+    fn opened(&mut self, _cx: &mut Cx) {}
+    /// It will not be shown: something else is going on, and it cannot wait.
+    fn missed(&mut self, _cx: &mut Cx) {}
     /// On its way out, whoever closed it.
     fn closed(&mut self, _cx: &mut Cx) {}
     /// Escape / B.

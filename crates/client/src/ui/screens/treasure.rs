@@ -52,6 +52,7 @@ fn survey(m: &WorldMap, (x0, y0): (i32, i32), done: &dyn Fn(&str) -> bool) -> Ve
 
 pub struct TreasureMap;
 impl Screen for TreasureMap {
+    fn window(&self) -> Window { Window::Treasure }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let (Some(t_), Some(m)) = (cx.s.me.treasure.clone(), content().maps.get("overworld")) else {
             return centred(window::<TreasureMap>(260.0, 90.0, "icon_treasure", "Half a beetle", vec![], nothing("No map on the go. Two torn halves make one.", 220.0)));

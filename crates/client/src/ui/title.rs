@@ -292,6 +292,7 @@ impl Title {
 }
 
 impl Screen for Title {
+    fn window(&self) -> Window { Window::Title }
     fn layout(&self) -> u32 { self.mode as u32 }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let front = match self.mode {
@@ -325,6 +326,7 @@ fn swimmer(w: f32) -> Gd<Control> {
 
 pub struct Connecting { pub what: String }
 impl Screen for Connecting {
+    fn window(&self) -> Window { Window::Connecting }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let body = col_of(8, vec![hc(&self.what, col::WOOD).center(), swimmer(180.0).center(), button("Never mind", |s: &mut Connecting, cx| s.back(cx)).center()]);
         overlay(scene::starter_cast(cx.book.created.then_some(&cx.book.profile.appearance)), vec![centred(boxed("panel", margin(10, 6, body)))])
@@ -337,6 +339,7 @@ impl Screen for Connecting {
 
 pub struct Reconnecting { pub attempt: u32 }
 impl Screen for Reconnecting {
+    fn window(&self) -> Window { Window::Reconnecting }
     fn build(&mut self, _cx: &mut Cx) -> Gd<Control> {
         let words = if self.attempt < 2 { "Lost sight of the bay. Paddling back…".to_string() } else { format!("Still paddling back… (try {})", self.attempt) };
         centred(boxed("panel", margin(10, 6, col_of(8, vec![
@@ -351,6 +354,7 @@ impl Screen for Reconnecting {
 
 pub struct Failed { pub why: String }
 impl Screen for Failed {
+    fn window(&self) -> Window { Window::Failed }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let mut b: Kids = vec![];
         if cx.retry.is_some() { b.push(primary("Try again", |_: &mut Failed, cx| if let Some(a) = cx.retry.clone() { cx.act(a); }).grow().first()); }

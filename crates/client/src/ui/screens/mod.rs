@@ -39,7 +39,6 @@ use super::kit::*;
 use dassie_shared::*;
 use godot::classes::{Control, InputEvent};
 use godot::prelude::*;
-use std::any::Any;
 
 /// The satchel menu: pages you can flip between.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,10 +102,10 @@ fn hub(page: Page, body: Gd<Control>) -> Gd<Control> {
 }
 fn page_window<S: Screen>(page: Page, title: &str, extra: Kids, body: Gd<Control>) -> Gd<Control> { hub(page, window_below::<S>(20.0, HUB_W, HUB_H, "", title, extra, body)) }
 
-/// Server messages that open a window. `top` is what is open now.
-pub fn on_msg(m: &ServerMsg, cx: &mut Cx, top: Option<&dyn Any>) {
+/// Server messages that open a window, when its turn comes (`turns`). `here`: all that are open or waiting.
+/// A scene needs no message: its box is there for as long as it is on.
+pub fn on_msg(m: &ServerMsg, cx: &mut Cx, here: &[Window]) {
     match m {
-        ServerMsg::Scene(_) if cx.s.stage.is_some() => cx.open(super::dialogue::SceneBox::default()),
         ServerMsg::Dialogue(d) => cx.open(DialogueBox::new(d.clone())),
         ServerMsg::OpenShop { shop, stock } => cx.open(Shop::new(shop.clone(), stock.clone())),
         ServerMsg::OpenCraft { station } => cx.open(CraftScreen::new(*station)),
@@ -120,17 +119,16 @@ pub fn on_msg(m: &ServerMsg, cx: &mut Cx, top: Option<&dyn Any>) {
         ServerMsg::OpenHomes(v) => cx.open(Homes { list: v.clone() }),
         ServerMsg::OpenHomeUpgrade { next_tier, pebbles, items } => cx.open(Upgrade { tier: *next_tier, pebbles: *pebbles, items: items.clone() }),
         ServerMsg::OpenGuestbook { owner, name, entries, may_sign } => cx.open(Guestbook::new(*owner, name.clone(), entries.clone(), *may_sign)),
-        ServerMsg::Me(SelfUpdate::Treasure(Some(_))) if top.is_none_or(|t| t.is::<Bag>()) => cx.open(TreasureMap),
+        ServerMsg::Me(SelfUpdate::Treasure(Some(_))) => cx.open(TreasureMap),
         ServerMsg::OpenRanches(v) => cx.open(Ranches { list: v.clone() }),
         ServerMsg::OpenShed { next_tier, pebbles, items } => cx.open(Shed::new(*next_tier, *pebbles, items.clone())),
         ServerMsg::OpenNursery => cx.open(Nursery::default()),
         ServerMsg::OpenTravel => cx.open(TravelScreen::default()),
         ServerMsg::OpenChoir => cx.open(SongPicker::default()),
         ServerMsg::Sign(s) => cx.open(Sign { text: s.clone() }),
-        ServerMsg::Bite { difficulty, rarity } => { let g = cx.settings.gentle_minigames; cx.sfx("bite"); cx.open(Fishing::new(*difficulty, *rarity, g)); }
+        ServerMsg::Bite { difficulty, rarity } => { let g = cx.settings.gentle_minigames; cx.open(Fishing::new(*difficulty, *rarity, g)); }
         ServerMsg::SongStart { song, singers, lead_in } => { let g = cx.settings.gentle_minigames; cx.open(Choir::new(song, singers.clone(), *lead_in, g)); }
-        ServerMsg::Trade(Some(t)) => if !top.is_some_and(|t| t.is::<Trade>()) { cx.open(Trade::new(t.clone())); },
-        ServerMsg::Trade(None) => if top.is_some_and(|t| t.is::<Trade>()) { cx.close(); },
+        ServerMsg::Trade(Some(t)) => if !here.contains(&Window::Trade) { cx.open(Trade::new(t.clone())); },
         // Never interrupt anything: the HUD shows it with a key of its own, and the visitors page lists it too.
         ServerMsg::TradeRequested { from, name } => {
             cx.trade_asks.retain(|a| a.from != *from);

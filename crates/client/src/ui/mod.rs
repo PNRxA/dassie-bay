@@ -19,13 +19,15 @@ mod scene;
 mod screens;
 mod text;
 mod title;
+mod turns;
 
 use crate::state::ClientState;
 use dassie_shared::*;
 use godot::classes::{CanvasLayer, Control, Input, InputEvent, InputEventMouse, LineEdit, ScrollContainer, TextEdit};
 use godot::prelude::*;
-use kit::{Core, Cx, Nav, Queued, Screen};
+use kit::{Core, Cx, Nav, Queued, Screen, Window};
 use std::any::Any;
+use turns::Verdict;
 
 /// Requests from the UI to the app.
 #[derive(Clone, Debug)]
@@ -99,6 +101,8 @@ pub struct Ui {
     root: Gd<Control>,
     screens: Gd<Control>,
     stack: Vec<Open>,
+    /// Windows that came while something else had the screen.
+    line: Vec<Box<dyn Screen>>,
     hud: hud::Hud,
     phase: Phase,
     /// After closing, the world stays deaf for a moment so the same key press does not also act there.
@@ -106,7 +110,8 @@ pub struct Ui {
     ping: Ping,
     /// Since when pointer or focus has been off the list they were in.
     off: Option<f64>,
-    in_list: bool,
+    /// What to do when it leaves; set while it is in one.
+    in_list: Option<kit::Callback>,
     gone: bool,
     bed: Bedtime,
 }
@@ -148,7 +153,7 @@ impl Ui {
         let screens = kit::full(kit::plain());
         root.add_child(&screens);
         let core = Core { actions: vec![], settings, book, nav: vec![], dirty: false, focus: None, keep: false, hosting: None, retry: None, trade_asks: vec![], draft: None, ping: None };
-        let mut ui = Ui { core, root, screens, stack: vec![], hud, phase: Phase::Playing, deaf: 0.0, ping: Ping::default(), off: None, in_list: false, gone: false, bed: Bedtime::default() };
+        let mut ui = Ui { core, root, screens, stack: vec![], line: vec![], hud, phase: Phase::Playing, deaf: 0.0, ping: Ping::default(), off: None, in_list: None, gone: false, bed: Bedtime::default() };
         ui.set_phase(Phase::Title);
         ui
     }
@@ -156,6 +161,7 @@ impl Ui {
     pub fn set_phase(&mut self, phase: Phase) {
         if phase == self.phase { return; }
         let was = std::mem::replace(&mut self.phase, phase.clone());
+        self.line.clear();
         let nav = &mut self.core.nav;
         match phase {
             Phase::Title => { nav.push(Nav::CloseAll); nav.push(Nav::Open(Box::new(title::Title::default()))); }
@@ -184,12 +190,21 @@ impl Ui {
             self.core.book.profile.appearance.palette = a.palette;
             self.core.book.save();
         }
-        if let Some(o) = self.stack.last_mut() {
-            let mut cx = Cx { s, core: &mut self.core };
-            if o.screen.msg(m, &mut cx) { self.core.dirty = true; }
+        // What waited to be asked about over there stays there.
+        if let ServerMsg::EnterZone(_) = m { self.line.retain(|w| w.window().claim() != turns::Claim::Page); }
+        // Everyone hears it, also under a dialog and in the line. Only the top one is in sight, and closes by the usual way.
+        if let Some(o) = self.stack.last_mut() && o.screen.msg(m, &mut Cx { s, core: &mut self.core }) { self.core.dirty = true; }
+        for i in (0..self.stack.len().saturating_sub(1)).rev() {
+            if hears(&mut *self.stack[i].screen, m, s, &mut self.core) { let mut o = self.stack.remove(i); o.holder.queue_free(); }
         }
-        screens::on_msg(m, &mut Cx { s, core: &mut self.core }, self.stack.last().map(|o| &*o.screen as &dyn Any));
+        for i in (0..self.line.len()).rev() { if hears(&mut *self.line[i], m, s, &mut self.core) { self.line.remove(i); } }
+        let mut open = self.windows();
+        open.extend(self.line.iter().map(|w| w.window()));
+        screens::on_msg(m, &mut Cx { s, core: &mut self.core }, &open);
     }
+
+    /// The stack, lowest first.
+    fn windows(&self) -> Vec<Window> { self.stack.iter().map(|o| o.screen.window()).collect() }
 
     /// For the gallery: windows that reach past the screen, and lists squeezed until nothing shows.
     #[cfg(debug_assertions)]
@@ -215,7 +230,7 @@ impl Ui {
         kit::set_view(self.root.get_size());
         self.deaf = (self.deaf - dt).max(0.0);
         self.measure(dt);
-        self.watch_lists();
+        self.watch_lists(s);
         while let Some(q) = kit::pop() {
             match q {
                 Queued::Sfx(n) => self.core.actions.push(UiAction::PlaySfx(n)),
@@ -226,10 +241,19 @@ impl Ui {
                     if !self.core.keep { self.core.dirty = true; }
                     self.navigate(s);
                 }
+                Queued::Look(l) => {
+                    let Some(o) = self.stack.last_mut() else { continue };
+                    self.core.keep = false;
+                    (l.look)(&mut *o.screen as &mut dyn Any, &mut Cx { s, core: &mut self.core });
+                    if !self.core.keep { self.core.dirty = true; }
+                    self.in_list = Some(l.left);
+                }
             }
         }
+        // The scene has its box for as long as it is on, whatever became of the one it had.
+        if s.stage.is_some() && self.phase == Phase::Playing && !self.windows().contains(&Window::Scene) && !self.line.iter().any(|w| w.window() == Window::Scene) && !self.core.nav.iter().any(|n| matches!(n, Nav::Open(w) if w.window() == Window::Scene)) { self.core.nav.push(Nav::Open(Box::new(dialogue::SceneBox::default()))); }
         let lying = s.entities.get(&s.my_entity).is_some_and(|e| e.anim == Anim::Sleep);
-        if self.bed.due(lying, self.stack.is_empty(), kit::now()) { self.core.nav.push(Nav::Open(Box::new(screens::Asleep { since: kit::now() }))); }
+        if self.bed.due(lying, self.stack.is_empty() && self.line.is_empty() && s.stage.is_none(), kit::now()) { self.core.nav.push(Nav::Open(Box::new(screens::Asleep { since: kit::now() }))); }
         if let Some(o) = self.stack.last_mut() { o.screen.tick(&mut Cx { s, core: &mut self.core }, dt); }
         self.core.trade_asks.retain(|a| a.until > kit::now() && s.world.players.iter().any(|p| p.id == a.from));
         self.navigate(s);
@@ -241,17 +265,19 @@ impl Ui {
         kit::redraw_animated();
     }
 
-    /// Tells the screen when pointer or focus leave the slots and rows it shows details of.
-    fn watch_lists(&mut self) {
-        if kit::mouse_mode() && !kit::moved() { return; }
-        let at = if kit::mouse_mode() { kit::hovered() } else { self.root.get_viewport().and_then(|v| v.gui_get_focus_owner()) };
-        if at.as_ref().is_some_and(|c| c.has_meta("pick")) { (self.in_list, self.off) = (true, None); return; }
-        if !self.in_list { return; }
+    /// The pointer has left the slots and rows whose details are shown: the screen goes back to what was pressed.
+    /// Keys and pads step straight from a row to the button beside it, past nothing, so there the last one looked at stays.
+    fn watch_lists(&mut self, s: &ClientState) {
+        if !kit::mouse_mode() || !kit::moved() || self.in_list.is_none() { return; }
+        let at = kit::hovered();
+        if at.as_ref().is_some_and(|c| c.has_meta("pick")) { self.off = None; return; }
         // Between two slots, or in the frame after a rebuild, there is nothing for a moment.
         let gone = at.as_ref().is_some_and(focusable) || kit::now() - *self.off.get_or_insert(kit::now()) > 0.06;
         if !gone { return; }
-        self.in_list = false;
-        if let Some(o) = self.stack.last_mut() && o.screen.left() { (self.core.dirty, self.gone) = (true, true); }
+        let (Some(left), Some(o)) = (self.in_list.take(), self.stack.last_mut()) else { return };
+        self.core.keep = false;
+        left(&mut *o.screen as &mut dyn Any, &mut Cx { s, core: &mut self.core });
+        if !self.core.keep { (self.core.dirty, self.gone) = (true, true); }
     }
 
     fn measure(&mut self, dt: f64) {
@@ -268,15 +294,28 @@ impl Ui {
     fn navigate(&mut self, s: &ClientState) {
         for n in std::mem::take(&mut self.core.nav) {
             match n {
-                Nav::Open(sc) => {
-                    let quiet = sc.quiet() || self.stack.last().is_some_and(|o| o.screen.page().is_some() && sc.page().is_some());
-                    while !self.stack.is_empty() { self.drop_top(false, s); }
-                    self.show(sc, quiet, s);
-                }
+                Nav::Open(sc) => self.arrive(sc, s),
                 Nav::Over(sc) => self.show(sc, false, s),
                 Nav::Close => { self.drop_top(true, s); self.core.dirty = true; }
                 Nav::CloseAll => while !self.stack.is_empty() { self.drop_top(true, s); },
             }
+        }
+        if self.line.is_empty() { return; }
+        let line: Vec<Window> = self.line.iter().map(|w| w.window()).collect();
+        if let Some(i) = turns::next(&self.windows(), &line) { let sc = self.line.remove(i); self.arrive(sc, s); }
+    }
+
+    /// The only way onto the screen, except for dialogs laid over a window. See `turns`.
+    fn arrive(&mut self, mut sc: Box<dyn Screen>, s: &ClientState) {
+        match turns::verdict(&self.windows(), sc.window()) {
+            Verdict::Take => {
+                let quiet = sc.quiet() || self.stack.last().is_some_and(|o| o.screen.page().is_some() && sc.page().is_some());
+                while !self.stack.is_empty() { self.drop_top(false, s); }
+                sc.opened(&mut Cx { s, core: &mut self.core });
+                self.show(sc, quiet, s);
+            }
+            Verdict::Wait => { self.line.retain(|w| !turns::relieves(sc.window(), w.window())); self.line.push(sc); }
+            Verdict::Refuse => sc.missed(&mut Cx { s, core: &mut self.core }),
         }
     }
 
@@ -338,6 +377,8 @@ impl Ui {
                     scrolls.push((meta(c, "scroll"), b.get_value(), b.get_max(), b.get_page()));
                 }
                 if !focusable(c) { return; }
+                // Lists come and go as stops: found again by name, and not counted.
+                if c.is_class("ScrollContainer") { if c.has_focus() { at = Some((format!("scroll {}", meta(c, "scroll")), usize::MAX, None)); } return; }
                 if c.has_focus() && !(gone && c.has_meta("pick")) {
                     let caret = c.clone().try_cast::<LineEdit>().ok().map(|e| (e.get_caret_column(), 0))
                         .or_else(|| c.clone().try_cast::<TextEdit>().ok().map(|e| (e.get_caret_column(), e.get_caret_line())));
@@ -357,6 +398,7 @@ impl Ui {
         let want = self.core.focus.take();
         let mut wanted = None;
         let (mut by_key, mut by_index, mut first, mut chosen, mut any, mut n) = (None, None, None, None, None, 0);
+        let mut stop = None;
         walk(&content, &mut |c| {
             if let Ok(sc) = c.clone().try_cast::<ScrollContainer>() && let Some(mut b) = sc.get_v_scroll_bar()
                 && let Some((_, v, max, page)) = scrolls.iter().find(|x| x.0 == meta(c, "scroll")) {
@@ -366,6 +408,11 @@ impl Ui {
             }
             if let Ok(sc) = c.clone().try_cast::<ScrollContainer>() { lists.push(sc); }
             if !focusable(c) { return; }
+            if c.is_class("ScrollContainer") {
+                if at.as_ref().is_some_and(|a| a.0 == format!("scroll {}", meta(c, "scroll"))) { by_key = Some(c.clone()); }
+                stop = stop.take().or(Some(c.clone()));
+                return;
+            }
             if let Some((k, i, _)) = &at {
                 if !k.is_empty() && *k == meta(c, "k") { by_key = Some(c.clone()); }
                 if *i == n && meta(c, "k").is_empty() == k.is_empty() { by_index = Some(c.clone()); }
@@ -379,25 +426,44 @@ impl Ui {
         o.content = Some(content);
         // The same place only means something while the layout is the same.
         let by_index = by_index.filter(|_| n == before);
-        if let Some(mut c) = wanted.or(by_key).or(by_index).or(first).or(chosen).or(any) {
+        let mut chosen_row = None;
+        if let Some(mut c) = wanted.or(by_key).or(by_index).or(first).or(chosen).or(any).or(stop) {
             c.grab_focus();
-            // Lists have no size until next frame, so bring the chosen row into view then.
-            if !lists.is_empty() {
-                let chosen = c.clone();
-                let settle = Callable::from_fn("settle", move |_| for sc in &mut lists {
-                    if !sc.is_instance_valid() || !chosen.is_instance_valid() { continue; }
-                    if sc.is_ancestor_of(&chosen) { sc.ensure_control_visible(&chosen); }
-                });
-                let mut t = o.holder.create_tween();
-                t.tween_interval(0.05);
-                t.tween_callback(&settle);
-            }
+            chosen_row = Some(c.clone());
             if !matches!(at, Some((_, _, Some(_)))) && let Ok(mut e) = c.clone().try_cast::<LineEdit>() { let n = e.get_text().len() as i32; e.edit(); e.set_caret_column(n); }
             if let Some((_, _, Some((col, line)))) = at {
                 if let Ok(mut e) = c.clone().try_cast::<LineEdit>() { e.set_caret_column(col); e.edit(); }
                 if let Ok(mut e) = c.try_cast::<TextEdit>() { e.set_caret_line(line); e.set_caret_column(col); }
             }
         }
+        // Lists have no size until next frame. Then the chosen row comes into view, and those that show everything are no stop.
+        if lists.is_empty() { return; }
+        let settle = Callable::from_fn("settle", move |_| for sc in &mut lists {
+            if !sc.is_instance_valid() { continue; }
+            if let Some(c) = chosen_row.as_ref().filter(|c| c.is_instance_valid()) && sc.is_ancestor_of(c) { sc.ensure_control_visible(c); }
+            if sc.get_focus_mode() == godot::classes::control::FocusMode::ALL && !overflows(sc) { sc.set_focus_mode(godot::classes::control::FocusMode::NONE); }
+        });
+        let mut t = o.holder.create_tween();
+        t.tween_interval(0.05);
+        t.tween_callback(&settle);
+    }
+
+    /// Up and down, when there is nothing to step to that way in this list but more of it to see.
+    fn scroll(&self, e: &Gd<InputEvent>) -> bool {
+        use godot::builtin::Side;
+        let (side, by) = if e.is_action_pressed_ex("ui_down").allow_echo(true).done() { (Side::BOTTOM, 1.0) } else if e.is_action_pressed_ex("ui_up").allow_echo(true).done() { (Side::TOP, -1.0) } else { return false };
+        let Some(f) = self.root.get_viewport().and_then(|v| v.gui_get_focus_owner()) else { return false };
+        // In a letter they move the caret.
+        if f.is_class("TextEdit") { return false; }
+        let mut up = Some(f.clone().upcast::<Node>());
+        let sc = loop { match up { None => return false, Some(n) => match n.try_cast::<ScrollContainer>() { Ok(s) => break s, Err(n) => up = n.get_parent() } } };
+        if f.find_valid_focus_neighbor(side).is_some_and(|n| sc.is_ancestor_of(&n)) { return false; }
+        let Some(mut b) = sc.get_v_scroll_bar() else { return false };
+        let (v, end) = (b.get_value(), b.get_max() - b.get_page());
+        // The last row is in sight when only its margin is not.
+        if if by > 0.0 { end - v } else { v } < 4.0 { return false; }
+        b.set_value((v + by * 2.0 * kit::line_h() as f64).clamp(0.0, end));
+        true
     }
 
     fn typing(&self) -> bool {
@@ -422,6 +488,7 @@ impl Ui {
         if self.hud.chatting() { return false; }
         let mut cx = Cx { s, core: &mut self.core };
         if let Some(o) = self.stack.last_mut() && o.screen.input(e, &mut cx) { return true; }
+        if !self.stack.is_empty() && self.scroll(e) { return true; }
         let typing = self.typing();
         let pressed = |a: &str| e.is_action_pressed(a);
         if !self.stack.is_empty() {
@@ -481,6 +548,18 @@ impl Drop for Ui {
     fn drop(&mut self) { screens::forget_chart(); kit::forget_all(); }
 }
 
+/// Tells a window that is not on top. True if it is done: closing is its own business, and not that of the one above.
+fn hears(w: &mut dyn Screen, m: &ServerMsg, s: &ClientState, core: &mut Core) -> bool {
+    let rest = std::mem::take(&mut core.nav);
+    w.msg(m, &mut Cx { s, core });
+    let said = std::mem::replace(&mut core.nav, rest);
+    let done = said.iter().any(|n| matches!(n, Nav::Close));
+    core.nav.extend(said.into_iter().filter(|n| !matches!(n, Nav::Close)));
+    if done { w.closed(&mut Cx { s, core }); }
+    done
+}
+
+fn overflows(s: &Gd<ScrollContainer>) -> bool { s.get_v_scroll_bar().is_some_and(|b| b.get_max() - b.get_page() >= 4.0) }
 fn focusable(c: &Gd<Control>) -> bool { c.get_focus_mode() == godot::classes::control::FocusMode::ALL && c.is_visible() }
 fn meta(c: &Gd<Control>, k: &str) -> String { if c.has_meta(k) { c.get_meta(k).to_string() } else { String::new() } }
 fn walk(c: &Gd<Control>, f: &mut dyn FnMut(&Gd<Control>)) {

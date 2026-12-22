@@ -17,6 +17,7 @@ fn when(day: u32, now: GameTime) -> String {
 }
 
 impl Screen for Guestbook {
+    fn window(&self) -> Window { Window::Guestbook }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let mine = self.owner == cx.s.my_id;
         let now = cx.s.time();

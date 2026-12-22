@@ -31,6 +31,11 @@ impl<T: Clone + PartialEq> Pick<T> {
         if self.pinned.as_ref().is_some_and(|t| !exists(t)) { self.pinned = None; }
         if self.get().is_none() && !self.used { self.seen = first; }
     }
+    /// For lists that are only read, where what goes does not cost anything: there is always something to show.
+    pub fn always(&mut self, exists: impl Fn(&T) -> bool, first: Option<T>) {
+        self.settle(exists, first.clone());
+        if self.get().is_none() { *self = Pick { seen: first, ..Default::default() }; }
+    }
 }
 
 /// A stack to move: from, to, how many (0 = all).

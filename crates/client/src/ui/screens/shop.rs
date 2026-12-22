@@ -11,7 +11,9 @@ fn favoured(shop: &str, item: &str) -> bool { content().shops.get(shop).zip(cont
 fn sell_price(shop: &str, item: &str) -> u32 { let p = content().item(item).map_or(0, |d| d.sell); if favoured(shop, item) { p + p / 5 } else { p } }
 
 impl Shop {
-    fn look(&mut self, i: usize, cx: &mut Cx) { if self.sel.look(i) { self.count = 1; } else { cx.keep(); } }
+    /// Another thing starts at one again.
+    fn other(&mut self, f: impl FnOnce(&mut Pick<usize>) -> bool) -> bool { let new = f(&mut self.sel); if new { self.count = 1; } new }
+    fn looker(i: usize) -> Looker { Looker::new(move |s: &mut Shop| s.other(|p| p.look(i)), |s: &mut Shop| s.other(Pick::left)) }
     fn choose(&mut self, i: usize, cx: &mut Cx) {
         if !self.sel.is(&i) { self.count = 1; }
         self.sel.press(i);
@@ -20,7 +22,7 @@ impl Shop {
 }
 
 impl Screen for Shop {
-    fn left(&mut self) -> bool { let new = self.sel.left(); if new { self.count = 1; } new }
+    fn window(&self) -> Window { Window::Shop }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let c = content();
         let me = &cx.s.me;
@@ -52,7 +54,7 @@ impl Screen for Shop {
                     let mut l = Look::stack(Some(s));
                     l.on = self.sel.is(&i);
                     if favoured(&self.id, &s.item) { l.mark = Some("bar_fill_gold"); }
-                    slot(l, Some(call(move |s: &mut Shop, cx| s.look(i, cx))), move |s: &mut Shop, cx| s.choose(i, cx)).key(&format!("sell {i}"))
+                    slot(l, Some(Shop::looker(i)), move |s: &mut Shop, cx| s.choose(i, cx)).key(&format!("sell {i}"))
                 }).collect()))
             }
         } else {
@@ -87,7 +89,7 @@ impl Screen for Shop {
                             p.ui(if sun { "icon_sunstone" } else { "icon_pebble" }, w - 20.0, 2.0);
                             p.text_r(w - 22.0, 7.0, &price, if poor { col::RED } else { col::INK });
                         }
-                    }, Some(call(move |s: &mut Shop, cx| s.look(i, cx))), move |s: &mut Shop, cx| s.choose(i, cx)).key(&format!("buy {i}"))
+                    }, Some(Shop::looker(i)), move |s: &mut Shop, cx| s.choose(i, cx)).key(&format!("buy {i}"))
                 }).collect()))
             }
         };

@@ -42,10 +42,9 @@ fn cells<S: Moves>(s: &mut S, slots: &[Option<Stack>], make: fn(u8) -> SlotRef, 
             if n > 0 { look.count -= n.min(look.count); look.dim = look.count == 0; }
         }
         let tag = match r_ { SlotRef::Bag(i) => format!("b{i}"), SlotRef::Storage(i) => format!("s{i}") };
-        slot(look, Some(call(move |s: &mut S, cx| {
-            let m = s.mover();
-            if m.carry.is_some() || !m.sel.look(r_) { cx.keep(); }
-        })), move |s: &mut S, cx| press(s, r_, cx)).key(&tag)
+        // With something in hand the pointer is looking for a place, not at things.
+        let looker = Looker::new(move |s: &mut S| { let m = s.mover(); m.carry.is_none() && m.sel.look(r_) }, |s: &mut S| { let m = s.mover(); m.carry.is_none() && m.sel.left() });
+        slot(look, Some(looker), move |s: &mut S, cx| press(s, r_, cx)).key(&tag)
     }).collect();
     grid(columns, 1, kids)
 }
@@ -177,6 +176,7 @@ impl Bag {
     }
 }
 impl Screen for Bag {
+    fn window(&self) -> Window { Window::Bag }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let me = cx.s.me.clone();
         self.m.sel.settle(|_| true, Some(SlotRef::Bag(cx.s.held_slot)));
@@ -230,7 +230,6 @@ impl Screen for Bag {
         if self.confirm.is_some() && e.is_action_pressed("ui_cancel") { self.confirm = None; cx.dirty = true; return true; }
         drag_end(self, e, cx)
     }
-    fn left(&mut self) -> bool { self.m.carry.is_none() && self.m.sel.left() }
     fn back(&mut self, cx: &mut Cx) { if self.m.carry.take().is_some() { cx.dirty = true; } else { cx.close(); } }
     fn page(&self) -> Option<Page> { Some(Page::Bag) }
 }
@@ -248,6 +247,7 @@ impl Moves for Storage {
     }
 }
 impl Screen for Storage {
+    fn window(&self) -> Window { Window::Storage }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let me = cx.s.me.clone();
         let (bag, chest) = (me.inventory.slots.clone(), me.home.storage.slots.clone());
@@ -264,7 +264,6 @@ impl Screen for Storage {
         root
     }
     fn input(&mut self, e: &Gd<InputEvent>, cx: &mut Cx) -> bool { drag_end(self, e, cx) }
-    fn left(&mut self) -> bool { self.m.carry.is_none() && self.m.sel.left() }
     fn back(&mut self, cx: &mut Cx) { if self.m.carry.take().is_some() { cx.dirty = true; } else { cx.close(); } }
 }
 
@@ -275,6 +274,7 @@ impl GiftPicker {
     pub fn on(npc: &str, slot: u8) -> GiftPicker { GiftPicker { npc: npc.into(), sel: Pick::on(slot) } }
 }
 impl Screen for GiftPicker {
+    fn window(&self) -> Window { Window::Gift }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let me = &cx.s.me;
         let giftable = |i: &str| content().item(i).is_some_and(|d| !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear));
@@ -283,7 +283,7 @@ impl Screen for GiftPicker {
         let kids: Kids = me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().filter(|s| giftable(&s.item)).map(|s| (i as u8, s))).map(|(i, s)| {
             let mut l = Look::stack(Some(s));
             l.on = self.sel.is(&i);
-            slot(l, Some(call(move |s: &mut GiftPicker, cx| if !s.sel.look(i) { cx.keep() })), move |s: &mut GiftPicker, cx| {
+            slot(l, Some(looks(|s: &mut GiftPicker| &mut s.sel, i)), move |s: &mut GiftPicker, cx| {
                 s.sel.press(i);
                 cx.on_to("give");
             }).key(&format!("g{i}"))
@@ -301,7 +301,6 @@ impl Screen for GiftPicker {
         let body = row_of(8, vec![list, card(details(side, foot)).min(wide(164.0), 0.0)]);
         centred(window::<GiftPicker>(400.0, 206.0, "heart_full", &format!("A gift for {}", text::npc_name(&self.npc)), vec![], body))
     }
-    fn left(&mut self) -> bool { self.sel.left() }
 }
 
 /// Tastes the neighbour has let slip, more as you grow closer.

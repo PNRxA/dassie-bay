@@ -64,6 +64,11 @@ A door is an object `door_<zone>` with a spot of the same name beside it, and ne
 `content/scenes`: a cast, a place given as map and spot, and a list of beats (say, walk, face, pose, emote, fx, wait, choice). Offsets are in tiles from the spot. `Facing`,
 `Anim` and `Fx` are written as in Rust (`"Left"`), emotes in snake_case. The client stages puppets; the server knows only who asked and what was chosen.
 
+### Windows
+Every window of the client passes `ui/turns.rs`, which knows who may take the screen from whom: what is going on right now (a scene, a fish on the line, a song, a trade) keeps
+it until it is over, and whatever else comes waits its turn. A new `Screen` has to say which `Window` it is, and a table test covers every pair. In lists, what was pressed stays
+chosen and pointing only shows; `kit::looks` does both halves of that.
+
 ## Asset contract
 All textures nearest-filtered, 16 px tiles, base viewport 480x270 integer-scaled UI and world.
 Palette: one shared ~48 colour ramp in `tools/art/palette.py`: warm, soft, slightly desaturated darks (never pure

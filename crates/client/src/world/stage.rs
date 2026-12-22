@@ -29,6 +29,8 @@ pub struct Stage {
     set: ClientState,
     origin: (f32, f32),
     pub act: Act,
+    /// Its box is up. The curtain waits for that: a fish may still be on the line.
+    pub cued: bool,
     beat: usize,
     /// Seconds into this beat.
     t: f32,
@@ -71,7 +73,7 @@ impl Stage {
             pos: origin, ..Default::default()
         };
         let mut q = Stage {
-            id: def.id.clone(), def, set, origin, act: Act::Opening, beat: 0, t: 0.0, now: Now::Quiet, turn: 0, replies: vec![], choice: None,
+            id: def.id.clone(), def, set, origin, act: Act::Opening, cued: false, beat: 0, t: 0.0, now: Now::Quiet, turn: 0, replies: vec![], choice: None,
             again: s.me.scenes.contains_key(&def.id), going: HashMap::new(), cues: vec![], focus: Vector2::ZERO, since: 0.0,
         };
         q.focus = q.middle();
@@ -182,6 +184,34 @@ impl Stage {
     }
 }
 
+/// For the gallery: the longest line of any scene, or the wordiest question, played up to there.
+#[cfg(debug_assertions)]
+pub fn rehearsed(s: &ClientState, question: bool, again: bool) -> Option<OnStage> {
+    let mut best: Option<(usize, Stage)> = None;
+    for d in content().scenes.values() {
+        for n in 0..d.beats.len() {
+            let long = match &d.beats[n] {
+                Beat::Say { text, .. } if !question => text.chars().count(),
+                Beat::Choice { options, .. } if question => options.iter().map(|o| o.chars().count()).max().unwrap_or(0),
+                _ => continue,
+            };
+            if best.as_ref().is_some_and(|b| b.0 >= long) { continue; }
+            let Some(mut q) = Stage::new(d, s) else { continue };
+            q.act = Act::Playing;
+            for _ in 0..3000 {
+                if q.beat == n && q.now != Now::Quiet { break; }
+                q.tick(1.0 / 30.0);
+                if matches!(q.now, Now::Choose(_)) { if q.beat != n { q.choose(0); } } else if q.beat != n || !q.replies.is_empty() { q.read(); }
+            }
+            q.cues.clear();
+            q.focus = q.middle();
+            q.again = again;
+            best = Some((long, q));
+        }
+    }
+    best.map(|b| Rc::new(RefCell::new(b.1)))
+}
+
 /// What the real world gets back.
 pub(super) struct Kept { pred: Predictor, facing: Facing, /** The last word on where we are. */ told: Option<(u32, Body)> }
 impl Kept { pub(super) fn hear(&mut self, ack: u32, body: Body) { self.told = Some((ack, body)); } }
@@ -193,6 +223,7 @@ impl World {
         let mut q = on.borrow_mut();
         match q.act {
             Act::Opening => {
+                if !q.cued { return false; }
                 if q.since == 0.0 { q.since = self.now; }
                 (self.iris_to, self.iris_wait, self.walk_to) = (0.0, 0.0, None);
                 if self.iris_v > 0.0 { return false; }
@@ -245,6 +276,15 @@ impl World {
         self.draw(map, &q.set, me * PX, view, dt);
         self.hear(map, &q.set, view, dt);
         true
+    }
+
+    /// For the gallery: straight to a stage that is already playing.
+    #[cfg(debug_assertions)]
+    pub fn curtain_up(&mut self, s: &ClientState) {
+        let Some(q) = s.stage.as_ref().filter(|q| q.borrow().act == Act::Playing) else { return };
+        self.kept = Some(Kept { pred: std::mem::take(&mut self.pred), facing: self.facing, told: None });
+        self.enter(&q.borrow().set);
+        (self.iris_v, self.iris_to, self.iris_wait) = (1.0, 1.0, 0.0);
     }
 
     /// Back to the real world, where we left it.

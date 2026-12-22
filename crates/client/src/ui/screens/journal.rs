@@ -3,10 +3,11 @@ use super::*;
 use crate::ui::text;
 
 #[derive(Default)]
-pub struct Journal { tab: usize, season: Option<Season>, day: Option<u32> }
+pub struct Journal { tab: usize, season: Option<Season>, day: Pick<u32> }
 impl Journal { pub fn at(tab: usize) -> Journal { Journal { tab, ..Default::default() } } }
 
 impl Screen for Journal {
+    fn window(&self) -> Window { Window::Journal }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let mut tabs: Kids = ["Skills", "Achievements", "Calendar", "Records"].into_iter().enumerate().map(|(i, n)| chip(n, self.tab == i, move |s: &mut Journal, _| s.tab = i)).collect();
         tabs.push(space());
@@ -81,8 +82,9 @@ impl Journal {
         let c = content();
         let today = cx.s.time();
         let season = self.season.unwrap_or(today.season());
-        let day = self.day.unwrap_or(if season == today.season() { today.day_of_season() } else { 1 });
-        let seasons: Kids = Season::ALL.into_iter().map(|s_| icon_chip(text::season_key(s_), s_.name(), s_ == season, move |s: &mut Journal, _| { s.season = Some(s_); s.day = None; })).collect();
+        self.day.always(|_| true, Some(if season == today.season() { today.day_of_season() } else { 1 }));
+        let day = self.day.get().copied().unwrap_or(1);
+        let seasons: Kids = Season::ALL.into_iter().map(|s_| icon_chip(text::season_key(s_), s_.name(), s_ == season, move |s: &mut Journal, _| { s.season = Some(s_); s.day = Pick::default(); })).collect();
         let cells: Kids = (1..=DAYS_PER_SEASON).map(|d| {
             let born: Vec<Id> = c.npcs.values().filter(|n| n.birthday == (season, d)).map(|n| n.id.clone()).collect();
             let fest = c.festivals.values().any(|f| f.season == season && f.day == d);
@@ -92,7 +94,7 @@ impl Journal {
                 if now_ { let s = p.size; p.boxed(r(0.0, 0.0, s.x, s.y), fade(col::CREAM, 0.0), col::ORANGE, 2); }
                 if fest { p.ui("icon_party", 32.0, 2.0); }
                 for (i, b) in born.iter().take(2).enumerate() { p.body(&format!("npc_{b}"), Row::Down, 0, 17.0 + i as f32 * 17.0, 61.0, 1.0, false); }
-            }, Some(call(move |s: &mut Journal, cx| if s.day == Some(d) { cx.keep() } else { s.day = Some(d) })), move |s: &mut Journal, _| s.day = Some(d)).min(51.0, 66.0).key(&format!("day {d}"))
+            }, Some(looks(|s: &mut Journal| &mut s.day, d)), move |s: &mut Journal, _| s.day.press(d)).min(51.0, 66.0).key(&format!("day {d}"))
         }).collect();
         let sw = if big() { 150.0 } else { 138.0 };
         let mut side: Kids = vec![hc(&format!("{} {day}", season.name()), col::WOOD)];
@@ -138,7 +140,5 @@ fn records(cx: &Cx) -> Gd<Control> {
         let rows = cx.s.world.song_board.get(&d.id).map_or(vec![], |b| b.iter().take(3).map(|(n, s)| (n.clone(), format!("{s}%"))).collect());
         board("emote_sing", d.name.clone(), me.collection.song_best.get(&d.id).map_or("Not sung yet".into(), |b| format!("Your best {b}%")), rows)
     }).collect();
-    let mut focus = scroll("records", row_of(6, vec![col_of(4, races), col_of(4, songs)]));
-    focus.set_focus_mode(godot::classes::control::FocusMode::ALL);
-    focus
+    scroll("records", row_of(6, vec![col_of(4, races), col_of(4, songs)]))
 }

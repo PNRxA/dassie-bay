@@ -4,6 +4,7 @@ use crate::ui::text;
 
 pub struct Homes { pub list: Vec<HomeEntry> }
 impl Screen for Homes {
+    fn window(&self) -> Window { Window::Homes }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let mine = cx.s.my_id;
         let open = cx.s.me.home.open;
@@ -29,6 +30,7 @@ impl Screen for Homes {
 
 pub struct Upgrade { pub tier: Option<u32>, pub pebbles: u32, pub items: Vec<(Id, u32)> }
 impl Screen for Upgrade {
+    fn window(&self) -> Window { Window::Upgrade }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let (w, title) = (300.0, "Home improvements");
         let Some(tier) = self.tier else {
@@ -56,6 +58,7 @@ impl Screen for Upgrade {
 #[derive(Default)]
 pub struct NestScreen { naming: Option<(Id, String)> }
 impl Screen for NestScreen {
+    fn window(&self) -> Window { Window::Nest }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let c = content();
         let me = &cx.s.me;
@@ -117,6 +120,7 @@ impl Screen for NestScreen {
 /// Colours and clothes from the bag, on a turning mannequin.
 pub struct Wardrobe;
 impl Screen for Wardrobe {
+    fn window(&self) -> Window { Window::Wardrobe }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let me = &cx.s.me;
         let look = me.appearance.clone();

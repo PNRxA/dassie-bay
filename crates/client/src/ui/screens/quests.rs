@@ -27,29 +27,30 @@ pub fn rewards(r_: &Reward, w: f32) -> Gd<Control> {
 }
 
 #[derive(Default)]
-pub struct QuestLog { sel: Option<Id>, finished: bool }
+pub struct QuestLog { sel: Pick<Id>, finished: bool }
 impl Screen for QuestLog {
+    fn window(&self) -> Window { Window::Quests }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let c = content();
         let q = &cx.s.me.quests;
         let rank = |k: QuestKind| match k { QuestKind::Main => 0, QuestKind::Friendship => 1, QuestKind::Side => 2 };
         let mut ids: Vec<&QuestDef> = if self.finished { q.done.iter().filter_map(|i| c.quests.get(i)).collect() } else { q.active.keys().filter_map(|i| c.quests.get(i)).collect() };
         ids.sort_by_key(|d| (!q.active.get(&d.id).is_some_and(|p| p.ready), rank(d.kind), d.name.clone()));
-        if self.sel.as_ref().is_none_or(|s| !ids.iter().any(|d| d.id == *s)) { self.sel = q.tracked.clone().filter(|t| ids.iter().any(|d| d.id == *t)).or_else(|| ids.first().map(|d| d.id.clone())); }
+        self.sel.always(|s| ids.iter().any(|d| d.id == *s), q.tracked.clone().filter(|t| ids.iter().any(|d| d.id == *t)).or_else(|| ids.first().map(|d| d.id.clone())));
         let rows: Kids = ids.iter().map(|d| {
             let (id, id2, name, giver) = (d.id.clone(), d.id.clone(), d.name.clone(), d.giver.clone());
             let ready = q.active.get(&d.id).is_some_and(|p| p.ready);
             let tracked = q.tracked.as_ref() == Some(&d.id);
             let (done, main) = (self.finished, d.kind == QuestKind::Main);
-            line(24.0, self.sel.as_ref() == Some(&d.id), move |p| {
+            line(24.0, self.sel.is(&d.id), move |p| {
                 let w = p.size.x;
                 let key = if done { "check_on" } else if ready { "marker_done" } else if main { "star" } else { "marker_quest" };
                 p.ui_c(key, 13.0, 12.0);
                 p.text_fit(25.0, 4.0, w - 45.0, &name, col::INK);
                 p.text_fit(25.0, 14.0, w - 45.0, &text::npc_name(&giver), col::FAINT.darkened(0.12));
                 if tracked { p.ui("icon_travel", w - 20.0, 4.0); }
-            }, Some(call(move |s: &mut QuestLog, cx| if s.sel.as_ref() == Some(&id) { cx.keep() } else { s.sel = Some(id.clone()) })),
-               move |s: &mut QuestLog, cx| { s.sel = Some(id2.clone()); if !s.finished && !mouse_mode() { track(&id2, cx); } }).key(&format!("q {}", d.id))
+            }, Some(looks(|s: &mut QuestLog| &mut s.sel, id)),
+               move |s: &mut QuestLog, cx| { s.sel.press(id2.clone()); if !s.finished && !mouse_mode() { track(&id2, cx); } }).key(&format!("q {}", d.id))
         }).collect();
         let tabs = row_of(2, vec![
             chip(&format!("Doing ({})", q.active.len()), !self.finished, |s: &mut QuestLog, _| s.finished = false).key("doing"),
@@ -57,7 +58,7 @@ impl Screen for QuestLog {
         ]);
         let list = if rows.is_empty() { nothing(&if self.finished { "Nothing finished yet. No hurry at all.".to_string() } else { waiting(cx.s).first().map_or("No quests just now. Look for a neighbour with a ! above them.".into(), |d| format!("{} would like a word. Look for the ! above them.", text::npc_name(&d.giver))) }, 150.0) } else { scroll("quests", col_of(1, rows)) };
         let mut side: Kids = vec![];
-        if let Some(d) = self.sel.as_ref().and_then(|s| c.quests.get(s)) {
+        if let Some(d) = self.sel.get().and_then(|s| c.quests.get(s)) {
             side.push(row_of(6, vec![portrait(&d.giver, 0, 1.0), col_of(3, vec![
                 cut_title(&d.name, col::WOOD),
                 tc(&format!("{} from {}", match d.kind { QuestKind::Main => "Bay story", QuestKind::Friendship => "Friendship", QuestKind::Side => "Favour" }, text::npc_name(&d.giver)), col::ORANGE),
@@ -96,6 +97,7 @@ fn track(id: &Id, cx: &mut Cx) { let on = cx.s.me.quests.tracked.as_ref() == Som
 
 pub struct Dailies;
 impl Screen for Dailies {
+    fn window(&self) -> Window { Window::Dailies }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let c = content();
         let kids: Kids = cx.s.me.dailies.iter().filter_map(|t_| c.dailies.get(&t_.id).map(|d| (t_, d))).map(|(t_, d)| {
@@ -115,6 +117,7 @@ impl Screen for Dailies {
 pub struct ProjectBoard { id: Id, give: BTreeMap<Id, u32>, pebbles: u32 }
 impl ProjectBoard { pub fn new(id: Id) -> ProjectBoard { ProjectBoard { id, give: BTreeMap::new(), pebbles: 0 } } }
 impl Screen for ProjectBoard {
+    fn window(&self) -> Window { Window::Project }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let Some(d) = content().projects.get(&self.id) else { return centred(window::<ProjectBoard>(260.0, 120.0, "icon_home", &text::project_name(&self.id), vec![], nothing("The plans are still being drawn.", 200.0))) };
         let st = cx.s.world.projects.get(&self.id).cloned().unwrap_or_default();

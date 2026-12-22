@@ -35,6 +35,8 @@ use paint::*;
 use predict::{Env, Pose, Predictor, ServerClock, Track};
 use sea::{Float, Sea};
 pub use stage::{Act as StageAct, Now, OnStage, set as set_stage};
+#[cfg(debug_assertions)]
+pub use stage::rehearsed;
 use std::collections::HashMap;
 use terrain::Terrains;
 use weather::{Scene, Sky};

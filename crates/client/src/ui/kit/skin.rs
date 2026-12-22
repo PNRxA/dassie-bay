@@ -200,7 +200,8 @@ impl Skin {
         t.set_stylebox("grabber_highlight", "VScrollBar", &grab(col::ORANGE));
         t.set_stylebox("grabber_pressed", "VScrollBar", &grab(col::WOOD));
         t.set_stylebox("panel", "ScrollContainer", &empty(0.0, 0.0));
-        t.set_stylebox("focus", "ScrollContainer", &empty(0.0, 0.0));
+        // Open on the left, where the letters begin right at the edge.
+        t.set_stylebox("focus", "ScrollContainer", &flat(Color::from_rgba(0.0, 0.0, 0.0, 0.0), col::ORANGE, [0, 1, 1, 1], 2, (0.0, 0.0)));
         t.set_stylebox("panel", "PanelContainer", &self.sb("panel"));
         t.set_stylebox("panel", "TooltipPanel", &self.sb("tooltip"));
         t.set_color("font_color", "TooltipLabel", col::CREAM);

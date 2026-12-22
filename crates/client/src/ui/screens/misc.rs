@@ -6,6 +6,7 @@ use godot::obj::NewAlloc;
 
 pub struct Pause;
 impl Screen for Pause {
+    fn window(&self) -> Window { Window::Pause }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let big = |icon: &str, s: &str, f: fn(&mut Pause, &mut Cx)| {
             let (icon, s) = (icon.to_string(), s.to_string());
@@ -49,6 +50,7 @@ impl Confirm {
     pub fn or(self, no: &'static str) -> Confirm { Confirm { no, ..self } }
 }
 impl Screen for Confirm {
+    fn window(&self) -> Window { Window::Confirm }
     fn build(&mut self, _: &mut Cx) -> Gd<Control> {
         let then = self.then.clone();
         centred(boxed("panel", margin(6, 4, col_of(6, vec![
@@ -61,6 +63,7 @@ impl Screen for Confirm {
 /// Something to read and put away.
 pub struct Note { pub title: String, pub text: String }
 impl Screen for Note {
+    fn window(&self) -> Window { Window::Note }
     fn build(&mut self, _: &mut Cx) -> Gd<Control> {
         centred(boxed("panel", margin(6, 4, col_of(6, vec![hc(&self.title, col::WOOD).center(), read_para_c(&self.text, wide(260.0), col::INK), primary("All right", |_: &mut Note, cx| cx.close()).min(90.0, 0.0).center().first()]))))
     }
@@ -147,6 +150,7 @@ fn tinted_row(kid: Gd<Control>, w: f32) -> Gd<Control> {
     p.min(w, 19.0)
 }
 impl Screen for SettingsScreen {
+    fn window(&self) -> Window { Window::Settings }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let tab = |name: &str, t_: Tab| chip(name, self.tab == t_, move |s: &mut SettingsScreen, _| (s.tab, s.wait) = (t_, None));
         let mut tabs = vec![tab("Sound and screen", Tab::Sound), tab("Comfort", Tab::Comfort), tab("Controls", Tab::Controls), space()];
@@ -199,6 +203,7 @@ fn change(cx: &mut Cx, f: impl Fn(&mut Settings)) { f(&mut cx.settings); let s =
 
 pub struct Credits;
 impl Screen for Credits {
+    fn window(&self) -> Window { Window::Credits }
     fn build(&mut self, _: &mut Cx) -> Gd<Control> {
         let lines = [
             ("Dassie Bay", true), ("A small bay for dinosaurs, seals and hyraxes", false), ("", false), ("Made with", true), ("Godot Engine and godot-rust", false), ("and a server written in Rust", false), ("", false),
@@ -206,14 +211,14 @@ impl Screen for Credits {
             ("Fun fact", true), ("A hyrax's closest living relatives", false), ("really are elephants and sea cows.", false),
         ];
         let kids = lines.iter().map(|(s, head)| if *head { hc(s, col::WOOD).center() } else { t(s).center() }).collect();
-        let mut s = scroll("credits", col_of(2, kids));
-        s.set_focus_mode(godot::classes::control::FocusMode::ALL);
+        let s = scroll("credits", col_of(2, kids));
         centred(window::<Credits>(300.0, 220.0, "star", "Credits", vec![], s))
     }
 }
 
 pub struct Emotes;
 impl Screen for Emotes {
+    fn window(&self) -> Window { Window::Emotes }
     fn build(&mut self, _: &mut Cx) -> Gd<Control> {
         let mut c = plain();
         let mut kids: Kids = vec![];
@@ -252,6 +257,7 @@ impl Screen for Emotes {
 
 pub struct Sign { pub text: String }
 impl Screen for Sign {
+    fn window(&self) -> Window { Window::Sign }
     fn build(&mut self, _: &mut Cx) -> Gd<Control> {
         centred(boxed("panel", margin(12, 8, col_of(8, vec![read_para_c(&self.text, wide(220.0), col::WOOD), button("Right you are", |_: &mut Sign, cx| cx.close()).center()]))))
     }
@@ -260,6 +266,7 @@ impl Screen for Sign {
 
 pub struct Asleep { pub since: f64 }
 impl Screen for Asleep {
+    fn window(&self) -> Window { Window::Asleep }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let since = self.since;
         let players = cx.s.world.players.len();
@@ -291,26 +298,27 @@ impl Screen for Asleep {
 
 /// Which song shall we sing?
 #[derive(Default)]
-pub struct SongPicker { sel: Option<Id> }
+pub struct SongPicker { sel: Pick<Id> }
 impl Screen for SongPicker {
+    fn window(&self) -> Window { Window::Songs }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let mut songs: Vec<&SongDef> = content().songs.values().collect();
         songs.sort_by_key(|s| (s.difficulty, s.name.clone()));
-        if self.sel.is_none() { self.sel = songs.first().map(|s| s.id.clone()); }
+        self.sel.always(|_| true, songs.first().map(|s| s.id.clone()));
         let rows: Kids = songs.iter().map(|d| {
             let (id, id2, name, hard) = (d.id.clone(), d.id.clone(), d.name.clone(), d.difficulty.min(5));
             let best = cx.s.me.collection.song_best.get(&d.id).copied();
-            line(24.0, self.sel.as_ref() == Some(&d.id), move |p| {
+            line(24.0, self.sel.is(&d.id), move |p| {
                 let w = p.size.x;
                 p.ui("emote_sing", 5.0, 4.0);
                 p.text_fit(26.0, 4.0, w - 60.0, &name, col::INK);
                 p.text(26.0, 14.0, &format!("{}{}", "♪".repeat(hard as usize), if hard > 3 { " tricky" } else { "" }), col::LILAC);
                 p.text_r(w - 7.0, 9.0, &best.map_or("New".into(), |b| format!("{b}%")), if best.is_some() { col::GREEN } else { col::ORANGE });
-            }, Some(call(move |s: &mut SongPicker, cx| if s.sel.as_ref() == Some(&id) { cx.keep() } else { s.sel = Some(id.clone()) })), move |s: &mut SongPicker, cx| if mouse_mode() { s.sel = Some(id2.clone()) } else { sing(&id2, cx) }).key(&format!("s {}", d.id))
+            }, Some(looks(|s: &mut SongPicker| &mut s.sel, id)), move |s: &mut SongPicker, cx| if mouse_mode() { s.sel.press(id2.clone()) } else { sing(&id2, cx) }).key(&format!("s {}", d.id))
         }).collect();
         let sw = wide(150.0);
         let mut side: Kids = vec![portrait("yowl", 1, 1.0).center()];
-        if let Some(d) = self.sel.as_ref().and_then(|s| content().songs.get(s)) {
+        if let Some(d) = self.sel.get().and_then(|s| content().songs.get(s)) {
             side.push(para_c(&d.name, sw, col::WOOD));
             let secs = d.notes.iter().map(|n| n.0 + n.2).fold(0.0, f32::max) * 60.0 / d.bpm.max(1) as f32;
             side.push(para_c(&format!("{} beats a minute, {} long", d.bpm, text::clock_len(secs)), sw, col::SOFT));
