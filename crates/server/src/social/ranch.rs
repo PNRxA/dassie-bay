@@ -11,6 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Whoever has done this has a ranch.
 const QUEST: &str = "small_thunder";
+/// The animal that comes with it: kind and coat.
+const FIRST: (&str, u8) = ("tuftback", 1);
 /// For each animal of a friend's that you brush, up to `HELPED_PER_DAY`.
 const HELP_PEBBLES: u32 = 3;
 const HELP: &str = "herd_help";
@@ -71,11 +73,18 @@ fn called(c: &Content, a: &HerdAnimal) -> String {
 /// "The quillhen" in the middle of a sentence.
 fn mid(name: &str) -> String { name.strip_prefix("The ").map_or(name.into(), |n| format!("the {n}")) }
 
-/// The quest gives the first paddock.
+/// The quest gives the first paddock, with the big one that fell asleep on Tilly's foot already in it.
 fn stake_out(g: &mut Game, p: PlayerId) {
-    if g.save(p).is_none_or(|s| s.ranch.tier > 0 || !s.quests.done.contains(QUEST)) { return; }
-    if let Some(s) = g.save_mut(p) { s.ranch.tier = 1; }
-    sync(g, p);
+    let today = clock::today(g);
+    // Ids start at 1, so 0 is a paddock nobody has ever lived in.
+    if g.save(p).is_none_or(|s| s.ranch.next_id > 0 || !s.ranch.herd.is_empty() || !s.quests.done.contains(QUEST)) { return; }
+    let Some(s) = g.save_mut(p) else { return };
+    let r = &mut s.ranch;
+    r.tier = r.tier.max(1);
+    r.next_id = 1;
+    r.herd.push(HerdAnimal { id: 1, kind: FIRST.0.into(), coat: FIRST.1, born: today.saturating_sub(GROWN_DAYS), taken: today, ..Default::default() });
+    r.coats.insert((FIRST.0.into(), FIRST.1));
+    changed(g, p);
 }
 
 // ---- the gate ----

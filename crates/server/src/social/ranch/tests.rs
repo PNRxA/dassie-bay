@@ -6,10 +6,13 @@ use tokio::sync::mpsc::Receiver;
 
 type Rx = Receiver<ServerMsg>;
 
-/// Someone who has done the quest, standing in their own ranch between shed and nursery.
+/// Someone who has done the quest, standing in their own ranch between shed and nursery. The first animal is out, to keep the sums simple.
 fn rancher(g: &mut Game, name: &str) -> (PlayerId, Rx) {
     let (p, rx) = join(g, name);
     g.save_mut(p).unwrap().quests.done.insert(QUEST.into());
+    stake_out(g, p);
+    let r = &mut g.save_mut(p).unwrap().ranch;
+    (r.herd, r.coats) = Default::default();
     visit(g, p, p);
     assert_eq!(host(g, p), Some(p));
     (p, rx)
@@ -44,6 +47,27 @@ fn touch(g: &mut Game, p: PlayerId, owner: PlayerId, id: u32) {
 /// Back between shed and nursery.
 fn yard(g: &mut Game, p: PlayerId) { let z = g.save(p).unwrap().zone.clone(); g.teleport_spot(p, &z, "entry"); }
 fn said(rx: &mut Rx, what: &str) -> bool { drain(rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains(what))) }
+
+#[test]
+fn the_first_one_is_already_in() {
+    let mut g = game();
+    later(&mut g, 10);
+    let (p, _rx) = join(&mut g, "Ada");
+    g.save_mut(p).unwrap().quests.done.insert(QUEST.into());
+    visit(&mut g, p, p);
+    let today = clock::today(&g);
+    assert!(matches!(&ranch(&g, p).herd[..], [a] if a.kind == "tuftback" && a.grown(today)) && ranch(&g, p).coats.len() == 1);
+    touch(&mut g, p, p, 1);
+    assert_eq!(ranch(&g, p).herd[0].brushed, Some(today));
+    // Once: not again on coming back, nor after it has moved in with a neighbour.
+    g.save_mut(p).unwrap().ranch.herd.clear();
+    on_join(&mut g, p);
+    assert!(ranch(&g, p).herd.is_empty());
+    // A ranch from before it came with somebody in it.
+    g.save_mut(p).unwrap().ranch = Ranch { tier: 2, ..Default::default() };
+    on_join(&mut g, p);
+    assert_eq!((ranch(&g, p).herd.len(), ranch(&g, p).tier), (1, 2));
+}
 
 #[test]
 fn the_quest_opens_the_gate() {
