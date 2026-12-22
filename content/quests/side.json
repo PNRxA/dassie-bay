@@ -1137,7 +1137,7 @@
     "goal": {"type": "talk", "npc": "rexford"},
     "say": [
      "A CARD! Yes! It is under the short leg of my table! I have not had a level bun since Tuesday! Here! Take it! Let them ROLL!",
-     "It says, \"They thanked the bun.\" And so you DID! Your very first morning! I had to go and stand in the pantry!"
+     "It says, \"They thanked the bun.\" And so you DID! Out LOUD! By NAME! I had to go and stand in the pantry!"
     ]
    },
    {
@@ -1252,7 +1252,7 @@
     "say": ["Stand clear! ... HA! In! And... in! And that one is in the fountain! Two out of three! The CRITICS may say what they like!"]
    },
    {
-    "text": "Cook together at the big pot by the plaza: four different ingredients",
+    "text": "Fill the big pot, just east of the plaza, with four different ingredients",
     "goal": {"type": "together", "what": "pot", "count": 1}
    }
   ],
@@ -1283,7 +1283,7 @@
   ],
   "steps": [
    {
-    "text": "Land a fish from the long plank, with a friend, a follower or the barrel",
+    "text": "Land a fish from the plank at the end of the dock. A barrel is company",
     "goal": {"type": "together", "what": "seesaw", "count": 1}
    },
    {
@@ -1318,11 +1318,11 @@
   ],
   "offer": [
    "My dear {name}! I have found something LARGE! I have roped it off! I know it is large, because I walked along it, and had to stop for a sandwich!",
-   "It is a job for sixty good spadefuls, and I am good for three. So I've left the rope open at one end. Anyone may come in. That is the method!"
+   "It is a job for sixty good spadefuls, and I am good for three. So I've left the rope open at one end, and marked it on your map. That is the method!"
   ],
   "steps": [
    {
-    "text": "Find the roped-off dig in the bay, and put a day's digging into it",
+    "text": "Put a day's digging into the roped-off dig: {dig}",
     "goal": {"type": "together", "what": "dig", "count": 1}
    },
    {
@@ -1392,7 +1392,7 @@
   ],
   "offer": [
    "Come here, my pebble. I've put a book by your door. It's for stamps. Folk come, and they put a paw to it, and then you've had them.",
-   "Go and put yours in somebody else's, or sit tight and see who turns up. I'm not saying who might. I'm saying I'd have some biscuits in."
+   "Put yours in a friend's, if there's one about. If not, go out for the day. Folk only ever call when you're out. It's how calling works."
   ],
   "steps": [
    {
@@ -1401,12 +1401,12 @@
     "say": ["That'll do for a year of ink, if nobody licks the pad. Twitch licked the pad. Twitch was purple till Thursday."]
    },
    {
-    "text": "Sign a friend's book, or have a neighbour call and sign yours",
+    "text": "Go out for the day, and see at dawn who called. Or sign a friend's book",
     "goal": {"type": "together", "what": "visit", "count": 1}
    }
   ],
   "complete": [
-   "There. One stamp. That's not an empty book any more, that's a book somebody's started.",
+   "There. One stamp. That's not an empty book any more. That's a book somebody's started.",
    "I've got mine from when I was small. Most of the first page can't come round now. But they did come. It says so. You can put your paw on it.",
    "Leave the page open, little one. It's rude to shut a book on somebody who hasn't got there yet."
   ],
@@ -1453,9 +1453,9 @@
    }
   ],
   "complete": [
-   "There. It's up. And look, they're through it before I've put the hammer down. That big one's asleep on my foot.",
-   "It's yours, that ground. I've a field to run, and they've been following you about all day. Didn't you notice? You want to look behind you more.",
-   "Brush them, and they'll shed for you. That's all they give, and all anybody's to ask. And here. One of them left this in my hat."
+   "There. It's up. And the big one's in before I've put the hammer down. The other two went home for their tea. That one's asleep on my foot.",
+   "It's yours, that ground. I've a field to run, and that one's been following you about all day. Didn't you notice? You want to look behind you more.",
+   "Go in and give it a brush, and it'll shed for you. That's all they give, and all anybody's to ask. And here. One of them left this in my hat."
   ],
   "reward": {
    "pebbles": 400,
@@ -1474,12 +1474,12 @@
    {"type": "quest", "quest": "small_thunder"}
   ],
   "offer": [
-   "You've got a RANCH! I came to look over the gate, and one of them sat on my tail! Nobody EVER sits on my tail! They go round!",
+   "You've got a RANCH! I came to look over the gate, and that big fluffy one SAT on my TAIL! Nobody EVER sits on my tail! They go round!",
    "They need a roof! With low beams, so it's snug! I've drawn it! Get a few more of them in, so I know how many bottoms to plan for!"
   ],
   "steps": [
    {
-    "text": "Raise a herd of three. Tilly sells eggs, and the nursery hatches them",
+    "text": "Have a herd of three. Tilly's stall sells eggs, your nursery hatches them",
     "goal": {"type": "herd", "count": 3}
    },
    {
@@ -1514,7 +1514,7 @@
    {"type": "quest", "quest": "a_roof_with_low_beams"}
   ],
   "offer": [
-   "I've been painting your herd. Through the gate. I, um, hope that's all right. I've done the cream, the russet, and one that was mostly behind a post.",
+   "I've been painting your herd. Through the gate. I, um, hope that's all right. I've done all the ones who came to look, and one who was mostly a post.",
    "Clover's the same, you know. You put two together, and you don't get a mixture. You get somebody new. I'd like to paint somebody new."
   ],
   "steps": [
@@ -1604,7 +1604,7 @@
   ],
   "offer_if_done": [
    "You've seen the bell, by the surf rock. One: it's sound. Two: it works. Three: there is a garden at the bottom, and the paths have been raked.",
-   "Raked, {name}. The sea doesn't do straight lines. Somebody lives there. I hold the rope, and people go down, and I'd like you to be one of them.",
+   "Raked, {name}. The sea doesn't do straight lines. Somebody lives there. Folk come up and tell me about the fish. Nobody tells me who has the rake.",
    "Anything that hangs in salt water wants looking after. Put something in, at the board by the surf rock. Then part of what brings you up is yours."
   ],
   "steps": [
@@ -1621,11 +1621,11 @@
   ],
   "complete": [
    "It held. I had a sandwich while I was up there. That isn't part of the method, but I'm recommending it.",
-   "When everybody has put in, up it goes. Then one goes down, and one holds the rope. You go. I'll hold. I am extremely good at not letting go."
+   "So that's the rope. The rest is simple. One goes down, and one holds on. You go. I'll hold. I am extremely good at not letting go."
   ],
   "complete_if_done": [
    "That's gone straight into the rope locker, with your name on the tag. I check the tags. It's my favourite part of the checking.",
-   "Then it's your turn. Somebody goes down, and somebody holds the rope. You go. I'll hold. I am extremely good at not letting go."
+   "The rest is simple. Somebody goes down, and somebody holds on. You go. I'll hold. I have never once let go, and I've had an itchy nose."
   ],
   "reward": {
    "pebbles": 600,
@@ -1639,39 +1639,39 @@
   "name": "Down the Rope",
   "kind": "side",
   "giver": "nerida",
-  "summary": "The bell is ready, and the bench is dry. Nerida will hold the rope. All you have to do is sit still and go somewhere nobody expects you.",
+  "summary": "The bell is ready, and the bench is dry. Nerida will hold the rope. All you have to do is sit still, go down, and ask somebody how they've been.",
   "requires": [
    {"type": "quest", "quest": "the_green_room"},
    {"type": "project", "project": "diving_bell"}
   ],
   "offer": [
    "Three tugs means \"pull me up\". Two means \"all well\". One means that you've leaned on the rope. People do lean on it. I don't panic until four.",
-   "Go down and say hello to whoever's been raking. Take your net, for the fish. And tell me what the light does. I'd like it in somebody else's words."
+   "Find out who does the raking, and how they've been, all this time. If you know, ask again, as science. And tell me what the light does down there."
   ],
   "steps": [
    {
-    "text": "Ride the bell down to the Sunken Garden, from the surf rock",
+    "text": "Ride the bell down to the Sunken Garden, by the surf rock on Sunrise Beach",
     "goal": {"type": "visit", "region": "sunken_garden"}
    },
    {
-    "text": "Say hello to Dulse, who is holding the other end of the rope",
+    "text": "Ask Dulse, at the bottom of the rope, how they've been",
     "goal": {"type": "talk", "npc": "dulse"},
     "say": [
-     "ONE! One down! Oh, look at you, you're a proper one, with a face! I've had the kettle on for seven years, love. It's a bit stewed.",
-     "I thought they'd done with us, up there. Never mind that now. There's a great big fellow behind the wreck who's going to pretend he isn't in."
+     "How have we BEEN? Did the Doctor tell you to ask that? Sit down, love. I'd the kettle on for seven years, and nobody came. It's a bit stewed.",
+     "I thought they'd done with us, up there. So did the big fellow behind the wreck. He'll not say so. He'll tell you about eelgrass. Ask him regardless."
     ]
    },
    {
-    "text": "Find Marlow, in the garden or behind the wreck",
+    "text": "Ask Marlow the same, in the garden or behind the wreck",
     "goal": {"type": "talk", "npc": "marlow"},
     "say": [
-     "Oh. Oh, dear. I'd got a speech. It's gone. ... Did you come down on purpose? To here?",
-     "Only, we thought that you'd all... that is, one doesn't like to be a bother. If folk stop coming, one supposes that they've got a reason."
+     "How have I... Oh. Oh, dear. I'd got a speech ready, in case anybody asked. It's gone. ... Did you come all this way on purpose? For that?",
+     "Only, it was seven years, and one doesn't like to be a bother. If folk stop coming, one supposes that they've got a reason. So I raked. It's all me."
     ]
    }
   ],
   "complete": [
-   "Two of them? And one's a MOSASAUR? I need to sit down. I am sitting down. I need to sit down more.",
+   "So that's who has the rake. A MOSASAUR. With a RAKE. I need to sit down. I am sitting down. I need to sit down more.",
    "They thought that we'd stopped coming. And we thought there was nobody to come to. Seven years, and thirty metres. I could have shouted.",
    "What did the light do? ... \"It leaned.\" Yes. Yes, that's better than what I had. I've crossed mine out."
   ],
@@ -1697,7 +1697,7 @@
   ],
   "steps": [
    {
-    "text": "Dig up three things, starting with the sand round the garden bell",
+    "text": "Dig up three things in the Sunken Garden, first of all round the bell",
     "goal": {"type": "dig", "count": 3}
    },
    {
@@ -1787,9 +1787,9 @@
     "goal": {"type": "sing", "song": "", "min_score": 50}
    },
    {
-    "text": "Tell Bristle to listen out at dusk",
+    "text": "Tell Bristle, at the lighthouse, to listen out at dusk",
     "goal": {"type": "talk", "npc": "bristle"},
-    "say": ["I'll do better than listen. I've a fog bell up here that's not been rung since the lens was mended. I'll not write it down as my ears this time."]
+    "say": ["I'll do better than listen. I've a fog bell here that's never been rung for anything but fog. I'll not write it down as my ears this time."]
    }
   ],
   "complete": [
@@ -1820,7 +1820,7 @@
   ],
   "steps": [
    {
-    "text": "Cook together at the big pot by the beach fire",
+    "text": "Cook in the big pot by the beach fire, on Sunrise Beach",
     "goal": {"type": "together", "what": "pot", "count": 1}
    },
    {
@@ -1833,15 +1833,23 @@
     "goal": {"type": "deliver", "npc": "dulse", "what": "tag:soup", "count": 1},
     "say": [
      "That's... that's off the fire. It's still got sand in. You carried it all the way down here so that I'd not miss it.",
-     "Nerida's on the rope? And she's counted me? She's written it DOWN? ... Give me a minute, love. I've got to find my going-up hat."
+     "Nerida's on the rope? And she's counted me? She's written it DOWN? ... You go on ahead, love. I've got to find my going-up hat."
+    ]
+   },
+   {
+    "text": "Ask Nerida how the supper went",
+    "goal": {"type": "talk", "npc": "nerida"},
+    "say": [
+     "One up, at dusk. One down, at midnight. I held on the whole time. One: she had three bowls. Two: she wore a hat. Three: she counted us twice.",
+     "The second time, she stopped in the middle and sat down in the sand. She wouldn't tell me why. She said that she'd tell you. Go down and see her."
     ]
    }
   ],
   "complete": [
-   "Well. I'm up. It's very big, isn't it? There's no lid on it. I kept looking for the rope, and there was a bowl in my hand instead.",
+   "Well. I went up. It's very big, isn't it? There's no lid on it. I kept feeling for the rope, and there was a bowl in my hand instead.",
    "I've never told the others. My book's one out. One down, the night of the storm, and never up again. Seven years I've been looking for them.",
-   "I did it over again tonight, on my flippers, by the fire. Everyone was there. And it came right. It was me, love. I was the one down.",
-   "One up. There. I've written it in. Pass me the ladle. And don't let me catch anybody going in for a paddle without telling me first."
+   "I did it over again up there, on my flippers, by the fire. Everyone was there. And it came right. It was me, love. I was the one down.",
+   "One up. There. I've written it in. Now, I've brought the pan down, and there's a bowl left in it. Pass me the ladle. That one's got your name on."
   ],
   "reward": {
    "title": "One Up",

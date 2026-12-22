@@ -269,6 +269,8 @@ pub struct LineDef {
     /// Only said once this project is complete.
     #[serde(default)] pub after_project: Option<Id>,
     #[serde(default)] pub festival: Option<Id>,
+    /// Only while the neighbour is in this zone: for words about what is around them.
+    #[serde(default)] pub zone: Option<Id>,
     /// First-ever conversation.
     #[serde(default)] pub intro: bool,
     /// Only to a player who arrived at least this many days ago.
@@ -778,6 +780,17 @@ impl Content {
             ItemKind::Relic => MuseumWing::Relics,
             _ => return None,
         })
+    }
+
+    /// Where the big dig called `site` is, in words for a quest that sends somebody there.
+    pub fn dig_place(&self, site: &str) -> &str {
+        let region = || {
+            let m = self.map("overworld")?;
+            let o = m.objects.iter().find(|o| o.text.as_deref() == Some(site) && self.objects.get(&o.kind).is_some_and(|d| d.interact == Interact::BigDig))?;
+            // The anchor is its bottom left corner.
+            self.regions.get(m.region_at(o.x + 1, o.y - 1)?)
+        };
+        region().map_or("somewhere in the bay", |r| &r.name)
     }
 
     /// Map template behind a zone id ("home:12" uses the owner's tier, resolved by the caller).

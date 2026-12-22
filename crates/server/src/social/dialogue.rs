@@ -164,7 +164,7 @@ pub fn talk(g: &mut Game, p: PlayerId, npc: &Id, entity: EntityId) {
     let mut pages = vec![];
     if first {
         let s = g.save(p);
-        let fits = |l: &&LineDef| s.is_some_and(|s| conditions(g, s, l).is_some());
+        let fits = |l: &&LineDef| s.is_some_and(|s| conditions(g, s, npc, l).is_some());
         let intro: Vec<&LineDef> = n.lines.iter().filter(|l| l.intro).filter(fits).collect();
         if !intro.is_empty() { pages.push(intro[g.rng.random_range(0..intro.len())].text.clone()); }
     }
@@ -184,16 +184,16 @@ pub fn talk(g: &mut Game, p: PlayerId, npc: &Id, entity: EntityId) {
     g.send(p, ServerMsg::Dialogue(Dialogue { npc: npc.clone(), entity: Some(entity), pages, mood, offers, shop, can_gift, scene: scenes::offered(g, p, npc) }));
 }
 
-/// `{name}`, `{species}`, `{bay}`.
+/// `{name}`, `{species}`, `{bay}`, and `{dig}`: where the big dig is these days.
 pub fn fill(g: &Game, p: PlayerId, text: &str) -> String {
     let Some(s) = g.save(p) else { return text.into() };
     let species = match s.appearance.species { Species::Dinosaur => "dinosaur", Species::Seal => "seal", Species::Hyrax => "hyrax" };
     // Player-chosen names go last so that braces in them stay what they are.
-    text.replace("{species}", species).replace("{bay}", &g.world.bay_name).replace("{name}", &s.name)
+    text.replace("{species}", species).replace("{dig}", g.c.dig_place(&g.world.big_dig.site)).replace("{bay}", &g.world.bay_name).replace("{name}", &s.name)
 }
 
 /// How many conditions the line has; `None` if one of them does not hold now, for this player.
-fn conditions(g: &Game, s: &PlayerSave, l: &LineDef) -> Option<u32> {
+fn conditions(g: &Game, s: &PlayerSave, npc: &str, l: &LineDef) -> Option<u32> {
     let t = g.time();
     let conditions = [
         l.season.map(|x| x == t.season()),
@@ -204,6 +204,7 @@ fn conditions(g: &Game, s: &PlayerSave, l: &LineDef) -> Option<u32> {
         l.until_quest.as_ref().map(|q| !s.quests.done.contains(q)),
         l.after_scene.as_ref().map(|(x, choice)| s.scenes.get(x) == Some(choice)),
         l.after_project.as_ref().map(|x| g.project_done(x)),
+        l.zone.as_ref().map(|z| npc::whereabouts(g, npc).is_some_and(|w| w.0 == *z)),
         l.festival.as_ref().map(|f| festivals::current(g).as_ref() == Some(f)),
     ];
     (!conditions.contains(&Some(false))).then(|| conditions.iter().flatten().count() as u32)
@@ -212,7 +213,7 @@ fn conditions(g: &Game, s: &PlayerSave, l: &LineDef) -> Option<u32> {
 /// How likely a line is to be picked for small talk; `None` if it does not fit now.
 fn weigh(g: &Game, s: &PlayerSave, npc: &str, level: u32, l: &LineDef) -> Option<u32> {
     if l.intro || level < l.min_level || l.min_days > g.days_here(s.id) { return None; }
-    let mut weight = 1 + conditions(g, s, l)? + (l.min_days > 0) as u32;
+    let mut weight = 1 + conditions(g, s, npc, l)? + (l.min_days > 0) as u32;
     // Friends say what friends of their standing say, more than what they said as strangers.
     if l.min_level > 0 { weight += 1 + 3u32.saturating_sub(level - l.min_level); }
     if l.after_quest.as_ref().is_some_and(|q| s.quests.news.get(npc).is_some_and(|n| n.contains_key(q))) { weight += NEWS_WEIGHT; }
@@ -324,6 +325,18 @@ mod tests {
         drain(&mut rx);
         talk(&mut g, p, &n.id, 1);
         assert!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Dialogue(d) if d.pages == ["mind the new bridge"])));
+    }
+
+    #[test]
+    fn some_things_are_only_said_at_home() {
+        let there = |z: &str, t: &str| LineDef { zone: Some(z.into()), ..says(t) };
+        let (mut g, p, n, _rx) = chat(vec![there("overworld", "outside"), there("museum", "inside"), says("anywhere")], 0);
+        let (zone, x, y) = npc::place(&g, &n.id).unwrap();
+        g.teleport(p, &zone, x, y);
+        run(&mut g, 5);
+        let said = if npc::whereabouts(&g, &n.id).unwrap().0 == "museum" { "inside" } else { "outside" };
+        let all: HashSet<String> = (0..20).filter_map(|_| line(&mut g, p, n)).collect();
+        assert_eq!(all, [said.to_string(), "anywhere".into()].into());
     }
 
     #[test]

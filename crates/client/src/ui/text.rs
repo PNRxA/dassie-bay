@@ -188,12 +188,14 @@ pub fn quest_npc(q: &QuestDef, p: &QuestProgress) -> Option<Id> {
     if p.ready { return Some(q.turn_in.clone().unwrap_or_else(|| q.giver.clone())); }
     goal_npc(&q.steps.get(p.step)?.goal).cloned()
 }
+/// What a step asks for. `{dig}` is where the big dig is these days.
+pub fn step_words(s: &QuestStep, dig: &BigDig) -> String { s.text.replace("{dig}", content().dig_place(&dig.site)) }
 /// The current step's words and (have, want).
-pub fn quest_step(q: &QuestDef, p: &QuestProgress) -> (String, Option<(u32, u32)>) {
+pub fn quest_step(q: &QuestDef, p: &QuestProgress, dig: &BigDig) -> (String, Option<(u32, u32)>) {
     if p.ready || p.step >= q.steps.len() { return (format!("Go and see {}", npc_name(q.turn_in.as_ref().unwrap_or(&q.giver))), None); }
     let s = &q.steps[p.step];
     let n = goal_count(&s.goal);
-    (s.text.clone(), (n > 1).then_some((p.count.min(n), n)))
+    (step_words(s, dig), (n > 1).then_some((p.count.min(n), n)))
 }
 
 pub fn requirement(q: &Requirement) -> String {

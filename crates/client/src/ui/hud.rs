@@ -334,7 +334,7 @@ fn tracked(s: &ClientState) -> Option<Tracked> {
     };
     let d = content().quests.get(id)?;
     let p = q.active.get(id)?;
-    let (mut step, n) = text::quest_step(d, p);
+    let (mut step, n) = text::quest_step(d, p, &s.world.big_dig);
     if p.ready && let Some(who) = text::quest_npc(d, p) { step = about(step, &who, s); }
     Some((d.name.clone(), step, n, p.ready))
 }

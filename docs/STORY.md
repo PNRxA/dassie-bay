@@ -45,8 +45,10 @@ and her book has been one out since the storm: one down, never up. It is herself
 the_one_who_rang, seven_years_of_evenings, an_answer, supper_on_the_sand; then `a_round_for_two_shores` (Yowl, after wake_the_baobab).
 Nobody up here has heard of the two until the bell hangs: they keep out of sight, birthdays included. From then on they come up for festivals. Dulse does so
 because everybody is up then, so nobody can come down and not be counted; she never *stays* up before `supper_on_the_sand`.
+The bell may have hung for a year before a player hears any of this, and they may have met both. So those quests never say that anybody is new: Nerida sends you to ask
+how they have been, and that is always the first time anybody asked.
 
-**The herd** (`small_thunder`, `a_roof_with_low_beams`, `the_colour_book`) are beasts, not neighbours. They are never eaten, sold or put to work: they shed, moult
+**The herd** (three came over the bridge, two went home for their tea, and the big one stayed: `small_thunder`, `a_roof_with_low_beams`, `the_colour_book`) are beasts, not neighbours. They are never eaten, sold or put to work: they shed, moult
 and share. No eggs as food, ever: in this bay an egg hatches into somebody.
 
 **Together.** a_pot_this_big (Rexford: soup is just whoever turned up), a_very_long_plank (Coralie, at night, alone, for weeks), something_large_below (Dassington),
@@ -90,7 +92,7 @@ siblings who stopped singing together (each thought they had hurt the other). Ti
 Moss does Nibbles' books. Pip and Twitch are best friends. Rexford and Stig swap a bun for a sharpened knife every morning. Pip reads colours to Veloria and Granny.
 
 ## Writing rules
-- 150 characters at most per page. Plain ASCII. Substitutions: `{name}`, `{species}`, `{bay}`.
+- 150 characters at most per page. Plain ASCII. Substitutions: `{name}`, `{species}`, `{bay}`, and `{dig}` for the region the big dig is in (step texts know only `{dig}`).
 - Humour comes from who is speaking. No memes, no meanness, no villains.
 - Friendship tiers: 0 surface, 2 a quirk, 4 other people, 6 a crack in the act, 8 the thing itself, 10 what you mean to them.
 - `after_quest` lines must still be true for ever after. They are about what **this player** did.
@@ -99,6 +101,8 @@ Moss does Nibbles' books. Pip and Twitch are best friends. Rexford and Stig swap
 - A line about the state of the bay (the bridge, the lamp, the springs) gets `after_project`, never `after_quest`: anybody may have built it.
 - **Latecomers.** The bay may be ahead of the player. A quest with a `contribute` step has `offer_if_done`, `complete_if_done` and, on
   talk and deliver steps, `say_if_done`. They never say "too late" and never claim the player built it: the bay remembers, and here is your part.
+- Lines about what is around a neighbour get `zone`. Marlow and Dulse are met on land too, at festivals, and have an intro and small talk for each.
+- A quest ends where its neighbour really stands: a schedule does not change for a story. What happened elsewhere is told afterwards, by somebody who was there.
 - A step text names the place and the direction from the plaza, and fits in the tracker (about 76 characters).
 - The first hour has its own script: `docs/FIRST_HOUR.md`. Check it when changing Act 1.
 - Any `talk` step has `say` pages: that is where the middle of a quest happens.

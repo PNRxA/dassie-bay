@@ -69,7 +69,7 @@ impl Screen for QuestLog {
                 let now_ = p.map_or(d.steps.len(), |p| if p.ready { d.steps.len() } else { p.step });
                 if i > now_ { break; }
                 let tick = ui_icon(if i < now_ { "check_on" } else { "check_off" });
-                let mut words = vec![read_para(&s.text, qw - 26.0, if i < now_ { col::SOFT } else { col::INK })];
+                let mut words = vec![read_para(&text::step_words(s, &cx.s.world.big_dig), qw - 26.0, if i < now_ { col::SOFT } else { col::INK })];
                 let n = text::goal_count(&s.goal);
                 if i == now_ && n > 1 {
                     let have = p.map_or(0, |p| p.count).min(n);

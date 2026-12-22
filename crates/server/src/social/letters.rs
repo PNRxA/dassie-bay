@@ -62,7 +62,7 @@ pub fn welcome(g: &mut Game, p: PlayerId) {
 
 /// From everybody, for every full year somebody has been here: (subject, body, present), round and round.
 const YEARLY: [(&str, &str, (&str, u32)); 3] = [
-    ("Signed by a great many people", "Dear {name}, there is a card going round the plaza with your name on it. It has forty signatures, one hoofprint, a splash of squid and a drawing of a beetle. Rexford has used up two lines on his R. It says thank you for staying. It is still going round, so here is the cake that came with it.", ("strawberry_cake", 1)),
+    ("Signed by a great many people", "Dear {name}, there is a card going round the plaza with your name on it. Everybody has signed it, and Yowl has signed it twice. There is a splash of squid and a drawing of a beetle. Rexford has used up two lines on his R. It says thank you for staying. It is still going round, so here is the cake that came with it.", ("strawberry_cake", 1)),
     ("Item one: {name}", "Dear {name}, at the last town meeting there was one item, and it was you. Everybody was for it. Boulder spoke. He said \"Yes.\" The rest was tea. It is written down in the big book now, and I am told that means it has to go on being true. Your friends in {bay}", ("flower_bouquet", 2)),
     ("We tried to count", "Dear {name}, we tried to add up the good mornings. Pip did the counting, and got as far as a hundred and six, twice. So we have put down \"lots\", and under it \"more, please\". Something for the shelf is enclosed. Everyone here in {bay}", ("snow_globe", 1)),
 ];

@@ -12,7 +12,7 @@ impl Check<'_> {
 
     fn page(&mut self, at: &str, t: &str) {
         self.that(!t.trim().is_empty() && t.chars().count() <= PAGE, at, &format!("page empty or too long: {t}"));
-        let plain = t.replace("{name}", "").replace("{species}", "").replace("{bay}", "");
+        let plain = t.replace("{name}", "").replace("{species}", "").replace("{bay}", "").replace("{dig}", "");
         self.that(plain.is_ascii() && !plain.contains(['{', '}']), at, &format!("odd characters: {t}"));
         if let Some(other) = self.seen.insert(t.into(), at.into()) { self.bad.push(format!("{at}: same text as {other}: {t}")); }
     }
@@ -80,6 +80,11 @@ fn neighbours() {
             k.that(s.len() >= 4 && s.is_sorted_by(|a, b| a.hour < b.hour) && s.iter().all(|e| e.hour < 24), at, "schedule hours");
             for e in s { k.that(c.map(&e.zone).is_some_and(|m| m.spots.contains_key(&e.spot)), at, &format!("no spot {} in {}", e.spot, e.zone)); }
         }
+        // Wherever somebody is first met, they have something to say there.
+        let zones: HashSet<&Id> = n.schedule.iter().map(|e| &e.zone).collect();
+        if n.lines.iter().any(|l| l.intro && l.zone.is_some()) {
+            for z in zones.into_iter().map(|z| z.as_str()).chain(["overworld"]) { k.that(n.lines.iter().any(|l| l.intro && l.zone.as_ref().is_none_or(|x| x == z)), at, &format!("no intro in {z}")); }
+        }
         k.that(n.lines.len() >= 30 && n.lines.iter().any(|l| l.intro), at, "too few lines, or no intro");
         k.that(Season::ALL.iter().all(|s| n.lines.iter().any(|l| l.season == Some(*s))), at, "a season is missing");
         for l in &n.lines {
@@ -88,6 +93,7 @@ fn neighbours() {
             k.that(l.until_quest.as_ref().is_none_or(|q| c.quests.contains_key(q)), at, &format!("until_quest {:?}", l.until_quest));
             k.that(l.after_project.as_ref().is_none_or(|x| c.projects.contains_key(x)), at, &format!("after_project {:?}", l.after_project));
             k.that(l.after_scene.as_ref().is_none_or(|(x, n)| c.scenes.get(x).is_some_and(|s| s.npc == *at && options(s) > *n as usize)), at, &format!("after_scene {:?}", l.after_scene));
+            k.that(l.zone.as_ref().is_none_or(|z| c.maps.contains_key(z)), at, &format!("zone {:?}", l.zone));
             k.that(l.festival.as_ref().is_none_or(|f| c.festivals.contains_key(f)), at, &format!("festival {:?}", l.festival));
         }
         for gifts in [&n.gift_love, &n.gift_like, &n.gift_neutral, &n.gift_dislike] {
@@ -193,6 +199,11 @@ fn projects_and_festivals() {
             k.that(!e.stall.is_empty() && e.stall.iter().all(|x| f.shop.iter().all(|s| s.item != x.item)), at, "nothing new on the stall");
             // A keepsake is for having been there.
             k.that(!c.shops.values().flat_map(|s| s.stock.iter().chain(&s.rotating)).chain(&f.shop).chain(&e.stall).any(|s| s.item == e.keepsake), at, "keepsake for sale");
+        }
+        // Worth coming back for: nothing that an ordinary shop, or anybody's first year, has for pebbles as well.
+        for s in f.encore.iter().flat_map(|e| &e.stall) {
+            let usual = c.shops.values().flat_map(|s| s.stock.iter().chain(&s.rotating)).chain(c.festivals.values().flat_map(|f| &f.shop));
+            k.that(!usual.into_iter().any(|x| x.item == s.item && x.currency == Currency::Pebbles), at, &format!("`{}` is nothing new in the second year", s.item));
         }
         for s in f.shop.iter().chain(f.encore.iter().flat_map(|e| &e.stall)) {
             k.that(c.items.contains_key(&s.item), at, &format!("stall item `{}`", s.item));
