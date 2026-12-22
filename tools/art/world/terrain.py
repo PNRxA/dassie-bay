@@ -322,14 +322,14 @@ def stones(name="path", colors=("#d6c3a0", "#dfcdac", "#eaddbf"), gap="#b89c79",
         out = np.zeros((N, N, 4), np.uint8)
         keep = np.zeros((N, N), bool)
         for i, (x, y, _) in enumerate(seeds):
-            if float(field_at(mask, np.float64(x), np.float64(y))) > .8:
+            if float(field_at(mask, np.float64(x), np.float64(y))) > 2.6:
                 keep |= own == i
         body = (keep & stone)
         d = field(mask)
         ground = body.copy()
         for _ in range(1):
             ground |= sh(ground, 1, 0) | sh(ground, -1, 0) | sh(ground, 0, 1) | sh(ground, 0, -1)
-        ground |= (d > 2.5)
+        ground |= tufted(mask, name, 2.4, 1.6)
         out[ground] = h(gap)
         low = sh(ground, 0, 1) & ~ground
         out[low] = h(side)
