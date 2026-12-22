@@ -133,6 +133,7 @@ fn entity(g: &mut Game, p: PlayerId, zone: &str, id: EntityId) {
         EntityKind::DigSpot => g.notice(p, NoticeKind::Info, "Something is buried here. A shovel would do it."),
         EntityKind::Bug { .. } => g.notice(p, NoticeKind::Info, "Quick little thing! Swing a net at it."),
         EntityKind::FishShadow { .. } => g.notice(p, NoticeKind::Info, "Ripples... the fish are thick here. Cast a rod!"),
+        EntityKind::Herd { .. } => social::ranch::brush(g, p, zone, id),
         EntityKind::Player { .. } | EntityKind::Critter { .. } => {}
     }
 }
@@ -165,7 +166,7 @@ mod tests {
         let placed = g.placed_in(&zone).choose(r).map_or(0, |f| f.id);
         let entity = g.zones.get(&zone).and_then(|z| { let k: Vec<_> = z.entities.keys().copied().collect(); k.choose(r).copied() }).unwrap_or(0);
         let slots = |r: &mut SmallRng| (0..r.random_range(0..12)).map(|_| (small(r), count(r))).collect::<Vec<_>>();
-        match r.random_range(0..61) {
+        match r.random_range(0..69) {
             0 => M::Chat(["hi", "", "\u{0}\u{202e}", &"é".repeat(999)].choose(r).unwrap().to_string()),
             1 => M::Emote(*[Emote::Wave, Emote::Sit, Emote::Sleepy, Emote::Sing].choose(r).unwrap()),
             2..=5 => M::Interact(Target::Object(r.random_range(0..14))),
@@ -216,6 +217,24 @@ mod tests {
             56 => M::Sleep(r.random()),
             57 => M::TradeAgree(r.random_range(0..4)),
             58 => M::Unstuck,
+            59..=61 => M::Ranch(match r.random_range(0..8) {
+                0 => RanchMsg::Enter(r.random_range(0..5)),
+                1 => RanchMsg::LayEgg { slot: small(r) },
+                2 => RanchMsg::Hatch,
+                3 => RanchMsg::Pair { mine: r.random_range(0..9), other: r.random_range(0..5), theirs: r.random_range(0..9) },
+                4 => RanchMsg::Treat { animal: if r.random() { entity } else { num(r) as u32 }, slot: small(r) },
+                5 => RanchMsg::Name { id: r.random_range(0..9), name: "x\u{202e}".repeat(300) },
+                6 => RanchMsg::Rehome(r.random_range(0..9)),
+                _ => RanchMsg::Upgrade,
+            }),
+            62..=64 => M::Coop(match r.random_range(0..4) {
+                0 => CoopMsg::PotAdd { slot: small(r) },
+                1 => CoopMsg::PotServe,
+                2 => CoopMsg::SignGuestbook { stamp: small(r) },
+                _ => CoopMsg::AskPattern(placed),
+            }),
+            65 => M::PlayScene(id(r, c)),
+            66 => M::SceneDone { scene: id(r, c), choice: r.random() },
             _ => {
                 *seq = if r.random_range(0..500) == 0 { u32::MAX - 5 } else { seq.wrapping_add(1) };
                 M::Input(MoveInput { seq: *seq, dx: r.random(), dy: r.random(), run: r.random() })

@@ -95,6 +95,37 @@ pub enum ClientMsg {
     TradeAgree(u32),
     /// Stuck? Pop back to the plaza. Works anywhere, now and then.
     Unstuck,
+    Ranch(RanchMsg),
+    Coop(CoopMsg),
+    /// "Do you have a moment?": asks for the `Dialogue.scene` just offered, or one already seen. Answered with `ServerMsg::Scene`.
+    PlayScene(Id),
+    /// Watched or skipped to the end.
+    SceneDone { scene: Id, choice: u8 },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum RanchMsg {
+    /// Through the gate into someone's ranch.
+    Enter(PlayerId),
+    /// A herd egg into the nursery.
+    LayEgg { slot: u8 },
+    Hatch,
+    /// `mine` and `theirs` are `HerdAnimal::id`s; `other` is whose ranch this is, yourself included.
+    Pair { mine: u32, other: PlayerId, theirs: u32 },
+    Treat { animal: EntityId, slot: u8 },
+    Name { id: u32, name: String },
+    /// Moves in with a neighbour, for good.
+    Rehome(u32),
+    Upgrade,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum CoopMsg {
+    PotAdd { slot: u8 },
+    PotServe,
+    SignGuestbook { stamp: u8 },
+    /// "How did you make that?" about a placed piece of furniture.
+    AskPattern(u32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -170,6 +201,23 @@ pub enum ServerMsg {
     Achievement(Id),
     ProjectDone(Id),
     Sleeping { asleep: u32, total: u32 },
+    /// Whose ranch to go to.
+    OpenRanches(Vec<HomeEntry>),
+    /// The ranch shed; the rest is in `PlayerSave::ranch`. As `OpenHomeUpgrade`, what the next tier costs.
+    OpenShed { next_tier: Option<u32>, pebbles: u32, items: Vec<(Id, u32)> },
+    OpenNursery,
+    OpenGuestbook { owner: PlayerId, name: String, entries: Vec<GuestEntry>, may_sign: bool },
+    Coop(CoopUpdate),
+    /// Play this one.
+    Scene(Id),
+}
+
+/// What people do together near you.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum CoopUpdate {
+    Pot { idx: ObjectIdx, inside: Vec<Id>, cooks: Vec<String>, /** Seconds */ serve_in: u32 },
+    PotGone(ObjectIdx),
+    Seesaw { idx: ObjectIdx, seats: [Option<EntityId>; 2], barrel: bool },
 }
 
 /// Wire form of `StockDef` (postcard cannot carry internally tagged enums).
@@ -188,7 +236,7 @@ pub enum NoticeKind { Info, Good, Warn, Social }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Fx {
     Chop, TreeFall, Mine, RockBreak, Dig, Till, Water, Plant, Harvest, Splash, Shake, Swing, Pickup, Place, Eat,
-    Hearts, Sparkle, LevelUp, Firework, Lantern, Poof, Note, Teleport,
+    Hearts, Sparkle, LevelUp, Firework, Lantern, Poof, Note, Teleport, Brush, PotPlop, PotServe, PlankCreak, BellDeep,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -216,6 +264,10 @@ pub enum SelfUpdate {
     Appearance(Appearance),
     /// You gave the museum one of these (`PlayerSave::donated`).
     Donated(Id),
+    Ranch(Ranch),
+    Treasure(Option<Treasure>),
+    Scene { id: Id, choice: u8 },
+    Keepsakes(BTreeSet<Id>),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -228,6 +280,7 @@ pub struct WorldInfo {
     pub players: Vec<PlayerInfo>,
     pub race_board: BTreeMap<Id, Vec<(String, f32)>>,
     pub song_board: BTreeMap<Id, Vec<(String, u32)>>,
+    pub big_dig: BigDig,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -238,6 +291,7 @@ pub enum WorldUpdate {
     Players(Vec<PlayerInfo>),
     RaceBoard(Id, Vec<(String, f32)>),
     SongBoard(Id, Vec<(String, u32)>),
+    BigDig(BigDig),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -248,7 +302,7 @@ pub struct HomeEntry { pub id: PlayerId, pub name: String, pub online: bool, pub
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ZoneState {
-    /// "overworld", "museum", "home:<player id>"
+    /// "overworld", "museum", "home:<player id>", "ranch:<player id>"
     pub zone: Id,
     /// Key into `Content::maps`.
     pub template: Id,
@@ -261,7 +315,7 @@ pub struct ZoneState {
     pub entities: Vec<EntityInfo>,
     pub wallpaper: Option<Id>,
     pub flooring: Option<Id>,
-    /// Your home (you may decorate).
+    /// Your burrow (you may decorate). Never set in a ranch: compare the zone id for that.
     pub owned: bool,
 }
 
@@ -285,6 +339,15 @@ pub enum EntityKind {
     Companion { id: Id, owner: PlayerId, name: String },
     /// Ambient critters.
     Critter { kind: Id },
+    /// One of a ranch's animals. `id` is `HerdAnimal::id`.
+    Herd {
+        id: u32, owner: PlayerId, kind: Id, coat: u8, name: String, baby: bool,
+        /// Pieces of produce waiting.
+        ready: u8,
+        /// Had its brush today.
+        brushed: bool,
+        glowing: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -317,6 +380,8 @@ pub struct Dialogue {
     pub offers: Vec<Id>,
     pub shop: Option<Id>,
     pub can_gift: bool,
+    /// A scene they would like to share (`ClientMsg::PlayScene`).
+    pub scene: Option<Id>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

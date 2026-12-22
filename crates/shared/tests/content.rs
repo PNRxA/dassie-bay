@@ -41,7 +41,7 @@ fn rewards() -> impl Iterator<Item = (String, &'static Reward)> {
 }
 fn spawns() -> impl Iterator<Item = (&'static str, &'static SpawnRule)> {
     let c = c();
-    [("fish", &c.fish), ("bugs", &c.bugs), ("forage", &c.forage), ("digs", &c.digs)].into_iter().flat_map(|(n, v)| v.iter().map(move |r| (n, r)))
+    [("fish", &c.fish), ("bugs", &c.bugs), ("forage", &c.forage), ("digs", &c.digs), ("dives", &c.dives)].into_iter().flat_map(|(n, v)| v.iter().map(move |r| (n, r)))
 }
 /// Object kinds that stand somewhere in the world (all of them while there are no maps).
 fn placed_kinds() -> BTreeSet<&'static str> {
@@ -65,6 +65,8 @@ fn check_requirement(p: &mut Problems, at: &str, r: &Requirement) {
         Requirement::Project { project } => p.need(c.projects.is_empty() || c.projects.contains_key(project), || format!("{at}: no project {project}")),
         Requirement::Item { item } => p.need(c.items.contains_key(item), || format!("{at}: no item {item}")),
         Requirement::Museum { count } => p.need(*count <= museum_size(), || format!("{at}: museum {count}")),
+        Requirement::Stayed { days } => p.need(*days > 0, || format!("{at}: stayed 0 days")),
+        Requirement::BayYear { year } => p.need(*year > 1, || format!("{at}: every bay is in year {year}")),
         Requirement::Season { .. } => {}
     }
 }
@@ -87,14 +89,17 @@ fn check_goal(p: &mut Problems, at: &str, g: &Goal) {
         Goal::Deliver { npc: n, what, count } => (npc(n) && !what.is_empty() && item_like(what) && *count > 0, "bad delivery"),
         Goal::Talk { npc: n } | Goal::Emote { near_npc: n } => (npc(n), "no such neighbour"),
         Goal::Visit { region } => (c.regions.contains_key(region), "no such region"),
-        Goal::Catch { what, count } => (*count > 0 && any(Box::new(c.fish.iter().chain(&c.bugs).map(|r| r.item.as_str())), what), "cannot be caught"),
+        Goal::Catch { what, count } => (*count > 0 && any(Box::new(c.fish.iter().chain(&c.bugs).chain(&c.dives).map(|r| r.item.as_str())), what), "cannot be caught"),
         Goal::Gather { what, count } => (*count > 0 && any(Box::new(c.forage.iter().map(|r| r.item.as_str()).chain(drops().into_iter().map(|d| d.1.item.as_str()))), what), "cannot be gathered"),
         Goal::Harvest { what, count } | Goal::Plant { what, count } => (*count > 0 && (c.crops.contains_key(what) || any(Box::new(c.crops.values().map(|d| d.produce.as_str())), what)), "is not a crop"),
         Goal::Craft { what, count } => (*count > 0 && any(Box::new(c.recipes.values().map(|r| r.output.as_str())), what), "cannot be crafted"),
         Goal::Donate { count } => (*count > 0 && *count <= museum_size(), "more than the museum holds"),
         Goal::Gift { npc: n, count } => (npc(n) && *count > 0, "no such neighbour"),
         Goal::Water { count } | Goal::Place { count } | Goal::Chop { count } | Goal::Mine { count } | Goal::Dig { count }
-        | Goal::Hatch { count } | Goal::Eat { count } | Goal::HelpWater { count } => (*count > 0, "zero"),
+        | Goal::Tend { count } | Goal::Herd { count } | Goal::Pair { count } | Goal::Hatch { count } | Goal::Eat { count } | Goal::HelpWater { count } => (*count > 0, "zero"),
+        Goal::Together { what, count } => (*count > 0 && (what.is_empty() || TOGETHER.contains(&what.as_str())), "nobody does that"),
+        Goal::Coats { count } => (*count > 0 && *count as usize <= c.herd.len() * HERD_COATS as usize, "more than there are"),
+        Goal::Stay { days } => (*days > 0, "zero"),
         Goal::Sell { pebbles } => (*pebbles > 0, "zero"),
         Goal::Sunbathe { seconds } => (*seconds > 0, "zero"),
         Goal::Contribute { project, .. } => (project.is_empty() || c.projects.is_empty() || c.projects.contains_key(project), "no such project"),
@@ -127,7 +132,7 @@ fn items_are_complete_and_individual() {
         if let Some(o) = descs.insert(&d.desc, &d.id) { p.0.push(format!("{} and {o} share a description", d.id)); }
         p.need((1..=5).contains(&d.rarity), || format!("{}: rarity {}", d.id, d.rarity));
         p.need(d.stack >= 1, || format!("{}: stack 0", d.id));
-        let keep = matches!(d.kind, ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Quest | ItemKind::Egg { .. });
+        let keep = matches!(d.kind, ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Quest | ItemKind::Egg { .. } | ItemKind::HerdEgg { .. } | ItemKind::MapHalf { .. });
         p.need(keep == (d.sell == 0), || format!("{}: sells for {}", d.id, d.sell));
         match &d.kind {
             ItemKind::Seed { crop } => p.need(c().crops.get(crop).is_some_and(|x| x.seed == d.id), || format!("{}: not the seed of {crop}", d.id)),
@@ -137,6 +142,7 @@ fn items_are_complete_and_individual() {
                 p.need(*placement != Placement::Surface || *size == (1, 1), || format!("{}: too big for a table", d.id));
             }
             ItemKind::Egg { companion, days } => p.need(*days >= 1 && c().companions.get(companion).is_some_and(|x| x.egg == d.id), || format!("{}: companion {companion}", d.id)),
+            ItemKind::HerdEgg { herd, days } => p.need(*days >= 1 && c().herd.get(herd).is_some_and(|x| x.egg == d.id), || format!("{}: herd {herd}", d.id)),
             ItemKind::RecipeCard { recipe } => p.need(c().recipes.get(recipe).is_some_and(|r| r.unlock == Unlock::Card) && d.id == format!("recipe_{recipe}"), || format!("{}: recipe {recipe}", d.id)),
             _ => {}
         }
@@ -226,6 +232,7 @@ fn every_item_can_be_obtained() {
     for f in c().festivals.values() { if let FestivalActivity::Hunt { item, .. } = &f.activity { have.insert(item); } }
     loop {
         let before = have.len();
+        for d in c().herd.values() { if have.contains(d.egg.as_str()) { have.insert(&d.produce); } }
         for d in c().crops.values() { if have.contains(d.seed.as_str()) { have.insert(&d.produce); } }
         for r in c().recipes.values() {
             let known = r.unlock != Unlock::Card || taught.contains(r.id.as_str()) || have.contains(format!("recipe_{}", r.id).as_str());
@@ -396,16 +403,17 @@ fn spawn_rules_are_valid() {
     for (table, r) in spawns() {
         let at = format!("{table} {}", r.item);
         let kind = c().item(&r.item).map(|d| d.kind.name()).unwrap_or("nothing");
-        let ok = match table { "fish" => kind == "fish", "bugs" => kind == "bug", _ => kind != "nothing" };
+        let ok = match table { "fish" | "dives" => kind == "fish", "bugs" => kind == "bug", _ => kind != "nothing" };
         p.need(ok, || format!("{at}: is {kind}"));
         for x in &r.regions { p.need(c().regions.contains_key(x), || format!("{at}: no region {x}")); }
         p.need(r.weight > 0 && (1..=10).contains(&r.difficulty), || format!("{at}: weight or difficulty"));
         p.need(r.hours.0 != r.hours.1 && r.hours.0 < 24 && r.hours.1 <= 24, || format!("{at}: hours {:?}", r.hours));
-        let habitats: &[&str] = match table { "fish" => &["shore", "river", "pond", "deep", "hot_spring", "cave"], "bugs" => &["flying", "ground", "tree", "water"], _ => &[""] };
+        let habitats: &[&str] = match table { "fish" => &["shore", "river", "pond", "deep", "hot_spring", "cave"], "bugs" | "dives" => &["flying", "ground", "tree", "water"], _ => &[""] };
         p.need(habitats.contains(&r.habitat.as_str()), || format!("{at}: habitat {}", r.habitat));
-        if table == "fish" || table == "bugs" { p.need(r.size.0 > 0.0 && r.size.0 < r.size.1, || format!("{at}: size {:?}", r.size)); }
+        if ["fish", "bugs", "dives"].contains(&table) { p.need(r.size.0 > 0.0 && r.size.0 < r.size.1, || format!("{at}: size {:?}", r.size)); }
     }
     for d in c().items.values() {
+        if c().dives.iter().any(|r| r.item == d.id) { continue; }
         let table = match d.kind { ItemKind::Fish => &c().fish, ItemKind::Bug => &c().bugs, ItemKind::Fossil | ItemKind::Relic => &c().digs, ItemKind::Shell => &c().forage, _ => continue };
         p.need(table.iter().any(|r| r.item == d.id), || format!("{} is never found", d.id));
     }
@@ -415,14 +423,16 @@ fn spawn_rules_are_valid() {
 #[test]
 fn there_is_always_something_out_there() {
     let mut p = Problems::default();
-    let fits = |r: &SpawnRule, region: &str, s: Season, w: Weather| (r.regions.is_empty() || r.regions.iter().any(|x| x == region))
+    let wet = |region: &str| c().maps.get(region).is_some_and(|m| m.underwater);
+    let fits = |r: &SpawnRule, region: &str, s: Season, w: Weather| r.fits_place(region, wet(region))
         && (r.seasons.is_empty() || r.seasons.contains(&s)) && (r.weather.is_empty() || r.weather.contains(&w));
     for season in Season::ALL {
         for region in c().regions.keys() {
             for w in [Weather::Sunny, Weather::Rain, Weather::Storm, Weather::Snow, Weather::Fog, Weather::Windy, Weather::Starfall, Weather::Cloudy] {
                 for h in 0..24 {
-                    let n = c().bugs.iter().filter(|r| fits(r, region, season, w) && hour_in(r.hours, h)).count();
+                    let n = if wet(region) { &c().dives } else { &c().bugs }.iter().filter(|r| fits(r, region, season, w) && hour_in(r.hours, h)).count();
                     p.need(n >= 1, || format!("no bugs: {region} {season:?} {w:?} {h}:00"));
+                    if wet(region) { continue; }
                     for hab in ["shore", "river", "pond", "deep", "hot_spring", "cave"] {
                         let n = c().fish.iter().filter(|r| r.habitat == hab && fits(r, region, season, w) && hour_in(r.hours, h)).count();
                         p.need(n >= 2, || format!("{n} fish: {hab} {region} {season:?} {w:?} {h}:00"));
@@ -435,7 +445,7 @@ fn there_is_always_something_out_there() {
                 }
             }
             // Variety through the year.
-            if region != "open_sea" && !CAVES.contains(&region.as_str()) {
+            if region != "open_sea" && !wet(region) && !CAVES.contains(&region.as_str()) {
                 let n = c().bugs.iter().filter(|r| (r.regions.is_empty() || r.regions.contains(region)) && (r.seasons.is_empty() || r.seasons.contains(&season))).map(|r| &r.item).collect::<BTreeSet<_>>().len();
                 p.need(n >= 3, || format!("only {n} kinds of bug: {region} {season:?}"));
             }
@@ -456,7 +466,7 @@ fn fish_live_where_there_is_water_for_them() {
         } }
     }
     let mut p = Problems::default();
-    for d in c().items.values().filter(|d| d.kind == ItemKind::Fish) {
+    for d in c().items.values().filter(|d| d.kind == ItemKind::Fish && !c().dives.iter().any(|r| r.item == d.id)) {
         let ok = c().fish.iter().filter(|r| r.item == d.id).any(|r| water.iter().any(|(w, h)| (r.regions.is_empty() || r.regions.iter().any(|x| x == w)) && h.contains(r.habitat.as_str())));
         p.need(ok, || format!("{} has nowhere to swim ({water:?})", d.id));
     }
@@ -576,18 +586,22 @@ fn maps_fit_together() {
                 Interact::Door { zone, spot } if zone == "home" => for t in 1..=4 {
                     p.need(c.maps.get(&format!("home_{t}")).is_some_and(|h| h.spots.contains_key(spot)), || format!("home_{t} has no {spot}"));
                 },
+                // Until the ranch has maps, no gate can stand anywhere.
+                Interact::Door { zone, spot } if zone == "ranch" => for t in 1..=3 {
+                    p.need(c.maps.get(&format!("ranch_{t}")).is_some_and(|h| h.spots.contains_key(spot)), || format!("ranch_{t} has no {spot}"));
+                },
                 Interact::Door { zone, spot } => p.need(c.maps.get(zone).is_some_and(|z| z.spots.contains_key(spot)), || format!("{}: door {} leads to {zone}/{spot}", m.id, o.kind)),
                 _ => {}
             }
         }
         if m.id != "overworld" {
-            let home = m.id.starts_with("home_");
+            let (home, ranch) = (m.id.starts_with("home_"), m.id.starts_with("ranch_"));
             let leaves = m.objects.iter().any(|o| o.unless_project.is_none() && o.if_project.is_none()
                 && matches!(c.objects.get(&o.kind).map(|d| &d.interact), Some(Interact::Door { zone, .. }) if zone == "overworld"));
             p.need(leaves, || format!("{} has no way out", m.id));
             p.need(m.spots.contains_key("entry"), || format!("{} has no entry", m.id));
             let enters = c.maps["overworld"].objects.iter().any(|o| matches!(c.objects.get(&o.kind).map(|d| &d.interact),
-                Some(Interact::Door { zone, .. }) if *zone == m.id || home && zone == "home"));
+                Some(Interact::Door { zone, .. }) if *zone == m.id || home && zone == "home" || ranch && zone == "ranch"));
             p.need(enters, || format!("nothing leads into {}", m.id));
             p.need(m.music.is_some(), || format!("{} is silent", m.id));
         }
@@ -739,6 +753,21 @@ fn companions_hatch() {
     }
 }
 
+#[test]
+fn the_herd_is_complete() {
+    let mut p = Problems::default();
+    for d in c().herd.values() {
+        prose(&mut p, &d.id, &d.name, 3, 40);
+        prose(&mut p, &d.id, &d.desc, 20, 200);
+        p.need(matches!(c().item(&d.egg).map(|i| &i.kind), Some(ItemKind::HerdEgg { herd, .. }) if *herd == d.id), || format!("{}: egg {}", d.id, d.egg));
+        p.need(c().item(&d.produce).is_some_and(|i| i.sell > 0), || format!("{}: gives {}", d.id, d.produce));
+        p.need(shops_stock().any(|(_, s)| s.item == d.egg), || format!("{} is sold nowhere", d.egg));
+        p.need(!shops_stock().any(|(_, s)| s.item == d.produce), || format!("{} is for sale", d.produce));
+        p.need(d.every > 0 && d.coats.len() == HERD_COATS as usize, || format!("{}: every {} days, {} coats", d.id, d.every, d.coats.len()));
+        p.need(!d.treats.is_empty() && d.treats.iter().all(|w| !w.is_empty() && c().items.keys().any(|i| c().pays_for(w, i))), || format!("{}: treats {:?}", d.id, d.treats));
+    }
+}
+
 // ---------------------------------------------------------------- assets
 
 struct Atlas(BTreeMap<String, serde_json::Value>);
@@ -788,8 +817,12 @@ fn atlases_have_every_sprite() {
         }
     }
     if let Some(a) = Atlas::open("critters") {
-        for r in &c.bugs { p.need(a.has(&format!("bug_{}", r.item)), || format!("critters: bug_{}", r.item)); }
+        for r in c.bugs.iter().chain(&c.dives) { p.need(a.has(&format!("bug_{}", r.item)), || format!("critters: bug_{}", r.item)); }
         for d in c.companions.keys() { for v in ["down", "up", "side"] { p.need(a.has(&format!("{d}_{v}")), || format!("critters: {d}_{v}")); } }
+        for d in c.herd.values() { for coat in 0..HERD_COATS { for age in ["", "baby_"] { for v in ["down", "up", "side"] {
+            let k = format!("herd_{}_{coat}_{age}{v}", d.id);
+            p.need(a.has(&k), || format!("critters: {k}"));
+        } } } }
         for k in ["fish_shadow_small", "fish_shadow_big", "dig_spot"] { p.need(a.has(k), || format!("critters: {k}")); }
     }
     if let Some(a) = Atlas::open("portraits") { for n in c.npcs.keys() { p.need(a.has(n), || format!("portraits: {n}")); } }

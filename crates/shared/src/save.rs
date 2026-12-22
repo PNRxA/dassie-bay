@@ -107,16 +107,92 @@ pub struct Home {
     pub flooring: Option<Id>,
     pub placed: Vec<Placed>,
     pub storage: Inventory,
-    /// Anyone / friends-online may enter.
+    /// Anyone / friends-online may enter. Goes for the ranch as well.
     pub open: bool,
+    /// The visitors' book, oldest first; the newest 30 are kept.
+    pub guestbook: Vec<GuestEntry>,
 }
 impl Default for Home {
-    fn default() -> Self { Home { tier: 1, wallpaper: None, flooring: None, placed: vec![], storage: Inventory { slots: vec![None; 60] }, open: true } }
+    fn default() -> Self { Home { tier: 1, wallpaper: None, flooring: None, placed: vec![], storage: Inventory { slots: vec![None; 60] }, open: true, guestbook: vec![] } }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Nest { pub egg: Option<Id>, pub laid_day: u32, pub companions: BTreeMap<Id, String /* nickname */>, pub following: Option<Id> }
+
+/// One line in a visitors' book.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GuestEntry {
+    pub from: PlayerId,
+    /// Neighbour id when `from` is 0.
+    pub npc: Option<Id>,
+    pub name: String,
+    /// `stamp_0..7` in the ui atlas.
+    pub stamp: u8,
+    /// Days in the new structs below count dawns, like crops (`clock::today` on the server), not midnights.
+    pub day: u32,
+}
+
+/// A paddock of small wild dinosaurs. Everything about it follows from the day, so nothing runs while its owner is away.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Ranch {
+    /// 0 = none yet, 1..=3: template map `ranch_<tier>`.
+    pub tier: u32,
+    pub herd: Vec<HerdAnimal>,
+    /// The egg in the nursery.
+    pub clutch: Option<Clutch>,
+    /// Every (kind, coat) ever raised here.
+    pub coats: BTreeSet<(Id, u8)>,
+    pub paired_day: Option<u32>,
+    pub next_id: u32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HerdAnimal {
+    /// Within this ranch.
+    pub id: u32,
+    /// `HerdDef` id.
+    pub kind: Id,
+    /// Index into `HerdDef::coats`.
+    pub coat: u8,
+    pub name: String,
+    pub born: u32,
+    pub bond: u32,
+    pub brushed: Option<u32>,
+    pub treated: Option<u32>,
+    /// Day produce was last taken up to.
+    pub taken: u32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Clutch {
+    pub kind: Id,
+    /// `None` = an egg from a shop: rolled at hatching.
+    pub coat: Option<u8>,
+    pub laid: u32,
+}
+
+/// Where the cross is on a mended map, in overworld tiles.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Treasure { pub x: i32, pub y: i32, pub shared_with: Option<String> }
+
+/// The dig the whole bay works on.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BigDig {
+    /// Spot name; empty before the first one.
+    pub site: Id,
+    /// Spadefuls so far.
+    pub done: u32,
+    pub begun: i64,
+    pub helpers: BTreeSet<PlayerId>,
+    pub finished: bool,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -152,6 +228,14 @@ pub struct PlayerSave {
     pub play_seconds: f64,
     /// Kinds of thing this player has given the museum, on display or for the study drawers. Each counts once.
     pub donated: BTreeSet<Id>,
+    pub ranch: Ranch,
+    pub treasure: Option<Treasure>,
+    /// Scene id -> choice made. Present = seen and paid.
+    pub scenes: BTreeMap<Id, u8>,
+    /// Festival keepsakes already given.
+    pub keepsakes: BTreeSet<Id>,
+    /// Day of arrival. `None` only in saves from before this was kept; worked out from `play_seconds` on joining.
+    pub arrived_day: Option<u32>,
 }
 impl Default for PlayerSave {
     fn default() -> Self {
@@ -163,6 +247,7 @@ impl Default for PlayerSave {
             home: Default::default(), nest: Default::default(), travel: Default::default(),
             regions_seen: Default::default(), contributed: Default::default(), project_rewards: Default::default(),
             festival_done: Default::default(), gear: Default::default(), play_seconds: 0.0, donated: Default::default(),
+            ranch: Default::default(), treasure: None, scenes: Default::default(), keepsakes: Default::default(), arrived_day: None,
         }
     }
 }
@@ -223,4 +308,5 @@ pub struct WorldSave {
     /// finds in a hunt), and the day this is about, counted in dawns.
     pub tallies: BTreeMap<PlayerId, BTreeMap<Id, u32>>,
     pub tallies_day: i64,
+    pub big_dig: BigDig,
 }

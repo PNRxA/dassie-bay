@@ -73,6 +73,7 @@ pub fn fixture() -> Content {
             {"item": "daisy", "weight": 10, "regions": ["clover_meadow"]}, {"item": "scallop", "weight": 10, "regions": ["sunrise_beach"]},
         ])),
         digs: list(json!([any("ammonite", ""), any("clay_pot", "")])),
+        dives: vec![], herd: Default::default(), scenes: Default::default(),
         crops: list::<CropDef>(json!([
             {"id": "turnip", "name": "Turnip", "seed": "turnip_seeds", "produce": "turnip", "stages": [1, 1], "seasons": ["spring", "summer"], "yields": [1, 1]},
             {"id": "tomato", "name": "Tomato", "seed": "tomato_seeds", "produce": "tomato", "stages": [1, 1], "regrow_days": 2, "seasons": ["spring"], "yields": [2, 2]},

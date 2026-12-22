@@ -1,7 +1,7 @@
 //! Daily tasks: three each, the same for a player all day however often they reconnect.
 use super::{goals, rewards};
 use crate::game::*;
-use crate::systems::clock::dawn_index;
+use crate::systems::clock::today;
 use dassie_shared::*;
 use rand::{Rng, SeedableRng, rngs::SmallRng};
 
@@ -27,8 +27,6 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
 fn sync(g: &Game, p: PlayerId) {
     if let Some(s) = g.save(p) { g.send(p, ServerMsg::Me(SelfUpdate::Dailies(s.dailies.clone()))); }
 }
-
-fn today(g: &Game) -> u32 { dawn_index(g.world.time).max(0) as u32 }
 
 pub fn tick(g: &mut Game) {
     if g.tick.is_multiple_of(TICK_HZ as u64) { for p in g.player_ids() { check(g, p, None); } }
@@ -78,7 +76,7 @@ fn refresh(g: &mut Game, p: PlayerId) {
 fn pick(g: &Game, p: PlayerId, day: u32) -> Vec<DailyTask> {
     let season = GameTime(day as f64 * MINUTES_PER_DAY as f64 + (DAWN_HOUR * 60) as f64).season();
     let mut pool: Vec<&DailyDef> = g.c.dailies.values()
-        .filter(|d| (d.seasons.is_empty() || d.seasons.contains(&season)) && goals::standing(g, p, &d.goal) < goals::target(&d.goal)).collect();
+        .filter(|d| (d.seasons.is_empty() || d.seasons.contains(&season)) && d.requires.iter().all(|r| g.meets(p, r)) && goals::standing(g, p, &d.goal) < goals::target(&d.goal)).collect();
     let mut rng = SmallRng::seed_from_u64(g.world.seed ^ (day as u64) << 32 ^ (p as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
     let mut out: Vec<&DailyDef> = vec![];
     while out.len() < PER_DAY && !pool.is_empty() {
@@ -106,6 +104,7 @@ mod tests {
             {"id": "c", "text": "", "goal": {"type": "mine", "count": 5}, "reward": {}},
             {"id": "d", "text": "", "goal": {"type": "talk", "npc": ""}, "reward": {}},
             {"id": "e", "text": "", "goal": {"type": "have", "what": "axe_1", "count": 1}, "reward": {}},
+            {"id": "r", "text": "", "goal": {"type": "tend", "count": 5}, "requires": [{"type": "stayed", "days": 1}, {"type": "bay_year", "year": 2}], "reward": {}},
             {"id": "w", "text": "", "goal": {"type": "eat", "count": 5}, "seasons": ["winter"], "reward": {}},
         ])).into_iter().map(|d| (d.id.clone(), d)).collect();
         let mut g = game_with(c);

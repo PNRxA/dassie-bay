@@ -10,7 +10,9 @@ pub fn target(goal: &Goal) -> u32 {
         G::Have { count, .. } | G::Deliver { count, .. } | G::Catch { count, .. } | G::Gather { count, .. } | G::Harvest { count, .. }
         | G::Plant { count, .. } | G::Water { count } | G::Craft { count, .. } | G::Donate { count } | G::Gift { count, .. }
         | G::Place { count } | G::Chop { count } | G::Mine { count } | G::Dig { count } | G::Contribute { count, .. }
-        | G::Race { count, .. } | G::Hatch { count } | G::Eat { count } | G::HelpWater { count } => *count,
+        | G::Race { count, .. } | G::Hatch { count } | G::Eat { count } | G::HelpWater { count } | G::Together { count, .. } | G::Tend { count }
+        | G::Herd { count } | G::Coats { count } | G::Pair { count } => *count,
+        G::Stay { days } => *days,
         G::Sell { pebbles } => *pebbles,
         G::Sing { min_score, .. } => *min_score,
         G::Sunbathe { seconds } => *seconds,
@@ -59,6 +61,9 @@ pub fn advance(g: &Game, p: PlayerId, goal: &Goal, had: u32, e: &GameEvent) -> u
         (G::Hatch { .. }, E::Hatched { .. }) => 1,
         (G::Sunbathe { .. }, E::Sunbathed { seconds }) => *seconds,
         (G::Eat { .. }, E::Ate { .. }) => 1,
+        (G::Together { what, .. }, E::Together { what: x }) => any(what, x) as u32,
+        (G::Tend { .. }, E::Tended) => 1,
+        (G::Pair { .. }, E::Paired) => 1,
         (G::Friendship { npc, .. }, E::FriendLevel { npc: n, level }) if any(npc, n) => return had.max(*level),
         (G::Emote { near_npc }, E::Emoted { .. }) => (near_npc.is_empty() || npc::near(g, p, near_npc, 5.0)) as u32,
         _ => 0,
@@ -93,6 +98,9 @@ pub fn standing(g: &Game, p: PlayerId, goal: &Goal) -> u32 {
         }
         // Nobody hatches the same friend twice, so whoever is out of the shell already counts.
         G::Hatch { .. } => pl.save.nest.companions.len() as u32,
+        G::Herd { .. } => pl.save.ranch.herd.len() as u32,
+        G::Coats { .. } => pl.save.ranch.coats.len() as u32,
+        G::Stay { .. } => g.days_here(p),
         _ => 0,
     }
 }

@@ -37,6 +37,8 @@ impl Check<'_> {
             Requirement::Item { item } => c.items.contains_key(item),
             Requirement::Skill { level, .. } => (1..=10).contains(level),
             Requirement::Museum { .. } | Requirement::Season { .. } => true,
+            Requirement::Stayed { days } => *days > 0,
+            Requirement::BayYear { year } => *year > 1,
         };
         self.that(ok, at, &format!("requirement {r:?}"));
     }
@@ -53,6 +55,7 @@ impl Check<'_> {
             Goal::Contribute { project, .. } => c.projects.contains_key(project),
             Goal::Race { course, .. } => course.is_empty() || c.courses.contains_key(course),
             Goal::Sing { song, min_score } => *min_score <= 70 && (song.is_empty() || c.songs.contains_key(song)),
+            Goal::Together { what, count } => *count > 0 && (what.is_empty() || TOGETHER.contains(&what.as_str())),
             _ => true,
         };
         self.that(ok, at, &format!("goal {g:?}"));

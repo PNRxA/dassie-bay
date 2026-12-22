@@ -1,7 +1,7 @@
 # Expansion plan: below, beside and together
 
-The plan for the next round. Nothing here is built. Ids below are **planned**: they enter `docs/IDS.md` together with their content, because
-`ids_match_the_canonical_list` compares the two. Claims about existing code were checked at `de327a7`.
+The plan for the round that is being built. Ids below are **planned**: they enter `docs/IDS.md` together with their content, because
+`ids_match_the_canonical_list` compares the two. Section 0 describes what is on `main`; other claims about existing code were checked at `de327a7`.
 **[cut n]** marks what goes first if this proves too big, 1 before 2; the list is at the end.
 
 | Part | In one line | Opens | Solo |
@@ -16,88 +16,79 @@ luck and warmth, not in pebbles. No new skill, station or buff kind. The six act
 
 ---
 
-## 0. Contract (lands first, alone)
+## 0. Contract (landed: protocol 5)
+
+The code is the reference: `crates/shared/src/{save,protocol,content,map}.rs`. This section says what is there and why.
 
 ### Versions and saves
-- `PROTOCOL_VERSION` goes up **once**, by one from whatever `main` has. (`main` has 3; the core worktree is landing 4 with key sign-in and a content
-  fingerprint, so expect **5**. Start after that lands.)
-- `Welcome` carries the whole `PlayerSave` in postcard, so every new save field is a wire change. Hence all fields, messages and variants come in this
-  one commit, unused ones included. New enum variants go last.
-- Saves are JSON and their containers have `#[serde(default)]`: old saves load with no migration. New save structs get the same attribute.
+- `PROTOCOL_VERSION` is **5**. Every type on the wire is recorded in `crates/shared/tests/wire.txt`; the test fails if one changes without a new version. Everything the
+  expansion needs is in already, unused parts included, so **no further change to the wire should be needed**. Ask agent 1 if one is.
+- The handshake compares a fingerprint of `content/`, so both sides always have the same maps and items. Object indexes on the wire are safe, in saves they are not.
+- `Welcome` carries the whole `PlayerSave` in postcard, so every new save field is a wire change.
+- Saves are JSON and their containers have `#[serde(default)]`: old saves load with no migration. `tests/old_save.rs` takes every single field away and loads the rest.
 - Downgrading is not supported: an older server drops unknown fields. Say so in the release notes.
 - No new save refers to a map object by index (`restore.rs` would have to follow it). Use ids and spot names.
+- Days in the new structs are `clock::today(g)` (counts 05:00s, like crops, never negative); in the client `ClientState::today()`. Not `day_index`, which turns at midnight.
+- `arrived_day` is set for new players and, for old saves, on joining: today less the days played. `Game::days_here(p)` and `ClientState::days_here()` read it.
 
 ### `save.rs`
-```rust
-// PlayerSave gains
-pub ranch: Ranch,
-pub treasure: Option<Treasure>,
-/// Scene id -> choice made. Present = seen and paid.
-pub scenes: BTreeMap<Id, u8>,
-/// Festival keepsakes already given.
-pub keepsakes: BTreeSet<Id>,
-/// Day of arrival. `None` in old saves: set on join to today - min(today, play_seconds / 1440).
-pub arrived_day: Option<u32>,
-// Home gains
-pub guestbook: Vec<GuestEntry>,       // newest 30
-// WorldSave gains
-pub big_dig: BigDig,
-
-pub struct Ranch { pub tier: u32 /* 0 = none yet, 1..=3 */, pub herd: Vec<HerdAnimal>, pub clutch: Option<Clutch>,
-                   pub coats: BTreeSet<(Id, u8)>, pub paired_day: Option<u32>, pub next_id: u32 }
-pub struct HerdAnimal { pub id: u32, pub kind: Id, pub coat: u8, pub name: String, pub born: u32, pub bond: u32,
-                        pub brushed: Option<u32>, pub treated: Option<u32>, /** Day produce was last taken up to */ pub taken: u32 }
-pub struct Clutch { pub kind: Id, /** None = a shop egg: rolled at hatching */ pub coat: Option<u8>, pub laid: u32 }
-pub struct GuestEntry { pub from: PlayerId, /** Neighbour id when `from` is 0 */ pub npc: Option<Id>, pub name: String, pub stamp: u8, pub day: u32 }
-pub struct Treasure { pub x: i32, pub y: i32, pub shared_with: Option<String> }
-pub struct BigDig { pub site: Id, pub done: u32, pub begun: i64, pub helpers: BTreeSet<PlayerId>, pub finished: bool }
-```
-Days are `clock::dawn_index` (they turn at 05:00, like crops), clamped to `u32`; not `day_index`, which turns at midnight.
-`BTreeSet<(Id, u8)>` is a JSON array and safe; do not use a tuple as a JSON map key.
+- `PlayerSave` has `ranch: Ranch`, `treasure: Option<Treasure>`, `scenes: BTreeMap<Id, u8>`, `keepsakes: BTreeSet<Id>`, `arrived_day: Option<u32>`; `Home` has `guestbook: Vec<GuestEntry>`; `WorldSave` has `big_dig: BigDig`.
+- `BTreeSet<(Id, u8)>` is a JSON array and safe; do not use a tuple as a JSON map key.
 
 ### `protocol.rs`
 ```rust
 // ClientMsg
 Ranch(RanchMsg), Coop(CoopMsg), PlayScene(Id), SceneDone { scene: Id, choice: u8 },
 // ServerMsg
-OpenRanches(Vec<HomeEntry>), OpenShed, OpenGuestbook { owner: PlayerId, name: String, entries: Vec<GuestEntry>, may_sign: bool },
-Coop(CoopUpdate), Scene(Id),
+OpenRanches(Vec<HomeEntry>), OpenShed { next_tier: Option<u32>, pebbles: u32, items: Vec<(Id, u32)> }, OpenNursery,
+OpenGuestbook { owner: PlayerId, name: String, entries: Vec<GuestEntry>, may_sign: bool }, Coop(CoopUpdate), Scene(Id),
 // SelfUpdate
 Ranch(Ranch), Treasure(Option<Treasure>), Scene { id: Id, choice: u8 }, Keepsakes(BTreeSet<Id>),
-// WorldUpdate; WorldInfo gains `big_dig: BigDig`
+// WorldUpdate; WorldInfo has `big_dig` too
 BigDig(BigDig),
 // EntityKind
-Herd { id: u32, owner: PlayerId, kind: Id, coat: u8, name: String, baby: bool, ready: u8, glowing: bool },
-// Dialogue gains
-pub scene: Option<Id>,
+Herd { id: u32, owner: PlayerId, kind: Id, coat: u8, name: String, baby: bool, ready: u8, brushed: bool, glowing: bool },
+// Dialogue
+scene: Option<Id>,
+// Fx: heard by everyone near. Particles and sounds are wired up in the client.
+Brush, PotPlop, PotServe, PlankCreak, BellDeep,
 
-pub enum RanchMsg { Enter(PlayerId), LayEgg { slot: u8 }, Hatch, Pair { mine: u32, other: PlayerId, theirs: u32 },
-                    Treat { animal: EntityId, slot: u8 }, Name { id: u32, name: String }, Rehome(u32), Upgrade }
-pub enum CoopMsg { PotAdd { slot: u8 }, PotServe, SignGuestbook { stamp: u8 }, AskPattern(u32 /* placed id */) }
-pub enum CoopUpdate { Pot { idx: ObjectIdx, inside: Vec<Id>, cooks: Vec<String>, serve_in: u32 }, PotGone(ObjectIdx),
-                      Seesaw { idx: ObjectIdx, seats: [Option<EntityId>; 2], barrel: bool } }
+enum RanchMsg { Enter(PlayerId), LayEgg { slot: u8 }, Hatch, Pair { mine: u32, other: PlayerId, theirs: u32 },
+                Treat { animal: EntityId, slot: u8 }, Name { id: u32, name: String }, Rehome(u32), Upgrade }
+enum CoopMsg { PotAdd { slot: u8 }, PotServe, SignGuestbook { stamp: u8 }, AskPattern(u32 /* placed id */) }
+enum CoopUpdate { Pot { idx: ObjectIdx, inside: Vec<Id>, cooks: Vec<String>, serve_in: u32 /* seconds */ }, PotGone(ObjectIdx),
+                  Seesaw { idx: ObjectIdx, seats: [Option<EntityId>; 2], barrel: bool } }
 ```
-None of these are internally tagged or skip fields. Extend `any_message` in `systems/mod.rs` and the shared crate's wire tests.
+None of these are internally tagged or skip fields. The fuzz test's `any_message` in `systems/mod.rs` sends all of them.
+Mirrored in `ClientState`: everything in `SelfUpdate` and `WorldUpdate`. `CoopUpdate` is not: whoever shows it keeps it.
 
 ### `content.rs` and `map.rs` (JSON only, so `#[serde(tag)]` is fine)
 ```rust
-ItemKind::HerdEgg { herd: Id, days: u32 }, ItemKind::MapHalf { right: bool }           // both refused by `spendable`, sell 0
+ItemKind::HerdEgg { herd: Id, days: u32 }, ItemKind::MapHalf { right: bool }           // tags herd_egg, map_half; both refused by `spendable`, sell 0
 Interact::{ Pot, Seesaw, BigDig, Guestbook, RanchShed, RanchNursery }                   // Door { zone: "ranch" } is special, like "home"
-Goal::Together { what: String /* pot|seesaw|dig|map|visit, "" = any */, count: u32 }, Goal::Tend { count: u32 }
+Goal::Together { what: String /* one of TOGETHER: pot|seesaw|dig|map|visit, "" = any */, count: u32 }, Goal::Tend { count: u32 }  // events
+Goal::Pair { count: u32 } /* event: your own pairings */, Goal::Herd { count: u32 }, Goal::Coats { count: u32 }, Goal::Stay { days: u32 }          // standing: animals, coats raised, days here
 Requirement::Stayed { days: u32 }, Requirement::BayYear { year: u32 }
-LineDef.min_days: u32, DailyDef.requires: Vec<Requirement>, FestivalDef.encore: Option<EncoreDef>       // all #[serde(default)]
-pub struct EncoreDef { pub desc: String, pub keepsake: Id, pub stall: Vec<StockDef> }
-pub struct HerdDef { pub id: Id, pub name: String, pub desc: String, pub egg: Id, pub produce: Id, pub every: u32, pub treats: Vec<String>, pub coats: Vec<String> /* 6 names */ }
-Content { herd: BTreeMap<Id, HerdDef>, scenes: BTreeMap<Id, SceneDef>, dives: Vec<SpawnRule>, .. }       // new content folders
-RawMap/WorldMap { underwater: bool, outdoors: bool }                                    // #[serde(default)]
-impl WorldMap { pub fn sky(&self) -> bool { self.outdoors || self.id == "overworld" }   // daylight and weather
-                pub fn swims(&self, x: i32, y: i32) -> bool { self.underwater || self.terrain(x, y).is_swim() } }
+LineDef.min_days: u32, DailyDef.requires: Vec<Requirement>, FestivalDef.encore: Option<EncoreDef>       // optional in JSON; the first two already work
+struct EncoreDef { desc: String, keepsake: Id, stall: Vec<StockDef> }
+struct HerdDef { id: Id, name: String, desc: String, egg: Id, produce: Id, every: u32, treats: Vec<String>, coats: Vec<String> /* 6 names */ }
+Content { herd: BTreeMap<Id, HerdDef>, scenes: BTreeMap<Id, SceneDef>, dives: Vec<SpawnRule>, .. }       // folders content/herd, content/scenes, content/dives
+SpawnRule::fits_place(&self, region: &str, underwater: bool)                            // no region named = anywhere dry
+RawMap/WorldMap { underwater: bool, outdoors: bool }                                    // optional in JSON
+WorldMap::sky()                 // daylight and weather: the overworld and maps with `outdoors`
+WorldMap::swims(x, y)           // everywhere under water, else on water terrain. For movement and poses only
 ```
-`GameEvent` (server only) gains `Together { what }`, `Tended`, `SceneSeen`. `SceneDef` is in part 4.
+`SceneDef` is in part 4. In JSON, `Facing`, `Anim` and `Fx` are written as in Rust (`"Left"`), `Emote` in snake_case (`"wave"`).
 
-Matches that must change in the same commit: `Goal` in `social/goals.rs::target`, client `ui/text.rs`, `check_goal` and the story test;
-`Requirement` in `Game::meets`, `social/shops.rs`, client `ui/text.rs` and `ui/screens/quests.rs`, two tests; `ItemKind::name`;
-`Dialogue` literals in `social/dialogue.rs` (2) and `ui/gallery.rs` (2). `dailies::pick` must filter by `requires`.
+`GameEvent` (server only) has `Together { what: &'static str }`, `Tended`, `Paired`, `SceneSeen { scene }`.
+
+### Where things go
+- `social/ranch.rs`, `social/coop/mod.rs`, `social/scenes.rs` exist with their hooks (`handle`, `interact`, `tick`, `on_event`, `on_join`, `on_leave`, `on_new_day`) and are called; the bodies are empty. `scenes` has no `tick`.
+- Using a `MapHalf` from the bag calls `coop::use_half`. `on_leave` runs for everybody when the bay shuts down, before the last save: return what is in a pot there.
+- `movement::step` uses `swims`; the server's and client's own swimming *poses* still ask the terrain (part 2 lists the places).
+- `world/mod.rs` uses `sky()` for daylight, weather and ambience. Music still goes by region on the overworld only, by the map's own `music` elsewhere.
+- The content tests know the new goals, requirements, item kinds, `dives`, `herd`, `ranch_1..3` behind a `ranch` door, and that a region under water needs dives instead of bugs and fish.
+  `playthrough.rs` refuses the new goals until agent 4 teaches it.
 
 ---
 
@@ -180,7 +171,7 @@ diving bell down from the shore and *float*: seals are quick and graceful, dinos
 ### Fits today's engine
 - **A normal zone** `sunken_garden` (88 x 64) with a region of the same id, as the caves have. The ground is ordinary sand, rock, cave floor and cliff; there is **no
   water terrain** in it. The map flag `underwater` says everything is under water.
-- **Movement.** In `movement::step`, use the swim speed and grip when `map.swims(x, y)`. That is the entire change to shared movement. Result: 3.4 tiles/s, 4.8 hurrying; seals 25%
+- **Movement.** `movement::step` uses the swim speed and grip when `map.swims(x, y)` (done). Result: 3.4 tiles/s, 4.8 hurrying; seals 25%
   faster and swim food helps, as at the surface.
 - Use `swims` in the same way for the animation in `systems/movement.rs`, `social/npc.rs` (speed and pose), `companions.rs`, and the client's own animation in `world/mod.rs`. **Not** in fishing, spawning or path costs.
 - **Drawing.** The swim frames show half a body and a waterline, wrong down here. When the map is underwater, draw `Anim::Swim` with the walk columns at half speed, lifted 4 px and
@@ -193,8 +184,8 @@ diving bell down from the shore and *float*: seals are quick and graceful, dinos
 - **Catching.** Rods make no sense, so use the **net** on drifting fish: they are the existing bug movers (`EntityKind::Bug`, habitat `flying`, which only needs dry ground).
   `restock` and `swing_net` read `Content.dives` instead of `bugs` on underwater maps (`What::Dive(usize)`). `Caught` then gives Fishing xp by itself, since it looks at the item's kind; the fish derby counts them too.
 - `fishing::cast` there should say "Everyone down here is already in the water. Try a net!"
-- **Forage and digs** come from the normal daily plan. Rules with no region apply everywhere, so an underwater region only accepts rules that **name** it; put this in one shared
-  `SpawnRule::fits_place` used by server and tests. `critters_of` also needs its own arm **before** `(_, Sand)`, or there will be seagulls on the seabed.
+- **Forage and digs** come from the normal daily plan. Rules with no region apply everywhere, so an underwater region only accepts rules that **name** it: use the shared
+  `SpawnRule::fits_place` in the spawner, as the tests do. `critters_of` also needs its own arm **before** `(_, Sand)`, or there will be seagulls on the seabed.
 - Dinosaurs keep the one-spade dig, hyraxes find 1 extra on hand-picked forage here ("small paws, small gaps") **[cut 1]**, seals are fast. Everybody has something.
 
 | New | Ids (sale value) |
@@ -247,7 +238,7 @@ speaking. The bay already has some: the ambient `tiny_dino` in the Vale. To a di
 |---|---|---|---|---:|---:|
 | `tuftback` | Shaggy, four-legged, a fringe over the eyes | `tuft_fleece` | 2 days | 70 | 35 |
 | `quillhen` | A two-legged feather duster | `quill_plume` (moulted) | 1 day | 28 | 28 |
-| `dapplebill` | Round, spotted, a soft wide bill | `dapple_cream` (crop milk, as pigeons make) | 1 day | 45 | 45 |
+| `dapplebill` | Round, spotted, a soft wide bill | `dapple_cream` (a honey-like nectar they make from clover) | 1 day | 45 | 45 |
 
 **Not eggs as produce**, ever: in this bay eggs hatch into somebody.
 
@@ -404,8 +395,8 @@ A file not listed belongs to agent 1. A small change in someone else's file goes
 **Cut in this order:** [1] the hyrax forage extra, [2] asking for patterns, [3] the see-saw's tilt, [4] Dulse and `scene_marlow`, [5] play dates, [6] the new song. If a whole part must go, drop the second year first, then the see-saw;
 keep the ranch, the garden and the pot. The contract already holds everything, so what is cut can come later without another protocol change.
 
-## Decisions wanted
-1. Is netting fish under water right, or should it be hands only (no tool, slower)?
-2. Are two new neighbours worth it? They are the most expensive single item: about 80 lines, six quests, two sheets and portraits.
-3. Should the ranch follow the burrow's open door, or have its own?
-4. Is "Dapplebill crop milk" charming or odd? `dapple_cream` can become a honey-like nectar with only a text change.
+## Decisions made
+1. Fish under water are caught with the net.
+2. Both new neighbours are in: Marlow and Dulse.
+3. The ranch follows the burrow's open door (`home.open`).
+4. `dapple_cream` is a honey-like nectar, not milk.

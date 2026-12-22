@@ -7,6 +7,7 @@ mod actor;
 mod auto;
 pub mod audio;
 mod fx;
+pub mod herd;
 mod festival;
 mod interact;
 mod light;
@@ -539,7 +540,7 @@ impl World {
         for l in [self.ground, self.sorted, self.above, self.glow, self.over, self.iris] { self.p.clear(l); }
         let t = self.now as f32 % 3600.0;
         let area = Rect2::new(cam, view);
-        let outdoors = map.id == "overworld";
+        let outdoors = map.sky();
         let style = terrain::room_style(&map.id);
         let style = (s.zone.wallpaper.as_deref().unwrap_or(style.0), s.zone.flooring.as_deref().unwrap_or(style.1));
         self.terrain.update(&mut self.p, &mut self.art, map, s.time().season(), style, area, self.iris_v < 0.05);
@@ -761,7 +762,7 @@ impl World {
                     plates.push((pos - v2(0.0, h), name, None, 0xffe08a, e.id, *marker, false));
                 }
                 EntityKind::Bug { item } => {
-                    let fly = content().bugs.iter().find(|b| b.item == *item).is_some_and(|b| b.habitat == "flying");
+                    let fly = content().bugs.iter().chain(&content().dives).find(|b| b.item == *item).is_some_and(|b| b.habitat == "flying");
                     let at = if fly { pos - v2(0.0, 12.0 + (t * 2.0 + phase).sin() * 4.0) } else { pos };
                     if let Some(f) = self.art.frame("critters", &format!("bug_{item}")) { sub.push(pos.y, sprite(f, anim_i(f.1, t * if pose.anim == Anim::Idle && !fly { 0.4 } else { 1.0 } + phase), at.round(), pose.facing == Facing::Left, WHITE)); }
                     if fly && let Some(f) = self.art.frame("fx", "shadow") { let mut q = sprite(f, 0, pos, false, rgba(0xffffff, 0.35)); q.dst = Rect2::new(pos - v2(4.0, 1.5), v2(8.0, 3.0)); sub.push(pos.y - 0.5, q); }
@@ -795,6 +796,10 @@ impl World {
                 EntityKind::Critter { kind } => {
                     let flies = matches!(kind.as_str(), "butterfly_critter" | "bee_critter") || matches!(kind.as_str(), "seagull" | "sparrow") && matches!(pose.anim, Anim::Walk | Anim::Run);
                     self.actors.small(&mut self.art, &mut sub, pos, pose, kind, flies, t + phase);
+                }
+                EntityKind::Herd { kind, coat, name, baby, .. } => {
+                    let h = herd::draw(&mut self.actors, &mut self.art, &mut sub, pos, pose, kind, *coat, *baby, t + phase);
+                    plates.push((pos - v2(0.0, h), if near { name.clone() } else { String::new() }, None, 0xf6dfb4, e.id, Marker::None, false));
                 }
             }
             sub.each(|y, q| list.push(if lie { y + 20.0 } else { y }, q));
@@ -934,7 +939,7 @@ impl World {
                 if matches!(map.terrain((q.x / PX) as i32, (q.y / PX) as i32), Terrain::Deep | Terrain::Water) { sea += 1; }
             }
         }
-        let mood = Mood { music, region, weather: s.world.weather, hour: s.time().minute_of_day() as f32 / 60.0, season: s.time().season(), outdoors, cave, shore: (sea as f32 / 14.0).min(1.0) };
+        let mood = Mood { music, region, weather: s.world.weather, hour: s.time().minute_of_day() as f32 / 60.0, season: s.time().season(), outdoors: map.sky(), cave, shore: (sea as f32 / 14.0).min(1.0) };
         self.audio.update(&mood, self.cam, dt);
     }
 }

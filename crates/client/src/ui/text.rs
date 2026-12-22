@@ -46,7 +46,7 @@ pub fn kind_name(k: &ItemKind) -> &'static str {
         ItemKind::Bug => "Bug", ItemKind::Fossil => "Fossil", ItemKind::Relic => "Relic", ItemKind::Seed { .. } => "Seeds", ItemKind::Crop => "Crop",
         ItemKind::Food { .. } => "Food", ItemKind::Tool { .. } => "Tool", ItemKind::Gear => "Gear", ItemKind::Furniture { .. } => "Furniture",
         ItemKind::Wallpaper => "Wallpaper", ItemKind::Flooring => "Flooring", ItemKind::Wearable { .. } => "Clothing", ItemKind::Egg { .. } => "Egg",
-        ItemKind::RecipeCard { .. } => "Recipe card", ItemKind::Gift => "Gift", ItemKind::Quest => "Keepsake",
+        ItemKind::RecipeCard { .. } => "Recipe card", ItemKind::Gift => "Gift", ItemKind::Quest => "Keepsake", ItemKind::HerdEgg { .. } => "Ranch egg", ItemKind::MapHalf { .. } => "Torn map",
     }
 }
 pub fn rarity_name(r: u32) -> &'static str { ["Common", "Common", "Uncommon", "Rare", "Very rare", "Legendary"][r.min(5) as usize] }
@@ -169,7 +169,9 @@ pub fn goal_count(g: &Goal) -> u32 {
     match g {
         Goal::Have { count, .. } | Goal::Deliver { count, .. } | Goal::Catch { count, .. } | Goal::Gather { count, .. } | Goal::Harvest { count, .. } | Goal::Plant { count, .. }
         | Goal::Water { count } | Goal::Craft { count, .. } | Goal::Donate { count } | Goal::Gift { count, .. } | Goal::Place { count } | Goal::Chop { count } | Goal::Mine { count }
-        | Goal::Dig { count } | Goal::Contribute { count, .. } | Goal::Race { count, .. } | Goal::Hatch { count } | Goal::Eat { count } | Goal::HelpWater { count } => *count,
+        | Goal::Dig { count } | Goal::Contribute { count, .. } | Goal::Race { count, .. } | Goal::Hatch { count } | Goal::Eat { count } | Goal::HelpWater { count } | Goal::Together { count, .. } | Goal::Tend { count }
+        | Goal::Herd { count } | Goal::Coats { count } | Goal::Pair { count } => *count,
+        Goal::Stay { days } => *days,
         Goal::Sell { pebbles } => *pebbles,
         Goal::Sing { min_score, .. } => *min_score,
         Goal::Sunbathe { seconds } => *seconds,
@@ -202,6 +204,8 @@ pub fn requirement(q: &Requirement) -> String {
         Requirement::Project { project } => format!("Finish the project “{}”", project_name(project)),
         Requirement::Item { item } => format!("Have {}", item_name(item)),
         Requirement::Museum { count } => format!("{count} museum donations"),
+        Requirement::Stayed { days } => format!("Be here for {days} days"),
+        Requirement::BayYear { year } => format!("From year {year} of the bay"),
         Requirement::Season { season } => format!("Comes back in {}", season.name().to_lowercase()),
     }
 }

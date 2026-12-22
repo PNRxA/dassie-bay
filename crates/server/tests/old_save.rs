@@ -87,10 +87,20 @@ fn saves_survive_new_fields() {
     let dir = tempfile::tempdir().unwrap();
     let db = old_bay(&dir.path().join("bay.db"));
     let get = |sql: &str| db.query_row(sql, [], |r| r.get::<_, String>(0)).unwrap();
-    any_field_may_be_new::<PlayerSave>(&get("SELECT save FROM players WHERE id = 1"));
+    let ann = get("SELECT save FROM players WHERE id = 1");
+    let new: PlayerSave = serde_json::from_str(&ann).unwrap();
+    assert_eq!((new.ranch, new.treasure, new.arrived_day, new.home.guestbook.len(), new.scenes.len() + new.keepsakes.len()), (Ranch::default(), None, None, 0, 0));
+    let mut ann: Value = serde_json::from_str(&ann).unwrap();
+    ann["ranch"] = serde_json::json!({"tier": 1, "herd": [{"id": 1, "kind": "tuftback", "coat": 4, "name": "Bun", "born": 3, "bond": 20, "brushed": 5, "treated": null, "taken": 4}],
+        "clutch": {"kind": "quillhen", "coat": 5, "laid": 6}, "coats": [["tuftback", 4]], "paired_day": 6, "next_id": 1});
+    ann["treasure"] = serde_json::json!({"x": 3, "y": 4, "shared_with": "Bob"});
+    ann["scenes"] = serde_json::json!({"scene_bristle": 1});
+    ann["home"]["guestbook"] = serde_json::json!([{"from": 0, "npc": "tilly", "name": "Tilly", "stamp": 3, "day": 5}]);
+    any_field_may_be_new::<PlayerSave>(&ann.to_string());
     let mut world: Value = serde_json::from_str(&get("SELECT save FROM world")).unwrap();
     world["dropped"] = serde_json::json!([{"id": 9, "zone": "overworld", "x": 1.5, "y": 2.5, "item": "wood", "count": 3, "owner": 1}]);
     world["projects"] = serde_json::json!({"bridge": {"pebbles": 5, "items": {"wood": 3}, "contributors": [1], "done": false}});
+    world["big_dig"] = serde_json::json!({"site": "dig_beach", "done": 12, "begun": 4, "helpers": [1], "finished": false});
     any_field_may_be_new::<WorldSave>(&world.to_string());
 }
 

@@ -1,6 +1,6 @@
 //! Static game content, authored as JSON under `/content` and embedded in the
 //! binary. IDs are snake_case strings and are the only cross-reference used.
-use crate::{Season, WorldMap, Weather};
+use crate::{Anim, Emote, Facing, Fx, Season, WorldMap, Weather};
 use include_dir::{Dir, include_dir};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
@@ -84,6 +84,10 @@ pub enum ItemKind {
     RecipeCard { recipe: Id },
     Gift,
     Quest,
+    /// Hatches in a ranch's nursery after `days`.
+    HerdEgg { herd: Id, days: u32 },
+    /// Half of a torn treasure map.
+    MapHalf { right: bool },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -118,6 +122,12 @@ pub struct SpawnRule {
     #[serde(default)] pub habitat: Id,
     /// Fish and bugs: size range in cm for records.
     #[serde(default)] pub size: (f32, f32),
+}
+impl SpawnRule {
+    /// May it turn up in this region? Under water, only what names the region does: "anywhere" means anywhere dry.
+    pub fn fits_place(&self, region: &str, underwater: bool) -> bool {
+        if self.regions.is_empty() { !underwater } else { self.regions.iter().any(|r| r == region) }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -195,6 +205,10 @@ pub enum Requirement {
     /// Total donated across all wings, by the whole bay.
     Museum { count: u32 },
     Season { season: Season },
+    /// The player arrived at least this many days ago.
+    Stayed { days: u32 },
+    /// The bay's own calendar has reached this year (1-based).
+    BayYear { year: u32 },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -255,6 +269,8 @@ pub struct LineDef {
     #[serde(default)] pub festival: Option<Id>,
     /// First-ever conversation.
     #[serde(default)] pub intro: bool,
+    /// Only to a player who arrived at least this many days ago.
+    #[serde(default)] pub min_days: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -349,7 +365,21 @@ pub enum Goal {
     HelpWater { count: u32 },
     Friendship { npc: Id, level: u32 },
     Emote { near_npc: Id },
+    /// Things to do in company (or alone): `pot`, `seesaw`, `dig`, `map`, `visit`; "" = any.
+    Together { what: String, count: u32 },
+    /// Brush, treat or collect from herd animals, anybody's.
+    Tend { count: u32 },
+    /// Animals living on your ranch.
+    Herd { count: u32 },
+    /// Different coats raised there, over all kinds (six each).
+    Coats { count: u32 },
+    /// Eggs of your own pairing.
+    Pair { count: u32 },
+    /// Days since you first arrived.
+    Stay { days: u32 },
 }
+/// What `Goal::Together` can ask for.
+pub const TOGETHER: [&str; 5] = ["pot", "seesaw", "dig", "map", "visit"];
 
 /// Bay-wide restoration projects everyone contributes to.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -381,6 +411,8 @@ pub struct DailyDef {
     pub text: String,
     pub goal: Goal,
     #[serde(default)] pub seasons: Vec<Season>,
+    /// Only given to players who meet all of these.
+    #[serde(default)] pub requires: Vec<Requirement>,
     pub reward: Reward,
 }
 
@@ -398,6 +430,18 @@ pub struct FestivalDef {
     /// Festival stall stock while it runs.
     pub shop: Vec<StockDef>,
     pub reward: Reward,
+    /// From the bay's second year on.
+    #[serde(default)] pub encore: Option<EncoreDef>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct EncoreDef {
+    /// Instead of the festival's own.
+    pub desc: String,
+    /// Given once to every player who takes part.
+    pub keepsake: Id,
+    /// On the stall as well.
+    #[serde(default)] pub stall: Vec<StockDef>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -424,6 +468,61 @@ pub struct CompanionDef {
     /// Small passive while following.
     pub perk: BuffKind,
     pub flies: bool,
+}
+
+/// A kind of small wild dinosaur for the ranch.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HerdDef {
+    pub id: Id,
+    pub name: String,
+    pub desc: String,
+    pub egg: Id,
+    pub produce: Id,
+    /// Days between pieces of produce.
+    pub every: u32,
+    /// Item ids or `tag:<tag>` they like.
+    pub treats: Vec<String>,
+    /// Names of the six coats: 0-3 plain, 4 and 5 only by pairing (`HERD_COATS`).
+    pub coats: Vec<String>,
+}
+pub const HERD_COATS: u8 = 6;
+
+/// A short staged moment with a neighbour. Plays on the client alone; the server knows that it was seen and what was chosen.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SceneDef {
+    pub id: Id,
+    pub name: String,
+    pub npc: Id,
+    /// Hearts needed.
+    pub level: u32,
+    #[serde(default)] pub requires: Vec<Requirement>,
+    pub map: Id,
+    pub spot: Id,
+    pub hour: u32,
+    #[serde(default)] pub weather: Weather,
+    pub cast: Vec<CastDef>,
+    pub beats: Vec<Beat>,
+    #[serde(default)] pub reward: Reward,
+}
+
+/// `who`: "you", a neighbour, or `extra_<name>` with its own sheet. Offsets are tiles from the scene's `spot`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CastDef { pub who: Id, pub at: (f32, f32), #[serde(default)] pub facing: Facing }
+
+/// `Facing`, `Anim` and `Fx` are written as in Rust ("Left", "Sit", "Hearts"), `Emote` in snake_case ("wave").
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Beat {
+    /// `mood` as in `Dialogue`.
+    Say { who: Id, text: String, #[serde(default)] mood: u8 },
+    Walk { who: Id, to: (f32, f32) },
+    Face { who: Id, facing: Facing },
+    Pose { who: Id, anim: Anim },
+    Emote { who: Id, emote: Emote },
+    Fx { fx: Fx, at: (f32, f32) },
+    Wait { seconds: f32 },
+    /// `replies[i]` are the pages the scene's neighbour answers option `i` with.
+    Choice { options: Vec<String>, replies: Vec<Vec<String>> },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -483,7 +582,7 @@ pub enum Interact {
     Node { tool: ToolKind, #[serde(default = "one")] tier: u32, hits: u32, respawn_days: u32, drops: Vec<DropDef>, skill: Skill },
     /// Interact to gather, then empty for `respawn_days` (shakeable fruit trees, bushes).
     Pick { respawn_days: u32, drops: Vec<DropDef> },
-    /// Teleport; `zone` may be "home" for the baobab burrow chooser.
+    /// Teleport; `zone` may be "home" for the baobab burrow chooser, or "ranch" for the ranch gate.
     Door { zone: Id, spot: Id },
     Shop { shop: Id },
     Craft { station: Station },
@@ -504,6 +603,16 @@ pub enum Interact {
     HomeUpgrade,
     /// Bed: skip to morning when all online players in the bay are sleeping.
     Bed,
+    /// Cook together.
+    Pot,
+    /// The plank to fish from, one at each end.
+    Seesaw,
+    /// One of the bay's big digs. Drawn only while it is the site.
+    BigDig,
+    /// The visitors' book of the burrow it is in.
+    Guestbook,
+    RanchShed,
+    RanchNursery,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -522,6 +631,8 @@ pub struct Content {
     pub bugs: Vec<SpawnRule>,
     /// Loose things on the ground respawning daily (incl. shells and flowers).
     pub forage: Vec<SpawnRule>,
+    /// Netted under water instead of `bugs`: fish with the habitats of bugs.
+    pub dives: Vec<SpawnRule>,
     /// Weighted loot for dig spots (fossils, relics).
     pub digs: Vec<SpawnRule>,
     pub crops: BTreeMap<Id, CropDef>,
@@ -534,11 +645,13 @@ pub struct Content {
     pub dailies: BTreeMap<Id, DailyDef>,
     pub festivals: BTreeMap<Id, FestivalDef>,
     pub companions: BTreeMap<Id, CompanionDef>,
+    pub herd: BTreeMap<Id, HerdDef>,
+    pub scenes: BTreeMap<Id, SceneDef>,
     pub songs: BTreeMap<Id, SongDef>,
     pub courses: BTreeMap<Id, CourseDef>,
     pub regions: BTreeMap<Id, RegionDef>,
     pub objects: BTreeMap<Id, ObjectDef>,
-    /// Keyed by zone template id: "overworld", "museum", "home_1", ...
+    /// Keyed by zone template id: "overworld", "museum", "home_1", "ranch_1", ...
     pub maps: BTreeMap<Id, WorldMap>,
 }
 
@@ -582,6 +695,7 @@ impl Content {
             fish: load_list("fish")?,
             bugs: load_list("bugs")?,
             forage: load_list("forage")?,
+            dives: load_list("dives")?,
             digs: load_list("digs")?,
             crops: load_map("crops", |d: &CropDef| &d.id)?,
             recipes: load_map("recipes", |d: &RecipeDef| &d.id)?,
@@ -593,6 +707,8 @@ impl Content {
             dailies: load_map("dailies", |d: &DailyDef| &d.id)?,
             festivals: load_map("festivals", |d: &FestivalDef| &d.id)?,
             companions: load_map("companions", |d: &CompanionDef| &d.id)?,
+            herd: load_map("herd", |d: &HerdDef| &d.id)?,
+            scenes: load_map("scenes", |d: &SceneDef| &d.id)?,
             songs: load_map("songs", |d: &SongDef| &d.id)?,
             courses: load_map("courses", |d: &CourseDef| &d.id)?,
             regions: load_map("regions", |d: &RegionDef| &d.id)?,
@@ -614,7 +730,7 @@ impl Content {
     /// May this be used up for a general request ("any fish")? Tools, gear, story things, eggs and legendary finds
     /// (rarity 5) only go when they are asked for by name.
     pub fn spendable(&self, item: &str) -> bool {
-        self.item(item).is_some_and(|d| d.rarity < 5 && !matches!(d.kind, ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Quest | ItemKind::Egg { .. }))
+        self.item(item).is_some_and(|d| d.rarity < 5 && !matches!(d.kind, ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Quest | ItemKind::Egg { .. } | ItemKind::HerdEgg { .. } | ItemKind::MapHalf { .. }))
     }
     /// Would `item` be used for `what`, when something is handed over or used up? (`matches` is about what it is.)
     pub fn pays_for(&self, what: &str, item: &str) -> bool {
@@ -647,6 +763,7 @@ impl ItemKind {
             Self::Gear => "gear", Self::Furniture { .. } => "furniture", Self::Wallpaper => "wallpaper",
             Self::Flooring => "flooring", Self::Wearable { .. } => "wearable", Self::Egg { .. } => "egg",
             Self::RecipeCard { .. } => "recipe_card", Self::Gift => "gift", Self::Quest => "quest",
+            Self::HerdEgg { .. } => "herd_egg", Self::MapHalf { .. } => "map_half",
         }
     }
 }

@@ -30,6 +30,8 @@ pub fn use_item(g: &mut Game, p: PlayerId, slot: u8, x: i32, y: i32) {
         ItemKind::Wearable { slot: part } => wear(g, p, slot, *part, &def.id),
         ItemKind::Wallpaper | ItemKind::Flooring => super::homes::restyle(g, p, slot, &def.id),
         ItemKind::Egg { .. } => g.notice(p, NoticeKind::Info, "It's warm! It wants a nest. There's one in your burrow."),
+        ItemKind::HerdEgg { .. } => g.notice(p, NoticeKind::Info, "It's warm, and it hums a little. It wants a nursery, on a ranch."),
+        ItemKind::MapHalf { right } => social::coop::use_half(g, p, slot, *right),
         _ if def.id == "message_bottle" => open_bottle(g, p, slot),
         _ => {}
     }
@@ -161,7 +163,7 @@ pub fn sort(g: &mut Game, p: PlayerId) {
     let rank = |id: &str| c.item(id).map_or(99, |d| match d.kind {
         ItemKind::Tool { .. } => 0, ItemKind::Seed { .. } => 1, ItemKind::Food { .. } => 2, ItemKind::Crop => 3, ItemKind::Forage => 4,
         ItemKind::Fish => 5, ItemKind::Bug => 6, ItemKind::Shell => 7, ItemKind::Mineral => 8, ItemKind::Fossil => 9, ItemKind::Relic => 10,
-        ItemKind::Resource => 11, ItemKind::Gift => 12, ItemKind::Egg { .. } => 13, ItemKind::RecipeCard { .. } => 14,
+        ItemKind::Resource => 11, ItemKind::Gift => 12, ItemKind::Egg { .. } | ItemKind::HerdEgg { .. } => 13, ItemKind::RecipeCard { .. } => 14,
         ItemKind::Wearable { .. } => 15, ItemKind::Furniture { .. } => 16, ItemKind::Wallpaper => 17, ItemKind::Flooring => 18, _ => 19,
     });
     items.sort_by(|a, b| (rank(&a.item), &a.item, b.count).cmp(&(rank(&b.item), &b.item, a.count)));

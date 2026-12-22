@@ -12,6 +12,9 @@ const SYNC_TICKS: u64 = 5 * TICK_HZ as u64;
 /// Counts 05:00s rather than midnights.
 pub fn dawn_index(t: f64) -> i64 { ((t - DAWN) / DAY).floor() as i64 }
 
+/// The day by which things are done once or grow: turns at 05:00, never negative.
+pub fn today(g: &Game) -> u32 { dawn_index(g.world.time).clamp(0, u32::MAX as i64) as u32 }
+
 pub fn tick(g: &mut Game) {
     let before = dawn_index(g.world.time);
     let hour = g.time().hour();

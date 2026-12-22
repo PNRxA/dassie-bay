@@ -58,6 +58,7 @@ impl World {
             EntityKind::FishShadow { .. } => what == "ripple",
             EntityKind::Companion { id, .. } => id == what || what == "companion",
             EntityKind::Critter { kind } => kind == what,
+            EntityKind::Herd { kind, name, .. } => kind == what || name == what || what == "herd",
         }).map(|e| v2(e.x, e.y));
         let objects = self.map.into_iter().flat_map(|m| m.objects.iter().zip(&self.props)).filter(|(o, p)| o.kind == what && p.present && p.state != ObjectState::Depleted).map(|(o, p)| {
             let (w, h) = p.def.map_or((1, 1), |d| (d.solid.0.max(1), d.solid.1.max(1)));

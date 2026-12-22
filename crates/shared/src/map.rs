@@ -60,6 +60,8 @@ struct RawMap {
     spots: BTreeMap<Id, Spot>,
     #[serde(default)] music: Option<Id>,
     #[serde(default)] dark: bool,
+    #[serde(default)] underwater: bool,
+    #[serde(default)] outdoors: bool,
 }
 
 /// A zone template. Object ids on the wire are indexes into `objects`.
@@ -78,6 +80,10 @@ pub struct WorldMap {
     /// Interiors: music stem. The overworld uses its regions' music.
     pub music: Option<Id>,
     pub dark: bool,
+    /// All of it lies under water: everybody floats, whatever the ground.
+    pub underwater: bool,
+    /// Under the open sky though not the overworld (see `sky`).
+    pub outdoors: bool,
 }
 
 impl WorldMap {
@@ -104,9 +110,14 @@ impl WorldMap {
         }
         Ok(WorldMap {
             id: raw.id, name: raw.name, width: raw.width, height: raw.height, ground, region, region_ids,
-            objects: raw.objects, spots: raw.spots, music: raw.music, dark: raw.dark,
+            objects: raw.objects, spots: raw.spots, music: raw.music, dark: raw.dark, underwater: raw.underwater, outdoors: raw.outdoors,
         })
     }
+
+    /// Does it have daylight and weather?
+    pub fn sky(&self) -> bool { self.outdoors || self.id == "overworld" }
+    /// Does one swim on this tile? About movement and poses only: `Terrain::is_swim` says where there is a water surface to cast into.
+    pub fn swims(&self, x: i32, y: i32) -> bool { self.underwater || self.terrain(x, y).is_swim() }
 
     pub fn terrain(&self, x: i32, y: i32) -> Terrain {
         if x < 0 || y < 0 || x >= self.width || y >= self.height { return Terrain::Void; }

@@ -226,6 +226,7 @@ impl Run {
             Goal::Contribute { project, .. } => self.give_to(project, 1)?,
             Goal::Donate { count } => for _ in 0..*count { self.donate()?; },
             Goal::Hatch { .. } => { need(self.object(|i| *i == Interact::Nest).is_some() && self.has("tag:egg"), "no egg or nest")?; many(1, E::Hatched { companion: "x".into() }) }
+            Goal::Together { .. } | Goal::Tend { .. } | Goal::Herd { .. } | Goal::Coats { .. } | Goal::Pair { .. } | Goal::Stay { .. } => return Err("does not know how to do that yet".into()),
             Goal::Friendship { .. } => return Err("needs more friendship".into()),
             Goal::Place { count } => { need(self.has("tag:furniture"), "nothing to place")?; many(*count, E::Placed { item: "x".into() }) }
             Goal::Eat { count } => { need(self.has("tag:food"), "nothing to eat")?; many(*count, E::Ate { item: "x".into() }) }

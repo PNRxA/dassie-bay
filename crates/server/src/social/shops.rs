@@ -120,6 +120,8 @@ pub fn reason(g: &Game, r: &Requirement) -> String {
         Requirement::Item { item } => format!("Needs {}", bag::words(c, item, 1)),
         Requirement::Museum { count } => format!("Once the museum has {count} exhibits"),
         Requirement::Season { season } => format!("Only in {}", season.name().to_lowercase()),
+        Requirement::Stayed { days } => format!("Once you have been here {days} days"),
+        Requirement::BayYear { year } => format!("From year {year}"),
     }
 }
 

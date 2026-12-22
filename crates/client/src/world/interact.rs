@@ -212,6 +212,11 @@ impl World {
                 EntityKind::Companion { id, name, .. } => add(q, at, -0.9, 1.5, format!("Pet {}", if name.is_empty() { c.companions.get(id).map_or(id.as_str(), |d| &d.name) } else { name }), talk),
                 EntityKind::Player { name, .. } => add(q, at, -1.4, 1.6, format!("Say hello to {name}"), talk),
                 EntityKind::Critter { .. } => {}
+                EntityKind::Herd { owner, kind, name, ready, brushed, .. } => {
+                    let who = super::herd::name_of(kind, name);
+                    let (verb, bonus) = if *owner == s.my_id && *ready > 0 { ("Collect from", 0.8) } else if *brushed { ("Pet", -0.6) } else { ("Brush", 0.6) };
+                    add(q, at, bonus, 1.9, format!("{verb} {who}"), talk);
+                }
             }
         }
         for cy in (me_tile.1 - 5).div_euclid(super::CELL)..=(me_tile.1 + 6).div_euclid(super::CELL) {
@@ -235,8 +240,8 @@ impl World {
                         }
                         Interact::Pick { .. } => if !gone { add(near, at, 0.1, 1.8, if h > 0.0 && p.full.is_some_and(|f| f.1.h > 40) { format!("Shake {}", name.to_lowercase()) } else { format!("Pick from {}", name.to_lowercase()) }, go) },
                         Interact::Door { zone, .. } => {
-                            let label = if zone == "overworld" { "Go outside".to_string() } else if zone == "home" { "Visit the burrows".to_string() } else { format!("Enter {}", c.maps.get(zone).map_or(zone.as_str(), |m| &m.name)) };
-                            let act = if zone == "home" { go } else { Act::Door(ClientMsg::Interact(Target::Object(i))) };
+                            let label = if zone == "overworld" { "Go outside".to_string() } else if zone == "home" { "Visit the burrows".to_string() } else if zone == "ranch" { "Visit the ranches".to_string() } else { format!("Enter {}", c.maps.get(zone).map_or(zone.as_str(), |m| &m.name)) };
+                            let act = if zone == "home" || zone == "ranch" { go } else { Act::Door(ClientMsg::Interact(Target::Object(i))) };
                             add(v2(x0 + 0.5, y1 - 0.5), v2((x0 + 0.5) * PX, y1 * PX), 0.8, 1.7, label, act);
                         }
                         other => {
@@ -258,6 +263,8 @@ impl World {
                                 Interact::Sign => "Read the sign".into(),
                                 Interact::HomeUpgrade => "Plan a bigger burrow".into(),
                                 Interact::Bed => "Go to bed".into(),
+                                Interact::RanchShed => "Look into the shed".into(),
+                                Interact::RanchNursery => "Tend the nursery".into(),
                                 _ => name.clone(),
                             };
                             // Big walkable things (stage, sun rock) are reached anywhere on them.

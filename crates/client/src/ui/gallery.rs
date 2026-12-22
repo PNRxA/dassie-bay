@@ -187,7 +187,7 @@ fn ask(name: &str, from: PlayerId) -> super::kit::Ask { super::kit::Ask { from, 
 fn st(i: &str, n: u32) -> Stack { Stack { item: i.into(), count: n } }
 fn home(id: u32, name: &str, online: bool, open: bool) -> HomeEntry { HomeEntry { id, name: name.into(), online, open } }
 fn talk(pages: Vec<&str>) -> Dialogue {
-    Dialogue { npc: "tilly".into(), entity: None, pages: pages.into_iter().map(Into::into).collect(), mood: 1, offers: content().quests.values().filter(|q| q.giver == "tilly").take(1).map(|q| q.id.clone()).collect(), shop: Some("seed_stall".into()), can_gift: true }
+    Dialogue { npc: "tilly".into(), entity: None, pages: pages.into_iter().map(Into::into).collect(), mood: 1, offers: content().quests.values().filter(|q| q.giver == "tilly").take(1).map(|q| q.id.clone()).collect(), shop: Some("seed_stall".into()), can_gift: true, scene: None }
 }
 fn stock(shop: &str) -> Vec<StockLine> {
     let Some(d) = content().shops.get(shop) else { return vec![] };

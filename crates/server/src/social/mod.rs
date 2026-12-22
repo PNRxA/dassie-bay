@@ -5,7 +5,7 @@
 //! growth and respawns). Transient state lives in each module's `State` under `g.social.<module>`.
 //!
 //! `interact` covers: Shop, Craft, MuseumDesk, ProjectBoard, DailyBoard, Mailbox, Nest, SunRock, ChoirStage,
-//! RaceFlag, TravelPost, Bed. Core handles None, Node, Pick, Door, Seat, Sign, Storage, Wardrobe, HomeUpgrade.
+//! RaceFlag, TravelPost, Bed, Pot, Seesaw, BigDig, Guestbook, RanchShed, RanchNursery. Core handles None, Node, Pick, Door, Seat, Sign, Storage, Wardrobe, HomeUpgrade.
 //! Core has already checked that the object exists, is present and is in reach.
 use crate::game::*;
 use dassie_shared::*;
@@ -32,6 +32,9 @@ pub mod companions;
 pub mod buffs;
 pub mod sleep;
 pub mod travel;
+pub mod ranch;
+pub mod coop;
+pub mod scenes;
 #[cfg(test)]
 mod playthrough;
 
@@ -56,10 +59,13 @@ pub struct State {
     pub buffs: buffs::State,
     pub sleep: sleep::State,
     pub travel: travel::State,
+    pub ranch: ranch::State,
+    pub coop: coop::State,
+    pub scenes: scenes::State,
 }
 
 macro_rules! each {
-    ($f:ident($($a:expr),*)) => {{ npc::$f($($a),*); dialogue::$f($($a),*); quests::$f($($a),*); dailies::$f($($a),*); achievements::$f($($a),*); rewards::$f($($a),*); shops::$f($($a),*); crafting::$f($($a),*); museum::$f($($a),*); projects::$f($($a),*); mail::$f($($a),*); trade::$f($($a),*); festivals::$f($($a),*); songs::$f($($a),*); races::$f($($a),*); companions::$f($($a),*); buffs::$f($($a),*); sleep::$f($($a),*); travel::$f($($a),*); }};
+    ($f:ident($($a:expr),*)) => {{ npc::$f($($a),*); dialogue::$f($($a),*); quests::$f($($a),*); dailies::$f($($a),*); achievements::$f($($a),*); rewards::$f($($a),*); shops::$f($($a),*); crafting::$f($($a),*); museum::$f($($a),*); projects::$f($($a),*); mail::$f($($a),*); trade::$f($($a),*); festivals::$f($($a),*); songs::$f($($a),*); races::$f($($a),*); companions::$f($($a),*); buffs::$f($($a),*); sleep::$f($($a),*); travel::$f($($a),*); ranch::$f($($a),*); coop::$f($($a),*); scenes::$f($($a),*); }};
 }
 
 pub fn tick(g: &mut Game) {
@@ -75,6 +81,8 @@ pub fn tick(g: &mut Game) {
     timed(g, "companions", companions::tick);
     timed(g, "buffs", buffs::tick);
     timed(g, "sleep", sleep::tick);
+    timed(g, "ranch", ranch::tick);
+    timed(g, "coop", coop::tick);
 }
 pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) { each!(on_event(g, p, e)) }
 pub fn on_join(g: &mut Game, p: PlayerId) { each!(on_join(g, p)) }
@@ -106,6 +114,9 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
         M::LayEgg { .. } | M::Hatch | M::Follow(_) | M::NameCompanion { .. } => companions::handle(g, p, m),
         M::Sleep(_) => sleep::handle(g, p, m),
         M::Travel(_) | M::Unstuck => travel::handle(g, p, m),
+        M::Ranch(m) => ranch::handle(g, p, m),
+        M::Coop(m) => coop::handle(g, p, m),
+        M::PlayScene(_) | M::SceneDone { .. } => scenes::handle(g, p, m),
         _ => {}
     }
 }
@@ -127,6 +138,8 @@ pub fn interact(g: &mut Game, p: PlayerId, i: &Interact, idx: ObjectIdx) {
         Interact::RaceFlag { course } => races::ring(g, p, course),
         Interact::TravelPost => travel::touch(g, p, idx),
         Interact::Bed => sleep::lie_down(g, p),
+        Interact::Pot | Interact::Seesaw | Interact::BigDig | Interact::Guestbook => coop::interact(g, p, i, idx),
+        Interact::RanchShed | Interact::RanchNursery => ranch::interact(g, p, i),
         _ => {}
     }
 }

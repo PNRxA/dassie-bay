@@ -26,6 +26,9 @@ pub struct ClientState {
 
 impl ClientState {
     pub fn time(&self) -> GameTime { GameTime(self.world.time) }
+    /// Dawns, not midnights: the day by which the ranch and `arrived_day` count, as on the server.
+    pub fn today(&self) -> u32 { ((self.world.time - (DAWN_HOUR * 60) as f64) / MINUTES_PER_DAY as f64).max(0.0) as u32 }
+    pub fn days_here(&self) -> u32 { self.me.arrived_day.map_or(0, |d| self.today().saturating_sub(d)) }
     pub fn count(&self, what: &str) -> u32 {
         // Only what the bay would really take for it.
         self.me.inventory.slots.iter().flatten().filter(|s| content().pays_for(what, &s.item)).map(|s| s.count).sum()
@@ -86,6 +89,7 @@ impl ClientState {
                 WorldUpdate::Donated { item, by } => { self.world.museum.insert(item.clone(), by.clone()); }
                 WorldUpdate::Players(p) => self.world.players = p.clone(),
                 WorldUpdate::RaceBoard(id, b) => { self.world.race_board.insert(id.clone(), b.clone()); }
+                WorldUpdate::BigDig(d) => self.world.big_dig = d.clone(),
                 WorldUpdate::SongBoard(id, b) => { self.world.song_board.insert(id.clone(), b.clone()); }
             },
             ServerMsg::Chat { from, text, .. } => {
@@ -120,6 +124,10 @@ impl ClientState {
             SelfUpdate::Region(v) => { me.regions_seen.insert(v); }
             SelfUpdate::Home { tier, open } => (me.home.tier, me.home.open) = (tier, open),
             SelfUpdate::Appearance(v) => me.appearance = v,
+            SelfUpdate::Ranch(v) => me.ranch = v,
+            SelfUpdate::Treasure(v) => me.treasure = v,
+            SelfUpdate::Scene { id, choice } => { me.scenes.insert(id, choice); }
+            SelfUpdate::Keepsakes(v) => me.keepsakes = v,
         }
     }
 }

@@ -202,6 +202,13 @@ pub enum GameEvent {
     Visited { region: Id },
     Emoted { emote: Emote },
     FriendLevel { npc: Id, level: u32 },
+    /// Took part in something to do in company: one of `TOGETHER`.
+    Together { what: &'static str },
+    /// Brushed, treated or collected from a herd animal.
+    Tended,
+    /// Two of the herd have an egg on the way.
+    Paired,
+    SceneSeen { scene: Id },
     DayStarted,
     Joined,
 }
@@ -221,6 +228,11 @@ impl Game {
     }
 
     pub fn time(&self) -> GameTime { GameTime(self.world.time) }
+    /// Days since this player first arrived, counted in dawns.
+    pub fn days_here(&self, p: PlayerId) -> u32 {
+        let today = crate::systems::clock::today(self);
+        self.any_save(p).and_then(|s| s.arrived_day).map_or(0, |d| today.saturating_sub(d))
+    }
     pub fn emit(&mut self, p: PlayerId, e: GameEvent) { self.events.push_back((p, e)); }
 
     pub fn send(&self, p: PlayerId, m: ServerMsg) {
@@ -434,6 +446,8 @@ impl Game {
             Requirement::Item { item } => s.gear.contains(item) || self.count_item(p, item) > 0,
             Requirement::Museum { count } => self.world.museum.len() as u32 >= *count,
             Requirement::Season { season } => self.time().season() == *season,
+            Requirement::Stayed { days } => self.days_here(p) >= *days,
+            Requirement::BayYear { year } => self.time().year() >= *year,
         }
     }
 

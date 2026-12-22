@@ -22,7 +22,7 @@ pub fn new_player(g: &mut Game, name: String, mut appearance: Appearance) -> Pla
     g.world.last_player = id;
     appearance.palette %= 8;
     appearance.wearing.retain(|slot, item| *slot == WearSlot::Head && STARTER_HATS.contains(&item.as_str()));
-    let mut s = PlayerSave { id, name, appearance, pebbles: STARTER_PEBBLES, ..Default::default() };
+    let mut s = PlayerSave { id, name, appearance, pebbles: STARTER_PEBBLES, arrived_day: Some(super::clock::today(g)), ..Default::default() };
     for (slot, (item, count)) in s.inventory.slots.iter_mut().zip(STARTER) { *slot = Some(Stack { item: item.into(), count }); }
     s.recipes = g.c.recipes.values().filter(|r| r.unlock == Unlock::Start).map(|r| r.id.clone()).collect();
     (s.x, s.y) = g.spot("overworld", "spawn").unwrap_or((1.0, 1.0));
@@ -49,6 +49,9 @@ pub fn join(g: &mut Game, p: PlayerId, out: Outbox) -> bool {
         if save.inventory.slots.len() < BAG { save.inventory.slots.resize(BAG, None); }
         if save.home.storage.slots.len() < 60 { save.home.storage.slots.resize(60, None); }
         save.home.tier = save.home.tier.clamp(1, 4);
+        // From before this was kept: as many days ago as they have played, if the bay is that old.
+        let today = super::clock::today(g);
+        save.arrived_day.get_or_insert(today - today.min((save.play_seconds / MINUTES_PER_DAY as f64) as u32));
         let entity = g.new_entity();
         g.players.insert(p, Player::new(save, entity, out));
     }
@@ -132,7 +135,7 @@ pub fn world_info(g: &Game) -> WorldInfo {
     let w = &g.world;
     WorldInfo {
         time: w.time, weather: w.weather, festival: social::festivals::current(g), projects: w.projects.clone(),
-        museum: w.museum.clone(), players: g.player_infos(), race_board: w.race_board.clone(), song_board: w.song_board.clone(),
+        museum: w.museum.clone(), players: g.player_infos(), race_board: w.race_board.clone(), song_board: w.song_board.clone(), big_dig: w.big_dig.clone(),
     }
 }
 
@@ -177,6 +180,26 @@ mod tests {
         let (out, rx) = Outbox::new(100_000);
         assert!(super::join(g, p, out));
         (p, rx)
+    }
+
+    #[test]
+    fn everyone_has_a_day_of_arrival() {
+        let mut g = game();
+        g.world.time = 30.0 * 1440.0 + 600.0;
+        let (a, _ra) = arrive(&mut g, "Ann");
+        assert_eq!((g.save(a).unwrap().arrived_day, g.days_here(a)), (Some(30), 0));
+        // Saves from before this was kept, one of them brought from an older bay.
+        for (id, played, day) in [(7, 12.5, 18), (8, 90.0, 0)] {
+            g.offline.insert(id, PlayerSave { id, name: format!("Old {id}"), play_seconds: played * 1440.0, x: 5.5, y: 5.5, ..Default::default() });
+            let (out, _rx) = Outbox::new(1000);
+            assert!(super::join(&mut g, id, out));
+            assert_eq!(g.save(id).unwrap().arrived_day, Some(day));
+        }
+        for _ in 0..3 { g.skip_to_dawn(); }
+        assert_eq!((g.days_here(a), g.days_here(7)), (3, 15));
+        for (r, ok) in [(Requirement::Stayed { days: 3 }, true), (Requirement::Stayed { days: 4 }, false), (Requirement::BayYear { year: 1 }, true), (Requirement::BayYear { year: 2 }, false)] { assert_eq!(g.meets(a, &r), ok, "{r:?}"); }
+        g.world.time = 40.0 * 1440.0;
+        assert!(g.meets(a, &Requirement::BayYear { year: 2 }));
     }
 
     #[test]

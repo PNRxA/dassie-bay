@@ -22,6 +22,7 @@ pub fn fx_name(f: Fx) -> &'static str {
         Fx::Water => "water", Fx::Plant => "plant", Fx::Harvest => "harvest", Fx::Splash => "splash", Fx::Shake => "shake", Fx::Swing => "swing",
         Fx::Pickup => "pickup", Fx::Place => "place", Fx::Eat => "eat", Fx::Hearts => "hearts", Fx::Sparkle => "sparkle", Fx::LevelUp => "level_up",
         Fx::Firework => "firework", Fx::Lantern => "lantern", Fx::Poof => "poof", Fx::Note => "note", Fx::Teleport => "teleport",
+        Fx::Brush => "brush", Fx::PotPlop => "pot_plop", Fx::PotServe => "pot_serve", Fx::PlankCreak => "plank_creak", Fx::BellDeep => "bell_deep",
     }
 }
 pub fn emote_name(e: Emote) -> &'static str {
@@ -54,7 +55,7 @@ impl Effects {
         let up = |d: f32| pos - v2(0.0, d);
         let key = fx_name(fx);
         let lift = match fx { Fx::Hearts | Fx::Note | Fx::LevelUp | Fx::Eat => 26.0, Fx::Chop | Fx::Mine | Fx::Shake | Fx::Swing | Fx::Sparkle | Fx::Pickup | Fx::Harvest => 8.0, _ => 2.0 };
-        if !matches!(fx, Fx::Firework | Fx::Lantern) { self.once.push(Once { key, pos: up(lift), t: 0.0, y: pos.y + 6.0 }); }
+        if !matches!(fx, Fx::Firework | Fx::Lantern | Fx::Brush | Fx::PotPlop | Fx::PotServe | Fx::PlankCreak | Fx::BellDeep) { self.once.push(Once { key, pos: up(lift), t: 0.0, y: pos.y + 6.0 }); }
         match fx {
             Fx::Chop => self.burst(up(10.0), 7, &[0xc99a66, 0xa87a4f, 0xe5c08e], 45.0, 45.0, 260.0, 0.6, false),
             Fx::TreeFall => { self.burst(up(8.0), 18, &[0x7fae5a, 0x9fc46b, 0xc99a66], 70.0, 50.0, 200.0, 0.9, false); self.burst(up(2.0), 10, &[0xe8dcc8], 50.0, 8.0, 0.0, 0.7, false); }
@@ -74,7 +75,10 @@ impl Effects {
             Fx::Teleport => self.burst(up(10.0), 24, &[0xbfe8ff, 0xffffff, 0xd9c8ff], 30.0, 40.0, -20.0, 1.0, true),
             Fx::Firework => { let (h, r) = ((self.rng.f() * 6.0) as u32, self.rng.range(85.0, 130.0)); self.shells.push(Shell { pos, t: 0.0, hue: h, rise: r }); }
             Fx::Lantern => { let s = self.rng.f(); self.lanterns.push(LanternUp { pos, t: 0.0, seed: s, on_water: true }); }
-            Fx::Swing => {}
+            Fx::Brush => self.burst(up(10.0), 8, &[0xf6ead2, 0xffffff, 0xe8d3b0], 22.0, 18.0, 30.0, 0.8, false),
+            Fx::PotPlop => self.burst(up(16.0), 8, &[0xf0c98a, 0xffe6b8], 25.0, 45.0, 260.0, 0.5, false),
+            Fx::PotServe => self.burst(up(20.0), 14, &[0xffffff, 0xf3eadc], 26.0, 30.0, -10.0, 1.1, false),
+            Fx::Swing | Fx::PlankCreak | Fx::BellDeep => {}
         }
     }
 

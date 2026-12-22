@@ -176,6 +176,7 @@ pub fn met(q: &Requirement, s: &ClientState) -> bool {
         Requirement::Quest { quest } => s.me.quests.done.contains(quest), Requirement::Friendship { npc, level } => s.me.friends.get(npc).is_some_and(|f| f.level() >= *level),
         Requirement::Skill { skill, level } => s.skill_level(*skill) >= *level, Requirement::Project { project } => s.project_done(project), Requirement::Item { item } => s.me.gear.contains(item) || s.count(item) > 0,
         Requirement::Museum { count } => s.world.museum.len() as u32 >= *count, Requirement::Season { season } => s.time().season() == *season,
+        Requirement::Stayed { days } => s.days_here() >= *days, Requirement::BayYear { year } => s.time().year() >= *year,
     }
 }
 /// Quests somebody is waiting to hand over, the bay's own story first.
