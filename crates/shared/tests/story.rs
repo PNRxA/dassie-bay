@@ -287,7 +287,7 @@ fn options(s: &SceneDef) -> usize { s.beats.iter().map(|b| if let Beat::Choice {
 fn scenes() {
     let mut k = check();
     let c = k.c;
-    assert!(c.scenes.len() >= 7);
+    assert!(c.scenes.len() >= 26);
     let mut hosts = HashSet::new();
     for s in c.scenes.values() {
         let at = s.id.as_str();

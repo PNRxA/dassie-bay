@@ -70,7 +70,9 @@
    {"text": "I made every costume on this hill, and I STILL screamed at Stig. He wasn't wearing one.", "festival": "spooky_kopje"},
    {"text": "I could cut for you blindfolded, darling. Shoulder, shoulder, that one sleeve you always push up. Don't stop, it's yours, it's a LOOK.", "min_days": 40, "min_level": 3},
    {"text": "People ask who does your clothes, and I say, that isn't clothes, darling, that's how they stand, I only follow it round.", "min_days": 40, "min_level": 5},
-   {"text": "I've talked at you for miles, darling, and do you know what you did? You remembered it. You said it back. Nobody ever plays me back.", "min_days": 40, "min_level": 7}
+   {"text": "I've talked at you for miles, darling, and do you know what you did? You remembered it. You said it back. Nobody ever plays me back.", "min_days": 40, "min_level": 7},
+   {"text": "Somebody told Nibbles I was heard talking SLOWLY, darling, it was you, I denied it, I sat down, I denied it for an hour, it was lovely.", "after_scene": ["scene_veloria", 0]},
+   {"text": "Nobody keeps still like you, darling, the dummy doesn't keep still like you, I've told the dummy, sleeve's done, come whenever, come now.", "after_scene": ["scene_veloria", 1]}
   ],
   "gift_love": ["Stop. Stop! Let me feel that. Oh, that's delicious. Oh, you KNOW me.", "I'm speechless. That's a lie. But for a whole second there, I was."],
   "gift_like": ["Ooh, texture! Yes! I can already see it with a trim!", "You've got taste, darling. I always said so. I said so to the dummy this morning."],

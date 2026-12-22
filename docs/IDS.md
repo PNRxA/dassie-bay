@@ -90,7 +90,7 @@ fix_fountain, repair_bridge (opens fern_vale), relight_lighthouse, rebuild_choir
 blossom_picnic (spring 4, potluck), egg_hunt (spring 8, hunt), belly_slide_cup (summer 3, race), lantern_night (summer 8, lanterns), harvest_potluck (autumn 4, potluck), spooky_kopje (autumn 8, hunt), fish_derby (winter 3, fish derby), long_night_choir (winter 8, choir), new_tide (winter 10, fireworks)
 
 ## Scenes
-scene_<npc>, one for a neighbour at ten hearts: scene_bristle, scene_tilly, scene_boulder, scene_yowl, scene_coralie, scene_selkie, scene_dassington, scene_nerida, scene_marlow
+scene_<npc>, one for a neighbour at ten hearts: scene_bristle, scene_tilly, scene_boulder, scene_yowl, scene_coralie, scene_selkie, scene_dassington, scene_nerida, scene_marlow, scene_ankie, scene_bronwyn, scene_clementine, scene_dulse, scene_flop, scene_granny, scene_moss, scene_nibbles, scene_parker, scene_pip, scene_pterry, scene_rexford, scene_saltwick, scene_stig, scene_sunny, scene_twitch, scene_veloria
 
 ## Songs
 sunrise_yowl, pebble_shuffle, kelp_lullaby, tiny_arms_blues, long_night_carol, stampede_stomp, low_tide_round

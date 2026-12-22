@@ -66,7 +66,9 @@
    {"text": "Not sliding. I've got spikes. Think it through.", "festival": "belly_slide_cup"},
    {"text": "Know your knock. Everyone else hits the door. You ask it.", "min_days": 40, "min_level": 3},
    {"text": "Kettle goes on about when you turn up. Never planned that. Kettle's decided.", "min_days": 40, "min_level": 5},
-   {"text": "Had a quiet day yesterday. Didn't like it. Used to like it. That's you, that is.", "min_days": 40, "min_level": 7}
+   {"text": "Had a quiet day yesterday. Didn't like it. Used to like it. That's you, that is.", "min_days": 40, "min_level": 7},
+   {"text": "Fitted a lock. So that your key does something. It doesn't lock it. It just goes \"click\". Good click.", "after_scene": ["scene_stig", 0]},
+   {"text": "Been past your drawer. Didn't open it. Gave it a bit of a rattle. Key's in. Didn't open it.", "after_scene": ["scene_stig", 1]}
   ],
   "gift_love": ["... Well. That's. Hm. Something in my eye. Filings.", "You didn't have to do that. Glad you did. Don't make a thing of it."],
   "gift_like": ["Solid. Good. I'll use that.", "Aye. That's a proper one."],

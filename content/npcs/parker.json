@@ -68,7 +68,9 @@
    {"text": "Fireworks are just drums that got excited.", "festival": "new_tide"},
    {"text": "You walk in time these days. You didn't, at first. Nobody taught you. The lane just gets into your feet.", "min_days": 40, "min_level": 3},
    {"text": "We've sat here and not said anything so many times now, I reckon we could put it out on a record. Side one. Side two.", "min_days": 40, "min_level": 5},
-   {"text": "I know where you are most evenings, just listening. There's a gap in the quiet, about your size. Then there isn't.", "min_days": 40, "min_level": 7}
+   {"text": "I know where you are most evenings, just listening. There's a gap in the quiet, about your size. Then there isn't.", "min_days": 40, "min_level": 7},
+   {"text": "Your tune's got five notes now. Last one's a bit flat. Don't you dare come up here and fix it.", "after_scene": ["scene_parker", 0]},
+   {"text": "Crickets are still doing the end of your tune. They've started adding bits. I had to have a word. They took it pretty well.", "after_scene": ["scene_parker", 1]}
   ],
   "gift_love": ["Oh, wow. Wow. That's gone straight in the ribs, that has.", "Friend. That's a whole song, right there. You just handed me a song."],
   "gift_like": ["Mmm, nice one. That's got a good hum to it.", "Aw, thanks. That's a warm sort of thing to do."],

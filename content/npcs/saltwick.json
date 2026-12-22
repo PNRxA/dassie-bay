@@ -69,7 +69,9 @@
    {"text": "One of those lanterns is for a rowing boat. Never mind which. It got home.", "festival": "lantern_night"},
    {"text": "You've heard the one about the squid. How many arms had it, last time? ... That many? It's grown. They do that.", "min_days": 40, "min_level": 3},
    {"text": "I looked up from the ropes, saw someone on the dock, and thought, that's one of ours. And it was you! So I was right.", "min_days": 40, "min_level": 5},
-   {"text": "Best thing about an old crew: you can leave the end off the story and they laugh regardless. You laughed yesterday before I'd begun.", "min_days": 40, "min_level": 7}
+   {"text": "Best thing about an old crew: you can leave the end off the story and they laugh regardless. You laughed yesterday before I'd begun.", "min_days": 40, "min_level": 7},
+   {"text": "That squid's been round again about your page. I've offered him the whole of next Tuesday. He says that it's not the same.", "after_scene": ["scene_saltwick", 0]},
+   {"text": "I've had your page out to show folk. It's never smudged. I hold it up, and I don't add one word. It's near enough killing me.", "after_scene": ["scene_saltwick", 1]}
   ],
   "gift_love": ["Well, blow me down the hatch! That's a captain's ransom, that is! In my cabin it goes, by the bunk!", "I've had gold from kings, which is a lie, and this is better, which isn't."],
   "gift_like": ["Ha! That's a fine bit of cargo! Stow it by me!", "You've a sailor's heart! And a sailor's pockets, by the smell!"],

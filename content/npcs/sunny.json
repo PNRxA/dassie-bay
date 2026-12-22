@@ -74,7 +74,9 @@
    {"text": "It's lying down, but FAST! I don't know how to FEEL about this! I'm going to cheer!", "festival": "belly_slide_cup"},
    {"text": "Look at THAT! No warm-up! Straight into a slouch! You used to need ten minutes! I'm not crying, I'm HYDRATING!", "min_days": 40, "min_level": 3},
    {"text": "There's the good rock, there's the best rock, and there's the rock next to yours! Guess which one I run for! Well! AMBLE for!", "min_days": 40, "min_level": 5},
-   {"text": "I added up all our lying down! It's DAYS! Whole DAYS of my life, doing nothing, next to you! Best use of them so far! No contest!", "min_days": 40, "min_level": 7}
+   {"text": "I added up all our lying down! It's DAYS! Whole DAYS of my life, doing nothing, next to you! Best use of them so far! No contest!", "min_days": 40, "min_level": 7},
+   {"text": "No sun again today! So I went round all the rocks looking for a warm one, and then I thought, hang ON! I KNOW a warm one! It's YOU!", "after_scene": ["scene_sunny", 0]},
+   {"text": "New class! Cloud Watching for Beginners! Week one's a loaf! Week two's ALSO a loaf! It's really not about the shapes!", "after_scene": ["scene_sunny", 1]}
   ],
   "gift_love": ["OH! Oh, that's going straight to my happy place! It IS my happy place! You brought it WITH you!", "Time out! Whistle! Everybody stop! Somebody's just been REALLY nice to me!"],
   "gift_like": ["Yes! Great form! Excellent gifting posture!", "You're a ray! You know that? You're an absolute ray!"],

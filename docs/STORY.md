@@ -109,6 +109,11 @@ Moss does Nibbles' books. Pip and Twitch are best friends. Rexford and Stig swap
 - **Scenes** (`content/scenes`): one for a neighbour, at ten hearts and after their third quest. The player never speaks except through one choice,
   whose reply is the neighbour's own. Both options are kind; neither is better. Every option has a line with `after_scene`, so that the neighbour remembers.
   A scene is about one small thing (a second chair, a second hook, half an inch on a wall), and it stops before anybody explains it.
+  All 26 neighbours have theirs: the first nine in `scenes.json`, the rest in `moments.json`. Read a few on both sides of a new one: no two open, turn or end alike.
+  A scene may put a few `props` on its own stage, furniture on whole tiles from the spot, when it is about that thing (Granny's wool, the third stool). It must
+  make sense without them. Dinosaurs are two and a half tiles wide: leave two tiles between one and whoever it talks to, or they stand in each other.
+- **Tea** (`tea` on a line): four for a neighbour, said only at tea in somebody's burrow. One `""`, true of any room; three about a piece (`mirror`) or a kind of
+  piece (`tag:plant`) that nobody else would notice in that way. A guest never judges the room, never says who made or bought a thing, and never counts on another piece.
 - **Lines with `min_days: 40`** are for people who have been here a year: about things done together, never about the calendar, and true for anybody.
 - **Encores.** From the bay's second year each festival has another description, more on the stall and a keepsake. A newcomer in year three reads
   the same words, so they never say "you remember"; they say "last year", which is true of the bay.

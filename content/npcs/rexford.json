@@ -67,7 +67,9 @@
    {"text": "I am a bass. The windows are nervous. As they SHOULD be.", "festival": "long_night_choir"},
    {"text": "You no longer say what you'll have! I no longer ask! The bun is simply THERE! This, my friend, is called REPERTOIRE!", "min_days": 40, "min_level": 3},
    {"text": "I used to count the house every night, through the curtain. Do you know, I've stopped? You come in, and it's full.", "min_days": 40, "min_level": 5},
-   {"text": "You've seen me at five in the morning, in the wrong apron, weeping at yeast. My own understudy never saw so much. Stay for the second act.", "min_days": 40, "min_level": 7}
+   {"text": "You've seen me at five in the morning, in the wrong apron, weeping at yeast. My own understudy never saw so much. Stay for the second act.", "min_days": 40, "min_level": 7},
+   {"text": "\"Is there any more toast?\" I have had it iced above the oven! FIVE ACTS I wrote, and not one LINE to touch it!", "after_scene": ["scene_rexford", 0]},
+   {"text": "I sat down to breakfast again today. The jam asked after you. I did the voice. I am an ACTOR, I'm not made of stone.", "after_scene": ["scene_rexford", 1]}
   ],
   "gift_love": ["For ME? No. Yes! No, let me hold it. I shall need both arms and possibly yours.", "I am undone! I am entirely undone! Somebody hold my whisk!"],
   "gift_like": ["Exquisite taste! I'd kiss both your cheeks if I could do it without alarm.", "Ah, delightful! This shall have its own little plate."],

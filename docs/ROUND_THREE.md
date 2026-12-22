@@ -176,6 +176,12 @@ and it stops before anybody explains it. Each scene has one choice of two kind a
 - **Keepsakes** are floor or surface furniture of one tile, comfort 5, sell 120, from the scene only: no recipe, no shop. They are story objects, so the sprite must show the thing itself at 16 pixels.
 - **Risk.** Seventeen at once can turn into a pattern. Read them in one sitting before landing, and see that no two open or end in the same way. At least five have no more than eight spoken lines. Fewer good ones may land first; a neighbour without a scene is what we have today.
 
+**What came out differently.** All seventeen are in `content/scenes/moments.json`; two seen in the real game were re-blocked because dinosaurs are wider than their tile.
+- The format did get one thing: optional `props`, furniture that stands on the stage while a scene plays and nowhere else (no message, no save). Five scenes use it: the third stool and its
+  table, the jar, the shells, the wool, the log. The other keepsakes are given in the scene or stay out of sight, as Stig's drawer does.
+- Rexford and you sit on the floor by the table: chairs are solid, and nobody can be put on one. You stand below Parker's stage, not on it.
+- Pterry flies round the back of the lighthouse. Over the water would need a walk that crosses it; you hear about the Skerries when he lands.
+
 ---
 
 ## 3. Your burrow, your way

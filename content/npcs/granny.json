@@ -72,7 +72,9 @@
    {"text": "My first Long Night I was six. I sat on my father's head. I could see the whole song.", "festival": "long_night_choir"},
    {"text": "I dropped a stitch, and you'd picked it up before I'd sworn. That's the two of us well run in, my pebble.", "min_days": 40, "min_level": 3},
    {"text": "You know where the good biscuits are. You've known for ages. I've been counting. I've been buying more.", "min_days": 40, "min_level": 5},
-   {"text": "Folk ask me which one of mine you are. I say, the one who holds the wool. And they nod, as if they'd always known it.", "min_days": 40, "min_level": 7}
+   {"text": "Folk ask me which one of mine you are. I say, the one who holds the wool. And they nod, as if they'd always known it.", "min_days": 40, "min_level": 7},
+   {"text": "I'm down your left arm and halfway along the right. It'll go round two, will that. Whoever it is, they'll have to bring a friend.", "after_scene": ["scene_granny", 0]},
+   {"text": "Is it still yellow? Good. I've asked Pip, I've asked Twitch, and now I've asked you. You can't be too careful with a yellow.", "after_scene": ["scene_granny", 1]}
   ],
   "gift_love": ["Oh, my pebble. Come here. No, right here. I want to thank you with both arms.", "I'll have this on my lap all evening, and if anyone asks to hold it, they can't."],
   "gift_like": ["Aren't you good! I'll tell everyone. I was going to tell them something about you anyway.", "That's lovely, that is. Somebody raised you with manners. I'll be taking the credit."],

@@ -71,7 +71,9 @@
    {"text": "I brought a salad. We were close, but it was ready.", "festival": "harvest_potluck"},
    {"text": "Gerald leans when you come in. He does! He used to only do it for the window.", "min_days": 40, "min_level": 3},
    {"text": "I started talking before I'd looked up. Because it was your step. I just, um. Started. I never do that.", "min_days": 40, "min_level": 5},
-   {"text": "You've come this way so often that the path's got wider. The moss has gone round you. It doesn't do that for, um, just anyone.", "min_days": 40, "min_level": 7}
+   {"text": "You've come this way so often that the path's got wider. The moss has gone round you. It doesn't do that for, um, just anyone.", "min_days": 40, "min_level": 7},
+   {"text": "I've been counting, since you said. I did four whole days without a sorry. Then I leaned on a, um. A hedgehog. He was very nice about it.", "after_scene": ["scene_clementine", 0]},
+   {"text": "The stump's got a green bit, on the north side. It's about as big as your thumb. I haven't told anybody else. I thought you'd want to be first.", "after_scene": ["scene_clementine", 1]}
   ],
   "gift_love": ["Oh... oh, it's beautiful. I'm going to be very quiet about it. That's how you'll know.", "You remembered. I only said it once, and I barely said it out loud."],
   "gift_like": ["That's lovely. Look, Gerald, look what we've been given.", "Thank you. I'll find it a spot with morning light."],

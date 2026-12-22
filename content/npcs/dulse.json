@@ -64,7 +64,9 @@
    {"text": "Longest night of the year, and nobody's on their own in it. I've been round twice. I can say that for a fact. It's in the book.", "festival": "long_night_choir"},
    {"text": "I don't say \"one down\" for you now. I say, \"Here they are.\" It isn't a number. It's gone in the number book all the same.", "min_days": 40, "min_level": 3},
    {"text": "You've got your own mark on the rope, from always holding on in the same place. I could sand it off. I've put varnish on it.", "min_days": 40, "min_level": 5, "zone": "sunken_garden"},
-   {"text": "I packed two toffees this morning without thinking. I'd put yours in the left pocket. You've got a pocket, love.", "min_days": 40, "min_level": 7}
+   {"text": "I packed two toffees this morning without thinking. I'd put yours in the left pocket. You've got a pocket, love.", "min_days": 40, "min_level": 7},
+   {"text": "Marlow says you said my name, that night, and he says that I said \"present\". I never did. Did I? ... Well. I was, love.", "after_scene": ["scene_dulse", 0]},
+   {"text": "I was one over in the morning, the night you did the count. I've ruled a line under it, and I've left it. It's the nicest mistake in the book.", "after_scene": ["scene_dulse", 1]}
   ],
   "gift_love": ["Now, that's not come down off a boat. You've carried that. All that way, in the wet. Come here. One hug. I'm counting.", "Oh, love. I've handed back so many lost things that I forgot you could just be given one."],
   "gift_like": ["That's one for the shelf. No price on it. Some things haven't got a ticket.", "Isn't that nice? I'll tell everybody on the way up."],
