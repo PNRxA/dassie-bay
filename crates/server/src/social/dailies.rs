@@ -59,6 +59,15 @@ fn refresh(g: &mut Game, p: PlayerId) {
     let Some(s) = g.save(p) else { return };
     let known = s.dailies.iter().all(|t| c.dailies.contains_key(&t.id));
     if s.dailies_day == day && !s.dailies.is_empty() && known { return; }
+    // Finished but not collected: that is no reason to lose it.
+    let earned: Vec<&DailyDef> = s.dailies.iter().filter(|t| !t.claimed).filter_map(|t| c.dailies.get(&t.id).filter(|d| t.count >= goals::target(&d.goal))).collect();
+    if s.dailies_day != day {
+        if let Some(s) = g.save_mut(p) { s.dailies.clear(); }
+        for d in earned {
+            rewards::grant(g, p, &d.reward);
+            g.notice(p, NoticeKind::Good, format!("Yesterday's daily task was done, so the reward was collected for you: {}", d.text));
+        }
+    }
     let tasks = pick(g, p, day);
     let Some(s) = g.save_mut(p) else { return };
     s.dailies = tasks;
@@ -116,5 +125,34 @@ mod tests {
         g.skip_to_dawn();
         assert_eq!(g.save(p).unwrap().dailies.len(), 3);
         assert_eq!(g.save(p).unwrap().dailies_day, 1);
+    }
+
+    #[test]
+    fn what_was_done_is_paid_even_if_nobody_collected() {
+        let mut c = fixture();
+        c.dailies = list::<DailyDef>(json!([
+            {"id": "a", "text": "A", "goal": {"type": "chop", "count": 1}, "reward": {"sunstones": 2}},
+            {"id": "b", "text": "B", "goal": {"type": "mine", "count": 1}, "reward": {"sunstones": 3}},
+            {"id": "c", "text": "C", "goal": {"type": "eat", "count": 1}, "reward": {"sunstones": 9}},
+        ])).into_iter().map(|d| (d.id.clone(), d)).collect();
+        for away in [false, true] {
+            let mut g = game_with({ let mut c2 = fixture(); c2.dailies = c.dailies.clone(); c2 });
+            let (p, mut rx) = join(&mut g, "Ada");
+            for e in [GameEvent::Chopped, GameEvent::Mined] { g.emit(p, e); }
+            crate::systems::pump(&mut g);
+            dispatch(&mut g, p, ClientMsg::ClaimDaily("a".into()));
+            assert_eq!(g.save(p).unwrap().sunstones, 2);
+            if away {
+                crate::systems::session::leave(&mut g, p);
+                g.world.time += 2.0 * 1440.0;
+                let (out, rx2) = Outbox::new(1000);
+                rx = rx2;
+                assert!(crate::systems::session::join(&mut g, p, out));
+            } else { g.skip_to_dawn(); }
+            assert_eq!(g.save(p).unwrap().sunstones, 5, "b was finished, c was not");
+            assert!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.ends_with(": B"))));
+            g.skip_to_dawn();
+            assert_eq!(g.save(p).unwrap().sunstones, 5);
+        }
     }
 }

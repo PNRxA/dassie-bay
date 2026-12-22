@@ -564,6 +564,10 @@ fn load_map<T: DeserializeOwned>(name: &str, id: impl Fn(&T) -> &Id) -> Result<B
     Ok(out)
 }
 
+/// Pebbles in a message in a bottle, in tens, and one bottle in how many holds a sunstone. No shop may sell one for less than that is worth.
+pub const BOTTLE_TENS: (u32, u32) = (5, 15);
+pub const BOTTLE_SUNSTONE: u32 = 4;
+
 impl Content {
     pub fn load() -> Result<Content, String> {
         let mut maps = BTreeMap::new();
@@ -605,6 +609,16 @@ impl Content {
         if what.is_empty() || what == item { return true; }
         let Some(tag) = what.strip_prefix("tag:") else { return false };
         self.item(item).is_some_and(|d| d.kind.name() == tag || d.tags.iter().any(|t| t == tag))
+    }
+
+    /// May this be used up for a general request ("any fish")? Tools, gear, story things, eggs and legendary finds
+    /// (rarity 5) only go when they are asked for by name.
+    pub fn spendable(&self, item: &str) -> bool {
+        self.item(item).is_some_and(|d| d.rarity < 5 && !matches!(d.kind, ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Quest | ItemKind::Egg { .. }))
+    }
+    /// Would `item` be used for `what`, when something is handed over or used up? (`matches` is about what it is.)
+    pub fn pays_for(&self, what: &str, item: &str) -> bool {
+        if !what.is_empty() && !what.starts_with("tag:") { what == item } else { self.matches(what, item) && self.spendable(item) }
     }
 
     pub fn wing(&self, item: &str) -> Option<MuseumWing> {

@@ -9,7 +9,12 @@ const NIGHT: (u32, u32) = (18, DAWN_HOUR);
 const DREAM: u32 = 3;
 
 #[derive(Default)]
-pub struct State { asleep: BTreeSet<PlayerId>, dreamt: u32 }
+pub struct State {
+    asleep: BTreeSet<PlayerId>,
+    dreamt: u32,
+    /// (asleep, total) as everybody last heard it; (0, 0) while there is nothing to tell.
+    told: (u32, u32),
+}
 
 fn night(g: &Game) -> bool { hour_in(NIGHT, g.time().hour()) }
 
@@ -44,17 +49,22 @@ fn count(g: &Game) -> (u32, u32) {
     (g.social.sleep.asleep.iter().filter(here).count() as u32, g.players.keys().filter(here).count() as u32)
 }
 
-fn tell(g: &Game) { let (asleep, total) = count(g); g.send_all(ServerMsg::Sleeping { asleep, total }); }
+/// Keeps the "1 of 2 asleep" banner right for everyone, whoever lies down, gets up, comes or goes.
+fn tell(g: &mut Game) {
+    let now = if night(g) { Some(count(g)).filter(|c| c.0 > 0).unwrap_or_default() } else { (0, 0) };
+    if std::mem::replace(&mut g.social.sleep.told, now) != now { g.send_all(ServerMsg::Sleeping { asleep: now.0, total: now.1 }); }
+}
 
 pub fn tick(g: &mut Game) {
-    if !g.tick.is_multiple_of(TICK_HZ as u64) || g.social.sleep.asleep.is_empty() { return; }
+    if !g.tick.is_multiple_of(TICK_HZ as u64) { return; }
+    tell(g);
+    if g.social.sleep.asleep.is_empty() { return; }
     // Walking off or being moved gets you out of bed.
     let up: Vec<PlayerId> = g.social.sleep.asleep.iter().copied().filter(|p| g.players.get(p).is_none_or(|pl| pl.pose != Some(Anim::Sleep))).collect();
     for p in &up { g.social.sleep.asleep.remove(p); }
     if !up.is_empty() { tell(g); }
     let (asleep, total) = count(g);
     if asleep == 0 || asleep < total || !night(g) { g.social.sleep.dreamt = 0; return; }
-    if g.social.sleep.dreamt == 0 { tell(g); }
     g.social.sleep.dreamt += 1;
     if g.social.sleep.dreamt <= DREAM { return; }
     g.social.sleep.dreamt = 0;
@@ -69,7 +79,12 @@ pub fn tick(g: &mut Game) {
 }
 
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
-pub fn on_join(_g: &mut Game, _p: PlayerId) {}
+pub fn on_join(g: &mut Game, p: PlayerId) {
+    tell(g);
+    // A new screen starts without the banner, even if the numbers are the same as before.
+    let (asleep, total) = g.social.sleep.told;
+    if asleep > 0 { g.send(p, ServerMsg::Sleeping { asleep, total }); }
+}
 pub fn on_leave(g: &mut Game, p: PlayerId) { g.social.sleep.asleep.remove(&p); }
 pub fn on_new_day(_g: &mut Game) {}
 
@@ -77,6 +92,7 @@ pub fn on_new_day(_g: &mut Game) {}
 mod tests {
     use super::*;
     use crate::testkit::*;
+    use tokio::sync::mpsc::Receiver;
 
     #[test]
     fn morning_needs_everyone() {
@@ -104,5 +120,29 @@ mod tests {
         g.teleport_spot(a, "overworld", "spawn");
         dispatch(&mut g, a, ClientMsg::Sleep(true));
         assert!(g.social.sleep.asleep.is_empty());
+    }
+
+    #[test]
+    fn the_banner_follows_who_comes_and_goes() {
+        let told = |rx: &mut Receiver<ServerMsg>| drain(rx).into_iter().filter_map(|m| match m { ServerMsg::Sleeping { asleep, total } => Some((asleep, total)), _ => None }).next_back();
+        let mut g = game();
+        let (a, mut ra) = join(&mut g, "Ada");
+        let (b, _rb) = join(&mut g, "Bo");
+        g.teleport(a, &format!("home:{a}"), 2.5, 4.5);
+        g.world.time = 22.0 * 60.0;
+        dispatch(&mut g, a, ClientMsg::Sleep(true));
+        run(&mut g, 31);
+        assert_eq!(told(&mut ra), Some((1, 2)));
+        // A third arrives, and learns of it too; then one loses the connection, and one goes home.
+        let (c, mut rc) = join(&mut g, "Cy");
+        run(&mut g, 31);
+        assert_eq!((told(&mut ra), told(&mut rc)), (Some((1, 3)), Some((1, 3))));
+        crate::systems::session::dropped(&mut g, b);
+        run(&mut g, 31);
+        assert_eq!(told(&mut ra), Some((1, 2)));
+        crate::systems::session::leave(&mut g, a);
+        run(&mut g, 31);
+        assert_eq!(told(&mut rc), Some((0, 0)), "the sleeper left");
+        assert!(g.players.contains_key(&c));
     }
 }

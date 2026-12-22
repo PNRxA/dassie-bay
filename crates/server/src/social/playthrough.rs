@@ -156,7 +156,7 @@ impl Run {
         self.tidy();
         let c = self.g.c;
         if bag::spare(c, &self.me().inventory, what) >= count || self.me().gear.iter().any(|i| i == what) { return Ok(()); }
-        let item = self.items.iter().find(|i| c.matches(what, i) && (what == i.as_str() || !bag::keepsake(c, i))).cloned().ok_or(format!("cannot get {what}"))?;
+        let item = self.items.iter().find(|i| c.pays_for(what, i)).cloned().ok_or(format!("cannot get {what}"))?;
         assert_eq!(self.g.give(self.p, &item, count), 0, "room for {item}");
         pump(&mut self.g);
         Ok(())
@@ -242,13 +242,13 @@ impl Run {
 
     fn donate(&mut self) -> Result<(), String> {
         let c = self.g.c;
-        let item = self.items.iter().find(|i| c.wing(i).is_some() && !self.g.world.museum.contains_key(*i)).cloned().ok_or("nothing left to donate")?;
+        let item = self.items.iter().find(|i| c.wing(i).is_some() && !self.me().donated.contains(*i)).cloned().ok_or("nothing left to donate")?;
         let (zone, idx) = self.object(|i| *i == Interact::MuseumDesk).ok_or("no museum desk in reach")?;
         self.tidy();
         self.stand_by(&zone, idx);
         let slot = slot_of(&mut self.g, self.p, &item);
         dispatch(&mut self.g, self.p, ClientMsg::Donate { slot });
-        assert!(self.g.world.museum.contains_key(&item), "donated {item}");
+        assert!(self.g.world.museum.contains_key(&item) && self.me().donated.contains(&item), "donated {item}");
         Ok(())
     }
     fn stand_by(&mut self, zone: &str, idx: u32) {
@@ -311,15 +311,30 @@ impl Run {
     /// Friendships, skills and exhibits, which grow with time.
     fn standing(&self) -> u32 {
         let s = self.me();
-        s.friends.values().map(|f| f.level()).sum::<u32>() + s.skills.values().map(|x| level_for_xp(*x)).sum::<u32>() + self.g.world.museum.len() as u32
+        s.friends.values().map(|f| f.level()).sum::<u32>() + s.skills.values().map(|x| level_for_xp(*x)).sum::<u32>() + s.donated.len() as u32
     }
 }
 
 #[test]
-fn every_quest_can_be_finished_from_nothing() {
+fn every_quest_can_be_finished_from_nothing() { play(WorldSave::default()); }
+
+/// Everything was restored and every exhibit given long before this player heard of the bay.
+#[test]
+fn a_newcomer_to_a_finished_bay_misses_nothing() {
     let c = content();
-    if c.quests.is_empty() || c.maps.is_empty() { return; }
-    let mut g = Game::with_content(c, WorldSave { seed: 11, bay_name: "Test".into(), ..Default::default() });
+    let r = play(WorldSave {
+        projects: c.projects.values().map(|d| (d.id.clone(), ProjectState { pebbles: d.pebbles, items: d.items.iter().cloned().collect(), contributors: [77].into(), done: true })).collect(),
+        museum: c.items.keys().filter(|i| c.wing(i).is_some()).map(|i| (i.clone(), "Old Hand".to_string())).collect(),
+        ..Default::default()
+    });
+    assert!(!r.me().donated.is_empty(), "gave second specimens");
+    assert!(r.g.world.museum.values().all(|by| by == "Old Hand"), "first donors keep their cards");
+}
+
+/// One new player does every quest there is.
+fn play(world: WorldSave) -> Run {
+    let c = content();
+    let mut g = Game::with_content(c, WorldSave { seed: 11, bay_name: "Test".into(), ..world });
     let (p, rx) = join(&mut g, "Ada");
     let reach = explore(&g, p);
     let mut r = Run { g, p, reach, items: BTreeSet::new(), rx };
@@ -328,7 +343,7 @@ fn every_quest_can_be_finished_from_nothing() {
         let moved = r.round(&mut stuck);
         let done = r.me().quests.done.len();
         println!("round {round}: {done}/{} done, {} things, {} regions", c.quests.len(), r.items.len(), r.reach.regions.len());
-        if done == c.quests.len() { return; }
+        if done == c.quests.len() { return r; }
         if moved { continue; }
         // Only the long game left: restore something, or spend some weeks with friends and hobbies.
         let todo: Vec<Id> = c.projects.keys().filter(|id| !r.g.project_done(id)).cloned().collect();
@@ -343,4 +358,5 @@ fn every_quest_can_be_finished_from_nothing() {
             panic!("{done} of {} quests done, then stuck:\n{}", c.quests.len(), left.join("\n"));
         }
     }
+    unreachable!("a round is always followed by another")
 }

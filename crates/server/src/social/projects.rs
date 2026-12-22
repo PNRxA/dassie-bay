@@ -36,7 +36,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     state.pebbles += pebbles;
     for (i, n) in &given { *state.items.entry(i.clone()).or_default() += n; }
     state.contributors.insert(p);
-    state.done = state.pebbles >= def.pebbles && def.items.iter().all(|(i, n)| state.items.get(i).copied().unwrap_or(0) >= *n);
+    state.done = complete(def, state);
     let state = state.clone();
     if let Some(s) = g.save_mut(p) { s.contributed.insert(project.clone()); }
     g.fx_on(p, Fx::Sparkle);
@@ -49,6 +49,8 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     let what: Vec<String> = given.iter().map(|(i, n)| bag::words(c, i, *n)).chain((pebbles > 0).then(|| format!("{pebbles} pebbles"))).collect();
     for o in g.player_ids() { if o != p { g.notice(o, NoticeKind::Social, format!("{name} gave {} to \u{201c}{}\u{201d}.", what.join(", "), def.name)); } }
 }
+
+fn complete(def: &ProjectDef, s: &ProjectState) -> bool { s.pebbles >= def.pebbles && def.items.iter().all(|(i, n)| s.items.get(i).copied().unwrap_or(0) >= *n) }
 
 fn finish(g: &mut Game, def: &ProjectDef, state: &ProjectState) {
     g.projects_changed();
@@ -65,7 +67,18 @@ fn finish(g: &mut Game, def: &ProjectDef, state: &ProjectState) {
 }
 
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
-pub fn on_join(_g: &mut Game, _p: PlayerId) {}
+/// An update may ask for less than was already given; nobody could give the rest, so it is finished now.
+pub fn on_join(g: &mut Game, _p: PlayerId) {
+    let c = g.c;
+    for (id, def) in &c.projects {
+        let Some(state) = g.world.projects.get_mut(id).filter(|s| !s.done && !s.contributors.is_empty() && complete(def, s)) else { continue };
+        state.done = true;
+        let state = state.clone();
+        g.send_all(ServerMsg::World(WorldUpdate::Project(id.clone(), state.clone())));
+        finish(g, def, &state);
+        g.save_now = true;
+    }
+}
 pub fn on_leave(_g: &mut Game, _p: PlayerId) {}
 pub fn on_new_day(_g: &mut Game) {}
 
@@ -73,6 +86,19 @@ pub fn on_new_day(_g: &mut Game) {}
 mod tests {
     use super::*;
     use crate::testkit::*;
+
+    #[test]
+    fn a_project_that_got_cheaper_is_finished() {
+        let mut g = game();
+        g.world.projects.insert("repair_bridge".into(), ProjectState { pebbles: 100, items: [("wood".to_string(), 9)].into(), contributors: [1].into(), done: false });
+        let (a, mut ra) = join(&mut g, "Ada");
+        assert!(g.project_done("repair_bridge") && !g.zones["overworld"].blocked.0.contains(&(20, 10)));
+        assert_eq!(g.save(a).unwrap().pebbles, 550);
+        assert!(drain(&mut ra).iter().any(|m| matches!(m, ServerMsg::ProjectDone(_))));
+        g.world.projects.get_mut("repair_bridge").unwrap().pebbles = 40;
+        let (_b, _rb) = join(&mut g, "Bo");
+        assert_eq!(g.save(a).unwrap().pebbles, 550, "once");
+    }
 
     #[test]
     fn capped_shared_and_paid_to_everyone_once() {

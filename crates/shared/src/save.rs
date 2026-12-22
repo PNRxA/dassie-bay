@@ -209,4 +209,8 @@ pub struct WorldSave {
     pub song_board: BTreeMap<Id, Vec<(String, u32)>>,
     pub next_id: u32,
     pub dropped: Vec<Dropped>,
+    /// How often each player did things today that only count so many times a day (paid races and songs,
+    /// finds in a hunt), and the day this is about, counted in dawns.
+    pub tallies: BTreeMap<PlayerId, BTreeMap<Id, u32>>,
+    pub tallies_day: i64,
 }

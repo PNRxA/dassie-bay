@@ -306,6 +306,11 @@ fn there_is_no_infinite_money() {
         }
         if !changed { break; }
     }
+    // A bottle is worth what is in it, a sunstone being worth the best thing to resell from the trader.
+    let sunstone = shops_stock().filter(|(_, s)| s.currency == Currency::Sunstones)
+        .filter_map(|(_, s)| Some(c().item(&s.item)?.sell as f64 * 1.25 / s.price as f64)).fold(0.0, f64::max);
+    let bottle = (BOTTLE_TENS.0 + BOTTLE_TENS.1) as f64 * 5.0 + sunstone / BOTTLE_SUNSTONE as f64;
+    if let Some(v) = cost.get("message_bottle") { p.need(*v >= bottle * 1.25, || format!("message_bottle: costs {v:.0}, holds {bottle:.0}")); }
     // Shops pay 20% extra for what they favour.
     for (i, v) in cost { p.need(v >= c().items[i].sell as f64 * 1.25, || format!("{i}: costs {v:.0}, sells for {}", c().items[i].sell)); }
 }

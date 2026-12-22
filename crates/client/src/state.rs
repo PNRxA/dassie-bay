@@ -27,7 +27,8 @@ pub struct ClientState {
 impl ClientState {
     pub fn time(&self) -> GameTime { GameTime(self.world.time) }
     pub fn count(&self, what: &str) -> u32 {
-        self.me.inventory.slots.iter().flatten().filter(|s| content().matches(what, &s.item)).map(|s| s.count).sum()
+        // Only what the bay would really take for it.
+        self.me.inventory.slots.iter().flatten().filter(|s| content().pays_for(what, &s.item)).map(|s| s.count).sum()
     }
     pub fn held(&self) -> Option<&Stack> { self.me.inventory.slots.get(self.held_slot as usize)?.as_ref() }
     pub fn skill_level(&self, s: Skill) -> u32 { level_for_xp(self.me.skills.get(&s).copied().unwrap_or(0)) }

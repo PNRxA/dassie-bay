@@ -32,7 +32,9 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
         made += 1;
     }
     if made == 0 {
-        return g.notice(p, NoticeKind::Warn, if full { "Your bag is too full to make that." } else { "You're missing something for that." });
+        // They have it, but only as something `spendable` holds back.
+        let dear = r.inputs.iter().all(|(what, n)| g.count_item(p, what) >= *n);
+        return g.notice(p, NoticeKind::Warn, if full { "Your bag is too full to make that." } else if dear { "What you have is far too precious for that. Something plainer will do." } else { "You're missing something for that." });
     }
     // Same steps again for real: spend everything first, then `give` tells the world about the result.
     let mut inv = s.inventory.clone();

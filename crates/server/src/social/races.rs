@@ -11,6 +11,8 @@ const CALL: f32 = 25.0;
 /// Distance from the start line at which you still count as lined up.
 const START: f32 = 9.0;
 const CHECKPOINT: f32 = 3.0;
+/// Movement steps a racer may have saved up at the off: enough for a shaky line, not for a jump.
+const HEAD_START: f32 = 10.0;
 
 #[derive(Default)]
 pub struct State { races: Vec<Race> }
@@ -71,7 +73,15 @@ pub fn tick(g: &mut Game) {
             g.social.races.races[i].off = true;
             let start = g.spot(OVERWORLD, &def.checkpoints[0]);
             for p in ids {
-                if start.is_some_and(|(x, y)| g.is_near(p, OVERWORLD, x, y, START)) { g.send(p, ServerMsg::Race(RaceMsg::Go { course: def.id.clone() })); } else { retire(g, i, p); }
+                if start.is_some_and(|(x, y)| g.is_near(p, OVERWORLD, x, y, START)) {
+                    // They may have strolled about since touching the flag; and nobody sets off with steps saved up.
+                    if let Some(pl) = g.players.get_mut(&p) {
+                        pl.move_budget = pl.move_budget.min(HEAD_START);
+                        let at = (pl.body.x, pl.body.y);
+                        if let Some(r) = g.social.races.races[i].racers.iter_mut().find(|r| r.id == p) { r.at = at; }
+                    }
+                    g.send(p, ServerMsg::Race(RaceMsg::Go { course: def.id.clone() }));
+                } else { retire(g, i, p); }
             }
         } else if going {
             let seconds = (now - g.social.races.races[i].go) as f32 * TICK_DT;
@@ -122,11 +132,23 @@ fn finish(g: &mut Game, p: PlayerId, def: &CourseDef, seconds: f32, place: u32) 
     }
     // A first medal of each colour is worth sunstones; after that it's for glory and pocket money.
     let before = old.map_or(0, |t| self::medal(def, t));
-    g.earn(p, 15 + 15 * medal as u32, medal.saturating_sub(before) as u32);
+    let pay = if super::rewards::turn(g, p, "race") <= super::rewards::PAID_TURNS { 15 + 15 * medal as u32 } else { super::rewards::TOKEN };
+    g.earn(p, pay, medal.saturating_sub(before) as u32);
     g.fx_on(p, if medal == 3 { Fx::Firework } else { Fx::Sparkle });
     let word = ["", "bronze", "silver", "gold"][medal as usize];
     if medal > 0 { for o in g.player_ids() { if o != p { g.notice(o, NoticeKind::Social, format!("{name} won {word} in the {}!", def.name)); } } }
     g.emit(p, GameEvent::Raced { course: def.id.clone(), seconds });
+}
+
+/// The boards follow a player who changed their name.
+pub fn renamed(g: &mut Game, old: &str, new: &str) {
+    let mut changed = vec![];
+    for (course, board) in &mut g.world.race_board {
+        let Some(e) = board.iter_mut().find(|e| e.0 == old) else { continue };
+        e.0 = new.into();
+        changed.push((course.clone(), board.clone()));
+    }
+    for (course, board) in changed { g.send_all(ServerMsg::World(WorldUpdate::RaceBoard(course, board))); }
 }
 
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
@@ -177,6 +199,51 @@ mod tests {
         assert_eq!(g.world.race_board["dash"].iter().map(|b| b.0.as_str()).collect::<Vec<_>>(), ["Ada", "Bo"]);
         assert_eq!((g.save(a).unwrap().sunstones, g.save(b).unwrap().sunstones), (3, 2));
         assert!(g.social.races.races.is_empty());
+    }
+
+    #[test]
+    fn lining_up_away_from_the_flag_is_fine() {
+        let mut c = fixture();
+        c.courses = list::<CourseDef>(json!([{"id": "dash", "name": "Dash", "desc": "", "checkpoints": ["plaza", "door_museum"], "medals": [3.0, 6.0, 9.0]}]))
+            .into_iter().map(|d| (d.id.clone(), d)).collect();
+        c.objects.get_mut("signpost").unwrap().interact = Interact::RaceFlag { course: "dash".into() };
+        let mut g = game_with(c);
+        let (a, mut ra) = join(&mut g, "Ada");
+        put(&mut g, a, 3.5, 6.5);
+        dispatch(&mut g, a, ClientMsg::Interact(Target::Object(7)));
+        // Near the start at (10.5, 9.5), but a long way from the flag by now.
+        put(&mut g, a, 17.5, 12.5);
+        run(&mut g, 4 * 30 + 10);
+        assert!(matches!(races(drain(&mut ra)).last(), Some(RaceMsg::Go { .. })));
+        assert_eq!(g.social.races.races.len(), 1);
+    }
+
+    #[test]
+    fn laps_pay_a_few_times_a_day() {
+        let mut g = setup();
+        let (a, _ra) = join(&mut g, "Ada");
+        let def = &g.c.courses["dash"];
+        let lap = |g: &mut Game| { let had = g.save(a).unwrap().pebbles; finish(g, a, def, 2.0, 1); g.save(a).unwrap().pebbles - had };
+        assert_eq!([0; 5].map(|_| lap(&mut g)), [60, 60, 60, 5, 5]);
+        g.skip_to_dawn();
+        assert_eq!(lap(&mut g), 60);
+    }
+
+    #[test]
+    fn boards_follow_a_new_name() {
+        let mut g = setup();
+        let (a, _ra) = join(&mut g, "Ada");
+        let def = &g.c.courses["dash"];
+        finish(&mut g, a, def, 5.0, 1);
+        g.world.song_board.insert("tune".into(), vec![("Ada".into(), 80)]);
+        crate::systems::session::rename(&mut g, a, "Addy");
+        finish(&mut g, a, def, 4.0, 1);
+        assert_eq!(g.world.race_board["dash"], [("Addy".to_string(), 4.0)]);
+        assert_eq!(g.world.song_board["tune"], [("Addy".to_string(), 80)]);
+        // Whoever takes the old name starts from nothing.
+        let (b, _rb) = join(&mut g, "Ada");
+        finish(&mut g, b, def, 6.0, 1);
+        assert_eq!(g.world.race_board["dash"].len(), 2);
     }
 
     #[test]

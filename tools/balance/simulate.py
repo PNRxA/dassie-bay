@@ -16,6 +16,11 @@ DAY = 1440  # real seconds
 # Seconds per action, walking between things included.
 T = dict(forage=8, bush=6, tree=9, rock=9, fish=21, bug=15, dig=22, plot=3.2, harvest=1.5)
 REEL_SUCCESS = 0.85
+# One of each a day, a silver medal and a decent score. The pay is what races.rs and songs.rs give; both pay in full
+# PAID_TURNS times a day (rewards.rs), so the most there is in it is printed below the table.
+PAID_TURNS = 3
+RACE = lambda medal: 15 + 15 * medal
+SONG = lambda score, difficulty: score * (2 + min(difficulty, 5)) // 6
 WEATHER = dict(sunny=.45, cloudy=.2, rain=.13, windy=.1, fog=.07, storm=.04, starfall=.01)
 # What you can cast into from dry land, by region.
 WATER = dict(pebble_village=["shore"], sunrise_beach=["shore"], clover_meadow=["river"], kopje_highlands=["river"], whisper_woods=["pond"],
@@ -127,6 +132,7 @@ def simulate(st, nodes):
     out["Crops, after seeds"] = crops
     out["Cooking"] = crops * st["cooked"] * .45
     out["Daily tasks"] = 3 * mean(d["reward"]["pebbles"] for d in load("dailies"))
+    out["A race and a song"] = RACE(2) + mean(SONG(80, d["difficulty"]) for d in load("songs"))
     return out
 
 
@@ -138,6 +144,8 @@ def main():
     totals = [sum(r.values()) for r in res]
     L.append("| **Total** | " + " | ".join(f"**{t:.0f}**" for t in totals) + " |")
     L.append("| Without crops or dailies | " + " | ".join(f"{t - r['Crops, after seeds'] - r['Cooking'] - r['Daily tasks']:.0f}" for t, r in zip(totals, res)) + " |")
+    most = PAID_TURNS * (RACE(3) + max(SONG(100, d["difficulty"]) for d in load("songs")))
+    L += ["", f"Racing and singing in full, gold and top scores every time: at most {most} a day, then 5 a go."]
     L += ["", "| Days of income for | " + " | ".join(s["name"].split(":")[0] for s in STAGES) + " |", "|---|" + "---:|" * len(STAGES)]
     for g, p in GOALS: L.append(f"| {g} ({p:,}) | " + " | ".join(f"{p / t:.1f}" for t in totals) + " |")
     L += ["", "| Crop | Seed | Sells | Days | Again after | Profit per plot per day |", "|---|---:|---:|---:|---:|---:|"]

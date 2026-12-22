@@ -10,7 +10,7 @@
 use crate::game::*;
 use dassie_shared::*;
 
-mod bag;
+pub mod bag;
 mod goals;
 mod letters;
 pub mod npc;
@@ -80,6 +80,13 @@ pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) { each!(on_event(g, p,
 pub fn on_join(g: &mut Game, p: PlayerId) { each!(on_join(g, p)) }
 pub fn on_leave(g: &mut Game, p: PlayerId) { each!(on_leave(g, p)) }
 pub fn on_new_day(g: &mut Game) { each!(on_new_day(g)) }
+
+/// A player goes by another name now. Everything in the bay that is signed with the old one follows.
+pub fn renamed(g: &mut Game, old: &str, new: &str) {
+    museum::renamed(g, old, new);
+    races::renamed(g, old, new);
+    songs::renamed(g, old, new);
+}
 
 pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     use ClientMsg as M;

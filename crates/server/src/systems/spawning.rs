@@ -24,8 +24,8 @@ pub struct State {
     plans: HashMap<Id, Vec<Planned>>,
     /// Live entity -> (zone, index into its plan).
     planned: HashMap<EntityId, (Id, usize)>,
-    /// Dropped by players; swept away at dawn.
-    dropped: BTreeMap<EntityId, Id>,
+    /// Live entity -> id in `WorldSave::dropped`, for what players put down.
+    dropped: HashMap<EntityId, u32>,
     /// Dig spots that already took one spadeful.
     loose: HashSet<EntityId>,
     movers: BTreeMap<EntityId, Mover>,
@@ -72,9 +72,11 @@ pub fn region_of(g: &Game, map: &'static WorldMap, x: i32, y: i32) -> Option<&'s
 }
 
 /// Does a rule apply here and now? `hour` None = at any time today.
-pub fn rule_ok(g: &Game, r: &SpawnRule, region: Option<&str>, hour: Option<u32>) -> bool {
+pub fn rule_ok(g: &Game, r: &SpawnRule, region: Option<&str>, hour: Option<u32>) -> bool { applies(g, r, region, hour, g.time().season()) }
+
+fn applies(g: &Game, r: &SpawnRule, region: Option<&str>, hour: Option<u32>, season: Season) -> bool {
     (r.regions.is_empty() || region.is_some_and(|x| r.regions.iter().any(|y| y == x)))
-        && (r.seasons.is_empty() || r.seasons.contains(&g.time().season()))
+        && (r.seasons.is_empty() || r.seasons.contains(&season))
         && (r.weather.is_empty() || r.weather.contains(&g.world.weather))
         && hour.is_none_or(|h| hour_in(r.hours, h))
 }
@@ -118,6 +120,8 @@ fn plan(g: &mut Game, zone: &str) -> Vec<Planned> {
     (g.world.seed, day(g), zone).hash(&mut h);
     let mut rng = SmallRng::seed_from_u64(h.finish());
     let land = land(g, map);
+    // The season it was at dawn: the plan is for the whole day, up to the next one.
+    let season = GameTime((day(g).max(0) as f64 * MINUTES_PER_DAY as f64) + (DAWN_HOUR * 60) as f64).season();
     let mut out = vec![];
     let mut used: HashSet<Tile> = map.objects.iter().map(|o| (o.x, o.y)).collect();
     // Nor behind trees and houses, where nobody would see it.
@@ -128,7 +132,7 @@ fn plan(g: &mut Game, zone: &str) -> Vec<Planned> {
     }
     for (region, tiles) in land.iter() {
         let sand: Vec<Tile> = tiles.iter().copied().filter(|t| map.terrain(t.0, t.1) == Terrain::Sand).collect();
-        let forage: Vec<(&SpawnRule, u32)> = g.c.forage.iter().filter(|r| rule_ok(g, r, Some(region), None)).map(|r| (r, r.weight)).collect();
+        let forage: Vec<(&SpawnRule, u32)> = g.c.forage.iter().filter(|r| applies(g, r, Some(region), None, season)).map(|r| (r, r.weight)).collect();
         let (finds, digs) = if tiles.len() < 12 { (1, 0) } else { ((tiles.len() / 110).clamp(2, 28), (tiles.len() / 350).clamp(1, 5)) };
         let n = if forage.is_empty() { 0 } else { finds };
         for i in 0..n + if g.c.digs.is_empty() { 0 } else { digs } {
@@ -156,6 +160,20 @@ pub fn populate(g: &mut Game, zone: &str) {
     let p = plan(g, zone);
     g.spawner.plans.insert(zone.into(), p);
     reconcile(g, zone);
+    lay_out(g, zone);
+}
+
+/// Put what players dropped here back where they left it.
+fn lay_out(g: &mut Game, zone: &str) {
+    let here: Vec<Dropped> = g.world.dropped.iter().filter(|d| d.zone == zone).cloned().collect();
+    let old: Vec<EntityId> = g.spawner.dropped.iter().filter(|(_, id)| here.iter().any(|d| d.id == **id)).map(|(e, _)| *e).collect();
+    for e in old { g.spawner.dropped.remove(&e); g.despawn(zone, e); }
+    let caps = MoveCaps { deep: true, climb: true, ..Default::default() };
+    for d in here {
+        if g.c.item(&d.item).is_none() { continue; }
+        let (x, y) = super::zones::safe_pos(g, zone, &caps, d.x, d.y);
+        if let Some(e) = g.spawn(zone, EntityKind::Pickup { item: d.item, count: d.count }, x, y) { g.spawner.dropped.insert(e, d.id); }
+    }
 }
 
 /// Is this tile clear for something to lie on right now?
@@ -188,7 +206,7 @@ fn reconcile(g: &mut Game, zone: &str) {
 /// A find or dig spot was taken. True if it was wild, false for something dropped.
 pub fn taken(g: &mut Game, zone: &str, id: EntityId) -> bool {
     g.spawner.loose.remove(&id);
-    if g.spawner.dropped.remove(&id).is_some() { return false; }
+    if let Some(d) = g.spawner.dropped.remove(&id) { g.world.dropped.retain(|x| x.id != d); return false; }
     let Some((_, i)) = g.spawner.planned.remove(&id) else { return true };
     if let Some(s) = g.spawner.plans.get(zone).and_then(|p| p.get(i)) { g.spawner.taken.spots.insert((zone.into(), s.x, s.y)); }
     true
@@ -206,17 +224,43 @@ pub fn dig_loot(g: &mut Game, zone: &str, id: EntityId) -> Option<Id> {
     weighted(&mut g.rng, if rules.is_empty() { &all } else { &rules }).map(|r| r.item.clone())
 }
 
-/// Put something down for anyone to take.
+/// Put something down for anyone to take. The bay remembers it until dawn, then posts it back.
 pub fn drop_item(g: &mut Game, p: PlayerId, item: &str, count: u32) {
     let Some(pl) = g.players.get(&p) else { return };
     let (zone, x, y) = (pl.save.zone.clone(), pl.body.x, pl.body.y);
-    let here: Vec<EntityId> = g.spawner.dropped.iter().filter(|(_, z)| **z == zone).map(|(e, _)| *e).collect();
-    if here.len() >= DROPS_PER_ZONE { g.spawner.dropped.remove(&here[0]); g.despawn(&zone, here[0]); }
-    if let Some(e) = g.spawn(&zone, EntityKind::Pickup { item: item.into(), count }, x, y) { g.spawner.dropped.insert(e, zone); }
+    if g.world.dropped.iter().filter(|d| d.zone == zone).count() >= DROPS_PER_ZONE
+        && let Some(oldest) = g.world.dropped.iter().find(|d| d.zone == zone).map(|d| d.id) { post(g, |d| d.id == oldest); }
+    let id = g.next_id();
+    g.world.dropped.push(Dropped { id, zone: zone.clone(), x, y, item: item.into(), count, owner: p });
+    if let Some(e) = g.spawn(&zone, EntityKind::Pickup { item: item.into(), count }, x, y) { g.spawner.dropped.insert(e, id); }
 }
 
+/// Dropped things nobody took go back to whoever they belonged to, one parcel each.
+fn post(g: &mut Game, which: impl Fn(&Dropped) -> bool) {
+    // What the game no longer knows stays put, in case it comes back; and nothing goes to nobody.
+    let (back, stay): (Vec<_>, Vec<_>) = std::mem::take(&mut g.world.dropped).into_iter()
+        .partition(|d| which(d) && g.c.item(&d.item).is_some() && g.any_save(d.owner).is_some());
+    g.world.dropped = stay;
+    let mut parcels: BTreeMap<PlayerId, BTreeMap<Id, u32>> = BTreeMap::new();
+    for d in back {
+        let live: Vec<EntityId> = g.spawner.dropped.iter().filter(|(_, id)| **id == d.id).map(|(e, _)| *e).collect();
+        for e in live { g.spawner.dropped.remove(&e); g.despawn(&d.zone, e); }
+        let n = parcels.entry(d.owner).or_default().entry(d.item).or_default();
+        *n = n.saturating_add(d.count);
+    }
+    for (owner, items) in parcels {
+        let items: Vec<Stack> = items.into_iter().map(|(item, count)| Stack { item, count }).collect();
+        for some in items.chunks(8) {
+            g.mail(owner, "Ankie", "You left this lying about", "Found on the ground, nobody's paws on it, your smell all over it. So here it is back again. I only sat on it briefly.", some.to_vec());
+        }
+    }
+}
+
+/// At dawn, and when the bay closes.
+pub fn post_drops(g: &mut Game) { post(g, |_| true); }
+
 pub fn new_day(g: &mut Game) {
-    for (e, z) in std::mem::take(&mut g.spawner.dropped) { g.despawn(&z, e); }
+    post_drops(g);
     g.spawner.loose.clear();
     g.spawner.plans.clear();
     let zones: Vec<Id> = g.zones.keys().cloned().collect();
@@ -485,6 +529,76 @@ mod tests {
         let left = finds(&g);
         populate(&mut g, "overworld");
         assert_eq!(finds(&g), left);
+    }
+
+    #[test]
+    fn dropped_things_outlast_everything_and_come_home() {
+        let mut g = game();
+        let (a, _ra) = join(&mut g, "Ann");
+        let home = format!("home:{a}");
+        let lying = |g: &Game, z: &str| g.zones[z].entities.values().filter_map(|e| match &e.kind { EntityKind::Pickup { item, count } if ["wood", "stone", "apple"].contains(&item.as_str()) => Some((item.clone(), *count)), _ => None }).collect::<BTreeSet<_>>();
+        let drop = |g: &mut Game, item: &str, n: u32| { g.give(a, item, n); let slot = slot_of(g, a, item); dispatch(g, a, ClientMsg::Discard { slot }); };
+        g.teleport_spot(a, &home, "entry");
+        drop(&mut g, "wood", 7);
+        g.teleport_spot(a, "overworld", "spawn");
+        drop(&mut g, "stone", 3);
+        // The burrow is put away while nobody is in, and built again bigger.
+        run(&mut g, 30 * 32);
+        assert!(!g.zones.contains_key(&home));
+        g.teleport_spot(a, &home, "entry");
+        assert_eq!(lying(&g, &home), [("wood".to_string(), 7)].into());
+        super::super::zones::reload_home(&mut g, a);
+        assert_eq!(lying(&g, &home), [("wood".to_string(), 7)].into());
+        // The bay stops without a goodbye and starts from its save.
+        let (world, save) = (g.world.clone(), g.save(a).unwrap().clone());
+        let mut g = game_with(fixture());
+        (g.world, g.offline) = (serde_json::from_str(&serde_json::to_string(&world).unwrap()).unwrap(), [(a, save)].into());
+        let (out, _rx) = Outbox::new(100_000);
+        assert!(super::super::session::join(&mut g, a, out));
+        super::super::zones::ensure(&mut g, "overworld");
+        assert_eq!((lying(&g, &home), lying(&g, "overworld")), ([("wood".to_string(), 7)].into(), [("stone".to_string(), 3)].into()));
+        // One is taken, once.
+        let e = g.zones[&home].entities.values().find(|e| matches!(e.kind, EntityKind::Pickup { .. })).unwrap().clone();
+        put(&mut g, a, e.x, e.y);
+        super::super::gathering::take_pickup(&mut g, a, &home, e.id);
+        populate(&mut g, &home);
+        assert_eq!((lying(&g, &home).len(), g.count_item(a, "wood"), g.world.dropped.len()), (0, 7, 1));
+        // The rest is posted at dawn, also to somebody who has left.
+        super::super::session::leave(&mut g, a);
+        g.skip_to_dawn();
+        assert!(g.world.dropped.is_empty() && g.spawner.dropped.is_empty() && lying(&g, "overworld").is_empty());
+        assert_eq!(g.any_save(a).unwrap().mail.last().unwrap().attached, [Stack { item: "stone".into(), count: 3 }]);
+    }
+
+    #[test]
+    fn a_crowded_floor_sends_the_oldest_back() {
+        let mut g = game();
+        let (a, _ra) = join(&mut g, "Ann");
+        let letters = g.save(a).unwrap().mail.len();
+        for i in 0..DROPS_PER_ZONE as u32 + 1 { drop_item(&mut g, a, "wood", i + 1); }
+        assert_eq!(g.world.dropped.len(), DROPS_PER_ZONE);
+        assert_eq!(g.save(a).unwrap().mail[letters].attached, [Stack { item: "wood".into(), count: 1 }]);
+        post_drops(&mut g);
+        assert_eq!(g.save(a).unwrap().mail.len(), letters + 2, "one parcel for all of it");
+    }
+
+    #[test]
+    fn a_new_season_starts_at_dawn_in_the_wild() {
+        let mut c = fixture();
+        for r in &mut c.forage { r.seasons = vec![Season::Spring]; }
+        c.forage.extend(list::<SpawnRule>(serde_json::json!([{"item": "quartz", "weight": 90, "seasons": ["summer"]}])));
+        let mut g = game_with(c);
+        // The last evening of spring, and after midnight.
+        g.world.time = (DAYS_PER_SEASON - 1) as f64 * 1440.0 + 20.0 * 60.0;
+        let _a = join(&mut g, "Ann");
+        populate(&mut g, "overworld");
+        let first = finds(&g);
+        g.world.time += 5.0 * 60.0;
+        assert_eq!(g.time().season(), Season::Summer);
+        populate(&mut g, "overworld");
+        assert_eq!(finds(&g), first);
+        g.skip_to_dawn();
+        assert!(finds(&g).iter().any(|f| f.2.contains("quartz")));
     }
 
     #[test]

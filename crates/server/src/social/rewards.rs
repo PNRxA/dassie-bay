@@ -1,10 +1,30 @@
 //! Paying out a `Reward`.
 use super::{achievements, dialogue};
 use crate::game::*;
+use crate::systems::clock::dawn_index;
 use dassie_shared::*;
+
+/// Races and songs a day that pay in full, each. After that they are for fun, and a few pebbles.
+pub const PAID_TURNS: u32 = 3;
+pub const TOKEN: u32 = 5;
 
 #[derive(Default)]
 pub struct State {}
+
+/// Counts one more turn at `what`: which one of the day is it, from 1? Saved, so a restart is no fresh start.
+pub fn turn(g: &mut Game, p: PlayerId, what: &str) -> u32 {
+    let today = dawn_index(g.world.time);
+    if g.world.tallies_day != today { (g.world.tallies_day, g.world.tallies) = (today, Default::default()); }
+    let n = g.world.tallies.entry(p).or_default().entry(what.into()).or_default();
+    *n += 1;
+    *n
+}
+
+/// Turns taken at `what` so far today.
+pub fn turns(g: &Game, p: PlayerId, what: &str) -> u32 {
+    if g.world.tallies_day != dawn_index(g.world.time) { return 0; }
+    g.world.tallies.get(&p).and_then(|t| t.get(what)).copied().unwrap_or(0)
+}
 
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 /// Content grows between versions: catch up on every recipe already earned.

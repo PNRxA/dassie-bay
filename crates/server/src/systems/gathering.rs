@@ -1,5 +1,6 @@
 //! Trees, rocks, bushes, dig spots and loose things on the ground.
 use crate::game::*;
+use crate::social;
 use dassie_shared::*;
 use rand::Rng;
 
@@ -123,10 +124,15 @@ pub fn take_pickup(g: &mut Game, p: PlayerId, zone: &str, id: EntityId) {
     let Some(e) = g.entity(zone, id) else { return };
     let EntityKind::Pickup { item, count } = e.kind.clone() else { return };
     let (x, y) = (e.x, e.y);
+    if !social::festivals::may_find(g, p, id) { return g.notice(p, NoticeKind::Info, "You've found your share! Leave this one for somebody else."); }
     if !g.has_room(p, &item, count) { return g.notice(p, NoticeKind::Warn, "Your bag is full!"); }
     g.despawn(zone, id);
     g.fx(zone, Fx::Pickup, x, y, None);
-    if super::spawning::taken(g, zone, id) {
+    if social::festivals::hidden(g, id) {
+        // One is one: no lucky doubles in a contest.
+        collect(g, p, &item, count, 0.0, true);
+        social::festivals::found(g, p, id);
+    } else if super::spawning::taken(g, zone, id) {
         let extra = (g.rng.random::<f32>() < double_chance(g, p, Skill::Foraging)) as u32 * count;
         collect(g, p, &item, count + extra, 0.0, true);
     } else {

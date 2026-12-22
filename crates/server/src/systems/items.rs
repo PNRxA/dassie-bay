@@ -51,21 +51,25 @@ fn open_bottle(g: &mut Game, p: PlayerId, slot: u8) {
         "Lost: one flipper-sized umbrella. Found: a new hobby, bottles.",
     ];
     if !g.take_slot(p, slot, 1) { return; }
-    let (note, pebbles, sun) = (NOTES[g.rng.random_range(0..NOTES.len())], g.rng.random_range(5..=15) * 10, g.rng.random_range(0..4) == 0);
+    let (note, pebbles, sun) = (NOTES[g.rng.random_range(0..NOTES.len())], g.rng.random_range(BOTTLE_TENS.0..=BOTTLE_TENS.1) * 10, g.rng.random_range(0..BOTTLE_SUNSTONE) == 0);
     g.earn(p, pebbles, sun as u32);
     g.send(p, ServerMsg::Sign(format!("{note}\n\n(There were {pebbles} pebbles inside{}.)", if sun { " and a sunstone" } else { "" })));
 }
 
 fn wear(g: &mut Game, p: PlayerId, slot: u8, part: WearSlot, item: &str) {
+    let c = g.c;
     let Some(s) = g.save_mut(p) else { return };
-    let Some(cell) = s.inventory.slots.get_mut(slot as usize) else { return };
-    let old = s.appearance.wearing.get(&part).cloned();
-    match cell {
-        // Usually worn things don't stack, so the old one takes the slot.
-        Some(st) if st.count == 1 => *cell = old.map(|item| Stack { item, count: 1 }),
-        Some(st) if old.is_none() => st.count -= 1,
-        _ => return,
+    let mut inv = s.inventory.clone();
+    if social::bag::take(&mut inv, slot, 1).is_none() { return; }
+    if let Some(old) = s.appearance.wearing.get(&part).cloned() {
+        // The old one takes the slot if that is free now, or finds itself a place.
+        match inv.slots.get_mut(slot as usize) {
+            Some(cell) if cell.is_none() => *cell = Some(Stack { item: old, count: 1 }),
+            _ => if social::bag::add(c, &mut inv, &old, 1) > 0 { return g.notice(p, NoticeKind::Warn, "Your bag is full!"); },
+        }
     }
+    let Some(s) = g.save_mut(p) else { return };
+    s.inventory = inv;
     s.appearance.wearing.insert(part, item.into());
     g.sync_inventory(p);
     g.player_changed(p);
@@ -176,7 +180,7 @@ pub fn sort(g: &mut Game, p: PlayerId) {
     g.sync_inventory(p);
 }
 
-/// Put a whole stack on the ground for anyone to take, until dawn.
+/// Put a whole stack on the ground for anyone to take. At dawn, what is left goes back by post.
 pub fn discard(g: &mut Game, p: PlayerId, slot: u8) {
     let Some(st) = g.slot(p, slot).cloned() else { return };
     if g.c.item(&st.item).is_some_and(|d| matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear)) {
@@ -234,6 +238,28 @@ mod tests {
         dispatch(&mut g, p, ClientMsg::Unwear(WearSlot::Head));
         assert_eq!(g.count_item(p, "beanie"), 1);
         assert!(g.save(p).unwrap().appearance.wearing.is_empty());
+    }
+
+    #[test]
+    fn one_hat_from_a_stack_swaps_too() {
+        let mut c = fixture();
+        for h in ["straw_hat", "beanie"] { c.items.get_mut(h).unwrap().stack = 10; }
+        let mut g = game_with(c);
+        let (p, mut rx) = join(&mut g, "Ann");
+        let s = g.save_mut(p).unwrap();
+        s.appearance.wearing.insert(WearSlot::Head, "straw_hat".into());
+        s.inventory.slots[20] = Some(Stack { item: "beanie".into(), count: 2 });
+        dispatch(&mut g, p, ClientMsg::UseItem { slot: 20, x: 0, y: 0 });
+        assert_eq!(g.save(p).unwrap().appearance.wearing[&WearSlot::Head], "beanie");
+        assert_eq!((g.count_item(p, "straw_hat"), g.count_item(p, "beanie")), (1, 1));
+        // No room for the old one: nothing changes, and it says why.
+        let s = g.save_mut(p).unwrap();
+        for c in &mut s.inventory.slots { *c = Some(Stack { item: "wood".into(), count: 99 }); }
+        s.inventory.slots[20] = Some(Stack { item: "straw_hat".into(), count: 2 });
+        drain(&mut rx);
+        dispatch(&mut g, p, ClientMsg::UseItem { slot: 20, x: 0, y: 0 });
+        assert_eq!((g.save(p).unwrap().appearance.wearing[&WearSlot::Head].as_str(), g.count_item(p, "straw_hat")), ("beanie", 2));
+        assert!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("full"))));
     }
 
     #[test]

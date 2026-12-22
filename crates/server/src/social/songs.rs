@@ -1,6 +1,6 @@
 //! Rhythm choir. Whoever starts a song at a choir stage opens it to everyone near the stage;
 //! they sing together and hear each other's scores at the end.
-use super::{buffs, dialogue};
+use super::{buffs, dialogue, rewards};
 use crate::game::*;
 use dassie_shared::*;
 
@@ -124,9 +124,10 @@ fn finish(g: &mut Game, i: usize) {
         }
         // The audience throws pebbles. The nice kind.
         let tips = score as u32 * (2 + def.difficulty.min(5)) / 6;
-        g.earn(p, tips + if harmony { tips / 4 } else { 0 }, 0);
+        let turn = rewards::turn(g, p, "song");
+        g.earn(p, if turn <= rewards::PAID_TURNS { tips + if harmony { tips / 4 } else { 0 } } else { tips.min(rewards::TOKEN) }, 0);
         if harmony { buffs::add(g, p, BuffKind::Friendship, 1, 300.0); }
-        if score >= 50 { dialogue::befriend(g, p, "yowl", 5); }
+        if score >= 50 && rewards::turn(g, p, "yowl") == 1 { dialogue::befriend(g, p, "yowl", 5); }
         g.fx_on(p, Fx::Note);
         g.emit(p, GameEvent::Sang { song: s.song.clone(), score });
     }
@@ -154,6 +155,17 @@ fn drop_out(g: &mut Game, i: usize, p: PlayerId) {
     s.singers.retain(|x| x.0 != p);
     let song = s.song.clone();
     g.send(p, ServerMsg::SongEnd { song, results: vec![] });
+}
+
+/// The boards follow a player who changed their name.
+pub fn renamed(g: &mut Game, old: &str, new: &str) {
+    let mut changed = vec![];
+    for (song, board) in &mut g.world.song_board {
+        let Some(e) = board.iter_mut().find(|e| e.0 == old) else { continue };
+        e.0 = new.into();
+        changed.push((song.clone(), board.clone()));
+    }
+    for (song, board) in changed { g.send_all(ServerMsg::World(WorldUpdate::SongBoard(song, board))); }
 }
 
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
@@ -195,6 +207,26 @@ mod tests {
         assert_eq!(g.save(p).unwrap().collection.song_best["tune"], 90);
         assert_eq!(g.save(p).unwrap().pebbles, 590);
         assert_eq!(drain(&mut rx).iter().filter(|m| matches!(m, ServerMsg::SongEnd { .. })).count(), 2);
+    }
+
+    #[test]
+    fn an_encore_is_for_the_love_of_it() {
+        let mut c = fixture();
+        c.npcs.insert("yowl".into(), serde_json::from_value(json!({"id": "yowl", "name": "Yowl", "species": "hyrax", "title": "", "bio": "", "birthday": ["winter", 9], "loves": [], "likes": [], "dislikes": [],
+            "schedule": [], "lines": [], "gift_love": [], "gift_like": [], "gift_neutral": [], "gift_dislike": [], "rewards": {}})).unwrap());
+        c.songs = setup().c.songs.clone();
+        let mut g = game_with(c);
+        let (p, _rx) = join(&mut g, "Ada");
+        let mut got = vec![];
+        for _ in 0..5 {
+            let had = g.save(p).unwrap().pebbles;
+            let tick = g.tick;
+            g.social.songs.sessions.push(Session { song: "tune".into(), zone: "overworld".into(), stage: 7, x: 3.0, y: 5.0, start: tick, length: 1.0, singers: vec![(p, Some(90))] });
+            finish(&mut g, 0);
+            got.push(g.save(p).unwrap().pebbles - had);
+        }
+        assert_eq!(got, [90, 90, 90, 5, 5]);
+        assert_eq!(g.save(p).unwrap().friends["yowl"].points, 5, "Yowl is pleased once a day");
     }
 
     #[test]

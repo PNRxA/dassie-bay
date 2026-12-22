@@ -21,21 +21,24 @@ the rest on neighbours, quests, decorating and lying on rocks.
 | Fishing | 123 | 163 | 295 | 476 |
 | Bugs | 48 | 80 | 85 | 121 |
 | Digging | 75 | 128 | 112 | 139 |
-| Trees and bushes | 95 | 93 | 81 | 46 |
-| Mining | 21 | 111 | 487 | 1393 |
+| Trees and bushes | 94 | 93 | 82 | 47 |
+| Mining | 21 | 128 | 501 | 1316 |
 | Crops, after seeds | 99 | 236 | 518 | 854 |
 | Cooking | 0 | 27 | 93 | 192 |
 | Daily tasks | 148 | 148 | 148 | 148 |
-| **Total** | **745** | **1107** | **1951** | **3502** |
-| Without crops or dailies | 498 | 696 | 1191 | 2308 |
+| A race and a song | 107 | 107 | 107 | 107 |
+| **Total** | **852** | **1231** | **2072** | **3533** |
+| Without crops or dailies | 605 | 820 | 1312 | 2339 |
+
+Racing and singing in full, gold and top scores every time: at most 528 a day, then 5 a go.
 
 | Days of income for | Week 1 | Weeks 2-3 | Weeks 4-7 | Week 8 on |
 |---|---:|---:|---:|---:|
-| a tier 2 tool (2,000) | 2.7 | 1.8 | 1.0 | 0.6 |
-| home tier 2 (3,000) | 4.0 | 2.7 | 1.5 | 0.9 |
-| a tier 3 tool (8,000) | 10.7 | 7.2 | 4.1 | 2.3 |
-| home tier 3 (12,000) | 16.1 | 10.8 | 6.2 | 3.4 |
-| home tier 4 (40,000) | 53.7 | 36.1 | 20.5 | 11.4 |
+| a tier 2 tool (2,000) | 2.3 | 1.6 | 1.0 | 0.6 |
+| home tier 2 (3,000) | 3.5 | 2.4 | 1.4 | 0.8 |
+| a tier 3 tool (8,000) | 9.4 | 6.5 | 3.9 | 2.3 |
+| home tier 3 (12,000) | 14.1 | 9.7 | 5.8 | 3.4 |
+| home tier 4 (40,000) | 46.9 | 32.5 | 19.3 | 11.3 |
 
 | Crop | Seed | Sells | Days | Again after | Profit per plot per day |
 |---|---:|---:|---:|---:|---:|
@@ -74,10 +77,13 @@ drops from skill and rain all improve on it. Starfruit is the reward for reachin
    they favour, so 1.25 keeps even the best case below cost.
 2. **Nor is buying, crafting and selling.** The cheapest way to buy or craft each item, following whole chains of recipes, must
    cost at least 1.25 x its sale value. Materials in shops cost 4 to 6 x what they sell for; crafting adds 10 to 60%. Shops are
-   for when you need three more planks on a wet Tuesday.
+   for when you need three more planks on a wet Tuesday. A message in a bottle counts as what is inside it.
 3. **Crafting is never a loss.** An output always sells for more than its cheapest ingredients. Cooking adds 35 to 60%, more for
    harder recipes, on top of the buff. Tools, gear, eggs and quest items cannot be sold, so they cannot be lost.
 4. **Everything has a source and a use.**
+5. **Nothing that can be repeated at once pays without end.** The first three races and the first three songs of a day pay in
+   full, 5 pebbles a go after that; Yowl's friendship comes once a day. In a festival hunt everybody finds their share and no more.
+6. **A request for "any fish" takes the least valuable one**, and never a tool, gear, a story item, an egg or a legendary (rarity 5).
 
 ## Prices
 | | Sells for | Notes |

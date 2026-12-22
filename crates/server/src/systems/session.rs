@@ -140,7 +140,9 @@ pub fn world_info(g: &Game) -> WorldInfo {
 pub fn rename(g: &mut Game, p: PlayerId, wanted: &str) {
     let name = clean_text(wanted, 16);
     if name.is_empty() || g.name(p) == name || g.find_player(&name).is_some_and(|o| o != p) { return; }
-    if let Some(s) = g.any_save_mut(p) { s.name = name; }
+    let old = g.name(p);
+    if let Some(s) = g.any_save_mut(p) { s.name = name.clone(); }
+    social::renamed(g, &old, &name);
     if let Some(pl) = g.players.get(&p) { g.entity_changed(pl.entity); }
 }
 

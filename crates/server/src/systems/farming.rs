@@ -111,7 +111,7 @@ pub fn interact(g: &mut Game, p: PlayerId, x: i32, y: i32) {
     g.emit(p, GameEvent::Harvested { item: def.produce.clone(), count: n });
 }
 
-/// Shovel on your own soil: get the seed back, or smooth it over.
+/// Shovel on your own soil: get the seed back (unless the plant has already given fruit), or smooth it over.
 pub fn clear(g: &mut Game, p: PlayerId, zone: &str, x: i32, y: i32) -> bool {
     if zone != FIELD { return false; }
     let Some(i) = soil_at(g, x, y) else { return false };
@@ -119,9 +119,10 @@ pub fn clear(g: &mut Game, p: PlayerId, zone: &str, x: i32, y: i32) -> bool {
     g.fx(zone, Fx::Dig, x as f32 + 0.5, y as f32 + 0.5, None);
     if let Some(crop) = g.world.soil[i].crop.take() {
         g.world.soil[i].age = 0;
-        g.world.soil[i].harvested = false;
+        let spent = std::mem::take(&mut g.world.soil[i].harvested);
         show(g, i);
-        if let Some(d) = g.c.crops.get(&crop) { g.give_or_mail(p, &d.seed, 1); }
+        if spent { g.notice(p, NoticeKind::Info, "The old plant goes on the compost. It gave all it had."); }
+        else if let Some(d) = g.c.crops.get(&crop) { g.give_or_mail(p, &d.seed, 1); }
     } else {
         g.world.soil.swap_remove(i);
         g.send_zone(zone, ServerMsg::SoilGone(x, y));
@@ -172,6 +173,20 @@ mod tests {
         let slot = slot_of(g, p, seed);
         dispatch(g, p, ClientMsg::UseItem { slot, x, y });
     }
+    #[test]
+    fn a_plant_that_has_given_fruit_gives_no_seed_back() {
+        let mut g = game();
+        let (p, _rx) = join(&mut g, "Ann");
+        put(&mut g, p, 15.5, 10.5);
+        for picked in [false, true] {
+            g.world.soil = vec![Soil { x: 15, y: 11, watered: true, crop: Some("tomato".into()), age: 2, harvested: false, owner: p }];
+            if picked { dispatch(&mut g, p, ClientMsg::Interact(Target::Tile(15, 11))); assert!(g.world.soil[0].harvested); }
+            let had = g.count_item(p, "tomato_seeds");
+            clear(&mut g, p, "overworld", 15, 11);
+            assert_eq!((g.count_item(p, "tomato_seeds") - had, g.world.soil[0].crop.clone()), (!picked as u32, None));
+        }
+    }
+
     /// The next day, dry, at the field.
     fn next_dry_day(g: &mut Game, ps: &[PlayerId]) {
         (g.world.weather, g.world.weather_tomorrow) = (Weather::Sunny, Weather::Sunny);

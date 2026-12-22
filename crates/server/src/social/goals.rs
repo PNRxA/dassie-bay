@@ -88,9 +88,11 @@ pub fn standing(g: &Game, p: PlayerId, goal: &Goal) -> u32 {
             if over { *count } else { 0 }
         }
         G::Donate { count } => {
-            let left = g.c.items.keys().any(|i| g.c.wing(i).is_some() && !g.world.museum.contains_key(i));
+            let left = g.c.items.keys().any(|i| g.c.wing(i).is_some() && !pl.save.donated.contains(i));
             if left { 0 } else { *count }
         }
+        // Nobody hatches the same friend twice, so whoever is out of the shell already counts.
+        G::Hatch { .. } => pl.save.nest.companions.len() as u32,
         _ => 0,
     }
 }

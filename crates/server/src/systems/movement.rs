@@ -6,8 +6,9 @@
 use crate::game::*;
 use dassie_shared::*;
 
-/// Steps that may be saved up (and so applied at once after a stall).
-const BUDGET_MAX: f32 = 20.0;
+/// Steps that may be saved up (and so caught up on after a stall): as many as the queue can hold, or the rest
+/// would trail behind for as long as the player keeps walking. Still one step per tick that has passed.
+const BUDGET_MAX: f32 = QUEUE_MAX as f32;
 /// Slightly above 1 so a client clock running a touch fast doesn't build up lag.
 const BUDGET_PER_TICK: f32 = 1.02;
 const QUEUE_MAX: usize = 60;
@@ -115,6 +116,25 @@ pub fn refresh_caps(g: &mut Game, p: PlayerId) {
 mod tests {
     use super::*;
     use crate::testkit::*;
+
+    #[test]
+    fn a_long_stall_is_soon_made_up_but_gains_nothing() {
+        let mut g = game();
+        let (p, _rx) = join(&mut g, "Ada");
+        let step = |g: &mut Game, seq: u32| dispatch(g, p, ClientMsg::Input(MoveInput { seq, dx: if seq % 40 < 20 { 127 } else { -127 }, dy: 0, run: true }));
+        let mut seq = 0;
+        for _ in 0..30 { seq += 1; step(&mut g, seq); run(&mut g, 1); }
+        // The line hangs for a second and a half, then everything arrives at once and walking goes on.
+        run(&mut g, 45);
+        for _ in 0..45 { seq += 1; step(&mut g, seq); }
+        for _ in 0..30 { seq += 1; step(&mut g, seq); run(&mut g, 1); }
+        assert!(g.players[&p].inputs.len() <= 2, "{} behind", g.players[&p].inputs.len());
+        // Twice as many steps as ticks: the surplus waits.
+        let (ack, ticks) = (g.players[&p].ack, 300);
+        for _ in 0..ticks { for _ in 0..2 { seq += 1; step(&mut g, seq); } run(&mut g, 1); }
+        let taken = seq - ack - g.players[&p].inputs.len() as u32;
+        assert!(g.players[&p].move_budget < 2.0 && taken >= ticks, "no more than was saved");
+    }
 
     #[test]
     fn a_late_bunch_hurries_and_an_action_waits_for_the_feet() {

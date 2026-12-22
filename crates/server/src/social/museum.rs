@@ -21,9 +21,18 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     let Some(item) = g.slot(p, slot).map(|s| s.item.clone()) else { return };
     let name = bag::words(c, &item, 1);
     if c.wing(&item).is_none() { return g.notice(p, NoticeKind::Info, format!("{name} is lovely, but not quite museum material.")); }
-    if let Some(by) = g.world.museum.get(&item) { return g.notice(p, NoticeKind::Info, format!("The museum already has one, from {by}.")); }
+    if g.save(p).is_none_or(|s| s.donated.contains(&item)) { return g.notice(p, NoticeKind::Info, format!("You've already given the museum one. {name} would be happier with you.")); }
     if !g.take_slot(p, slot, 1) { return; }
+    remember(g, p, &item);
     let by = g.name(p);
+    if let Some(first) = g.world.museum.get(&item) {
+        // Everybody gets to give the museum one of everything; the card keeps the first name.
+        g.notice(p, NoticeKind::Good, format!("{first}'s is on display. Yours is a second specimen for the study drawers, with your name on the label."));
+        g.fx_on(p, Fx::Sparkle);
+        dialogue::befriend(g, p, CURATOR, 5);
+        g.emit(p, GameEvent::Donated { item });
+        return;
+    }
     g.world.museum.insert(item.clone(), by.clone());
     g.send_all(ServerMsg::World(WorldUpdate::Donated { item: item.clone(), by: by.clone() }));
     g.fx_on(p, Fx::Sparkle);
@@ -34,6 +43,17 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     let total = g.world.museum.len();
     if let Some((n, present)) = MILESTONES.iter().find(|m| m.0 == total) { celebrate(g, *n, present); }
     g.save_now = true;
+}
+
+fn remember(g: &mut Game, p: PlayerId, item: &str) {
+    if g.save_mut(p).is_some_and(|s| s.donated.insert(item.into())) { g.send(p, ServerMsg::Me(SelfUpdate::Donated(item.into()))); }
+}
+
+/// The cards follow a donor who changed their name.
+pub fn renamed(g: &mut Game, old: &str, new: &str) {
+    let mut cards = vec![];
+    for (item, by) in g.world.museum.iter_mut().filter(|(_, by)| *by == old) { *by = new.into(); cards.push(item.clone()); }
+    for item in cards { g.send_all(ServerMsg::World(WorldUpdate::Donated { item, by: new.into() })); }
 }
 
 fn celebrate(g: &mut Game, n: usize, present: &str) {
@@ -47,7 +67,12 @@ fn celebrate(g: &mut Game, n: usize, present: &str) {
 }
 
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
-pub fn on_join(_g: &mut Game, _p: PlayerId) {}
+/// Saves from before there was a personal record: the cards know.
+pub fn on_join(g: &mut Game, p: PlayerId) {
+    let name = g.name(p);
+    let mine: Vec<Id> = g.world.museum.iter().filter(|(_, by)| **by == name).map(|(i, _)| i.clone()).collect();
+    for item in mine { remember(g, p, &item); }
+}
 pub fn on_leave(_g: &mut Game, _p: PlayerId) {}
 pub fn on_new_day(_g: &mut Game) {}
 
@@ -57,7 +82,7 @@ mod tests {
     use crate::testkit::*;
 
     #[test]
-    fn one_of_each_for_the_whole_bay() {
+    fn one_on_display_and_one_each_for_the_drawers() {
         let mut g = game();
         let (a, _ra) = join(&mut g, "Ada");
         let (b, _rb) = join(&mut g, "Bo");
@@ -70,7 +95,18 @@ mod tests {
         let slot = slot_of(&mut g, a, "wood");
         dispatch(&mut g, a, ClientMsg::Donate { slot });
         assert_eq!(g.world.museum.iter().collect::<Vec<_>>(), [(&"sardine".to_string(), &"Ada".to_string())]);
-        assert_eq!((g.count_item(a, "sardine"), g.count_item(b, "sardine"), g.count_item(a, "wood")), (1, 2, 1));
+        assert_eq!((g.count_item(a, "sardine"), g.count_item(b, "sardine"), g.count_item(a, "wood")), (1, 1, 1), "one each");
+        assert!(g.save(b).unwrap().donated.contains("sardine"));
+    }
+
+    #[test]
+    fn older_saves_and_new_names_keep_their_donations() {
+        let mut g = game();
+        g.world.museum = [("sardine".to_string(), "Ada".to_string()), ("quartz".to_string(), "Bo".to_string())].into();
+        let (a, _ra) = join(&mut g, "Ada");
+        assert_eq!(g.save(a).unwrap().donated, ["sardine".to_string()].into());
+        crate::systems::session::rename(&mut g, a, "Addy");
+        assert_eq!(g.world.museum.values().collect::<Vec<_>>(), ["Bo", "Addy"]);
     }
 
     #[test]

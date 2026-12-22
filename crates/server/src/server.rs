@@ -198,6 +198,7 @@ impl Bay {
             else if now - next > Duration::from_millis(500) { next = now; }
         }
         rx.close();
+        guard("posting what lies about", || systems::spawning::post_drops(&mut self.g));
         for p in self.g.player_ids() {
             let reason = self.farewell.clone().unwrap_or_else(|| "The bay is closing for now. Sweet dreams!".into());
             self.g.send(p, ServerMsg::Refused { reason, retry: self.farewell.is_none() });

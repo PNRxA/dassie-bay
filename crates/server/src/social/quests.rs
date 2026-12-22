@@ -113,7 +113,12 @@ fn settle_beside(g: &mut Game, p: PlayerId, id: &str, beside: &str) -> bool {
         let now = match goal {
             Goal::Have { .. } => { let n = goals::standing(g, p, goal).min(want); met = n >= want; n }
             // Shows what you are carrying; handing it over happens in conversation.
-            Goal::Deliver { what, .. } => { met = false; g.save(p).map_or(0, |s| bag::spare(c, &s.inventory, what)).min(want) }
+            Goal::Deliver { npc, what, .. } => {
+                met = false;
+                let n = g.save(p).map_or(0, |s| bag::spare(c, &s.inventory, what)).min(want);
+                if n >= want && pr.count < want { will_take(g, p, npc, what, want); }
+                n
+            }
             _ => { let n = pr.count.max(goals::standing(g, p, goal)); met |= n >= want; n }
         };
         if met { next_step(g, p, id); changed = true; continue; }
@@ -128,6 +133,16 @@ fn settle_beside(g: &mut Game, p: PlayerId, id: &str, beside: &str) -> bool {
         g.notice(p, NoticeKind::Good, format!("\u{201c}{}\u{201d} is done. Go and tell {name}!", q.name));
     }
     changed
+}
+
+fn name_of<'a>(c: &'a Content, npc: &'a str) -> &'a str { c.npcs.get(npc).map_or("The next neighbour you talk to", |n| n.name.as_str()) }
+
+/// A general request can now be met: say with what, so that nothing dear goes by surprise.
+fn will_take(g: &Game, p: PlayerId, npc: &str, what: &str, n: u32) {
+    if !what.is_empty() && !what.starts_with("tag:") { return; }
+    let Some(s) = g.save(p) else { return };
+    let Some(from) = bag::pick(g.c, &s.inventory, what, n) else { return };
+    g.notice(p, NoticeKind::Info, format!("{} will take {}. Leave at home what you'd rather keep.", name_of(g.c, npc), bag::list(g.c, &s.inventory, &from)));
 }
 
 fn next_step(g: &mut Game, p: PlayerId, id: &str) {
@@ -154,8 +169,10 @@ pub fn on_talk(g: &mut Game, p: PlayerId, npc: &str) -> Vec<String> {
                 Goal::Deliver { npc: n, what, count } if n.is_empty() || n == npc => {
                     let Some(s) = g.save_mut(p) else { continue };
                     let Some(from) = bag::pick(c, &s.inventory, what, (*count).max(1)) else { continue };
+                    let gone = bag::list(c, &s.inventory, &from);
                     for (slot, k) in from { bag::take(&mut s.inventory, slot, k); }
                     g.sync_inventory(p);
+                    g.notice(p, NoticeKind::Info, format!("You handed over {gone}."));
                 }
                 _ => continue,
             }
@@ -317,6 +334,33 @@ mod tests {
         assert_eq!((d.pages, d.offers), (vec!["done Ada".to_string()], vec!["b".to_string()]));
         for _ in 0..3 { talk(&mut g, p, &mut rx, "tilly"); }
         assert_eq!(g.save(p).unwrap().pebbles, before + 10);
+    }
+
+    #[test]
+    fn a_delivery_says_what_goes_and_spares_the_egg() {
+        let mut c = bay();
+        for n in c.npcs.values_mut() { n.schedule = list(json!([{"hour": 0, "spot": "plaza", "activity": "idle"}])); }
+        for i in ["mossy_egg", "quartz", "scallop"] { c.items.get_mut(i).unwrap().tags = vec!["shiny".into()]; }
+        c.quests = [("s".to_string(), serde_json::from_value(quest("s", json!({"steps": [{"text": "", "goal": {"type": "deliver", "npc": "stig", "what": "tag:shiny", "count": 1}, "say": ["Ooh."]}]}))).unwrap())].into();
+        let mut g = game_with(c);
+        let (p, mut rx) = join(&mut g, "Ada");
+        put(&mut g, p, 10.5, 10.5);
+        run(&mut g, 2);
+        begin(&mut g, p, "s");
+        g.save_mut(p).unwrap().friends.entry("stig".into()).or_default().met = true;
+        g.give(p, "mossy_egg", 1);
+        pump(&mut g);
+        talk(&mut g, p, &mut rx, "stig");
+        assert_eq!(g.count_item(p, "mossy_egg"), 1);
+        for i in ["quartz", "scallop"] { g.give(p, i, 1); }
+        drain(&mut rx);
+        pump(&mut g);
+        let told = |rx: &mut Receiver<ServerMsg>, t: &str| drain(rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains(t)));
+        assert!(told(&mut rx, "will take scallop"));
+        let stig = npc::whereabouts(&g, "stig").unwrap().1;
+        dispatch(&mut g, p, ClientMsg::Interact(Target::Entity(stig)));
+        assert!(told(&mut rx, "handed over scallop"));
+        assert_eq!(["mossy_egg", "quartz", "scallop"].map(|i| g.count_item(p, i)), [1, 1, 0]);
     }
 
     #[test]

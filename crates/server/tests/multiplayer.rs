@@ -69,7 +69,8 @@ async fn speeding_is_capped_but_bursts_are_forgiven() {
     let y = a.body.y;
     for _ in 0..200 { a.seq += 1; let seq = a.seq; a.send(ClientMsg::Input(MoveInput { seq, dx: 0, dy: 127, run: false })).await; }
     a.idle(500).await;
-    assert!(a.body.y - y < 5.5, "moved {}", a.body.y - y);
+    // Two seconds' worth at the most were saved up; the rest of the 200 (27 tiles) is void.
+    assert!(a.body.y - y < 11.0, "moved {}", a.body.y - y);
     server.shutdown();
 }
 
@@ -113,7 +114,13 @@ async fn everything_survives_a_restart() {
     a.send(ClientMsg::UseItem { slot, x, y }).await;
     a.wait(|m| matches!(m, ServerMsg::Soil(Soil { crop: Some(_), .. }))).await;
     a.idle(100).await;
+    // What lies on the ground when the bay closes comes back by post.
+    let slot = a.slot("turnip_seeds").unwrap();
+    let left = a.count("turnip_seeds");
+    a.send(ClientMsg::Discard { slot }).await;
+    a.idle(100).await;
     let (body, seeds) = (a.body, a.count("turnip_seeds"));
+    assert!(left > 0 && seeds == 0);
     server.shutdown();
 
     let bytes = std::fs::read(dir.path().join("bay.db")).unwrap();
@@ -121,6 +128,7 @@ async fn everything_survives_a_restart() {
     let server = open(config);
     let mut a = Bot::join(server.addr(), "token-aaaa", "Ann").await;
     assert_eq!((a.me.name.as_str(), a.count("turnip_seeds")), ("Ann", seeds));
+    assert!(a.me.mail.iter().any(|l| l.attached == [Stack { item: "turnip_seeds".into(), count: left }]));
     assert!((a.body.x - body.x).abs() + (a.body.y - body.y).abs() < 0.01);
     assert_eq!(a.zone.soil[0].crop.as_deref(), Some("turnip"));
     assert!(a.clock.0 > GameTime::default().0);

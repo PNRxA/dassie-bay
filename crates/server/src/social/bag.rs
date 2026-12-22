@@ -66,14 +66,14 @@ pub fn words(c: &Content, item: &str, count: u32) -> String {
     if count == 1 { name.into() } else { format!("{count} {name}") }
 }
 
-/// Which slots pay for `count` of `what` (id or `tag:`), cheapest things first. A tag never
-/// picks keepsakes; naming an item outright does. `None` if there is not enough.
+/// Which slots pay for `count` of `what` (id or `tag:`), the least precious things first. A tag never
+/// picks what is not `spendable`; naming an item outright does. `None` if there is not enough.
 pub fn pick(c: &Content, inv: &Inventory, what: &str, count: u32) -> Option<Vec<(u8, u32)>> {
-    let exact = !what.is_empty() && !what.starts_with("tag:");
-    let mut from: Vec<(u32, u32, u8)> = inv.slots.iter().enumerate().filter_map(|(i, s)| {
+    // What no shop will buy is priceless, not worthless.
+    let worth = |i: &str| c.item(i).map_or((u32::MAX, 0), |d| (if d.sell == 0 { u32::MAX } else { d.sell }, d.rarity));
+    let mut from: Vec<((u32, u32), u32, u8)> = inv.slots.iter().enumerate().filter_map(|(i, s)| {
         let s = s.as_ref()?;
-        let ok = if exact { s.item == what } else { c.matches(what, &s.item) && !keepsake(c, &s.item) };
-        ok.then(|| (c.item(&s.item).map_or(0, |d| d.sell), s.count, i as u8))
+        c.pays_for(what, &s.item).then(|| (worth(&s.item), s.count, i as u8))
     }).collect();
     from.sort_unstable();
     let mut left = count;
@@ -87,10 +87,21 @@ pub fn pick(c: &Content, inv: &Inventory, what: &str, count: u32) -> Option<Vec<
     (left == 0).then_some(out)
 }
 
+/// What `pick` chose, in words: "2 Cowrie and Sea Glass".
+pub fn list(c: &Content, inv: &Inventory, from: &[(u8, u32)]) -> String {
+    let mut sum: Vec<(&str, u32)> = vec![];
+    for (slot, n) in from {
+        let Some(st) = inv.slots.get(*slot as usize).and_then(|s| s.as_ref()) else { continue };
+        match sum.iter_mut().find(|x| x.0 == st.item) { Some(x) => x.1 += n, None => sum.push((&st.item, *n)) }
+    }
+    let mut names: Vec<String> = sum.into_iter().map(|(i, n)| words(c, i, n)).collect();
+    let last = names.pop().unwrap_or_default();
+    if names.is_empty() { last } else { format!("{} and {last}", names.join(", ")) }
+}
+
 /// How many of `what` could be handed over (see `pick`).
 pub fn spare(c: &Content, inv: &Inventory, what: &str) -> u32 {
-    let exact = !what.is_empty() && !what.starts_with("tag:");
-    inv.slots.iter().flatten().filter(|s| if exact { s.item == what } else { c.matches(what, &s.item) && !keepsake(c, &s.item) }).map(|s| s.count).sum()
+    inv.slots.iter().flatten().filter(|s| c.pays_for(what, &s.item)).map(|s| s.count).sum()
 }
 
 #[cfg(test)]
@@ -108,6 +119,21 @@ mod tests {
         assert_eq!(pick(&c, &inv, "tag:wooden", 4), Some(vec![(2, 2), (1, 2)]));
         assert_eq!(pick(&c, &inv, "tag:wooden", 6), None);
         assert_eq!(pick(&c, &inv, "axe_1", 1), Some(vec![(0, 1)]));
+    }
+
+    #[test]
+    fn a_general_request_never_takes_treasures() {
+        let mut c = fixture();
+        for i in ["mossy_egg", "sun_pearl", "quartz", "tuna", "plush_seal", "scallop"] { c.items.get_mut(i).unwrap().tags = vec!["shiny".into()]; }
+        c.items.get_mut("tuna").unwrap().rarity = 5;
+        c.items.get_mut("plush_seal").unwrap().sell = 0;
+        let st = |i: &str| Some(Stack { item: i.into(), count: 1 });
+        let inv = Inventory { slots: ["mossy_egg", "sun_pearl", "tuna", "plush_seal", "quartz", "scallop"].map(st).to_vec() };
+        assert_eq!(spare(&c, &inv, "tag:shiny"), 3);
+        assert_eq!(pick(&c, &inv, "tag:shiny", 3), Some(vec![(5, 1), (4, 1), (3, 1)]), "what cannot be sold goes last");
+        assert_eq!(pick(&c, &inv, "tag:shiny", 4), None);
+        assert_eq!(pick(&c, &inv, "mossy_egg", 1), Some(vec![(0, 1)]), "asked for by name");
+        assert_eq!(list(&c, &inv, &[(5, 1), (4, 1)]), "scallop and quartz");
     }
 
     #[test]

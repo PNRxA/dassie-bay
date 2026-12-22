@@ -1,6 +1,7 @@
 //! Festival days: everyone gathers round a spot, and there is always something to do.
 //!
-//! What happens during a festival is not saved. Rewards are, so a restart half way costs nothing.
+//! What happens during a festival is not saved, but for how many hidden things each player has found.
+//! Rewards are, so a restart half way costs nothing and gains nothing.
 use super::{bag, rewards, shops};
 use crate::game::*;
 use crate::systems::{clock, zones};
@@ -22,7 +23,7 @@ pub struct State {
     /// Hidden things still out there, and tiles where more can go.
     hidden: HashSet<EntityId>,
     grounds: Vec<(i32, i32)>,
-    /// Finds or catches per player.
+    /// Catches per player.
     tally: HashMap<PlayerId, u32>,
     leader: Option<PlayerId>,
     dishes: u32,
@@ -122,13 +123,6 @@ pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) {
     let c = g.c;
     let Some(f) = g.social.festivals.on.as_ref().and_then(|id| c.festivals.get(id)) else { return };
     match (&f.activity, e) {
-        (FestivalActivity::Hunt { item, count }, GameEvent::Obtained { item: got, .. }) if got == item => {
-            let Some(id) = g.social.festivals.hidden.iter().copied().find(|e| g.entity(OVERWORLD, *e).is_none()) else { return };
-            g.social.festivals.hidden.remove(&id);
-            g.emit(p, GameEvent::Gathered { item: item.clone(), count: 1 });
-            let n = count_one(g, p);
-            if n == *count { pay(g, p, f); } else if n < *count { g.notice(p, NoticeKind::Good, format!("Found one! {n} of {count}.")); }
-        }
         (FestivalActivity::Race { course }, GameEvent::Raced { course: x, .. }) if x == course => { pay(g, p, f); }
         (FestivalActivity::Choir { song }, GameEvent::Sang { song: x, .. }) if x == song => { pay(g, p, f); }
         (FestivalActivity::FishDerby, GameEvent::Caught { item, .. }) if c.item(item).is_some_and(|d| d.kind == ItemKind::Fish) => {
@@ -143,6 +137,27 @@ pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) {
         }
         _ => {}
     }
+}
+
+/// The hunt under way, if this is one of the things hidden for it: how many each player may find.
+fn hunt(g: &Game, id: EntityId) -> Option<(&'static FestivalDef, u32)> {
+    let s = &g.social.festivals;
+    if !s.hidden.contains(&id) { return None; }
+    let f = g.c.festivals.get(s.on.as_ref()?)?;
+    match f.activity { FestivalActivity::Hunt { count, .. } => Some((f, count.max(1))), _ => None }
+}
+
+/// Is this hidden for a hunt? Everybody finds their share, and the rest is for the others.
+pub fn hidden(g: &Game, id: EntityId) -> bool { hunt(g, id).is_some() }
+pub fn may_find(g: &Game, p: PlayerId, id: EntityId) -> bool { hunt(g, id).is_none_or(|(_, count)| finds(g, p) < count) }
+fn finds(g: &Game, p: PlayerId) -> u32 { rewards::turns(g, p, "hunt") }
+
+/// A player picked this up.
+pub fn found(g: &mut Game, p: PlayerId, id: EntityId) {
+    let Some((f, count)) = hunt(g, id) else { return };
+    g.social.festivals.hidden.remove(&id);
+    let n = rewards::turn(g, p, "hunt");
+    if n >= count { pay(g, p, f); } else { g.notice(p, NoticeKind::Good, format!("Found one! {n} of {count}.")); }
 }
 
 fn count_one(g: &mut Game, p: PlayerId) -> u32 { let n = g.social.festivals.tally.entry(p).or_default(); *n += 1; *n }
@@ -207,10 +222,11 @@ fn walk_around(g: &Game, from: (i32, i32)) -> Vec<(i32, i32)> {
     out
 }
 
-/// Keep enough of them out there for everybody.
+/// Keep enough of them out there for everybody who is still looking.
 fn hide(g: &mut Game, item: &str, count: u32) {
     let gone: Vec<EntityId> = g.social.festivals.hidden.iter().copied().filter(|e| g.entity(OVERWORLD, *e).is_none()).collect();
     for e in gone { g.social.festivals.hidden.remove(&e); }
+    if g.players.keys().all(|p| finds(g, *p) >= count.max(1)) { return; }
     let want = (count as usize * (g.players.len() + 1) + 4).min(60);
     let n = g.social.festivals.grounds.len();
     if n == 0 { return; }
@@ -292,16 +308,37 @@ mod tests {
     #[test]
     fn hunt_hides_counts_and_tidies_up() {
         let (mut g, p, _rx) = fest([10, 12], json!({"type": "hunt", "item": "mossy_egg", "count": 3}));
-        for i in 1..=4 {
+        g.save_mut(p).unwrap().skills.insert(Skill::Foraging, 1_000_000);
+        for i in 1..=4u32 {
             let (id, x, y) = { let id = *g.social.festivals.hidden.iter().next().expect("hidden"); let e = g.entity(OVERWORLD, id).unwrap(); (id, e.x, e.y) };
             put(&mut g, p, x, y);
             dispatch(&mut g, p, ClientMsg::Interact(Target::Entity(id)));
-            assert_eq!((g.count_item(p, "mossy_egg"), sun(&g, p)), (i, if i >= 3 { 4 } else { 0 }));
+            assert_eq!((g.count_item(p, "mossy_egg"), sun(&g, p)), (i.min(3), if i >= 3 { 4 } else { 0 }), "three each, never doubled");
         }
+        // Nobody left to look for them, so no more are hidden.
+        let n = g.social.festivals.hidden.len();
+        let e = *g.social.festivals.hidden.iter().next().unwrap();
+        g.despawn(OVERWORLD, e);
+        run(&mut g, 31);
+        assert!(g.social.festivals.hidden.len() < n);
+        // A restart does not start it over.
+        finish(&mut g);
+        run(&mut g, 31);
+        assert_eq!((finds(&g, p), g.social.festivals.hidden.len()), (3, 0));
         g.give(p, "mossy_egg", 1);
         g.world.time = 1440.0 + 13.0 * 60.0;
         run(&mut g, 31);
         assert!(!g.zones[OVERWORLD].entities.values().any(|e| matches!(&e.kind, EntityKind::Pickup { item, .. } if item == "mossy_egg")));
+    }
+
+    #[test]
+    fn a_hidden_find_is_gathered_once() {
+        let (mut g, p, _rx) = fest([10, 12], json!({"type": "hunt", "item": "mossy_egg", "count": 3}));
+        let id = *g.social.festivals.hidden.iter().next().unwrap();
+        let (x, y) = g.entity(OVERWORLD, id).map(|e| (e.x, e.y)).unwrap();
+        put(&mut g, p, x, y);
+        crate::systems::gathering::take_pickup(&mut g, p, OVERWORLD, id);
+        assert_eq!(g.events.iter().filter(|(_, e)| matches!(e, GameEvent::Gathered { count: 1, .. })).count(), 1);
     }
 
     #[test]

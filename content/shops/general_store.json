@@ -56,7 +56,6 @@
       {"item": "apple", "price": 38},
       {"item": "chestnut", "price": 32},
       {"item": "coconut", "price": 48},
-      {"item": "message_bottle", "price": 95},
       {"item": "turnip_seeds", "price": 14, "seasons": ["spring"]}
     ]
   }
