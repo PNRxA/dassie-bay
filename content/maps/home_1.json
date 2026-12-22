@@ -1,0 +1,32 @@
+{
+ "id": "home_1",
+ "name": "Cosy Burrow",
+ "width": 13,
+ "height": 13,
+ "music": "home",
+ "ground": [
+  "             ",
+  " WWWWWWWWWWW ",
+  " WWWWWWWWWWW ",
+  " FFFFFFFFFFF ",
+  " FFFFFFFFFFF ",
+  " FFFFFFFFFFF ",
+  " FFFFFFFFFFF ",
+  " FFFFFFFFFFF ",
+  " FFFFFFFFFFF ",
+  " FFFFFFFFFFF ",
+  " FFFFFFFFFFF ",
+  "     FFF     ",
+  "             "
+ ],
+ "spots": {"counter": {"x": 6.5, "y": 6.5}, "entry": {"x": 6.5, "y": 10.5}},
+ "objects": [
+  {"kind": "nest_obj", "x": 4, "y": 3},
+  {"kind": "wardrobe_obj", "x": 6, "y": 3},
+  {"kind": "storage_chest", "x": 9, "y": 3},
+  {"kind": "bed_obj", "x": 1, "y": 4},
+  {"kind": "home_upgrade_desk", "x": 10, "y": 5},
+  {"kind": "mailbox", "x": 11, "y": 10},
+  {"kind": "exit_home", "x": 6, "y": 11}
+ ]
+}

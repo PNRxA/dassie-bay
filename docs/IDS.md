@@ -37,7 +37,7 @@ pebble_village, burrow_lane, sunrise_beach, clover_meadow, kopje_highlands, fern
 
 ## Zones (map template ids)
 overworld, general_store, bakery, tailor, workshop, museum, post_office, town_hall, lighthouse, choir_hall, spa, tide_caves, ember_caves, crystal_grotto, home_1, home_2, home_3, home_4.
-Every interior has spots `entry` (arrival) and `counter` (NPC working). Every overworld door has a matching spot `door_<zone>` just below it.
+Every interior has spots `entry` (arrival) and `counter` (NPC working). Extras: workshop `counter` = Stig, `counter_2` = Ankie; museum `wing_<wing>` (fish, bugs, fossils, shells, minerals, relics); lighthouse `lamp_room`; choir_hall `stage`; caves `heart` (innermost shrine), `pool`. Every overworld door has a matching spot `door_<zone>` just below it.
 
 ## Overworld spots
 spawn, plaza, plaza_bench, plaza_stage, fountain, market, dock, dock_end, baobab (home gate), beach_fire, beach_towels, tidepools, surf_rock, farm_gate, farm_field, farm_barn, orchard, beehives, kopje_top, kopje_sunrock, kopje_sunrock2, kopje_mine, kopje_lookout, choir_rocks, vale_gate, vale_nest, vale_swamp, vale_ruins, vale_falls, woods_glade, woods_pond, woods_shrine, woods_hollow, skerries_dock, skerries_ice, skerries_igloo, skerries_floe, ember_foot, ember_springs, ember_rim, ember_forge, lagoon_shore, lagoon_isle, lagoon_glow, lighthouse_point, door_<zone> for each door, home_<npc> for each NPC, and race checkpoints `slide_1..slide_6` (skerries belly slide, on ice), `dash_1..dash_7` (village dash), `swim_1..swim_6` (bay swim), `climb_1..climb_6` (kopje scramble), `jungle_1..jungle_7` (vale run).

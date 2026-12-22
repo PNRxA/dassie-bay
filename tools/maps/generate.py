@@ -1,0 +1,17 @@
+"""Writes content/maps/*.json, then validates them. `python3 tools/maps/generate.py [map ...]`"""
+import sys
+
+import interiors
+import overworld
+import validate
+
+
+def main(only):
+    maps = [overworld.build()] if not only or "overworld" in only else []
+    maps += [f() for name, f in interiors.ALL.items() if not only or name in only]
+    for m in maps: m.save()
+    sys.exit(validate.main())
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
