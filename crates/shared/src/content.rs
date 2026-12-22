@@ -248,6 +248,10 @@ pub struct LineDef {
     #[serde(default)] pub hours: Option<(u32, u32)>,
     #[serde(default)] pub player_species: Option<Species>,
     #[serde(default)] pub after_quest: Option<Id>,
+    /// No longer said to a player once they have finished this quest.
+    #[serde(default)] pub until_quest: Option<Id>,
+    /// Only said once this project is complete.
+    #[serde(default)] pub after_project: Option<Id>,
     #[serde(default)] pub festival: Option<Id>,
     /// First-ever conversation.
     #[serde(default)] pub intro: bool,
@@ -280,9 +284,13 @@ pub struct QuestDef {
     #[serde(default)] pub requires: Vec<Requirement>,
     /// Pages shown on offer.
     pub offer: Vec<String>,
+    /// Instead of `offer` when the project of this quest's `Contribute` step is already complete (see `offer_pages`).
+    #[serde(default)] pub offer_if_done: Vec<String>,
     pub steps: Vec<QuestStep>,
     /// Pages shown on turn-in (talk to `turn_in`, default giver).
     pub complete: Vec<String>,
+    /// A small thank-you instead of `complete` for a player who came after that project was complete and never gave to it.
+    #[serde(default)] pub complete_if_done: Vec<String>,
     #[serde(default)] pub turn_in: Option<Id>,
     pub reward: Reward,
 }
@@ -293,6 +301,19 @@ pub struct QuestStep {
     pub goal: Goal,
     /// Pages the NPC of a `Talk`, `Deliver` or `Gift` goal says when this step completes, instead of a random line.
     #[serde(default)] pub say: Vec<String>,
+    /// Instead of `say` for a player who came after the quest's project (its `Contribute` step) was complete and never gave to it.
+    #[serde(default)] pub say_if_done: Vec<String>,
+}
+
+impl QuestDef {
+    /// The bay project this quest asks to give to.
+    pub fn project(&self) -> Option<&Id> {
+        self.steps.iter().find_map(|s| match &s.goal { Goal::Contribute { project, .. } if !project.is_empty() => Some(project), _ => None })
+    }
+    /// The pages to show on offer, given which projects are complete.
+    pub fn offer_pages(&self, project_done: impl Fn(&str) -> bool) -> &[String] {
+        if !self.offer_if_done.is_empty() && self.project().is_some_and(|p| project_done(p)) { &self.offer_if_done } else { &self.offer }
+    }
 }
 
 /// Progress goals, used by quests, daily tasks and achievements. An empty

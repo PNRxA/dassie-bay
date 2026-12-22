@@ -163,7 +163,9 @@ pub fn talk(g: &mut Game, p: PlayerId, npc: &Id, entity: EntityId) {
     }
     let mut pages = vec![];
     if first {
-        let intro: Vec<&LineDef> = n.lines.iter().filter(|l| l.intro).collect();
+        let s = g.save(p);
+        let fits = |l: &&LineDef| s.is_some_and(|s| conditions(g, s, l).is_some());
+        let intro: Vec<&LineDef> = n.lines.iter().filter(|l| l.intro).filter(fits).collect();
         if !intro.is_empty() { pages.push(intro[g.rng.random_range(0..intro.len())].text.clone()); }
     }
     let story = quests::on_talk(g, p, npc);
@@ -190,8 +192,8 @@ pub fn fill(g: &Game, p: PlayerId, text: &str) -> String {
     text.replace("{species}", species).replace("{bay}", &g.world.bay_name).replace("{name}", &s.name)
 }
 
-/// How likely a line is to be picked; `None` if it does not fit now.
-fn weigh(g: &Game, s: &PlayerSave, npc: &str, level: u32, l: &LineDef) -> Option<u32> {
+/// How many conditions the line has; `None` if one of them does not hold now, for this player.
+fn conditions(g: &Game, s: &PlayerSave, l: &LineDef) -> Option<u32> {
     let t = g.time();
     let conditions = [
         l.season.map(|x| x == t.season()),
@@ -199,10 +201,17 @@ fn weigh(g: &Game, s: &PlayerSave, npc: &str, level: u32, l: &LineDef) -> Option
         l.hours.map(|x| hour_in(x, t.hour())),
         l.player_species.map(|x| x == s.appearance.species),
         l.after_quest.as_ref().map(|q| s.quests.done.contains(q)),
+        l.until_quest.as_ref().map(|q| !s.quests.done.contains(q)),
+        l.after_project.as_ref().map(|x| g.project_done(x)),
         l.festival.as_ref().map(|f| festivals::current(g).as_ref() == Some(f)),
     ];
-    if l.intro || level < l.min_level || conditions.contains(&Some(false)) { return None; }
-    let mut weight = 1 + conditions.iter().flatten().count() as u32;
+    (!conditions.contains(&Some(false))).then(|| conditions.iter().flatten().count() as u32)
+}
+
+/// How likely a line is to be picked for small talk; `None` if it does not fit now.
+fn weigh(g: &Game, s: &PlayerSave, npc: &str, level: u32, l: &LineDef) -> Option<u32> {
+    if l.intro || level < l.min_level { return None; }
+    let mut weight = 1 + conditions(g, s, l)?;
     // Friends say what friends of their standing say, more than what they said as strangers.
     if l.min_level > 0 { weight += 1 + 3u32.saturating_sub(level - l.min_level); }
     if l.after_quest.as_ref().is_some_and(|q| s.quests.news.get(npc).is_some_and(|n| n.contains_key(q))) { weight += NEWS_WEIGHT; }
@@ -296,6 +305,24 @@ mod tests {
         }
         assert!(early > 45, "told right away: {early} of 60");
         assert!(late > 0 && late < 60 * 40 / 5, "then now and again: {late}");
+    }
+
+    #[test]
+    fn lines_follow_the_players_own_story() {
+        let lines = vec![
+            LineDef { intro: true, until_quest: Some("fix".into()), ..says("who broke it") }, LineDef { intro: true, after_project: Some("repair_bridge".into()), ..says("mind the new bridge") },
+            LineDef { until_quest: Some("fix".into()), ..says("still broken") }, LineDef { after_project: Some("repair_bridge".into()), ..says("lovely bridge") },
+        ];
+        let (mut g, p, n, mut rx) = chat(lines, 0);
+        let all = |g: &mut Game| (0..20).filter_map(|_| line(g, p, n)).collect::<HashSet<_>>();
+        assert_eq!(all(&mut g), ["still broken".to_string()].into());
+        g.world.projects.entry("repair_bridge".into()).or_default().done = true;
+        assert_eq!(all(&mut g).len(), 2);
+        g.save_mut(p).unwrap().quests.done.insert("fix".into());
+        assert_eq!(all(&mut g), ["lovely bridge".to_string()].into());
+        drain(&mut rx);
+        talk(&mut g, p, &n.id, 1);
+        assert!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Dialogue(d) if d.pages == ["mind the new bridge"])));
     }
 
     #[test]

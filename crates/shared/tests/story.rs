@@ -82,6 +82,8 @@ fn neighbours() {
         for l in &n.lines {
             k.page(at, &l.text);
             k.that(l.after_quest.as_ref().is_none_or(|q| c.quests.contains_key(q)), at, &format!("after_quest {:?}", l.after_quest));
+            k.that(l.until_quest.as_ref().is_none_or(|q| c.quests.contains_key(q)), at, &format!("until_quest {:?}", l.until_quest));
+            k.that(l.after_project.as_ref().is_none_or(|x| c.projects.contains_key(x)), at, &format!("after_project {:?}", l.after_project));
             k.that(l.festival.as_ref().is_none_or(|f| c.festivals.contains_key(f)), at, &format!("festival {:?}", l.festival));
         }
         for gifts in [&n.gift_love, &n.gift_like, &n.gift_neutral, &n.gift_dislike] {
@@ -122,12 +124,14 @@ fn quests() {
         k.that(c.npcs.contains_key(&q.giver) && q.turn_in.as_ref().is_none_or(|n| c.npcs.contains_key(n)), at, "giver or turn-in");
         k.that(!q.offer.is_empty() && !q.steps.is_empty() && !q.complete.is_empty() && !q.summary.is_empty(), at, "unfinished");
         for r in &q.requires { k.requirement(at, r); }
-        for t in q.offer.iter().chain(&q.complete) { k.page(at, t); }
+        for t in q.offer.iter().chain(&q.complete).chain(&q.offer_if_done).chain(&q.complete_if_done) { k.page(at, t); }
+        let variants = !q.offer_if_done.is_empty() || !q.complete_if_done.is_empty() || q.steps.iter().any(|s| !s.say_if_done.is_empty());
+        k.that(!variants || q.project().is_some(), at, "`_if_done` pages, but no step gives to a project");
         for s in &q.steps {
             k.goal(at, &s.goal);
-            for t in &s.say { k.page(at, t); }
+            for t in s.say.iter().chain(&s.say_if_done) { k.page(at, t); }
             let speaks = matches!(s.goal, Goal::Talk { .. } | Goal::Deliver { .. } | Goal::Gift { .. });
-            k.that(speaks || s.say.is_empty(), at, "nobody is there to say this step's pages");
+            k.that(speaks || (s.say.is_empty() && s.say_if_done.is_empty()), at, "nobody is there to say this step's pages");
         }
         k.reward(at, &q.reward);
 

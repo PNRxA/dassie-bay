@@ -645,7 +645,7 @@ fn neighbours_are_well() {
             for s in sch { p.need(spot(&s.zone, &s.spot), || format!("{at}: {name} {} {}/{}", s.hour, s.zone, s.spot)); }
         }
         p.need(n.lines.iter().any(|l| l.intro), || format!("{at}: never says hello"));
-        p.need(n.lines.iter().any(|l| !l.intro && l.min_level == 0 && l.season.is_none() && l.weather.is_none() && l.hours.is_none() && l.player_species.is_none() && l.after_quest.is_none() && l.festival.is_none()),
+        p.need(n.lines.iter().any(|l| !l.intro && l.min_level == 0 && l.season.is_none() && l.weather.is_none() && l.hours.is_none() && l.player_species.is_none() && l.after_quest.is_none() && l.until_quest.is_none() && l.after_project.is_none() && l.festival.is_none()),
             || format!("{at}: nothing to say on an ordinary day"));
         for l in &n.lines {
             prose(&mut p, at, &l.text, 2, 400);

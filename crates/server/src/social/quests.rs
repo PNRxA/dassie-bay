@@ -159,7 +159,7 @@ pub fn on_talk(g: &mut Game, p: PlayerId, npc: &str) -> Vec<String> {
                 }
                 _ => continue,
             }
-            pages.extend(step.say.iter().cloned());
+            pages.extend(say(g, p, q, step).iter().cloned());
             next_step(g, p, &id);
             settle_beside(g, p, &id, npc);
             again = true;
@@ -185,11 +185,20 @@ pub fn on_gift(g: &mut Game, p: PlayerId, npc: &str, item: &str) -> Vec<String> 
         set_count(g, p, &id, now);
         if now < goals::target(&step.goal) { continue; }
         settle_beside(g, p, &id, npc);
-        pages.extend(step.say.iter().cloned());
+        pages.extend(say(g, p, q, step).iter().cloned());
         pages.extend(finish(g, p, q, npc).unwrap_or_default());
     }
     if changed { sync(g, p); }
     pages
+}
+
+/// The quest's project was finished without this player: they must not be told, or thanked for, what they never saw.
+fn late(g: &Game, p: PlayerId, q: &QuestDef) -> bool {
+    q.project().is_some_and(|x| g.project_done(x) && g.save(p).is_some_and(|s| !s.contributed.contains(x)))
+}
+
+fn say<'a>(g: &Game, p: PlayerId, q: &QuestDef, step: &'a QuestStep) -> &'a [String] {
+    if !step.say_if_done.is_empty() && late(g, p, q) { &step.say_if_done } else { &step.say }
 }
 
 fn active(g: &Game, p: PlayerId) -> Vec<Id> { g.save(p).map_or(vec![], |s| s.quests.active.keys().cloned().collect()) }
@@ -197,7 +206,8 @@ fn active(g: &Game, p: PlayerId) -> Vec<Id> { g.save(p).map_or(vec![], |s| s.que
 /// Turns a finished quest in, if `npc` is the one to tell. Returns the closing words.
 fn finish(g: &mut Game, p: PlayerId, q: &'static QuestDef, npc: &str) -> Option<Vec<String>> {
     let ready = turn_in(q) == npc && g.save(p)?.quests.active.get(&q.id)?.ready;
-    ready.then(|| { complete(g, p, q); q.complete.clone() })
+    let words = if !q.complete_if_done.is_empty() && late(g, p, q) { &q.complete_if_done } else { &q.complete };
+    ready.then(|| { complete(g, p, q); words.clone() })
 }
 
 fn complete(g: &mut Game, p: PlayerId, q: &'static QuestDef) {
@@ -345,6 +355,27 @@ mod tests {
         dispatch(&mut g, p, ClientMsg::Gift { npc: "stig".into(), slot });
         assert_eq!(said(&mut rx).pages, ["love", "For me, dinosaur?", "done Ada"]);
         assert!(g.save(p).unwrap().quests.done.contains("g"));
+    }
+
+    #[test]
+    fn latecomers_hear_what_is_true_for_them() {
+        let q = || json!([quest("c", json!({"offer_if_done": ["o2"], "complete_if_done": ["thanks anyway"], "steps": [
+            {"text": "", "goal": {"type": "contribute", "project": "repair_bridge", "count": 1}},
+            {"text": "", "goal": {"type": "talk", "npc": "stig"}, "say": ["you built it"], "say_if_done": ["it was built"]},
+        ]}))]);
+        for gave in [true, false] {
+            let (mut g, p, mut rx) = setup(q());
+            g.save_mut(p).unwrap().friends.entry("stig".into()).or_default().met = true;
+            let def = &g.c.quests["c"];
+            assert_eq!(def.offer_pages(|x| g.project_done(x)), ["o"]);
+            g.world.projects.entry("repair_bridge".into()).or_default().done = true;
+            if gave { g.save_mut(p).unwrap().contributed.insert("repair_bridge".into()); }
+            assert_eq!(def.offer_pages(|x| g.project_done(x)), ["o2"]);
+            begin(&mut g, p, "c");
+            assert_eq!(talk(&mut g, p, &mut rx, "stig").pages, [if gave { "you built it" } else { "it was built" }]);
+            let end = talk(&mut g, p, &mut rx, "tilly").pages;
+            assert_eq!(end.last().unwrap(), if gave { "done Ada" } else { "thanks anyway" });
+        }
     }
 
     #[test]
