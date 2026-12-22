@@ -615,6 +615,30 @@ fn every_spadeful_counts_for_a_quest_and_so_do_the_bones() {
 }
 
 #[test]
+fn a_spadeful_is_digging_exactly_once() {
+    let mut c = bay();
+    let goal = json!({"type": "dig", "count": 30});
+    c.quests.extend(list::<QuestDef>(json!([{"id": "spade", "name": "", "kind": "side", "giver": "granny", "summary": "", "offer": [], "steps": [{"text": "", "goal": goal}], "complete": [], "reward": {}}])).into_iter().map(|q| (q.id.clone(), q)));
+    c.dailies = list::<DailyDef>(json!([{"id": "spadework", "text": "", "goal": goal, "reward": {}}])).into_iter().map(|d| (d.id.clone(), d)).collect();
+    c.achievements.extend(list::<AchievementDef>(json!([{"id": "sparkles", "name": "", "desc": "", "goal": goal, "reward": {}}])).into_iter().map(|a| (a.id.clone(), a)));
+    let mut g = game_with(c);
+    let (a, _ra) = join(&mut g, "Ada");
+    take_on(&mut g, a, "spade");
+    put(&mut g, a, 19.5, 18.5);
+    let count = |g: &Game| { let s = g.save(a).unwrap(); (s.quests.active["spade"].count, s.dailies[0].count) };
+    for n in 1..=4 {
+        dig(&mut g, a, 19, 19, 1);
+        assert_eq!(count(&g), (n, n));
+    }
+    assert_eq!(g.save(a).unwrap().collection.progress.get("sparkles").copied().unwrap_or(0), 0);
+    // Admiring the bones is not digging.
+    g.world.big_dig.finished = true;
+    let idx = object(&g, "overworld", "big_dig");
+    dispatch(&mut g, a, ClientMsg::Interact(Target::Object(idx)));
+    assert_eq!(count(&g), (4, 4));
+}
+
+#[test]
 fn the_professors_ground_stays_clear() {
     let mut g = setup();
     let (a, mut ra) = join(&mut g, "Ada");

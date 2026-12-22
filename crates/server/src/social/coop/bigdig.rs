@@ -89,6 +89,10 @@ pub fn spade(g: &mut Game, p: PlayerId, zone: &str, x: i32, y: i32) -> bool {
     g.fx(zone, Fx::Dig, x as f32 + 0.5, y as f32 + 0.5, None);
     // For achievements a day's digging counts once. Quests and daily tasks may have been taken on half way through one.
     if n == 1 { g.emit(p, DUG); } else { quests::on_event(g, p, &DUG); dailies::on_event(g, p, &DUG); }
+    // It is digging like any other, once a spadeful. Not for the achievements, which are about sparkles, nor for practice: the bones pay for that.
+    let spadeful = GameEvent::Dug { item: String::new() };
+    quests::on_event(g, p, &spadeful);
+    dailies::on_event(g, p, &spadeful);
     if done >= BIG_DIG { finish(g, o); return true; }
     tell(g);
     if new {
