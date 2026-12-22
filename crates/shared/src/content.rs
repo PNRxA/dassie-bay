@@ -536,6 +536,8 @@ pub struct SceneDef {
     pub hour: u32,
     #[serde(default)] pub weather: Weather,
     pub cast: Vec<CastDef>,
+    /// Things the scene is about, there for as long as it plays and only in it.
+    #[serde(default)] pub props: Vec<PropDef>,
     pub beats: Vec<Beat>,
     #[serde(default)] pub reward: Reward,
 }
@@ -543,6 +545,18 @@ pub struct SceneDef {
 /// `who`: "you", a neighbour, or `extra_<name>` with its own sheet. Offsets are tiles from the scene's `spot`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CastDef { pub who: Id, pub at: (f32, f32), #[serde(default)] pub facing: Facing }
+
+/// A piece of furniture on the stage: whole tiles from the scene's `spot`, `rot` as for `Placed`. It goes on a table that is there.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PropDef { pub item: Id, pub at: (i32, i32), #[serde(default)] pub rot: u8 }
+
+impl SceneDef {
+    /// The props as furniture of the stage's own map. No real zone ever has them.
+    pub fn placed(&self, spot: (f32, f32)) -> Vec<crate::Placed> {
+        let tile = (spot.0.floor() as i32, spot.1.floor() as i32);
+        self.props.iter().zip(1..).map(|(p, id)| crate::Placed { id, item: p.item.clone(), x: tile.0 + p.at.0, y: tile.1 + p.at.1, rot: p.rot, owner: Default::default(), tint: 0 }).collect()
+    }
+}
 
 /// `Facing`, `Anim` and `Fx` are written as in Rust ("Left", "Sit", "Hearts"), `Emote` in snake_case ("wave").
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

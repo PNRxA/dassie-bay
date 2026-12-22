@@ -298,7 +298,23 @@ fn scenes() {
         k.reward(at, &s.reward);
         k.that(s.reward.items.len() == 1 && s.reward.sunstones > 0, at, "one thing to keep, and sunstones");
         let Some((m, spot)) = c.map(&s.map).and_then(|m| Some((m, m.spots.get(&s.spot)?))) else { k.that(false, at, "place"); continue };
-        let blocked = Blocked::build(c, m, &|_| true, &|_| false, []);
+        let bare = Blocked::build(c, m, &|_| true, &|_| false, []);
+        let props = s.placed((spot.x, spot.y));
+        // What it stands on: floor that nothing else has, or a table of the scene's own.
+        let mut taken: HashMap<(i32, i32), (bool, bool)> = HashMap::new();
+        for p in &props {
+            let Some(ItemKind::Furniture { placement, size, tabletop, .. }) = c.item(&p.item).map(|i| &i.kind) else { k.that(false, at, &format!("prop `{}` is not furniture", p.item)); continue };
+            k.that(*placement != Placement::Wall && p.rot < 4, at, &format!("prop `{}` wants a wall, or an odd turn", p.item));
+            for tile in footprint(*size, p.rot, p.x, p.y) {
+                k.that(passable(m, &bare, &MoveCaps::default(), tile.0, tile.1), at, &format!("prop `{}` is in something solid", p.item));
+                let (table, full) = taken.get(&tile).copied().unwrap_or_default();
+                let surface = *placement == Placement::Surface;
+                k.that(!full && (!table || surface), at, &format!("prop `{}` is in another", p.item));
+                taken.insert(tile, (*tabletop, table || !*tabletop));
+            }
+        }
+        // Nobody of the cast is ever in one: they count as walls here.
+        let blocked = Blocked::build(c, m, &|_| true, &|_| false, &props);
         let free = |x: f32, y: f32| passable(m, &blocked, &MoveCaps::default(), (spot.x + x).floor() as i32, (spot.y + y).floor() as i32);
         let mut places: HashMap<&str, (f32, f32)> = HashMap::new();
         for who in &s.cast {

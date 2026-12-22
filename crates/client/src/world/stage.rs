@@ -69,7 +69,7 @@ impl Stage {
         let set = ClientState {
             my_entity: NOBODY, bay: s.bay.clone(), world, me: PlayerSave { name: s.me.name.clone(), appearance: s.me.appearance.clone(), ..Default::default() },
             entities: entities.iter().map(|e| (e.id, e.clone())).collect(),
-            zone: ZoneState { zone: format!("scene:{}", def.id), template: def.map.clone(), x: origin.0, y: origin.1, entities, ..Default::default() },
+            zone: ZoneState { zone: format!("scene:{}", def.id), template: def.map.clone(), x: origin.0, y: origin.1, entities, placed: def.placed(origin), ..Default::default() },
             pos: origin, ..Default::default()
         };
         let mut q = Stage {
@@ -369,6 +369,20 @@ mod tests {
     }
 
     #[test]
+    fn props_are_only_on_the_stage() {
+        let mut d = scene(serde_json::json!([{"type": "say", "who": "tilly", "text": "Hm."}])).clone();
+        d.props = serde_json::from_value(serde_json::json!([{"item": "stump_table", "at": [0, 1]}, {"item": "tea_set", "at": [0, 1], "rot": 1}])).unwrap();
+        let real = state();
+        let mut q = Stage::new(Box::leak(Box::new(d)), &real).unwrap();
+        let at = (q.origin.0.floor() as i32, q.origin.1.floor() as i32 + 1);
+        assert_eq!(q.set.zone.placed.iter().map(|p| (p.item.as_str(), p.x, p.y, p.rot)).collect::<Vec<_>>(), [("stump_table", at.0, at.1, 0), ("tea_set", at.0, at.1, 1)]);
+        q.act = Act::Playing;
+        q.again = true;
+        q.skip();
+        assert_eq!((q.act, real.zone.placed.len()), (Act::Closing, 0), "left early, and the bay is as it was");
+    }
+
+    #[test]
     fn every_scene_can_be_played_to_its_end() {
         let c = content();
         let mut wrong = std::collections::BTreeSet::new();
@@ -376,7 +390,7 @@ mod tests {
             for pick in 0..2u8 {
                 let mut q = Stage::new(d, &state()).unwrap_or_else(|| panic!("{}: no such map or spot", d.id));
                 let map = c.map(&d.map).unwrap();
-                let blocked = Blocked::build(c, map, &|_| true, &|_| false, &[]);
+                let blocked = Blocked::build(c, map, &|_| true, &|_| false, &q.set.zone.placed);
                 let everywhere = MoveCaps { deep: true, climb: true, ..Default::default() };
                 q.act = Act::Playing;
                 let (mut t, mut waited) = (0.0f32, 0.0f32);
