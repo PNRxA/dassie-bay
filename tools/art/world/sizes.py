@@ -1,0 +1,171 @@
+"""Footprints, sprite canvases and flags of every map object. Source of docs/OBJECT_SIZES.md; build.py enforces it."""
+import pathlib
+
+SEASONS = ["spring", "summer", "autumn", "winter"]
+OBJ = {}
+
+
+def o(ids, solid, size, ox=0, door=None, flags="", light=0, note=""):
+    """flags: S seasonal, D has depleted, F flat (under characters), A animated. ox: pixels left of the anchor tile."""
+    for i in ids.split():
+        assert i not in OBJ, i
+        OBJ[i] = dict(solid=solid, size=size, ox=ox, door=door, flags=flags, light=light, note=note)
+
+
+# --- trees: trunk stands on the anchor tile
+o("oak_tree birch_tree", (1, 1), (48, 60), 16, flags="S", note="depleted = `stump`")
+o("pine_tree", (1, 1), (48, 64), 16, flags="S", note="depleted = `stump`")
+o("palm_tree", (1, 1), (56, 64), 20, flags="S", note="depleted = `stump`")
+o("acacia_tree", (1, 1), (64, 56), 24, flags="S", note="depleted = `stump`")
+o("fern_tree", (1, 1), (56, 56), 20, flags="S", note="depleted = `stump`")
+o("baobab_small", (2, 1), (56, 64), 12, flags="S", note="depleted = `stump`")
+o("apple_tree orange_tree cherry_tree peach_tree mango_tree fig_tree marula_tree", (1, 1), (48, 56), 16, flags="SD")
+o("banana_tree", (1, 1), (48, 56), 16, flags="SD")
+o("coconut_palm", (1, 1), (56, 64), 20, flags="SD")
+# --- bushes
+o("berry_bush blueberry_wild raspberry_bush gooseberry_bush", (1, 1), (24, 22), 4, flags="SD")
+o("prickly_pear_cactus", (1, 1), (24, 30), 4, flags="SD")
+o("beehive", (1, 1), (20, 28), 2, flags="D")
+o("bamboo_clump", (1, 1), (28, 48), 6, flags="SD")
+o("kelp_bed", (0, 0), (24, 24), 4, flags="DA", note="in water")
+o("reed_clump", (0, 0), (20, 28), 2, flags="SD")
+# --- rocks
+o("small_rock", (1, 1), (16, 14), flags="D")
+o("big_rock", (2, 1), (32, 28), flags="D")
+o("copper_node iron_node gold_node coal_node crystal_node amethyst_node basalt_node ice_node amber_node", (1, 1), (20, 22), 2, flags="D")
+o("geode_rock", (1, 1), (24, 24), 4, flags="D")
+o("clay_mound", (1, 1), (20, 16), 2, flags="D")
+o("star_crystal", (1, 1), (24, 32), 4, flags="DA", light=2.5)
+# --- buildings: full-width walls, door in the bottom row
+o("house_general_store", (6, 3), (108, 100), 6, (4, 0), "S")
+o("house_bakery", (6, 3), (108, 104), 6, (1, 0), "S")
+o("house_tailor", (5, 3), (92, 100), 6, (2, 0), "S")
+o("house_workshop", (7, 3), (124, 100), 6, (2, 0), "S", note="open forge on the right side")
+o("house_museum", (9, 4), (156, 136), 6, (4, 0), "S")
+o("house_post_office", (5, 3), (92, 120), 6, (2, 0), "S")
+o("house_town_hall", (7, 4), (124, 144), 6, (3, 0), "S")
+o("house_lighthouse", (3, 2), (64, 144), 8, (1, 0), "S", 6)
+o("house_lighthouse_dark", (3, 2), (64, 144), 8, (1, 0), "S", note="unless relight_lighthouse; same footprint")
+o("house_choir_hall", (9, 4), (156, 128), 6, (4, 0), "S")
+o("ruin_choir_hall", (9, 4), (156, 128), 6, (4, 0), "S", note="unless rebuild_choir_hall; same footprint")
+o("house_spa", (7, 3), (124, 100), 6, (3, 0), "S")
+o("ruin_spa", (7, 3), (124, 100), 6, (3, 0), "S", note="unless restore_springs; same footprint")
+o("great_baobab", (7, 3), (176, 176), 32, (3, 0), "S", 3, note="door = burrow door (`door_home`); canopy overhangs 2 tiles each side")
+o("cottage_dino cottage_seal cottage_hyrax", (5, 3), (92, 88), 6, (2, 0), "S", note="door is only drawn; put `home_<npc>` just below it")
+o("farm_barn", (7, 3), (124, 104), 6, (3, 0), "S", note="door is only drawn")
+o("igloo", (4, 2), (68, 48), 2, (1, 0), "", 1, note="tunnel mouth is only drawn, facing the bottom-left tiles 1-2")
+o("ferry_boat", (8, 2), (136, 104), 4, None, "", 2, note="floats on water beside the dock, bow right")
+o("windmill", (3, 2), (88, 112), 20, (1, 0), "SA", note="door is only drawn")
+# --- cave mouths and exits
+o("door_tide_caves door_ember_caves door_crystal_grotto", (0, 0), (48, 48), 16, (0, 0), note="anchor = the walkable mouth tile, set into a cliff face; stand below it")
+o("exit_general_store exit_bakery exit_tailor exit_workshop exit_museum exit_post_office exit_town_hall exit_lighthouse exit_choir_hall exit_spa exit_home",
+  (0, 0), (32, 16), 8, (0, 0), "F", note="door mat")
+o("exit_tide_caves exit_ember_caves exit_crystal_grotto", (0, 0), (32, 32), 8, (0, 0), "F", 2, note="pool of daylight")
+# --- fixtures
+o("travel_post", (1, 1), (24, 48), 4, light=1.5)
+o("notice_board", (2, 1), (32, 36))
+o("signpost mailbox", (1, 1), (16, 26))
+o("plaza_fountain", (3, 2), (56, 60), 4, flags="A")
+o("fountain_broken", (3, 2), (56, 60), 4)
+o("bench", (2, 1), (32, 24))
+o("lamp_post", (1, 1), (20, 48), 2, light=4)
+o("market_stall seed_stall_obj bait_stall_obj ferry_stall_obj", (3, 1), (56, 52), 4)
+o("sunstone_stall_obj", (3, 1), (56, 52), 4, light=2)
+o("sun_rock", (0, 0), (48, 32), flags="F", note="3x2 tiles, walkable so friends can pile on")
+o("choir_stage", (0, 0), (80, 48), flags="F", note="5x3 tiles, walkable stage")
+o("project_fix_fountain project_repair_bridge project_relight_lighthouse project_rebuild_choir_hall project_clear_mine project_restore_springs project_mend_ferry project_moon_gate project_grand_baobab",
+  (2, 1), (32, 40))
+o("flag_belly_slide flag_village_dash flag_bay_swim flag_kopje_scramble flag_vale_run", (1, 1), (24, 40), 0, flags="A")
+o("campfire", (1, 1), (24, 30), 4, flags="A", light=4)
+o("bridge_broken", (3, 3), (48, 48), note="covers a 3x3 section of any 3-wide plank bridge, either direction")
+o("mine_rubble", (3, 1), (52, 36), 2, note="put its middle tile on the tile below the cave mouth")
+o("moon_gate_closed", (3, 1), (56, 68), 4)
+o("moon_gate_open", (0, 0), (56, 68), 4, flags="A", light=4, note="3 tiles wide, walk through")
+o("log_pile", (2, 1), (32, 24))
+o("hay_bale", (2, 1), (32, 24))
+o("wood_fence", (1, 1), (16, 20), note="tiles left-right")
+o("wood_fence_v", (1, 1), (16, 28), note="tiles up-down; end a column with `wood_fence`")
+o("stone_wall", (1, 1), (16, 22), note="tiles left-right, stacks up-down")
+o("flower_patch", (0, 0), (16, 16), flags="S")
+o("tall_grass", (0, 0), (18, 20), 1, flags="S")
+o("fern_clump", (0, 0), (24, 20), 4, flags="S")
+o("mushroom_ring", (0, 0), (48, 32), flags="F", note="3x2 tiles")
+o("lily_pads", (0, 0), (32, 16), flags="FS", note="2x1 tiles, on water")
+o("seaweed_patch", (0, 0), (16, 20), flags="A", note="in water or on shore rocks")
+o("coral_patch", (0, 0), (24, 20), 4)
+o("bones_decor", (0, 0), (40, 20), flags="F")
+o("dino_nest_decor", (2, 1), (32, 24))
+o("statue_founders", (3, 2), (56, 68), 4)
+o("stump", (1, 1), (20, 18), 2, flags="S")
+o("boulder_mossy", (2, 1), (36, 32), 2)
+o("ice_spike", (1, 1), (20, 34), 2)
+o("steam_vent", (0, 0), (20, 36), 2, flags="A")
+o("tide_pool", (0, 0), (32, 32), flags="FA", note="2x2 tiles")
+o("shipwreck", (6, 2), (112, 88), 8)
+o("rowboat", (3, 1), (48, 28))
+o("buoy", (1, 1), (16, 30), flags="A", light=1.5, note="in water")
+o("beach_umbrella_obj", (1, 1), (48, 46), 16)
+o("towel_obj", (0, 0), (16, 32), flags="F", note="1x2 tiles")
+o("shrine", (2, 1), (36, 44), 2, light=1.5)
+# --- interiors
+o("bookshelf_obj", (2, 1), (32, 40))
+o("counter_obj", (1, 1), (16, 24), note="tiles left-right")
+o("museum_desk", (3, 1), (48, 34))
+o("display_case", (1, 1), (16, 28))
+o("skeleton_rex", (4, 2), (72, 72), 4)
+o("skeleton_sauropod", (6, 2), (112, 80), 8)
+o("aquarium_tank", (3, 1), (48, 44), flags="A", light=1.5)
+o("bed_obj", (2, 2), (32, 42))
+o("nest_obj", (1, 1), (24, 20), 4)
+o("wardrobe_obj", (2, 1), (32, 44))
+o("storage_chest", (1, 1), (20, 20), 2)
+o("home_upgrade_desk", (2, 1), (32, 32))
+o("workbench_obj", (2, 1), (32, 32))
+o("stove_obj", (2, 1), (32, 44), light=1.5)
+o("loom_obj", (2, 1), (32, 40))
+o("furnace_obj", (2, 1), (32, 46), flags="A", light=3)
+o("rug_obj", (0, 0), (48, 32), flags="F", note="3x2 tiles")
+o("table_obj", (2, 1), (32, 26))
+o("chair_obj", (1, 1), (16, 24))
+o("plant_pot_obj", (1, 1), (20, 32), 2)
+o("lamp_obj", (1, 1), (16, 36), light=3)
+o("crate_obj", (1, 1), (16, 22))
+o("barrel_obj", (1, 1), (16, 22))
+o("post_shelf", (2, 1), (32, 40))
+o("piano_obj", (2, 1), (32, 36))
+o("stalagmite", (1, 1), (20, 32), 2)
+o("crystal_cluster", (1, 1), (28, 32), 6, light=2)
+o("cave_pool", (0, 0), (48, 32), flags="FA", note="3x2 tiles")
+o("glow_shroom", (0, 0), (20, 22), 2, light=2)
+
+HEAD = """# Object sizes
+
+Generated by `tools/art/world/sizes.py` (edit there). Every id has a sprite in the `objects` atlas.
+
+- **solid**: suggested `ObjectDef.solid` (w, h) in tiles: from the anchor tile extending **right and up** (up = smaller y). (0, 0) = walkable.
+- **door**: tile of the drawn door relative to the anchor tile (dx, dy), always in the bottom row of the footprint. Put the
+  `door_<zone>` object on that tile and the `door_<zone>` spot one tile below it. Leave 2 free tiles below each building.
+- **sprite**: w x h px, bottom edge on the bottom of the anchor tile; **left** = px it overhangs to the left of the anchor tile
+  (the sprite usually overhangs the same on the right). Tall sprites hide what stands behind them, so leave tiles above free of small things.
+- **flags**: `seasonal` (set `ObjectDef.seasonal`), `flat` (set `ObjectDef.flat`), `animated`, `depleted`.
+- Keys: `<id>`, `<id>_<season>`, `<id>_depleted`, and `<id>_depleted_<season>` for seasonal ones. For seasonal objects the plain `<id>` and
+  `<id>_depleted` also exist (summer look), so a lookup can always fall back to them. Chopped trees show `stump` / `stump_<season>`.
+
+| id | solid | door | sprite | left | flags | light | note |
+|---|---|---|---|---|---|---|---|
+"""
+
+
+def write_doc():
+    rows = []
+    names = dict(S="seasonal", D="depleted", F="flat", A="animated")
+    for i, d in OBJ.items():
+        fl = " ".join(names[f] for f in d["flags"])
+        rows.append(f"| {i} | {d['solid'][0]}, {d['solid'][1]} | {'%d, %d' % d['door'] if d['door'] else ''} | "
+                    f"{d['size'][0]}x{d['size'][1]} | {d['ox']} | {fl} | {d['light'] or ''} | {d['note']} |")
+    p = pathlib.Path(__file__).resolve().parents[3] / "docs" / "OBJECT_SIZES.md"
+    p.write_text(HEAD + "\n".join(rows) + "\n")
+
+
+if __name__ == "__main__":
+    write_doc()

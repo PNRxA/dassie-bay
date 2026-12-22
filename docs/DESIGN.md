@@ -82,6 +82,10 @@ Terrains grass/meadow/forest/jungle have seasonal files `<terrain>_<season>.png`
 `flooring/<id>.png` 32x32 tileable, `wallpaper/<id>.png` 32x32 (two wall tiles tall). `cliff.png`: 64x64 dual-grid top, plus
 `cliff_face.png` 48x32 (left, mid, right columns; upper/lower row) drawn on Cliff tiles whose south neighbour is not Cliff.
 `vines.png` 16x16 tileable vertical.
+Decoration: `<terrain>_deco.png` (and `<terrain>_deco_<season>.png` for the seasonal four): 128x16, a strip of 8 transparent 16x16 variants.
+The client scatters one on some tiles whose terrain it is and whose 8 neighbours are the same terrain, picked by a hash of (x, y): e.g.
+`h % 5 == 0` places variant `(h / 5) % 8`. Variants 0-4 are plain (blades, pebbles, cracks), 5-7 special (flowers, shells): rarer is nicer. Water/deep/hot_spring/lava
+strips are 128x64 (4 animation frames stacked). Footprints, sprite sizes and extra keys of objects: `docs/OBJECT_SIZES.md`.
 
 **Characters** `game/assets/characters/<name>.png`, 32x32 frames, feet at (16, 29). Rows: 0 down, 1 up, 2 side (faces
 right, flipped for left). Columns: 0-1 idle, 2-5 walk (run = faster), 6-9 swim (body half submerged, waterline drawn),
