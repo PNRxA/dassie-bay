@@ -128,6 +128,10 @@ impl Allowance {
         if ok { self.owed += cost; }
         ok
     }
+    /// All of it has come back: the same as one never touched.
+    pub fn full(&self, tick: u64, per_second: f32) -> bool { self.owed <= tick.saturating_sub(self.at) as f32 * TICK_DT * per_second }
+    /// Tick of the last use.
+    pub fn at(&self) -> u64 { self.at }
     /// Unused for ten minutes, by which time any budget is full again.
     pub fn idle(&self, tick: u64) -> bool { tick.saturating_sub(self.at) > 600 * TICK_HZ as u64 }
 }

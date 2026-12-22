@@ -126,8 +126,12 @@ impl Gate {
         let tick = (self.started.elapsed().as_secs_f32() * dassie_shared::TICK_HZ as f32) as u64;
         let mut g = self.lock();
         let Some(from) = g.waiting.get(&id).map(|w| w.0) else { return false };
-        if g.visits.len() >= REMEMBERED { g.visits.retain(|_, a| !a.idle(tick)); }
-        if g.visits.len() >= REMEMBERED && !g.visits.contains_key(&from) { return false; }
+        if g.visits.len() >= REMEMBERED && !g.visits.contains_key(&from) {
+            g.visits.retain(|o, a| !a.full(tick, if o.is_some() { VISITS } else { LOCAL_VISITS }.1));
+            // Somebody with a great many addresses. They must not shut out everyone else, so the one longest ago makes room.
+            let oldest = g.visits.iter().filter(|v| v.0.is_some()).min_by_key(|v| v.1.at()).map(|v| *v.0);
+            if g.visits.len() >= REMEMBERED && let Some(o) = oldest { g.visits.remove(&o); }
+        }
         let (burst, rate) = if from.is_some() { VISITS } else { LOCAL_VISITS };
         g.visits.entry(from).or_default().spend(tick, 1.0, burst, rate)
     }
@@ -193,5 +197,22 @@ mod tests {
         assert!(TrustedProxies::default().client(proxy, "1.1.1.1") == proxy);
         for bad in ["", "x", "1.2.3.4/33", "1.2.3.4/x", "::/129"] { assert!(bad.parse::<AddressRange>().is_err(), "{bad}"); }
         for local in ["127.0.0.1", "192.168.1.4", "::1", "fe80::1", "100.100.1.1", "::ffff:10.0.0.1"] { assert_eq!(origin(ip(local)), None, "{local}"); }
+    }
+
+    #[test]
+    fn a_great_many_addresses_shut_nobody_out() {
+        let g = Gate::new(Limits { waiting: 10_000, seated: 100, per_address: 100 });
+        for i in 0..REMEMBERED as u64 + 500 {
+            g.knock(i, origin(IpAddr::V6(Ipv6Addr::new(0x2001, 0xdb8, 1, i as u16, 0, 0, 0, 1))));
+            assert!(g.visit(i));
+        }
+        assert_eq!(g.lock().visits.len(), REMEMBERED);
+        for (i, who) in [origin(ip("198.51.100.7")), None].into_iter().enumerate() { g.knock(9_000 + i as u64, who); assert!(g.visit(9_000 + i as u64), "{who:?}"); }
+        // Known ones keep their count while they have one.
+        let bad = origin(ip("203.0.113.5"));
+        assert_eq!((20_000..20_060).filter(|i| { g.knock(*i, bad); g.visit(*i) }).count(), 12);
+        let mut a = Allowance::default();
+        for _ in 0..12 { assert!(a.spend(0, 1.0, VISITS.0, VISITS.1)); }
+        assert_eq!([47, 48].map(|s| a.full(s * dassie_shared::TICK_HZ as u64, VISITS.1)), [false, true]);
     }
 }
