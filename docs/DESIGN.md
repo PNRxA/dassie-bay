@@ -93,7 +93,8 @@ right, flipped for left). Columns: 0-1 idle, 2-5 walk (run = faster), 6-9 swim (
 Players: `player_<species>_<palette 0..7>`. NPCs: `npc_<id>` (distinct silhouettes; big NPCs may use 48x48 frames, feet at (24, 45): the
 client infers frame size from height/3).
 Wearables: atlas `wear`: `<item id>_down|_up|_side`. `characters/anchors.json`: `{"player_dinosaur": {"head": [[x,y] * 16 cols] * 3 rows, "neck": ..., "back": ...}, ...}`
-giving the pixel where the wearable's (ox,oy) goes; `null` hides it. Back items draw behind when facing down.
+giving the pixel where the wearable's (ox,oy) goes; `null` hides it. It also has `"hand"` (tool hand; null when hidden).
+Column 1 is a blink: hold column 0 for a few seconds, show column 1 for ~0.15 s. Back items draw behind when facing down.
 
 **Audio** `game/assets/audio/`: `music/<region music>_day.ogg|_night.ogg`, `music/<interior music>.ogg`, `music/title.ogg`,
 `music/festival.ogg`, `songs/<track>.ogg`, `sfx/<name>.wav` (each Fx name, ui_click, ui_open, ui_close, ui_hover, ui_error, coin, bite, reel, catch, escape,
