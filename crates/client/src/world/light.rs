@@ -26,6 +26,8 @@ pub fn ambient(minute: f32, w: Weather) -> [f32; 3] {
     };
     std::array::from_fn(|c| (a[c] + (b[c] - a[c]) * k) * tint[c])
 }
+/// Golden light turns snow to sand; over snow, dawn and dusk are pink instead.
+pub fn over_snow([r, g, b]: [f32; 3]) -> [f32; 3] { [r * 0.98, g, b.max((r + g) * 0.485)] }
 /// 0 by day .. 1 at night: how much lamps matter.
 pub fn darkness(a: [f32; 3]) -> f32 { ((0.92 - (a[0] * 0.4 + a[1] * 0.45 + a[2] * 0.15)) / 0.42).clamp(0.0, 1.0) }
 
@@ -109,6 +111,10 @@ mod tests {
         assert!(darkness(ambient(720.0, Weather::Storm)) < 0.75);
         assert_eq!(darkness(ambient(30.0, Weather::Sunny)), 1.0);
         // Night stays readable, and midnight does not jump.
+        for m in 0..1440 {
+            let [r, g, b] = over_snow(ambient(m as f32, Weather::Sunny));
+            assert!(b > g * 0.97 && b > r * 0.85, "snow stays snow at minute {m}");
+        }
         assert!(ambient(0.0, Weather::Storm).iter().all(|c| *c > 0.2));
         for c in 0..3 { assert!((ambient(1439.9, Weather::Sunny)[c] - ambient(0.0, Weather::Sunny)[c]).abs() < 0.01); }
     }

@@ -533,7 +533,10 @@ impl World {
 
         // Grading.
         let minute = (s.world.time % MINUTES_PER_DAY as f64) as f32;
-        let target = if map.dark { [0.17, 0.18, 0.31] } else if outdoors { light::ambient(minute, s.world.weather) } else {
+        let target = if map.dark { [0.17, 0.18, 0.31] } else if outdoors {
+            let a = light::ambient(minute, s.world.weather);
+            if s.time().season() == Season::Winter || s.region.as_deref() == Some("seal_skerries") { light::over_snow(a) } else { a }
+        } else {
             // Rooms are lamp-lit: a gentle echo of the day outside.
             let a = light::ambient(minute, Weather::Sunny);
             [0.62 + 0.38 * a[0], 0.56 + 0.44 * a[1], 0.60 + 0.40 * a[2]]
