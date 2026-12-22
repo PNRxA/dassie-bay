@@ -69,6 +69,14 @@ Racing and singing in full, gold and top scores every time: at most 528 a day, t
 | Ice Lettuce | 13 | 30 x 1-1 | 2 |  | 6.8 |
 | Parsley | 9 | 22 x 1-1 | 2 |  | 5.2 |
 
+| Favours, pebbles | Spring | Summer | Autumn | Winter |
+|---|---:|---:|---:|---:|
+| Paid for all of them | 2,150 | 2,120 | 2,390 | 2,240 |
+| Worth of what is handed over | 722 | 672 | 890 | 763 |
+| Left, per favour | 55 | 56 | 58 | 57 |
+| Left, per day | 143 | 145 | 150 | 148 |
+| Dearest hand-in | 140 | 128 | 290 | 190 |
+
 | Small paws, pebbles per day | Week 1 | Weeks 2-3 | Weeks 4-7 | Week 8 on |
 |---|---:|---:|---:|---:|
 | One more, one time in four | 45 | 36 | 29 | 27 |
@@ -109,7 +117,7 @@ baskets stop at three rounds. The first tuftback comes with the paddock and the 
 are a luxury: tier 2 takes about two seasons to earn back and tier 3 four or five. They are for people who want more animals, not more pebbles. A chest from a torn map is worth about 320, and holds one for each of the two who joined the halves.
 **Favours** pay what the thing would sell for, a quarter more, and 40 for the walk; where nothing is handed over, 60. Each neighbour asks once a season, so buying
 what they want and bringing it is a kindness to yourself and not a trade: about 57 is left of each, and at most 150 a day for somebody who misses nobody. No hand-in sells for more
-than 290, and each can be found, grown or made in the season that asks for it (tested). **Small paws**, the hyraxes' one more in four, are worth 30 to 45 a day, most in the first week.
+than 290, and each can be found, grown or made in the season that asks for it (tested). **Small paws**, the hyraxes' one more in four, are worth 25 to 45 a day, most in the first week.
 It pays in what is lying about, which is why it does not grow with better tools. **The three places** are counted with what their materials would sell for.
 
 Assumed: a net lands four times in five, and swimming from one fish to the next takes twice as long as running.

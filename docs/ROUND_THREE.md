@@ -93,7 +93,7 @@ writer, not text. All items were checked against `content/`: each is found in it
 |---|---|---|---|---|
 | ankie | `wood 12` a gate for the lambs-to-be | `plank 4` a deck chair that folds when asked | `acorn 6` to plant where she broke things | `pinecone 5` feet for a sledge |
 | boulder | `dig 4` the ground has thawed; he wants to hear it | `sunbathe 60` lie on a rock for him, he is on shift | `clay 6` a mug that fits a big hand | `coal 6` the mine stove is for visitors |
-| bristle | `catch flounder 2` he will not say it is for Saltwick | `visit sunrise_beach` count the boats and tell him | `sea_glass 3` one pane rattles | `sardine 4` supper for two watches |
+| bristle | `flounder 2` he will not say it is for Saltwick | `visit sunrise_beach` count the boats and tell him | `sea_glass 3` one pane rattles | `sardine 4` supper for two watches |
 | bronwyn | `daisy 6` a jar for every desk | `emote pip` wave, she forgot to | `brown_mushroom 4` the council soup | `talk granny` ask what day it was, she has the label ready |
 | clementine | `plant carrot 4` somewhere she can watch them from | `wild_honey 1` for a bee who had a hard day | `blackberry 6` the good ones, left by the pond | `snow_pea_wild 4` greens for somebody shy |
 | coralie | `catch perch 2` to prove a point | `catch mackerel 2` the point was not proved | `catch eel 1` nobody else will hold it | `catch squid 1` Pip has asked about ink |
@@ -116,15 +116,20 @@ writer, not text. All items were checked against `content/`: each is found in it
 | tilly | `water 12` she has hurt her wrist, not that she said | `wheat 5` for the geese that are not hers | `yam 2` the big one is stuck | `snow_radish 3` to prove something grows |
 | twitch | `catch ladybug 2` the roof hotel has reopened | `catch firefly 2` the reading light, both go home after | `brown_mushroom 3` furniture, for beetles | `pinecone 4` winter doors |
 | veloria | `wool_tuft 3` a hem that wants to be soft | `sea_lavender 3` a dye she can smell | `fabric 1` a coat with room in it | `talk granny` her hands know which wool |
-| yowl | `sing` warm up, she says, warm UP | `wild_honey 1` for the throat | `emote clementine` she waved first | `sing` the carol, all of it |
+| yowl | `sing` warm up, she says, warm UP | `wild_honey 1` for the throat | `emote clementine` she waved first | `sing long_night_carol` the carol, all of it |
 
 Flop's winter one also requires `something_fishy` (the way to the Skerries); those of Marlow and Dulse need no more than 3 hearts, which already means that the garden is open.
 The hand-ins need nothing rarer than hardwood and are never `spendable` exceptions. Summaries **name the season**: the test for out-of-season goals lets a quest pass only then.
+
+**As built.** Bristle's spring favour is a hand-in and not a catch, because he gives the flounder away: a catch stays in the player's bag. Yowl's winter one asks for `long_night_carol` itself, on any stage.
+Where a neighbour is only spoken to (`talk`), what they say changes from the second time on as well (`say_again`). The returning pages say "last time" and not "last year", since a favour may be missed for a year or two.
+They open at three hearts and long before the friendship quests end, so they never say what only those tell.
 
 ### Eight daily tasks
 So that every season has at least four of its own. Same pay as their neighbours in `content/dailies` (45 to 65 pebbles, 2 or 3 sunstones), doable by a newcomer (tested).
 Spring: `spring_puddles` (water 10), `first_seedlings` (plant any 6), `blossom_errand` (gather bluebell 3), `morning_chorus` (catch caterpillar 2). Summer: `long_light` (sunbathe 60), `summer_paddle` (catch tilapia 2),
 `ripe_and_red` (gather raspberry 5). Autumn: `leaf_kicking` (gather red_mushroom 3).
+**As built.** Winter had five already and got none.
 
 ### Fits today's engine
 `social/quests.rs` (`offerable`, `offers`, `marker`, `begin`, `complete`), `QuestKind` in `content.rs`, `ui/screens/quests.rs` (its labels: side quests are called "Favour" there today; that label becomes **"Errand"** and the new kind takes
@@ -231,6 +236,7 @@ Same `ProjectDef`, same boards, same `if_project` objects as the ten that exist.
 - **Maps.** `tools/maps/overworld.py` and `dressing.py`; the new objects must not stand on a race course, a big dig, or a spot. Saves survive changed object indexes (`restore.rs`); give every new object at the end of the list anyway.
 - **Tests.** `projects_and_festivals` in `tests/story.rs` counts 10 projects: now 13. README must say "13 building projects" (tested; the list of number words stops at twelve). `real_world.rs` with everything built. A walk from `spawn` to every new object, before and after building.
 - **Risk.** A newcomer in an old bay sees three big prices early. The boards appear only with `if_project: grand_baobab`.
+- **The quests, as built.** `content/quests/places.json`. The second step can be done before the place stands, so it asks for any big pot, see-saw or stage and the words never say who built it.
 - **As built.** Cheaper than first planned (see "Sum"). The code of the three sites is in `tools/maps/places.py`, not `overworld.py`, so that nothing that was there before moves. They clear only loose decoration. `Map.save` sorts objects, so new ones are not at the end of the list; `restore.rs` finds the old ones by kind and place.
   The terrace keeps the bench that always stood there, so it ends up with four. The see-saw is on the southern tip, at (256, 220). The stage has a lamp of its own, `crystal_lamp`, four of them, because `crystal_cluster` looked like something to mine. Its benches stand below it, as in the choir hall.
   `real_world.rs` gives to all three boards, then walks to every new object and checks that no spot was cut off.
@@ -271,6 +277,7 @@ Twenty small themes. An album page shows its things as silhouettes that fill in;
 
 Also five ordinary achievements: `if_you_are_passing` (1 favour), `regular_caller` (26), `all_year_round` (104; title "Always Passing"), `tea_for_two` (`Together visit` 10) and `full_shelf` (all twenty albums; title "Keeper of Albums", 10 sunstones).
 Goals `Goal::Favours { count }` (sum of `times`) and `Goal::Albums { count }`, both standing.
+**As built.** The five are in `albums.json` with the twenty, and pay 100, 400, 1,000, 250 and 1,000 pebbles and 1, 3, 6, 2 and 10 sunstones.
 
 Tests: every album item exists and can be found, cooked or grown; no item twice in one album; a save with everything found gets its albums on joining, once, and the other players get **one** line about it, not twenty.
 Risk: that catching-up. Grant quietly on the first join (`check(.., None)` from `on_join`), as one summed notice.
@@ -389,6 +396,7 @@ Five agents. A file has one owner; whoever needs a change in somebody else's fil
 5. **Favours** (5), a season at a time. **Scenes** (4) in batches of four or five.
 6. **Tea** (2), then **tea lines** (4). **Albums** (1, 5), once cooking is recorded.
 7. **Numbers** (5): `python3 tools/balance/simulate.py --write` with three rows beside the main table (favours, small paws, the three places in days of income). Then DESIGN.md and this file: what came out differently.
+   **As built.** Favours leave 143 to 150 a day, as planned. Small paws are worth 45 a day in week 1 and 27 to 36 later, a little under the plan: rare forage does not double, and later trees are mostly felled and not picked.
 
 Every landing passes `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`. New screens and tabs go in the gallery: agents 1 and 2 may add their own entries to `ui/gallery.rs`. After the contract, `systems/mod.rs`, `social/mod.rs` and `game.rs` are nobody's:
 add single lines, and rebase often. The contract therefore already routes every new message to a stub in the file of the agent who fills it.
