@@ -1,23 +1,79 @@
-//! Skills, achievements, titles, the calendar and record boards.
+//! Today, skills, achievements, albums, titles, the calendar and record boards.
 use super::*;
 use crate::ui::text;
 
+/// `album`: the one that lies open.
 #[derive(Default)]
-pub struct Journal { tab: usize, season: Option<Season>, day: Pick<u32> }
-impl Journal { pub fn at(tab: usize) -> Journal { Journal { tab, ..Default::default() } } }
+pub struct Journal { tab: usize, album: Option<Id>, last: Pick<Id>, season: Option<Season>, day: Pick<u32> }
+impl Journal { pub fn at(tab: usize) -> Journal { Journal { tab, ..Default::default() } }
+    pub fn album(id: &str) -> Journal { Journal { tab: ALBUMS, album: Some(id.into()), ..Default::default() } }
+}
+const TABS: [&str; 6] = ["Today", "Skills", "Achievements", "Albums", "Calendar", "Records"];
+const ALBUMS: usize = 3;
 
 impl Screen for Journal {
     fn window(&self) -> Window { Window::Journal }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
-        let mut tabs: Kids = ["Skills", "Achievements", "Calendar", "Records"].into_iter().enumerate().map(|(i, n)| chip(n, self.tab == i, move |s: &mut Journal, _| s.tab = i)).collect();
-        tabs.push(space());
-        let hours = (cx.s.me.play_seconds / 3600.0) as u32;
-        let year = cx.s.time().year();
-        tabs.push(dim(&if big() { format!("Year {year}, {hours} h") } else { format!("Year {year}, {hours} hours in the bay") }));
-        let body = match self.tab { 0 => skills(cx), 1 => achievements(cx), 2 => self.calendar(cx), _ => records(cx) };
+        let tabs: Kids = TABS.into_iter().enumerate().map(|(i, n)| chip(n, self.tab == i, move |s: &mut Journal, _| (s.tab, s.album) = (i, None))).collect();
+        let body = match self.tab { 0 => today(cx), 1 => skills(cx), 2 => achievements(cx), ALBUMS => self.albums(cx), 4 => self.calendar(cx), _ => records(cx) };
         page_window::<Journal>(Page::Journal, "Journal", vec![], col_of(5, vec![row_of(2, tabs), body.tall()]))
     }
     fn page(&self) -> Option<Page> { Some(Page::Journal) }
+    fn back(&mut self, cx: &mut Cx) { match self.album.take() { Some(id) => { cx.dirty = true; cx.on_to(&format!("album {id}")); } None => cx.close() } }
+}
+
+/// What there is to do and to know. What there isn't has no line, and nobody counts what was missed.
+fn today(cx: &Cx) -> Gd<Control> {
+    let (c, s, now) = (content(), cx.s, cx.s.time());
+    let w = if big() { 196.0 } else { 186.0 };
+    let (season, day) = (now.season(), now.day_of_season());
+    let names = |v: Vec<String>| text::list(&v, "and");
+    let note = |icon: Gd<Control>, words: &str, c: Color| row_of(5, vec![icon, para(words, w - 22.0, c).mid()]);
+    let mut left: Kids = vec![
+        row_of(5, vec![ui_icon(text::season_key(season)), hc(&format!("{} {day}", season.name()), col::WOOD)]),
+        dim(&format!("Year {}. {} hours in the bay.", now.year(), text::commas((s.me.play_seconds / 3600.0) as u32))),
+    ];
+    for f in c.festivals.values().filter(|f| (f.season, f.day) == (season, day) && (f.hours.1 >= 24 || now.hour() < f.hours.1)) {
+        left.push(note(ui_icon("icon_party"), &format!("{}, {}", f.name, text::hours(f.hours)), col::ORANGE));
+    }
+    for n in c.npcs.values().filter(|n| n.birthday == (season, day)) {
+        let fond = known_tastes(&n.id, &s.me);
+        let fond = if fond.is_empty() { String::new() } else { format!(" Fond of {}.", names(fond)) };
+        left.push(note(ui_icon("marker_birthday"), &format!("{}'s birthday!{fond}", n.name), col::INK));
+    }
+    if let Some(who) = &s.tea { left.push(note(ui_icon("icon_home"), &format!("{} is coming to tea.", text::npc_name(who)), col::PURPLE)); }
+    let asking = asking(s);
+    if let Some(first) = asking.first() {
+        let who = names(asking.iter().map(|d| text::npc_name(&d.giver)).collect());
+        left.push(row_of(5, vec![portrait(&first.giver, 0, 0.5), para(&format!("{who} {} asking after you.", if asking.len() > 1 { "were" } else { "was" }), w - 32.0, col::INK).mid()]));
+    }
+    let (ripe, dry) = s.crops();
+    let are = |n: u32| if n == 1 { "is" } else { "are" };
+    match (ripe, dry) {
+        (0, 0) => {}
+        (0, n) => left.push(note(ui_icon("weather_rain"), &format!("{n} of your plants {} thirsty.", are(n)), col::TEAL)),
+        (n, 0) => left.push(note(item_icon("turnip"), &format!("{n} of your crops {} ripe.", are(n)), col::GREEN)),
+        (n, m) => left.push(note(item_icon("turnip"), &format!("{n} of your crops {} ripe, and {m} {} thirsty.", are(n), are(m)), col::GREEN)),
+    }
+    let dig = &s.world.big_dig;
+    if !dig.finished && let Some(at) = c.maps.get("overworld").and_then(|m| m.spots.get(&dig.site)) {
+        // As the gull flies; from indoors nobody can say.
+        let far = if s.zone.zone == "overworld" { format!(", {}", text::way((at.x - s.pos.0, at.y - s.pos.1))) } else { String::new() };
+        left.push(note(ui_icon("icon_fossil"), &format!("There is a big dig {}{far}.", c.dig_place(&dig.site)), col::INK));
+    }
+    if left.len() == 2 { left.push(para("Nothing in particular. The best sort of day.", w, col::SOFT)); }
+    let jobs: Kids = s.me.dailies.iter().filter_map(|t| Some((t, c.dailies.get(&t.id)?))).map(|(t, d)| {
+        let n = text::goal_count(&d.goal).max(1);
+        let (have, id) = (t.count.min(n), t.id.clone());
+        let mut kids = vec![read_para(&d.text, w - 4.0, if t.claimed { col::FAINT.darkened(0.1) } else { col::INK })];
+        kids.push(if t.claimed { row_of(3, vec![ui_icon("check_on"), dim("Thank you!")]) }
+            else if have == n { primary("Collect", move |_: &mut Journal, cx| { cx.send(ClientMsg::ClaimDaily(id.clone())); cx.sfx("coin"); }).key(&format!("claim {}", t.id)) }
+            else { row_of(5, vec![progress(have as f32 / n as f32, 90.0, 7.0, col::LEAF), dim(&format!("{}/{}", text::commas(have), text::commas(n)))]) });
+        tinted_card(if t.claimed { hex(0xf1e2bb) } else { col::CREAM }, hex(0xe2c796), col_of(3, kids))
+    }).collect();
+    let mut right = vec![dim("Odd jobs")];
+    right.extend(jobs);
+    row_of(8, vec![card(scroll("now", col_of(4, left))).grow(), scroll("jobs", col_of(4, right)).grow()])
 }
 
 fn skills(cx: &Cx) -> Gd<Control> {
@@ -43,7 +99,7 @@ fn skills(cx: &Cx) -> Gd<Control> {
 
 fn achievements(cx: &Cx) -> Gd<Control> {
     let col_ = &cx.s.me.collection;
-    let mut all: Vec<&AchievementDef> = content().achievements.values().collect();
+    let mut all: Vec<&AchievementDef> = content().achievements.values().filter(|d| !matches!(d.goal, Goal::Album { .. })).collect();
     let part = |d: &AchievementDef| col_.progress.get(&d.id).copied().unwrap_or(0) as f32 / text::goal_count(&d.goal).max(1) as f32;
     all.sort_by(|a, b| (col_.achievements.contains(&b.id)).cmp(&col_.achievements.contains(&a.id)).then(part(b).total_cmp(&part(a))).then(a.name.cmp(&b.name)));
     let done = all.iter().filter(|d| col_.achievements.contains(&d.id)).count();
@@ -76,6 +132,57 @@ fn achievements(cx: &Cx) -> Gd<Control> {
     col_of(4, vec![dim(&format!("{done} of {} earned", all.len())), scroll("ach", col_of(5, vec![f.upcast(), grid(2, 5, cells)]))])
 }
 use godot::obj::NewAlloc;
+
+/// The things of an album, if it is one.
+fn pages(d: &AchievementDef) -> Option<&Vec<Id>> { match &d.goal { Goal::Album { items } => Some(items), _ => None } }
+
+impl Journal {
+    fn albums(&mut self, cx: &Cx) -> Gd<Control> {
+        let me = &cx.s.me.collection;
+        let has = |i: &Id| me.found.get(i).is_some_and(|f| f.0 > 0);
+        let mut all: Vec<(&AchievementDef, &Vec<Id>)> = content().achievements.values().filter_map(|d| Some((d, pages(d)?))).collect();
+        all.sort_by_key(|(d, _)| d.name.trim_start_matches("The ").trim_start_matches("An ").trim_start_matches("A "));
+        if let Some((d, items)) = self.album.as_ref().and_then(|a| all.iter().find(|x| x.0.id == *a)).copied() { return self.open_album(d, items, cx); }
+        if all.is_empty() { return nothing("Empty pages, waiting for paste.", 180.0); }
+        let done = all.iter().filter(|(d, _)| me.achievements.contains(&d.id)).count();
+        let w = if big() { 218.0 } else { 205.0 };
+        let cells: Kids = all.iter().map(|(d, items)| {
+            let (id, id2, name, got) = (d.id.clone(), d.id.clone(), d.name.clone(), me.achievements.contains(&d.id));
+            let shown: Vec<(Id, bool)> = items.iter().map(|i| (i.clone(), has(i))).collect();
+            let have = shown.iter().filter(|s| s.1).count();
+            line(38.0, self.last.is(&d.id), move |p| {
+                if got { p.ui("medal_gold", 4.0, 3.0); }
+                p.text_fit(if got { 22.0 } else { 7.0 }, 5.0, w - 60.0, &name, if got { col::WOOD } else { col::INK });
+                p.text_r(w - 7.0, 5.0, &format!("{have}/{}", shown.len()), if got { col::GREEN } else { col::SOFT });
+                for (i, (item, has)) in shown.iter().enumerate() { let x = 6.0 + i as f32 * 20.0; if *has { p.item(item, x, 18.0) } else { p.item_shadow(item, x, 18.0, 1.0, hex(0xcfae7c)) } }
+            }, Some(looks(|s: &mut Journal| &mut s.last, id)), move |s: &mut Journal, _| { s.last.press(id2.clone()); s.album = Some(id2.clone()); }).min(w, 38.0).key(&format!("album {}", d.id))
+        }).collect();
+        col_of(4, vec![dim(&if done == 0 { "Everything you ever found has its place in one of these.".to_string() } else { format!("{done} of {} full", all.len()) }), scroll("albums", grid(2, 5, cells))])
+    }
+
+    fn open_album(&self, d: &AchievementDef, items: &[Id], cx: &Cx) -> Gd<Control> {
+        let me = &cx.s.me.collection;
+        let w = if big() { 420.0 } else { 404.0 };
+        let rows: Kids = items.iter().map(|i| {
+            let has = me.found.get(i).is_some_and(|f| f.0 > 0);
+            let id = i.clone();
+            let icon = paint(20.0, 18.0, move |p| if has { p.item(&id, 2.0, 1.0) } else { p.item_shadow(&id, 2.0, 1.0, 1.0, col::INK) }).mid();
+            let mut words = vec![tc(&if has { text::item_name(i) } else { "???".into() }, if has { col::WOOD } else { col::SOFT })];
+            words.extend(text::sources(i).iter().map(|l| para(l, w - 60.0, col::SOFT)));
+            let mut row = vec![icon, col_of(2, words).grow()];
+            if has { row.push(ui_icon("check_on")); }
+            tinted_card(if has { col::CREAM } else { hex(0xf1dfb0) }, hex(0xe2c796), row_of(6, row)).min(w, 0.0)
+        }).collect();
+        let got = me.achievements.contains(&d.id);
+        let head = row_of(6, vec![
+            button("Back", |s: &mut Journal, _| s.album = None).key("shut"),
+            cut_title(&d.name, col::WOOD).mid(),
+            if got { ui_icon("medal_gold") } else { dim(&format!("{}/{}", items.iter().filter(|i| me.found.get(*i).is_some_and(|f| f.0 > 0)).count(), items.len())).mid() },
+        ]);
+        let thanks = row_of(5, vec![dim(if got { "It brought you" } else { "A full page brings" }).mid(), rewards(&d.reward, w - 110.0)]);
+        col_of(4, vec![head, para(&d.desc, w, col::INK), scroll("page", col_of(3, rows)), thanks])
+    }
+}
 
 impl Journal {
     fn calendar(&mut self, cx: &Cx) -> Gd<Control> {

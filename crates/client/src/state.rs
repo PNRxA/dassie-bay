@@ -30,12 +30,21 @@ pub struct ClientState {
     pub coop: BTreeMap<ObjectIdx, (CoopUpdate, std::time::Instant)>,
     /// Who is coming to tea.
     pub tea: Option<Id>,
+    /// The overworld's fields as last seen, and on which day (`today`): one asks about them at the kitchen table too.
+    pub fields: Option<(u32, Vec<Soil>)>,
 }
 
 impl ClientState {
     pub fn time(&self) -> GameTime { GameTime(self.world.time) }
     /// Dawns, not midnights: the day by which the ranch and `arrived_day` count, as on the server.
     pub fn today(&self) -> u32 { ((self.world.time - (DAWN_HOUR * 60) as f64) / MINUTES_PER_DAY as f64).max(0.0) as u32 }
+    /// Crops of mine that are ripe, and those that want water. Nothing about fields not seen since dawn.
+    pub fn crops(&self) -> (u32, u32) {
+        let soil = if self.zone.zone == "overworld" { &self.zone.soil } else { match &self.fields { Some((day, soil)) if *day == self.today() => soil, _ => return (0, 0) } };
+        let ripe = |q: &Soil| q.crop.as_ref().and_then(|c| content().crops.get(c)).is_some_and(|d| q.age >= d.stages.iter().sum::<u32>().max(1));
+        let mine = || soil.iter().filter(|q| q.owner == self.my_id && q.crop.is_some());
+        (mine().filter(|q| ripe(q)).count() as u32, mine().filter(|q| !ripe(q) && !q.watered).count() as u32)
+    }
     pub fn days_here(&self) -> u32 { self.me.arrived_day.map_or(0, |d| self.today().saturating_sub(d)) }
     pub fn count(&self, what: &str) -> u32 {
         // Only what the bay would really take for it.
@@ -58,11 +67,13 @@ impl ClientState {
                 self.world = world.clone();
                 self.coop.clear();
                 self.tea = None;
+                self.fields = None;
             }
             ServerMsg::EnterZone(z) => {
                 // Whatever took us elsewhere ends it; it can be had again.
                 self.stage = None;
                 if self.zone.zone != z.zone { self.coop.clear(); }
+                if self.zone.zone == "overworld" && z.zone != "overworld" { self.fields = Some((self.today(), std::mem::take(&mut self.zone.soil))); }
                 self.zone = (**z).clone();
                 self.me.zone = z.zone.clone();
                 self.entities = z.entities.iter().map(|e| (e.id, e.clone())).collect();
@@ -151,5 +162,24 @@ impl ClientState {
             SelfUpdate::Favour(id, f) => { me.favours.insert(id, f); }
             SelfUpdate::Tea(who) => self.tea = who,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_fields_are_remembered_until_dawn() {
+        let mut s = ClientState { my_id: 1, ..Default::default() };
+        let soil = |x, age, watered, owner| Soil { x, y: 0, crop: Some("turnip".into()), age, watered, owner, ..Default::default() };
+        let zone = |zone: &str, soil: Vec<Soil>| ServerMsg::EnterZone(Box::new(ZoneState { zone: zone.into(), soil, ..Default::default() }));
+        s.world.time = 10.0 * 60.0;
+        s.apply(&zone("overworld", vec![soil(0, 99, false, 1), soil(1, 0, false, 1), soil(2, 0, true, 1), soil(3, 0, false, 2)]));
+        assert_eq!(s.crops(), (1, 1));
+        s.apply(&zone("home:1", vec![]));
+        assert_eq!(s.crops(), (1, 1));
+        s.world.time += 1440.0;
+        assert_eq!(s.crops(), (0, 0), "anything may have happened overnight");
     }
 }

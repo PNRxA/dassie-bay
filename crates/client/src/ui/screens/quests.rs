@@ -34,7 +34,8 @@ impl Screen for QuestLog {
         let c = content();
         let q = &cx.s.me.quests;
         let rank = |k: QuestKind| match k { QuestKind::Main => 0, QuestKind::Friendship => 1, QuestKind::Side => 2, QuestKind::Favour => 3 };
-        let mut ids: Vec<&QuestDef> = if self.finished { q.done.iter().filter_map(|i| c.quests.get(i)).collect() } else { q.active.keys().filter_map(|i| c.quests.get(i)).collect() };
+        let favours = &cx.s.me.favours;
+        let mut ids: Vec<&QuestDef> = if self.finished { q.done.iter().chain(favours.keys()).filter_map(|i| c.quests.get(i)).collect() } else { q.active.keys().filter_map(|i| c.quests.get(i)).collect() };
         ids.sort_by_key(|d| (!q.active.get(&d.id).is_some_and(|p| p.ready), rank(d.kind), d.name.clone()));
         self.sel.always(|s| ids.iter().any(|d| d.id == *s), q.tracked.clone().filter(|t| ids.iter().any(|d| d.id == *t)).or_else(|| ids.first().map(|d| d.id.clone())));
         let rows: Kids = ids.iter().map(|d| {
@@ -54,7 +55,7 @@ impl Screen for QuestLog {
         }).collect();
         let tabs = row_of(2, vec![
             chip(&format!("Doing ({})", q.active.len()), !self.finished, |s: &mut QuestLog, _| s.finished = false).key("doing"),
-            chip(&format!("Done ({})", q.done.len()), self.finished, |s: &mut QuestLog, _| s.finished = true).key("done"),
+            chip(&format!("Done ({})", q.done.len() + favours.len()), self.finished, |s: &mut QuestLog, _| s.finished = true).key("done"),
         ]);
         let list = if rows.is_empty() { nothing(&if self.finished { "Nothing finished yet. No hurry at all.".to_string() } else { waiting(cx.s).first().map_or("No quests just now. Look for a neighbour with a ! above them.".into(), |d| format!("{} would like a word. Look for the ! above them.", text::npc_name(&d.giver))) }, 150.0) } else { scroll("quests", col_of(1, rows)) };
         let mut side: Kids = vec![];
@@ -79,13 +80,19 @@ impl Screen for QuestLog {
                 inner.push(row_of(5, vec![tick, col_of(2, words)]));
             }
             if p.is_some_and(|p| p.ready) { inner.push(row_of(5, vec![ui_icon("marker_done"), para(&format!("All done! Go and tell {}.", text::npc_name(d.turn_in.as_ref().unwrap_or(&d.giver))), qw - 26.0, col::GREEN)])); }
+            let times = favours.get(&d.id).map_or(0, |f| f.times);
+            if times > 1 || times == 1 && !self.finished { inner.push(dim(&match times { 1 => "You did this for them once before.".to_string(), n => format!("Done {n} times, and never the same twice.") })); }
             inner.push(dim(if self.finished { "They gave you" } else { "A thank-you" }));
             inner.push(rewards(&d.reward, qw));
             side.push(scroll("quest", col_of(4, inner)));
             if !self.finished {
                 let id = d.id.clone();
                 let on = q.tracked.as_ref() == Some(&d.id);
-                side.push(button(if on { "Stop following" } else { "Follow this quest" }, move |_: &mut QuestLog, cx| track(&id, cx)).key("track").center());
+                let follow = button(if on { "Stop following" } else { "Follow this quest" }, move |_: &mut QuestLog, cx| track(&id, cx)).key("track");
+                let id = d.id.clone();
+                // No questions asked, here or later: it may come up again.
+                let drop = (d.kind == QuestKind::Favour).then(|| button("Put it down", move |_: &mut QuestLog, cx| cx.send(ClientMsg::DropFavour(id.clone()))).key("drop"));
+                side.push(row_of(4, std::iter::once(follow).chain(drop).collect()).center());
             }
         }
         if side.is_empty() { side.push(nothing("Nothing to do but enjoy the bay.", 180.0)); }
@@ -194,6 +201,11 @@ pub fn waiting(s: &ClientState) -> Vec<&'static QuestDef> {
     let mut v: Vec<_> = content().quests.values().filter(|d| d.kind != QuestKind::Favour && !q.active.contains_key(&d.id) && !q.done.contains(&d.id) && d.requires.iter().all(|r| met(r, s))).collect();
     v.sort_by_key(|d| (d.kind != QuestKind::Main, d.kind == QuestKind::Friendship));
     v
+}
+/// Who has a small thing to ask, as far as their other business lets them: the favours that a talk would bring up now.
+pub fn asking(s: &ClientState) -> Vec<&'static QuestDef> {
+    let busy = waiting(s);
+    favours::open(content(), &s.me, s.time(), &|r| met(r, s)).iter().filter_map(|id| content().quests.get(id)).filter(|d| !busy.iter().any(|b| b.giver == d.giver)).collect()
 }
 /// The one to suggest when nothing else is being followed.
 pub fn next_up(s: &ClientState) -> Option<&'static QuestDef> { if s.me.quests.tracked.is_some() { None } else { waiting(s).first().copied() } }

@@ -57,7 +57,7 @@ fn explore(g: &Game, p: PlayerId) -> Reach {
     Reach { tiles, regions }
 }
 
-struct Run { g: Game, p: PlayerId, reach: Reach, items: BTreeSet<Id>, rx: tokio::sync::mpsc::Receiver<ServerMsg> }
+struct Run { /** Stay on this day, whatever is on. */ day: Option<f64>, g: Game, p: PlayerId, reach: Reach, items: BTreeSet<Id>, rx: tokio::sync::mpsc::Receiver<ServerMsg> }
 
 impl Run {
     /// A present, reachable map object.
@@ -136,7 +136,7 @@ impl Run {
         let festive = |t: GameTime| c.festivals.values().any(|f| f.season == t.season() && f.day == t.day_of_season());
         for hour in [10, 13, 16, 19, 21, 23, 1, 7] {
             let mut day = (self.g.world.time / 1440.0).floor();
-            while festive(GameTime(day * 1440.0)) || festive(GameTime((day + 1.0) * 1440.0)) { day += 1.0; }
+            while self.day.is_none() && (festive(GameTime(day * 1440.0)) || festive(GameTime((day + 1.0) * 1440.0))) { day += 1.0; }
             self.g.world.time = day * 1440.0 + hour as f64 * 60.0 + 5.0;
             self.g.world.weather = Weather::Cloudy;
             // Look away, so that everybody is where they should be when we get there.
@@ -226,6 +226,7 @@ impl Run {
                 many(1, E::Crafted { item: r.output.clone(), count: *count, station: r.station });
             }
             Goal::Race { course, count } => {
+                let course = if course.is_empty() { c.courses.keys().next().expect("a course") } else { course };
                 let d = c.courses.get(course).ok_or("no such course")?;
                 let flag = self.object(|i| matches!(i, Interact::RaceFlag { course: x } if x == course)).ok_or("cannot reach the flag")?;
                 let spots: Vec<(f32, f32)> = d.checkpoints.iter().filter_map(|s| self.g.spot("overworld", s)).collect();
@@ -369,6 +370,35 @@ impl Run {
         moved
     }
 
+    /// A year of favours: goes to each season, late enough that all have come up, and does whatever is asked.
+    fn favours(&mut self) {
+        let (p, c) = (self.p, self.g.c);
+        let all = c.quests.values().filter(|q| q.kind == QuestKind::Favour).count();
+        let next = favours::season_no(self.g.time()) + 1;
+        for no in next..next + 4 {
+            // No season has a festival on its ninth day.
+            let day = (no * DAYS_PER_SEASON + 8) as f64;
+            self.day = Some(day);
+            self.g.world.time = day * 1440.0 + 600.0;
+            self.restock();
+            loop {
+                while self.rx.try_recv().is_ok() {}
+                let open = favours::open(c, self.me(), self.g.time(), &|r| self.g.meets(p, r));
+                let Some(q) = open.first().map(|id| &c.quests[id]) else { break };
+                assert!(self.talk(&q.giver), "{}: cannot find {}", q.id, q.giver);
+                dispatch(&mut self.g, p, ClientMsg::AcceptQuest(q.id.clone()));
+                assert!(self.me().quests.active.contains_key(&q.id), "accepted {}", q.id);
+                let before = self.me().pebbles;
+                self.attempt(&q.steps[0].goal).unwrap_or_else(|why| panic!("{}: {why}", q.id));
+                if self.me().quests.active.contains_key(&q.id) { self.talk(&q.giver); }
+                assert_eq!(self.me().favours.get(&q.id), Some(&Favour { times: 1, last: no }), "{} done", q.id);
+                // A chest dug up or an achievement on the way may add to it.
+                assert!(self.me().pebbles >= before + q.reward.pebbles, "{} pays", q.id);
+            }
+        }
+        assert_eq!(self.me().favours.len(), all, "every favour was asked for within a year");
+    }
+
     /// Friendships, skills and exhibits, which grow with time.
     fn standing(&self) -> u32 {
         let s = self.me();
@@ -377,7 +407,7 @@ impl Run {
 }
 
 #[test]
-fn every_quest_can_be_finished_from_nothing() { play(WorldSave::default()); }
+fn every_quest_can_be_finished_from_nothing() { play(WorldSave::default()).favours(); }
 
 /// Everything was restored and every exhibit given long before this player heard of the bay.
 #[test]
@@ -402,7 +432,7 @@ fn play(world: WorldSave) -> Run {
     let mut g = Game::with_content(c, WorldSave { seed: 11, bay_name: "Test".into(), ..world });
     let (p, rx) = join(&mut g, "Ada");
     let reach = explore(&g, p);
-    let mut r = Run { g, p, reach, items: BTreeSet::new(), rx };
+    let mut r = Run { day: None, g, p, reach, items: BTreeSet::new(), rx };
     let mut stuck = BTreeMap::new();
     for round in 0.. {
         let moved = r.round(&mut stuck);

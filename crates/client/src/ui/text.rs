@@ -155,6 +155,31 @@ pub fn spawn_hint(rules: &[&SpawnRule]) -> Option<Hint> {
     };
     Some(Hint { place, when: format!("{seasons}, {time}"), weather })
 }
+/// Steps and a direction: "about 40 steps north-east".
+pub fn way((dx, dy): (f32, f32)) -> String {
+    let far = dx.hypot(dy);
+    if far < 8.0 { return "right here".into(); }
+    let (ns, ew) = (if dy < -far * 0.38 { "north" } else if dy > far * 0.38 { "south" } else { "" }, if dx > far * 0.38 { "east" } else if dx < -far * 0.38 { "west" } else { "" });
+    format!("about {} steps {ns}{}{ew}", ((far / 10.0).round() * 10.0) as u32, if ns.is_empty() || ew.is_empty() { "" } else { "-" })
+}
+/// How something for an album is come by, a line for each way.
+pub fn sources(item: &str) -> Vec<String> {
+    let c = content();
+    let mut out = vec![];
+    if let Some(h) = spawn_hint(&rules_for(item)) {
+        out.push(format!("{}. {}.{}", h.place, h.when, if h.weather.is_empty() { String::new() } else { format!(" {}.", h.weather) }));
+    }
+    for d in c.crops.values().filter(|d| d.produce == item) {
+        let v: Vec<String> = d.seasons.iter().map(|s| s.name().to_string()).collect();
+        out.push(if v.len() == 4 { "Grown in any season.".into() } else { format!("Grown in {}.", list(&v, "and")) });
+    }
+    let shaken: Vec<&str> = c.objects.values().filter(|o| matches!(&o.interact, Interact::Pick { drops, .. } if drops.iter().any(|d| d.item == item))).map(|o| o.name.as_str()).collect();
+    if let Some(first) = shaken.first() { out.push(format!("From the {}.", first.to_lowercase())); }
+    if let Some(r) = c.recipes.values().find(|r| r.output == item) && c.item(item).is_some_and(|d| matches!(d.kind, ItemKind::Food { .. })) {
+        out.push(match r.station { Station::Campfire => "Cooked by you at a campfire, from now on.".into(), Station::Hand => "Made by you, from now on.".into(), _ => "Cooked by you in a kitchen, from now on.".to_string() });
+    }
+    out
+}
 pub fn rules_for(item: &str) -> Vec<&'static SpawnRule> {
     let c = content();
     [&c.fish, &c.bugs, &c.forage, &c.digs].into_iter().flatten().filter(|r| r.item == item).collect()
@@ -304,5 +329,16 @@ mod tests {
         assert!(spawn_hint(&[]).is_none());
         let night = GameTime(22.0 * 60.0);
         assert!(about_now(&[&a], night, Weather::Rain) && !about_now(&[&a], night, Weather::Sunny) && !about_now(&[&a], GameTime(600.0), Weather::Rain));
+    }
+
+    #[test]
+    fn ways_and_sources() {
+        assert_eq!(way((30.0, -30.0)), "about 40 steps north-east");
+        assert_eq!(way((-52.0, 3.0)), "about 50 steps west");
+        assert_eq!(way((1.0, 60.0)), "about 60 steps south");
+        assert_eq!(way((3.0, 2.0)), "right here");
+        for (item, says) in [("apple", "From the apple tree."), ("turnip", "Grown in"), ("luna_moth", "On the wing"), ("apple_pie", "Cooked by you in a kitchen")] {
+            assert!(sources(item).iter().any(|s| s.starts_with(says)), "{item}: {:?}", sources(item));
+        }
     }
 }

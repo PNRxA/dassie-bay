@@ -27,21 +27,24 @@ pub fn sync(g: &mut Game, p: PlayerId) {
 
 pub fn tick(g: &mut Game) {
     // Holding, knowing and being somewhere are checked now and then; counters come from events.
-    if g.tick.is_multiple_of(5 * TICK_HZ as u64) { for p in g.player_ids() { check(g, p, None); } }
+    if g.tick.is_multiple_of(5 * TICK_HZ as u64) { for p in g.player_ids() { check(g, p, None, false); } }
     if g.tick.is_multiple_of(2 * TICK_HZ as u64) { for p in std::mem::take(&mut g.social.achievements.dirty) { sync(g, p); } }
 }
 
 pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) {
     earn_xp(g, p, e);
-    check(g, p, Some(e));
+    check(g, p, Some(e), false);
 }
 
-pub fn on_join(g: &mut Game, p: PlayerId) { check(g, p, None); }
+/// Content grows between versions: what was done long ago counts, and is not announced one by one.
+pub fn on_join(g: &mut Game, p: PlayerId) { check(g, p, None, true); }
 pub fn on_leave(g: &mut Game, p: PlayerId) { g.social.achievements.dirty.remove(&p); }
 pub fn on_new_day(_g: &mut Game) {}
 
-fn check(g: &mut Game, p: PlayerId, e: Option<&GameEvent>) {
+/// `at_once`: several earned together get one line, instead of a fanfare each.
+fn check(g: &mut Game, p: PlayerId, e: Option<&GameEvent>, at_once: bool) {
     let c = g.c;
+    let mut earned = vec![];
     for a in c.achievements.values() {
         let Some(s) = g.save(p) else { return };
         if s.collection.achievements.contains(&a.id) { continue; }
@@ -68,6 +71,15 @@ fn check(g: &mut Game, p: PlayerId, e: Option<&GameEvent>) {
         if !done { continue; }
         rewards::grant(g, p, &a.reward);
         sync(g, p);
+        earned.push(a);
+    }
+    if at_once && earned.len() > 1 {
+        g.notice(p, NoticeKind::Good, format!("Your journal has caught up: {} achievements and albums for things you had done already!", earned.len()));
+        let name = g.name(p);
+        for o in g.player_ids() { if o != p { g.notice(o, NoticeKind::Social, format!("{name}'s journal has caught up on {} achievements!", earned.len())); } }
+        return;
+    }
+    for a in earned {
         g.send(p, ServerMsg::Achievement(a.id.clone()));
         g.fx_on(p, Fx::Sparkle);
         let name = g.name(p);
@@ -173,5 +185,32 @@ mod tests {
         let out = drain(&mut rx);
         assert_eq!(out.iter().filter(|m| matches!(m, ServerMsg::Achievement(_))).count(), 1);
         assert!(out.iter().any(|m| matches!(m, ServerMsg::LevelUp { skill: Skill::Foraging, level: 2, recipes } if recipes == &["wooden_chair"])));
+    }
+
+    /// Two albums and the shelf for them, by somebody who found it all before there were albums.
+    #[test]
+    fn albums_count_what_was_found_long_ago_and_say_so_once() {
+        let mut c = fixture();
+        let album = |id: &str, items: serde_json::Value| json!({"id": id, "name": id, "desc": "", "goal": {"type": "album", "items": items}, "reward": {"pebbles": 200}});
+        c.achievements = list::<AchievementDef>(json!([album("album_a", json!(["mackerel", "daisy"])), album("album_b", json!(["turnip"])), album("album_c", json!(["wood", "turnip"])),
+            {"id": "shelf", "name": "Shelf", "desc": "", "goal": {"type": "albums", "count": 2}, "reward": {"title": "Keeper"}}])).into_iter().map(|d| (d.id.clone(), d)).collect();
+        let mut g = game_with(c);
+        let (_, mut friend) = join(&mut g, "Bob");
+        let (p, mut rx) = join(&mut g, "Ada");
+        g.save_mut(p).unwrap().collection.found = [("mackerel", 3), ("daisy", 1), ("turnip", 1), ("wood", 0)].map(|(i, n)| (i.to_string(), (n, 0.0))).into();
+        drain(&mut friend);
+        drain(&mut rx);
+        let told = |v: Vec<ServerMsg>| v.iter().map(|m| match m { ServerMsg::Notice { .. } => 1, ServerMsg::Achievement(_) => 100, _ => 0 }).sum::<u32>();
+        on_join(&mut g, p);
+        assert_eq!((told(drain(&mut rx)), told(drain(&mut friend))), (1, 1));
+        let s = g.save(p).unwrap();
+        assert_eq!((s.collection.achievements.len(), s.pebbles, s.collection.titles.len()), (3, 900, 1));
+        assert_eq!(s.collection.progress.get("album_c"), Some(&1), "nought found is not found");
+        on_join(&mut g, p);
+        assert_eq!((told(drain(&mut rx)), g.save(p).unwrap().pebbles), (0, 900), "once");
+        // The last one, today: with a fanfare.
+        g.save_mut(p).unwrap().collection.found.insert("wood".into(), (1, 0.0));
+        run(&mut g, 5 * TICK_HZ + 1);
+        assert!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Achievement(a) if a == "album_c")));
     }
 }

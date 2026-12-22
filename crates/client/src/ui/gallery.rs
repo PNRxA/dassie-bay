@@ -121,6 +121,22 @@ fn digging(s: &mut ClientState) {
     s.me.quests.tracked = Some(id);
 }
 fn at_home(s: &mut ClientState) { (s.zone.zone, s.zone.template, s.zone.owned) = (format!("home:{}", s.my_id), "home_3".into(), true); }
+/// A morning with everything at once: a festival, something ripe, somebody for tea, and favours, one of them taken on for the second time.
+fn someday(s: &mut ClientState) {
+    let c = content();
+    if let Some(f) = c.festivals.values().find(|f| f.season == Season::Summer) { s.world.time = ((10 + f.day - 1) * MINUTES_PER_DAY + 500) as f64; }
+    s.world.big_dig = BigDig { site: "dig_kopje".into(), ..Default::default() };
+    s.tea = Some("granny".into());
+    s.me.quests.done = c.quests.values().filter(|q| q.kind != QuestKind::Favour).map(|q| q.id.clone()).collect();
+    s.me.quests.active.clear();
+    s.me.friends = c.npcs.keys().map(|n| (n.clone(), Friend { points: 420, met: true, ..Default::default() })).collect();
+    s.zone.soil = (0..9).map(|i| Soil { x: i, y: 0, crop: Some("tomato".into()), age: if i < 4 { 99 } else { 1 }, watered: i == 8, owner: s.my_id, ..Default::default() }).collect();
+    if let Some(id) = favours::open(c, &s.me, s.time(), &|_| true).pop() {
+        s.me.favours.insert(id.clone(), Favour { times: 1, last: 0 });
+        s.me.quests.tracked = Some(id.clone());
+        s.me.quests.active.insert(id, QuestProgress::default());
+    }
+}
 fn open(ui: &mut Ui, s: impl Screen) { ui.core.nav.push(Nav::Open(Box::new(s))); }
 fn msg(ui: &mut Ui, s: &mut ClientState, m: ServerMsg) { s.apply(&m); ui.on_msg(&m, s); }
 fn at_title(ui: &mut Ui, m: title::Mode) { ui.phase = super::Phase::Title; open(ui, title::Title::at(m)); }
@@ -168,6 +184,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("museum", |u, _| open(u, Desk::default())),
     ("quests", |u, _| open(u, QuestLog::default())),
     ("quests_dig", |u, s| { digging(s); open(u, QuestLog::default()); }),
+    ("quests_favour", |u, s| { someday(s); open(u, QuestLog::default()); }),
     ("dailies", |u, _| open(u, Dailies)),
     ("project", |u, s| { let id = content().projects.keys().next().cloned().unwrap_or("bridge".into()); if let Some(p) = content().projects.get(&id) { let st = ProjectState { pebbles: p.pebbles / 3, items: p.items.iter().map(|(i, n)| (i.clone(), n / 2)).collect(), contributors: [1, 2].into(), done: false }; s.world.projects.insert(id.clone(), st); } open(u, ProjectBoard::new(id)); }),
     ("neighbours", |u, _| open(u, Neighbours::on("tilly"))),
@@ -210,10 +227,14 @@ const SHOTS: &[(&str, Setup)] = &[
     ("nursery_egg", |u, s| { s.me.ranch = sample_ranch(); open(u, Nursery::default()); }),
     ("nursery_date", |u, s| { s.me.ranch = sample_ranch(); play_date(s); open(u, Nursery::with(1, 1)); }),
     ("wardrobe", |u, _| open(u, Wardrobe)),
-    ("journal_skills", |u, _| open(u, Journal::at(0))),
-    ("journal_achievements", |u, _| open(u, Journal::at(1))),
-    ("journal_calendar", |u, _| open(u, Journal::at(2))),
-    ("journal_records", |u, _| open(u, Journal::at(3))),
+    ("journal_today", |u, s| { someday(s); open(u, Journal::at(0)); }),
+    ("journal_today_quiet", |u, s| { s.world.big_dig.finished = true; open(u, Journal::at(0)); }),
+    ("journal_skills", |u, _| open(u, Journal::at(1))),
+    ("journal_achievements", |u, _| open(u, Journal::at(2))),
+    ("journal_albums", |u, _| open(u, Journal::at(3))),
+    ("journal_album", |u, _| open(u, Journal::album(&content().achievements.values().filter(|a| matches!(a.goal, Goal::Album { .. })).max_by_key(|a| text::goal_count(&a.goal)).map_or(String::new(), |a| a.id.clone())))),
+    ("journal_calendar", |u, _| open(u, Journal::at(4))),
+    ("journal_records", |u, _| open(u, Journal::at(5))),
     ("pause", |u, _| open(u, Pause)),
     ("confirm", |u, _| { let yes: Callback = std::rc::Rc::new(|_, _| {}); open(u, Confirm::new("Leave the bay?", "Everything is saved as you go. The bay will wait for you.", "Set sail", yes)); }),
     ("doubt", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Moved { name: "Turnip Cove".into(), from: "bay.example.org:7345".into() }.words(), "Go in", super::UiAction::Leave); }),
@@ -310,7 +331,7 @@ fn sample() -> ClientState {
         id: 1, name: "Juniper".into(), appearance: look_me.clone(), pebbles: 12480, sunstones: 17, inventory: Inventory { slots }, friends, quests,
         skills: text::SKILLS.iter().enumerate().map(|(i, s)| (*s, [340, 1210, 90, 5000, 620, 15, 260, 760, 130, 420][i % 10])).collect(),
         dailies: c.dailies.keys().take(3).enumerate().map(|(i, d)| DailyTask { id: d.clone(), count: [2, 99, 99][i], claimed: i == 2 }).collect(),
-        collection: Collection { found, achievements: c.achievements.keys().take(9).cloned().collect(), progress: c.achievements.keys().enumerate().map(|(i, k)| (k.clone(), i as u32 * 3)).collect(), titles: vec!["Fishwhisperer".into(), "Early Riser".into(), "Friend of Rocks".into()], title: Some("Fishwhisperer".into()), race_best: [("belly_slide".to_string(), 44.2), ("bay_swim".to_string(), 73.9)].into(), song_best: [("pebble_shuffle".to_string(), 88)].into() },
+        collection: Collection { found, achievements: c.achievements.values().filter(|a| !matches!(a.goal, Goal::Album { .. })).take(9).map(|a| a.id.clone()).collect(), progress: c.achievements.keys().enumerate().map(|(i, k)| (k.clone(), i as u32 * 3)).collect(), titles: vec!["Fishwhisperer".into(), "Early Riser".into(), "Friend of Rocks".into()], title: Some("Fishwhisperer".into()), race_best: [("belly_slide".to_string(), 44.2), ("bay_swim".to_string(), 73.9)].into(), song_best: [("pebble_shuffle".to_string(), 88)].into() },
         recipes: c.recipes.keys().enumerate().filter(|(i, _)| i % 3 != 0).map(|(_, r)| r.clone()).collect(),
         buffs: vec![Buff { kind: BuffKind::Speed, power: 1, seconds: 213.0 }, Buff { kind: BuffKind::FishBite, power: 1, seconds: 48.0 }],
         mail: vec![

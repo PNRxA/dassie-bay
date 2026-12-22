@@ -16,7 +16,12 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     match m {
         ClientMsg::AcceptQuest(id) => {
             let Some(q) = g.c.quests.get(&id) else { return };
-            if !offerable(g, p, q) || dialogue::partner(g, p) != Some(&q.giver) { return; }
+            if dialogue::partner(g, p) != Some(&q.giver) { return; }
+            if !offerable(g, p, q) {
+                // Midnight may take a season's favours with it while somebody is still being asked.
+                if q.kind == QuestKind::Favour && !active(g, p).contains(&id) { g.notice(p, NoticeKind::Info, "That has sorted itself out. Thank you for asking!"); }
+                return;
+            }
             begin(g, p, &id);
         }
         ClientMsg::TrackQuest(id) => {
@@ -25,8 +30,12 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
             s.quests.tracked = id;
             sync(g, p);
         }
-        // Until there are favours, there is nothing to put down.
-        ClientMsg::DropFavour(_) => {}
+        // Put down without a word from anyone. It may be asked again while its season lasts.
+        ClientMsg::DropFavour(id) => {
+            if g.c.quests.get(&id).is_none_or(|q| q.kind != QuestKind::Favour) || !g.save_mut(p).is_some_and(|s| s.quests.active.remove(&id).is_some()) { return; }
+            follow_on(g, p, &id);
+            sync(g, p);
+        }
         _ => {}
     }
 }
@@ -65,13 +74,25 @@ pub fn sync(g: &Game, p: PlayerId) {
 }
 
 fn offerable(g: &Game, p: PlayerId, q: &QuestDef) -> bool {
-    q.kind != QuestKind::Favour && g.save(p).is_some_and(|s| !s.quests.done.contains(&q.id) && !s.quests.active.contains_key(&q.id)) && q.requires.iter().all(|r| g.meets(p, r))
+    if q.kind == QuestKind::Favour { return favour_open(g, p, q); }
+    g.save(p).is_some_and(|s| !s.quests.done.contains(&q.id) && !s.quests.active.contains_key(&q.id)) && q.requires.iter().all(|r| g.meets(p, r))
 }
 
-/// What this neighbour would like to ask, story first.
+/// The same for a favour. The cheap questions come first: this is asked about every neighbour in sight, twice a second.
+fn favour_open(g: &Game, p: PlayerId, q: &QuestDef) -> bool {
+    let t = g.time();
+    favours::season_of(q) == Some(t.season()) && q.requires.iter().all(|r| g.meets(p, r))
+        && g.save(p).is_some_and(|s| favours::open(g.c, s, t, &|r| g.meets(p, r)).contains(&q.id))
+}
+
+/// How often a favour was done before. 0 for everything else.
+fn times(g: &Game, p: PlayerId, q: &QuestDef) -> u32 { g.save(p).and_then(|s| s.favours.get(&q.id)).map_or(0, |f| f.times) }
+
+/// What this neighbour would like to ask, story first. Whoever has anything else to ask keeps the favour for later.
 pub fn offers(g: &Game, p: PlayerId, npc: &str) -> Vec<Id> {
     let mut v: Vec<&QuestDef> = g.c.quests.values().filter(|q| q.giver == npc && offerable(g, p, q)).collect();
     v.sort_by_key(|q| match q.kind { QuestKind::Main => 0, QuestKind::Friendship => 1, QuestKind::Side => 2, QuestKind::Favour => 3 });
+    if v.first().is_some_and(|q| q.kind != QuestKind::Favour) { v.retain(|q| q.kind != QuestKind::Favour); }
     v.into_iter().take(MAX_OFFERS).map(|q| q.id.clone()).collect()
 }
 
@@ -227,7 +248,8 @@ fn late(g: &Game, p: PlayerId, q: &QuestDef) -> bool {
 }
 
 fn say<'a>(g: &Game, p: PlayerId, q: &QuestDef, step: &'a QuestStep) -> &'a [String] {
-    if !step.say_if_done.is_empty() && late(g, p, q) { &step.say_if_done } else { &step.say }
+    if !step.say_again.is_empty() && times(g, p, q) > 0 { &step.say_again }
+    else if !step.say_if_done.is_empty() && late(g, p, q) { &step.say_if_done } else { &step.say }
 }
 
 fn active(g: &Game, p: PlayerId) -> Vec<Id> { g.save(p).map_or(vec![], |s| s.quests.active.keys().cloned().collect()) }
@@ -235,23 +257,36 @@ fn active(g: &Game, p: PlayerId) -> Vec<Id> { g.save(p).map_or(vec![], |s| s.que
 /// Turns a finished quest in, if `npc` is the one to tell. Returns the closing words.
 fn finish(g: &mut Game, p: PlayerId, q: &'static QuestDef, npc: &str) -> Option<Vec<String>> {
     let ready = turn_in(q) == npc && g.save(p)?.quests.active.get(&q.id)?.ready;
-    let words = if !q.complete_if_done.is_empty() && late(g, p, q) { &q.complete_if_done } else { &q.complete };
+    let words = if !q.complete_again.is_empty() && times(g, p, q) > 0 { &q.complete_again } else if !q.complete_if_done.is_empty() && late(g, p, q) { &q.complete_if_done } else { &q.complete };
     ready.then(|| { complete(g, p, q); words.clone() })
 }
 
-fn complete(g: &mut Game, p: PlayerId, q: &'static QuestDef) {
+/// `id` is over: what to follow instead, if it was that.
+fn follow_on(g: &mut Game, p: PlayerId, id: &str) {
     let c = g.c;
+    let waits = story_waits(g, p);
+    let Some(s) = g.save_mut(p) else { return };
+    if s.quests.tracked.as_deref() != Some(id) { return; }
+    let main = |id: &&Id| c.quests.get(*id).is_some_and(|q| q.kind == QuestKind::Main);
+    s.quests.tracked = s.quests.active.keys().find(main).or(s.quests.active.keys().next().filter(|_| !waits)).cloned();
+}
+
+fn complete(g: &mut Game, p: PlayerId, q: &'static QuestDef) {
+    let season = favours::season_no(g.time());
     let Some(s) = g.save_mut(p) else { return };
     // Leaving `active` before paying makes a second payout impossible.
     if s.quests.active.remove(&q.id).is_none() { return; }
-    s.quests.done.insert(q.id.clone());
-    let waits = story_waits(g, p);
-    let Some(s) = g.save_mut(p) else { return };
-    if s.quests.tracked.as_ref() == Some(&q.id) {
-        let main = |id: &&Id| c.quests.get(*id).is_some_and(|q| q.kind == QuestKind::Main);
-        s.quests.tracked = s.quests.active.keys().find(main).or(s.quests.active.keys().next().filter(|_| !waits)).cloned();
+    if q.kind == QuestKind::Favour {
+        // Not in `done`, which is for good: it comes back next year.
+        let f = s.favours.entry(q.id.clone()).or_default();
+        *f = Favour { times: f.times.saturating_add(1), last: season };
+        let f = *f;
+        g.send(p, ServerMsg::Me(SelfUpdate::Favour(q.id.clone(), f)));
+    } else {
+        s.quests.done.insert(q.id.clone());
+        super::dialogue::heard_news(g, p, &q.id);
     }
-    super::dialogue::heard_news(g, p, &q.id);
+    follow_on(g, p, &q.id);
     sync(g, p);
     rewards::grant(g, p, &q.reward);
     rewards::learn_earned(g, p);
@@ -309,6 +344,97 @@ mod tests {
         let mut q = json!({"id": id, "name": id, "kind": "side", "giver": "tilly", "summary": "", "offer": ["o"], "steps": [], "complete": ["done {name}"], "reward": {"pebbles": 10}});
         q.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         q
+    }
+
+    fn favour(npc: &str, season: &str, goal: serde_json::Value) -> serde_json::Value {
+        quest(&format!("favour_{npc}_{season}"), json!({"kind": "favour", "giver": npc, "offer_again": ["o again"], "complete_again": ["again, {name}"], "requires": [{"type": "season", "season": season}, {"type": "friendship", "npc": npc, "level": 3}],
+            "steps": [{"text": "", "goal": goal}]}))
+    }
+    fn to_day(g: &mut Game, day: u32) { g.world.time = (day * MINUTES_PER_DAY + 600) as f64; run(g, 2); }
+    /// Spring, late enough that everything has come up, and a friend of both.
+    fn friends(quests: serde_json::Value) -> (Game, PlayerId, Receiver<ServerMsg>) {
+        let (mut g, p, rx) = setup(quests);
+        for n in ["tilly", "stig"] { let f = g.save_mut(p).unwrap().friends.entry(n.into()).or_default(); (f.met, f.points) = (true, 300); }
+        to_day(&mut g, 5);
+        (g, p, rx)
+    }
+
+    #[test]
+    fn a_favour_comes_back_every_year_and_pays_once_a_season() {
+        let id = "favour_tilly_spring";
+        let (mut g, p, mut rx) = friends(json!([favour("tilly", "spring", json!({"type": "water", "count": 2})), favour("tilly", "summer", json!({"type": "water", "count": 2}))]));
+        let ask = |g: &mut Game, rx: &mut Receiver<ServerMsg>| talk(g, p, rx, "tilly").offers;
+        for year in 0..2 {
+            to_day(&mut g, 5 + 40 * year);
+            assert_eq!(marker(&g, p, "tilly"), Marker::QuestOffer);
+            assert_eq!(ask(&mut g, &mut rx), [id]);
+            dispatch(&mut g, p, ClientMsg::AcceptQuest(id.into()));
+            for _ in 0..2 { g.emit(p, GameEvent::Watered { helped: false }); }
+            pump(&mut g);
+            let before = g.save(p).unwrap().pebbles;
+            let d = talk(&mut g, p, &mut rx, "tilly");
+            assert_eq!((d.pages, d.offers.len()), (vec![["done Ada", "again, Ada"][year as usize].to_string()], 0));
+            let s = g.save(p).unwrap();
+            assert_eq!((s.pebbles - before, s.favours[id]), (10, Favour { times: year + 1, last: 4 * year }));
+            assert!(!s.quests.done.contains(id) && s.quests.news.is_empty(), "it is not over for good");
+            to_day(&mut g, 9 + 40 * year);
+            assert!(ask(&mut g, &mut rx).is_empty() && marker(&g, p, "tilly") == Marker::None, "once a season");
+        }
+        to_day(&mut g, 55);
+        assert_eq!(ask(&mut g, &mut rx), ["favour_tilly_summer"]);
+    }
+
+    #[test]
+    fn accepted_is_accepted_until_it_is_put_down() {
+        let id = "favour_tilly_spring";
+        let (mut g, p, mut rx) = friends(json!([favour("tilly", "spring", json!({"type": "deliver", "npc": "tilly", "what": "wood", "count": 3})), quest("rug", json!({"steps": [{"text": "", "goal": {"type": "chop", "count": 9}}], "giver": "stig"}))]));
+        talk(&mut g, p, &mut rx, "tilly");
+        dispatch(&mut g, p, ClientMsg::AcceptQuest(id.into()));
+        begin(&mut g, p, "rug");
+        assert_eq!(g.save(p).unwrap().quests.tracked.as_deref(), Some(id));
+        // A season later, and after a restart.
+        let kept: PlayerSave = serde_json::from_str(&serde_json::to_string(g.save(p).unwrap()).unwrap()).unwrap();
+        *g.save_mut(p).unwrap() = kept;
+        to_day(&mut g, 15);
+        on_join(&mut g, p);
+        g.give(p, "wood", 3);
+        pump(&mut g);
+        assert_eq!(talk(&mut g, p, &mut rx, "tilly").pages, ["done Ada"]);
+        assert_eq!(g.save(p).unwrap().favours[id], Favour { times: 1, last: 1 });
+        // Next spring: taken on, and put down again. Nobody says a thing, and nothing is lost.
+        to_day(&mut g, 45);
+        talk(&mut g, p, &mut rx, "tilly");
+        dispatch(&mut g, p, ClientMsg::AcceptQuest(id.into()));
+        dispatch(&mut g, p, ClientMsg::TrackQuest(Some(id.into())));
+        drain(&mut rx);
+        dispatch(&mut g, p, ClientMsg::DropFavour(id.into()));
+        assert!(!drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Notice { .. })));
+        let s = g.save(p).unwrap();
+        assert_eq!((s.quests.active.contains_key(id), s.quests.tracked.as_deref(), s.favours[id].times), (false, Some("rug"), 1));
+        dispatch(&mut g, p, ClientMsg::DropFavour("rug".into()));
+        assert!(g.save(p).unwrap().quests.active.contains_key("rug"), "only favours can be put down");
+        assert_eq!(talk(&mut g, p, &mut rx, "tilly").offers, [id]);
+    }
+
+    #[test]
+    fn a_favour_waits_behind_everything_else_and_for_a_friend() {
+        let id = "favour_tilly_spring";
+        let (mut g, p, mut rx) = friends(json!([favour("tilly", "spring", json!({"type": "water", "count": 1})), quest("rug", json!({}))]));
+        assert_eq!(talk(&mut g, p, &mut rx, "tilly").offers, ["rug"]);
+        begin(&mut g, p, "rug");
+        talk(&mut g, p, &mut rx, "tilly");
+        assert_eq!(talk(&mut g, p, &mut rx, "tilly").offers, [id]);
+        g.save_mut(p).unwrap().friends.get_mut("tilly").unwrap().points = 299;
+        assert_eq!(marker(&g, p, "tilly"), Marker::None);
+        dispatch(&mut g, p, ClientMsg::AcceptQuest(id.into()));
+        assert!(g.save(p).unwrap().quests.active.is_empty());
+        // Gone at midnight, while the question is still on the screen.
+        g.save_mut(p).unwrap().friends.get_mut("tilly").unwrap().points = 300;
+        to_day(&mut g, 10);
+        drain(&mut rx);
+        dispatch(&mut g, p, ClientMsg::AcceptQuest(id.into()));
+        assert!(g.save(p).unwrap().quests.active.is_empty());
+        assert!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("sorted itself out"))));
     }
 
     #[test]
