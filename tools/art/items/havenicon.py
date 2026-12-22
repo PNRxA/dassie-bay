@@ -263,4 +263,36 @@ HAND = {
         3333333333
         1111111111
         """.replace("b", "d").replace("g", "h"), "yellow ice water orange", 3, 0),
+    "four_note_chimes": ("""
+        33333333333333
+        22222222222222
+        .3xdxdxdxdx.2
+        .3xdxdxdxdx.2
+        .3xdxdxdxdx.2
+        .3xdxdxdxdx.2
+        .3xcxcxcxbx.2
+        .3xcxcxcxxx.2
+        .3xcxcxbx...2
+        .3xcxcxxx...2
+        .3xcxbx.....2
+        .3xcxxx.....2
+        .3xbx.......2
+        333........332
+        """, "wood yellow stone", 1, 1),
+    "beetle_house": ("""
+        ......dc
+        .....dxxc
+        ....dddccc
+        ...dxxccxxb
+        ..ddddccccbb
+        .dddddcccccbb
+        ...33333332
+        ...33xx3332
+        ...33xx3332
+        ...3xx3ihg2
+        ...3xx3hxh2
+        ..2222222222
+        ......21
+        ....gh21hg
+        """, "wood red teal", 1, 1),
 }

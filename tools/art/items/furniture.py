@@ -1682,6 +1682,7 @@ def sprites():
     if CACHE:
         return CACHE
     import havens  # noqa: F401  its pieces register themselves above
+    import keepsakes  # noqa: F401
     assert set(M) | set(P) | set(V) == set(SIZES), set(SIZES) ^ (set(M) | set(P) | set(V))
     for k, s in SIZES.items():
         out = {}

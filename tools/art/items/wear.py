@@ -386,7 +386,7 @@ def surfaces():
         I[k] = rim(im, dark)
     for k, t in src["floor"].items():  # a square sample seen at an angle, with a wooden edge
         im = Image.new("RGBA", (16, 16))
-        ox, oy = busiest(t, 14, 9, 0, 32) if "carpet" in k else (9, 0)
+        ox, oy = busiest(t, 14, 9, 0, 32) if "carpet" in k else {"floor_fern": (22, 0), "floor_shellstone": (3, 8)}.get(k, (9, 0))
         sq = 1 if "carpet" in k else 16 / 9
         for y in range(9):
             for x in range(14):

@@ -14,7 +14,7 @@ Tone: warm, funny, short sentences, sincere under the jokes. British/South Afric
    friendships, inventory and home are per player. Nobody can grief: only owners harvest/pick up their things; helping
    (watering a friend's crops) is rewarded.
 3. **Always something to do.** Fish, bugs, fossils, shells, minerals, relics; farming, cooking, crafting, decorating;
-   26 neighbours; 10 projects; 9 festivals; races; rhythm choir; egg hatching; daily tasks; achievements.
+   26 neighbours; 13 projects; 9 festivals; races; rhythm choir; egg hatching; daily tasks; achievements.
 
 ## Story
 The Great Baobab at the heart of the bay has fallen asleep, and the four Pearls that kept it awake (Tide, Sun, Ember,
@@ -83,6 +83,8 @@ tile** (object footprint goes right and up).
   (seasonal trees share `stump`). Doors have no sprite except cave mouths and `exit_*` mats.
 - `furniture`: `<item id>_<rot>` with rot 0..3 (0 = front; 1 = facing right, 2 = back, 3 = left); at least `_0` exists,
   the client falls back to `_0`. Wall items: anchor at the wall tile.
+- `furniture_paint`: `<item id>_<rot>_t<1..5>` for every frame in `furniture` of a piece with `paint: true` (1 rose, 2 sky, 3 fern, 4 honey, 5 night). Generated from the plain
+  frames by exchanging the colours that are the piece's paint (`tools/art/items/furniture_paint.py`); same size, same anchor.
 - `crops`: `<crop id>_<stage>` 16x24 (stage 0 = sprout seeds .. last ripe), `soil_dry`, `soil_wet`.
 - `critters`: bugs in world `bug_<id>` (n=2, fps 6), critters `<id>` (n=2..4), companions `<id>_down|_up|_side`
   (n=4, side faces right), `fish_shadow_small|big`, `dig_spot`.

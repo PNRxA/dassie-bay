@@ -473,6 +473,48 @@ def stamp():
                (.15, fade_edges(whoosh(.09, 900, 1800, "stamp lift"), .005, .02), .12), (.2, tone("kalimba", 81, .15, .5), .14))
 
 
+@sfx(-20)
+def knock():
+    """Three on a small round door, by somebody who has wiped their feet."""
+    def rap(f, vel, name):
+        n = int(.16 * SR)
+        t = np.arange(n) / SR
+        wood = sum(g * np.sin(TAU * f * k * t + k) * env(t, .0008, d) for k, g, d in ((1, 1, .11), (2.32, .5, .06), (3.9, .22, .035), (5.6, .1, .02)))
+        knuckle = noise(n, rng_for("knock", name), bandpass(1500, 1.4)) * env(t, .0004, .012)
+        return fade_edges(wood + knuckle / np.abs(knuckle).max() * .5, .0004, .02) * vel
+    raps = ((0, rap(238, .8, "a"), 1), (0, thud(118, .1), .3), (.19, rap(231, .85, "b"), 1), (.19, thud(114, .1), .3), (.42, rap(244, 1, "c"), 1), (.42, thud(120, .12), .35))
+    return hall(mix(.75, *raps), .22)
+
+
+@sfx(-23)
+def cup():
+    """A cup put down on its saucer: two small rings of china that nearly agree, and the spoon settling."""
+    def china(f, dur, name, g=1.0):
+        n = int(dur * 1.6 * SR)
+        t = np.arange(n) / SR
+        y = sum(a * np.sin(TAU * f * k * t + i) * env(t, .0006, dur * d) for i, (k, a, d) in enumerate(((1, 1, 1), (1.012, .5, .9), (2.71, .42, .5), (4.9, .2, .28), (7.6, .08, .15))))
+        tick = noise(n, rng_for("cup", name), bandpass(3600, 1.2)) * env(t, .0003, .008)
+        return fade_edges(y + tick / np.abs(tick).max() * .35, .0003, .02) * g
+    return hall(mix(.8, (0, china(1568, .16, "saucer"), .8), (0, thud(190, .06), .35), (.055, china(1760, .12, "cup"), .45), (.17, china(2637, .2, "spoon"), .22), (.235, china(2637, .14, "spoon again"), .1)), .16)
+
+
+@sfx(-23)
+def page_turn():
+    """A thick page: lifted, bent over with a little rattle, and laid flat."""
+    y = np.zeros(int(.62 * SR))
+    lift, over = whoosh(.2, 1300, 3000, "page lift", 2), whoosh(.3, 3400, 1100, "page over", 2.2)
+    t = np.arange(len(over)) / SR
+    over = over * (.7 + .3 * np.sin(TAU * (34 + 40 * t) * t))        # the paper flutters
+    add_at(y, lift / np.abs(lift).max() * .4, 0)
+    add_at(y, over / np.abs(over).max(), int(.12 * SR))
+    add_at(y, grains(.34, 26, 2200, 5600, "page creases", .008) * .45, int(.08 * SR))
+    add_at(y, thud(210, .05, .3) * .35, int(.40 * SR))
+    flat = noise(int(.06 * SR), rng_for("page flat"), bandpass(1500, 1.6))
+    flat = flat / np.abs(flat).max() * env(np.arange(len(flat)) / SR, .002, .045)
+    add_at(y, fade_edges(flat, .001, .01) * .5, int(.40 * SR))
+    return y
+
+
 # --- Voices -----------------------------------------------------------------------------------------------------------------------
 # One syllable each: played per few letters, pitch varied by the client.
 

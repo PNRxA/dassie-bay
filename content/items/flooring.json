@@ -8,5 +8,7 @@
   {"id": "floor_checker", "name": "Chequered Flooring", "desc": "You will be hopping between the dark squares within the minute.", "kind": {"type": "flooring"}, "sell": 95, "tags": ["fancy"], "rarity": 2},
   {"id": "floor_carpet_red", "name": "Red Carpet", "desc": "For making an entrance every time you come back from the kitchen.", "kind": {"type": "flooring"}, "sell": 120, "tags": ["fancy", "cozy"], "rarity": 2},
   {"id": "floor_carpet_blue", "name": "Blue Carpet", "desc": "Deep pile, deep blue. Lie face down for the full benefit.", "kind": {"type": "flooring"}, "sell": 120, "tags": ["cozy", "ocean"], "rarity": 2},
-  {"id": "floor_cloud", "name": "Cloud Flooring", "desc": "It holds you up through good manners alone.", "kind": {"type": "flooring"}, "sell": 220, "tags": ["star", "magic"], "rarity": 3}
+  {"id": "floor_cloud", "name": "Cloud Flooring", "desc": "It holds you up through good manners alone.", "kind": {"type": "flooring"}, "sell": 220, "tags": ["star", "magic"], "rarity": 3},
+  {"id": "floor_patchwork", "name": "Patchwork Flooring", "desc": "Bits of nine other floors. None of them were speaking to begin with.", "kind": {"type": "flooring"}, "sell": 70, "tags": ["cozy", "handmade"], "rarity": 2},
+  {"id": "floor_ember", "name": "Ember Flooring", "desc": "Warm flagstones, straight off the volcano. Bread rises on it if you leave some lying about.", "kind": {"type": "flooring"}, "sell": 70, "tags": ["ember", "warm", "stone"], "rarity": 2}
 ]

@@ -57,7 +57,11 @@
       {"item": "painting_bay", "price": 680},
       {"item": "plush_pile", "price": 1350},
       {"item": "drum_kit", "price": 1150},
-      {"item": "hammock", "price": 420}
+      {"item": "hammock", "price": 420},
+      {"item": "wall_map", "price": 280},
+      {"item": "wall_ember", "price": 280},
+      {"item": "floor_patchwork", "price": 280},
+      {"item": "floor_ember", "price": 280}
     ]
   }
 ]

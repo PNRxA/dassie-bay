@@ -250,6 +250,19 @@ def lamp(s, d):
     return finish(t, (9.5, 45, 7, 2.2))
 
 
+@obj("crystal_lamp")
+def crystal_lamp(s, d):
+    """A lagoon crystal held in three curved prongs, for the stage by the water."""
+    t = Cv(20, 48)
+    t.rect(8, 21, 3, 23, "purple0"); t.rect(8, 21, 1, 23, "purple2"); t.rect(6, 42, 7, 3, "purple0"); t.rect(6, 42, 7, 1, "purple2"); t.rect(7, 32, 5, 2, "purple1"); t.rect(7, 32, 5, 1, "purple3")
+    t.poly([(9, 1), (10, 1), (14, 7), (14, 13), (10, 19), (9, 19), (5, 13), (5, 7)], "teal2")
+    t.poly([(9, 1), (9, 19), (5, 13), (5, 7)], "teal3"); t.poly([(10, 19), (14, 13), (14, 8), (11, 11)], "teal1")
+    t.line(8, 5, 7, 8, "white3"); t.line(7, 8, 7, 11, "white3"); t.line(11, 5, 12, 8, "teal3")
+    # prongs
+    t.line(8, 21, 4, 18, "purple1"); t.line(4, 18, 3, 13, "purple2"); t.line(11, 21, 15, 18, "purple0"); t.line(15, 18, 16, 13, "purple1"); t.rect(7, 20, 5, 2, "purple1"); t.rect(7, 20, 5, 1, "purple3")
+    return finish(t, (9.5, 45, 7, 2.2))
+
+
 def stall(a, b, goods, posts="wood", board=None, night=False):
     def f(s, d):
         t = Cv(56, 52)
@@ -378,6 +391,9 @@ EMB = {
     "moon_gate": (["..yyy..", ".yyy...", "yyy....", "yyy...p", "yyy....", ".yyyp..", "..yyy.."], dict(y="yellow1", p="purple2")),
     "grand_baobab": (["..ggg..", ".ggggg.", "ggggggg", ".gbbbg.", "..bbb..", "..bbb..", ".bbbbb."], dict(g="grass2", b="brown2")),
     "diving_bell": (["...r...", "...r...", "..yyy..", ".yyyyy.", ".ybbby.", ".yyyyy.", "w.w.w.w"], dict(r="wood2", y="yellow1", b="water3", w="water2")),
+    "kopje_terrace": (["....yy.", "....yy.", ".......", "..ooo..", ".ooooo.", "ooooooo", "bbbbbbb"], dict(y="yellow1", o="orange1", b="wood1")),
+    "lantern_walk": ([".ii....", "i..i...", "yy.iyy.", "yy.iyy.", "...i...", "...i...", "w.www.w"], dict(i="ink2", y="yellow1", w="water2")),
+    "lagoon_stage": (["..ppppp", "..p...p", "..p...p", ".pp..pp", ".pp..pp", ".......", "rrrrrrr", ".b...b."], dict(p="purple1", r="red2", b="wood2")),
 }
 
 
@@ -868,6 +884,7 @@ def rim(t):
 WINTER = {
     "bench": [drifts((1, 2, 30, 3), (2, 12, 28, 3, 2)), feet((1, 21, 6), (25, 21, 6))],
     "lamp_post": [cap(4, 0, 8), drifts((11, 22, 7, 2)), feet((5, 44, 9))],
+    "crystal_lamp": [cap(6, 0, 7), feet((5, 44, 9))],
     "signpost": [drifts((1, 1, 14, 3)), feet((4, 23, 9))],
     "mailbox": [drifts((2, 1, 10, 3)), feet((5, 23, 7))],
     "notice_board": [cap(5, 0, 12, 3), feet((2, 32, 7), (23, 32, 7))],

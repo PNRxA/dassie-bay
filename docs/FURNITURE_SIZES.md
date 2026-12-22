@@ -140,3 +140,20 @@ Generated from `tools/art/items/sizes.py`; the sprites in the `furniture` atlas 
 | derby_plaque | 1 | 1 | wall | 1 |  |  |  |  |
 | carol_book | 1 | 1 | surface | 1 |  |  |  |  |
 | tide_glass | 1 | 1 | surface | 1 |  |  |  |  |
+| three_leg_stool | 1 | 1 | floor | 1 | yes |  |  |  |
+| labelled_jar | 1 | 1 | surface | 1 |  |  |  |  |
+| glade_posy | 1 | 1 | surface | 1 |  |  |  |  |
+| counting_shells | 1 | 1 | surface | 1 |  |  |  |  |
+| second_place_cup | 1 | 1 | surface | 1 |  |  |  |  |
+| wool_basket | 1 | 1 | floor | 1 |  |  |  |  |
+| fern_in_a_tin | 1 | 1 | surface | 1 |  |  |  |  |
+| orange_bowl | 1 | 1 | surface | 1 |  |  |  |  |
+| four_note_chimes | 1 | 1 | floor | 1 |  |  |  |  |
+| question_jar | 1 | 1 | surface | 1 |  |  |  |  |
+| pterrys_satchel | 1 | 1 | floor | 1 |  |  |  |  |
+| little_rolling_pin | 1 | 1 | surface | 1 |  |  |  |  |
+| ink_and_log | 1 | 1 | surface | 1 |  |  |  |  |
+| small_drawer | 1 | 1 | surface | 1 |  |  |  |  |
+| cloudy_cushion | 1 | 1 | floor | 1 | yes |  |  |  |
+| beetle_house | 1 | 1 | floor | 1 |  |  |  |  |
+| pin_cushion | 1 | 1 | surface | 1 |  |  |  |  |

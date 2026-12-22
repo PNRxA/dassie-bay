@@ -3,6 +3,7 @@ import math
 
 import numpy as np
 
+import rooms
 from lib import Cv, c, cat, col, dark, mix, rng, save
 from sizes import SEASONS
 
@@ -841,7 +842,7 @@ def floorings():
                     for dx, ddy, rr in ((-4, 1, 2.6), (0, -.5, 3.8), (4, 1, 2.8)):
                         cl.ell(x + ox + dx * w, y + oy + ddy + dy, rr * w, rr * w * .8, h(col_))
     out["floor_cloud"] = cl
-    return out
+    return out | {k: f() for k, f in rooms.FLOORS.items()}
 
 
 def wallpapers():
@@ -917,7 +918,7 @@ def wallpapers():
     for x, y in ((18, 6), (28, 24), (2, 14), (17, 23)):
         t.px(x, y, "white3")
     out["wall_snow"] = frame(t, "white2", "white1")
-    return out
+    return out | {k: f(frame) for k, f in rooms.WALLS.items()}
 
 
 def build():

@@ -1107,6 +1107,83 @@ def together():
         .3333333333332
         ..222222222222
         """, "sand red teal grass")
+    # A paw held up: somebody would like a hand
+    ic("icon_favour", """
+        ....33.33
+        .33.33.33.33
+        .33.33.33.33
+        .33333333332
+        33333333333.
+        333bb3bb332
+        33bcbbbb332
+        33bbbbbb332
+        .33bbbb332
+        .333bb332
+        ..333332
+        """.replace("b", "h").replace("c", "i"), "sand wood red")
+    # A pressed flower, a shell and a leaf on the pages of an album
+    ic("icon_album", """
+        .33333.33333
+        3333332333332
+        3cc3cc233s332
+        3ccmcc23rsr32
+        33mmm323rrr32
+        3ccmcc2rrrr32
+        3cc3cc2333332
+        333h332333332
+        3hhh332hhhh32
+        333h332hffh32
+        333h332hhhh32
+        3333332333332
+        2222221222222
+        """, "sand pink grass yellow water")
+    # The sun coming up on a page of the calendar
+    ic("icon_today", """
+        ..1......1
+        .c1cccccc1cc
+        cc1cccccc1ccc
+        bbbbbbbbbbbbb
+        3333333333332
+        333333h333332
+        33h33333h3332
+        33333iii33332
+        3h33iiiii33h2
+        3333iiiii3332
+        3gggggggggg32
+        3333333333332
+        .22222222222
+        """, "white red orange")
+    ic("icon_tea", """
+        .....3
+        ......3
+        .....3
+        .
+        3333333333
+        bbbbbbbbbb333
+        3333333332.13
+        3cc33cc332.13
+        33cc33cc3233
+        3333333332
+        .33333332
+        333333333333
+        .2222222222
+        """.replace("c", "h"), "white wood red")
+    # A fat brush, just dipped
+    ic("icon_paint", """
+        ...........33
+        ..........332
+        .........332
+        ........332
+        .......b32
+        ......bcb
+        .....hhca
+        ...iihhg
+        ..iiihhg
+        ..iihhg
+        .iihhg
+        .hhg
+        hg
+        """, "wood stone pink")
     # Ink on paper: one colour each, with worn patches where the pad was dry
     marks = [("red", "paw"), ("water", "wave"), ("grass", "leaf"), ("orange", "sun"), ("purple", "star"), ("teal", "fish"), ("pink", "shell"), ("wood", "acorn")]
     art = {

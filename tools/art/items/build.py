@@ -14,7 +14,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 from atlas import AtlasBuilder  # noqa: E402
 from px import sheet  # noqa: E402
 
-COLS = {"ui": (14, 3), "items": (24, 3), "furniture": (16, 2), "crops": (15, 4), "fx": (12, 3)}
+COLS = {"ui": (14, 3), "items": (24, 3), "furniture": (16, 2), "furniture_paint": (24, 2), "crops": (15, 4), "fx": (12, 3)}
 
 
 def main():
