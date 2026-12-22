@@ -129,7 +129,7 @@ impl App {
             "rclick" => self.click(MouseButton::RIGHT),
             // `hold` presses the left button and `drop` lets it go: a drag, with `mouse:` in between.
             "hold" => { self.click(MouseButton::LEFT); self.script.drive.drag = self.script.drive.release.pop(); }
-            "drop" => if let Some(mut e) = self.script.drive.drag.take() {
+            "drop" => if let Some(e) = self.script.drive.drag.take() {
                 let at = self.script.drive.mouse;
                 if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>().as_mut() { b.set_position(at); b.set_global_position(at); }
                 Input::singleton().parse_input_event(&e);
