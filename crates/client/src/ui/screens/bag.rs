@@ -1,6 +1,6 @@
 //! The bag, the burrow's storage chest, and picking a gift.
 use super::*;
-use crate::ui::{UiAction, text};
+use crate::ui::{UiAction, keys, text};
 
 pub trait Moves: Screen {
     fn mover(&mut self) -> &mut Mover;
@@ -146,7 +146,7 @@ impl Bag {
     fn actions(&self, slot: u8, st: &Stack, cx: &Cx) -> Kids {
         let mut v: Kids = vec![];
         let Some(d) = content().item(&st.item) else { return v };
-        let use_it = move |_: &mut Bag, cx: &mut Cx| { let (x, y) = cx.s.pos; cx.send(ClientMsg::UseItem { slot, x: x.floor() as i32, y: y.floor() as i32 }); };
+        let use_it = move |s: &mut Bag, cx: &mut Cx| { s.m.carry = None; let (x, y) = cx.s.pos; cx.send(ClientMsg::UseItem { slot, x: x.floor() as i32, y: y.floor() as i32 }); };
         let fruit = matches!(d.kind, ItemKind::Crop | ItemKind::Forage) && d.tags.iter().any(|t| t == "fruit" || t == "berry");
         let hand = slot < 10;
         match &d.kind {
@@ -154,7 +154,7 @@ impl Bag {
             _ if fruit => v.push(primary("Eat", use_it)),
             ItemKind::RecipeCard { .. } => v.push(primary("Learn", use_it)),
             ItemKind::Wearable { .. } => v.push(primary("Wear", use_it)),
-            ItemKind::Wallpaper | ItemKind::Flooring => v.push(primary("Put up at home", use_it).off(!cx.s.zone.owned)),
+            ItemKind::Wallpaper | ItemKind::Flooring => v.push(primary(if cx.s.zone.owned { "Put up in this room" } else { "Put up at home" }, use_it).off(!cx.s.zone.owned)),
             ItemKind::Furniture { .. } => v.push(primary("Place", move |_: &mut Bag, cx| { cx.act(UiAction::BeginPlace { from: SlotRef::Bag(slot) }); cx.close_all(); })),
             ItemKind::MapHalf { .. } => v.push(primary("Hold it out", move |s: &mut Bag, cx| { use_it(s, cx); cx.close_all(); }).tip("Fits a different half, yours or a friend's beside you")),
             _ if d.id == "message_bottle" => v.push(primary("Open", use_it)),
@@ -180,6 +180,7 @@ impl Screen for Bag {
     fn window(&self) -> Window { Window::Bag }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let me = cx.s.me.clone();
+        self.m.settle(|r| at(r, &me).map_or(0, |s| s.count));
         self.m.sel.settle(|_| true, Some(SlotRef::Bag(cx.s.held_slot)));
         let shown = self.m.sel.get().copied();
         // Looking at something else, or the stack being swapped for another, takes the question back.
@@ -275,6 +276,7 @@ impl Screen for Storage {
     fn window(&self) -> Window { Window::Storage }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let me = cx.s.me.clone();
+        self.m.settle(|r| at(r, &me).map_or(0, |s| s.count));
         let (bag, chest) = (me.inventory.slots.clone(), me.home.storage.slots.clone());
         let used = |s: &[Option<Stack>]| s.iter().flatten().count();
         let head = |n: &str, s: &[Option<Stack>]| row_of(4, vec![t(n), space(), dim(&format!("{}/{}", used(s), s.len()))]).min(200.0, 0.0);
@@ -296,7 +298,7 @@ impl Screen for Storage {
         if let Some((from, st)) = shown && matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. })) {
             foot.push(primary("Place", move |_: &mut Storage, cx| { cx.act(UiAction::BeginPlace { from }); cx.close_all(); }).key("place"));
         }
-        foot.push(hints(&[("Shift", "move across"), ("Right-click", "half")]));
+        foot.push(if keys::pad() { hints(&[(&keys::hint("use_tool"), "move across"), (&keys::hint("use_item"), "half")]) } else { hints(&[("Shift", "move across"), ("Right-click", "half")]) });
         let foot = row_of(6, foot);
         let body = col_of(5, vec![row_of(10, vec![left, right]).tall(), foot]);
         let mut root = plain();
@@ -304,7 +306,23 @@ impl Screen for Storage {
         root.add_child(&in_hand(&self.m, &me));
         root
     }
-    fn input(&mut self, e: &Gd<InputEvent>, cx: &mut Cx) -> bool { drag_end(self, e, cx) }
+    fn input(&mut self, e: &Gd<InputEvent>, cx: &mut Cx) -> bool {
+        // What Shift and the right button do for a mouse.
+        if keys::pad() && let Some(from) = self.m.sel.get().copied() {
+            if e.is_action_pressed("use_tool") {
+                if self.m.carry.is_none() && at(from, &cx.s.me).is_some() && let Some(to) = self.quick(from, cx) { cx.send(ClientMsg::MoveStack { from, to, count: 0 }); cx.sfx("ui_click"); }
+                return true;
+            }
+            if e.is_action_pressed("use_item") {
+                let me = &cx.s.me;
+                if let Some((from, to, count)) = self.m.press(from, true, false, |r| at(r, me).map_or(0, |s| s.count)) { cx.send(ClientMsg::MoveStack { from, to, count }); }
+                cx.sfx("ui_click");
+                cx.dirty = true;
+                return true;
+            }
+        }
+        drag_end(self, e, cx)
+    }
     fn back(&mut self, cx: &mut Cx) {
         // What is in hand goes back first, then what was typed.
         if self.m.carry.take().is_some() || !std::mem::take(&mut self.find).is_empty() { cx.dirty = true; } else { cx.close(); }

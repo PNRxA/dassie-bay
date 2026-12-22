@@ -97,6 +97,18 @@ impl Lab {
                 g.send(p, ServerMsg::Me(SelfUpdate::Quests(q)));
                 "ok".into()
             }
+            // Favours as done so often, last in that season since the bay began; `*` for all of them.
+            "favour" => {
+                let p = who(g)?;
+                let (times, last) = (num(3)? as u32, num(4)? as u32);
+                let ids: Vec<Id> = g.c.quests.values().filter(|q| q.kind == QuestKind::Favour && (w[2] == "*" || q.id == w[2])).map(|q| q.id.clone()).collect();
+                for id in &ids {
+                    let f = Favour { times, last };
+                    g.save_mut(p)?.favours.insert(id.clone(), f);
+                    g.send(p, ServerMsg::Me(SelfUpdate::Favour(id.clone(), f)));
+                }
+                ids.len().to_string()
+            }
             // Old friends: points with a neighbour (100 a heart), met or not.
             "hearts" => {
                 let p = who(g)?;
@@ -106,6 +118,7 @@ impl Lab {
                 g.send(p, ServerMsg::Me(SelfUpdate::Friend(w[2].into(), f)));
                 "ok".into()
             }
+            "slowest" => { let mut t: Vec<_> = self.ticks.iter().map(|t| *t as u32).collect(); t.sort_unstable(); format!("max_us={}", t.last()?) }
             // As if they had come to the bay so many days ago.
             "stayed" => { let p = who(g)?; let day = clock::today(g).saturating_sub(num(2)? as u32); g.save_mut(p)?.arrived_day = Some(day); day.to_string() }
             // Their burrow, as big as that.

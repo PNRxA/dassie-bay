@@ -501,8 +501,9 @@ impl World {
 
     fn steer(&mut self, map: &WorldMap, s: &ClientState, input: bool) -> (i8, i8, bool) {
         if self.script.dir != (0.0, 0.0) { return ((self.script.dir.0 * 127.0) as i8, (self.script.dir.1 * 127.0) as i8, self.script.run); }
+        // Behind an open window nobody walks, and a script would wait for ever.
         #[cfg(debug_assertions)]
-        if input && let Some(d) = self.follow_route() { return d; }
+        if input { if let Some(d) = self.follow_route() { return d; } } else { self.route_t += TICK_DT; if self.route_t > 4.0 { self.route.clear(); } }
         let i = Input::singleton();
         if !input { (self.walk_to, self.legs.down) = (None, i.is_action_pressed("run")); return (0, 0, false); }
         let v = i.get_vector_ex("move_left", "move_right", "move_up", "move_down").deadzone(0.25).done();

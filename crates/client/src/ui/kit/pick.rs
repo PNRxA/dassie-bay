@@ -56,6 +56,9 @@ pub struct Mover {
 impl Mover {
     pub fn on(r: SlotRef) -> Mover { Mover { sel: Pick::on(r), ..Default::default() } }
 
+    /// What was in hand may be used up or gone by now: an empty hand is an empty hand.
+    pub fn settle(&mut self, count: impl Fn(SlotRef) -> u32) { self.carry = self.carry.filter(|c| count(c.0) > 0); }
+
     /// A press on a slot. `count(slot)` is what lies there; `one`: the right button.
     pub fn press(&mut self, r: SlotRef, one: bool, mouse: bool, count: impl Fn(SlotRef) -> u32) -> Option<Haul> {
         self.drag = None;
@@ -93,6 +96,17 @@ impl Mover {
 mod tests {
     use super::*;
     use SlotRef::Bag;
+
+    #[test]
+    fn nothing_is_left_in_hand_of_what_was_used_up() {
+        let mut m = Mover::default();
+        m.press(Bag(3), false, true, |_| 1);
+        m.settle(|_| 1);
+        assert_eq!(m.carry, Some((Bag(3), 0)));
+        // Unrolled, planted or eaten: the next Escape closes the bag, and the next press moves nothing.
+        m.settle(|_| 0);
+        assert_eq!(m.carry, None);
+    }
 
     #[test]
     fn the_pressed_one_stays_chosen_on_the_way_to_the_button() {
