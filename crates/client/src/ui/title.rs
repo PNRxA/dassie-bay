@@ -7,7 +7,8 @@ use godot::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-pub const HATS: [&str; 8] = ["", "straw_hat", "sun_bonnet", "sailor_cap", "beanie", "explorer_hat", "leaf_hat", "bow_red"];
+pub const PET_NAMES: [&str; 10] = ["Pebble", "Juniper", "Clover", "Biscuit", "Moss", "Kelpie", "Acorn", "Puddle", "Bramble", "Skipper"];
+const HATS: [&str; 8] = ["", "straw_hat", "sun_bonnet", "sailor_cap", "beanie", "explorer_hat", "leaf_hat", "bow_red"];
 
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 pub enum Mode { #[default] Main, Bays, NewBay, Host, Join, Creator }
@@ -181,6 +182,8 @@ impl Title {
         if self.look.is_none() {
             let mut p = cx.book.profile.clone();
             if !cx.book.created && p.appearance.wearing.is_empty() { p.appearance.wearing.insert(WearSlot::Head, "straw_hat".into()); }
+            // There is no typing on a gamepad, so offer a name to go with.
+            if p.name.is_empty() && crate::ui::hud::pad() { p.name = PET_NAMES[godot::classes::Time::singleton().get_ticks_msec() as usize % PET_NAMES.len()].into(); }
             self.look = Some(p);
         }
         let me = self.look.clone().expect("set above");

@@ -73,6 +73,8 @@ impl Screen for Choir {
     }
     fn input(&mut self, e: &Gd<InputEvent>, cx: &mut Cx) -> bool {
         if self.results.is_some() { return false; }
+        // On a gamepad B is a note, so Start is the way out.
+        if e.is_action_pressed("menu_pause") { self.back(cx); return true; }
         let mut v = self.v.borrow_mut();
         for l in 0..4 {
             if !e.is_action_pressed(["note_0", "note_1", "note_2", "note_3"][l]) { continue; }

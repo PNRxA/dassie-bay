@@ -119,7 +119,7 @@ impl DialogueBox {
 
 fn choice<S: Screen>(icon: &str, s: &str, f: impl Fn(&mut S, &mut Cx) + 'static) -> Gd<Control> {
     let (icon, s) = (icon.to_string(), s.to_string());
-    let c = button("", f).min(width(&s) + 36.0, 20.0).right();
+    let c = button("", f).min(width(&s) + 36.0, 20.0).right().key(&s);
     animate(&c);
     let me = c.clone();
     on_draw(c, move |p| {

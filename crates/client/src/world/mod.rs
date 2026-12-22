@@ -176,7 +176,8 @@ impl World {
     fn enter(&mut self, s: &ClientState) {
         let Some(map) = content().map(&s.zone.template) else { godot_error!("unknown map `{}`", s.zone.template); return };
         let moved = v2(s.zone.x, s.zone.y) - v2(self.pred.body.x, self.pred.body.y);
-        let same = self.zone == s.zone.zone && self.map.is_some();
+        // A burrow that has just been enlarged keeps its name but is a different map.
+        let same = self.zone == s.zone.zone && self.map.is_some_and(|m| std::ptr::eq(m, map));
         let resumed = same && moved.length() < 6.0;
         self.zone = s.zone.zone.clone();
         self.map = Some(map);

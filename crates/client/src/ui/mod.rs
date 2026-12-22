@@ -20,8 +20,8 @@ mod title;
 
 use crate::state::ClientState;
 use dassie_shared::*;
-use godot::classes::{CanvasLayer, Control, Input, InputEvent, InputEventKey, InputEventMouse, InputMap, LineEdit, ScrollContainer, TextEdit};
-use godot::global::Key;
+use godot::classes::{CanvasLayer, Control, Input, InputEvent, InputEventJoypadButton, InputEventKey, InputEventMouse, InputMap, LineEdit, ScrollContainer, TextEdit};
+use godot::global::{JoyButton, Key};
 use godot::obj::NewGd;
 use godot::prelude::*;
 use kit::{Core, Cx, Nav, Queued, Screen};
@@ -406,6 +406,13 @@ fn menu_keys() {
         let mut k = InputEventKey::new_gd();
         k.set_physical_keycode(key);
         if map.has_action(action) && !map.action_has_event(action, &k) { map.action_add_event(action, &k); }
+    }
+    // The engine's own menu actions know the d-pad and the stick, but no button that says yes or no.
+    for (action, button) in [("ui_accept", JoyButton::A), ("ui_cancel", JoyButton::B)] {
+        let mut b = InputEventJoypadButton::new_gd();
+        b.set_button_index(button);
+        b.set_device(-1);
+        if map.has_action(action) && !map.action_has_event(action, &b) { map.action_add_event(action, &b); }
     }
 }
 

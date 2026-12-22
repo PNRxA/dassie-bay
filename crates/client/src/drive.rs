@@ -109,7 +109,11 @@ impl App {
             "trace" => self.script.drive.trace = std::fs::File::create(arg).ok().map(std::io::BufWriter::new),
             "echo" => godot_print!("echo {arg}"),
             "between" => if self.world.as_ref().is_some_and(|w| w.between()) { self.script.steps.push_front("between".into()); },
-            "ui" => { for (w, p) in self.ui().words() { godot_print!("ui {:.0},{:.0} {w}", p.x, p.y); } godot_print!("ui end"); }
+            "ui" => { for (w, p) in self.ui().words() { godot_print!("ui {:.0},{:.0} {w}", p.x, p.y); } if let Some(f) = self.base().get_viewport().and_then(|v| v.gui_get_focus_owner()) {
+                    let name = f.clone().try_cast::<godot::classes::Button>().map_or(String::new(), |b| b.get_text().to_string());
+                    godot_print!("focus {name} #{}", if f.has_meta("k") { f.get_meta("k").to_string() } else { String::new() });
+                }
+                godot_print!("ui end"); }
             "prompt" => godot_print!("prompt {:?}", self.state.prompt),
             "dump" => {
                 let s = &self.state;
@@ -124,7 +128,7 @@ impl App {
             // Click the first control showing these words.
             "press" => {
                 let want = arg.to_lowercase();
-                let hit = self.ui().words().into_iter().filter(|(w, _)| w.to_lowercase().contains(&want)).min_by_key(|(w, _)| w.len());
+                let hit = self.ui().words().into_iter().filter(|(w, _)| w.to_lowercase().contains(&want)).min_by_key(|(w, at)| (w.len(), -at.y as i32));
                 godot_print!("press {arg}: {hit:?}");
                 if let Some((_, at)) = hit { self.mouse(at * scale); self.script.steps.push_front("click".into()); self.script.wait = 0.2; }
             }

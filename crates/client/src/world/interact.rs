@@ -28,6 +28,9 @@ pub fn tool_slot(s: &ClientState, kind: ToolKind) -> Option<u8> {
     s.me.inventory.slots.iter().enumerate().filter_map(|(i, x)| tool_of(&x.as_ref()?.item).filter(|t| t.0 == kind).map(|t| (t.1, i as u8))).max().map(|t| t.1)
 }
 
+/// How far off furniture can be set down with the mouse, tiles.
+const PLACE_RANGE: f32 = 5.0;
+
 impl World {
     pub fn begin_place(&mut self, slot: u8, s: &ClientState) {
         let Some(st) = s.me.inventory.slots.get(slot as usize).and_then(|x| x.as_ref()) else { return };
@@ -93,11 +96,11 @@ impl World {
 
     /// Use whatever is in hand, on the pointed-at or facing tile.
     fn use_held(&mut self, s: &ClientState, right: bool) {
-        let Some(h) = s.held() else { if right { self.aim_click(s); } return };
+        let Some(h) = s.held() else { if right { self.aim_click(s, true); } return };
         let Some(def) = content().item(&h.item) else { return };
         match &def.kind {
             ItemKind::Tool { tool, .. } => {
-                if right && self.aim_click(s) { return; }
+                if right && self.aim_click(s, true) { return; }
                 let (x, y) = self.tool_tile(s, *tool);
                 self.swing(s.held_slot, x, y, s);
             }
@@ -107,11 +110,11 @@ impl World {
         }
     }
 
-    /// Interact with what is under the cursor. False if nothing is.
-    fn aim_click(&mut self, s: &ClientState) -> bool {
+    /// Interact with what is under the cursor (`lift`: moving our own furniture counts). False if nothing is.
+    fn aim_click(&mut self, s: &ClientState, lift: bool) -> bool {
         let m = self.mouse_world();
         let Some(map) = self.map else { return false };
-        let best = self.targets(map, s).into_iter().filter(|(_, a)| (a.at - v2(0.0, 6.0) - m).length() < 20.0).min_by(|a, b| (a.1.at - m).length().total_cmp(&(b.1.at - m).length()));
+        let best = self.targets(map, s).into_iter().filter(|(_, a)| (lift || !matches!(a.act, Act::Move(_))) && (a.at - v2(0.0, 6.0) - m).length() < 20.0).min_by(|a, b| (a.1.at - m).length().total_cmp(&(b.1.at - m).length()));
         let Some((_, a)) = best else { return false };
         self.perform(a.act, s);
         true
@@ -119,11 +122,13 @@ impl World {
 
     fn left_click(&mut self, s: &ClientState) {
         let m = self.mouse_world() / PX;
-        let far = (m - v2(self.pred.body.x, self.pred.body.y)).length() > REACH + 0.6;
+        // With a candle in hand, a click on our table puts the candle down; it does not lift the table.
+        let decorating = s.held().is_some_and(|h| matches!(content().item(&h.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. })));
+        let far = (m - v2(self.pred.body.x, self.pred.body.y)).length() > if decorating { PLACE_RANGE } else { REACH + 0.6 };
         let tool = s.held().and_then(|h| tool_of(&h.item)).map(|t| t.0);
         if tool == Some(ToolKind::FishingRod) && self.map.is_some_and(|q| q.terrain(m.x.floor() as i32, m.y.floor() as i32).is_swim()) { return self.use_held(s, false); }
         if far { self.walk_to = Some((m, 12.0)); return; }
-        if self.aim_click(s) { return; }
+        if self.aim_click(s, !decorating) { return; }
         if s.held().is_some_and(|h| matches!(content().item(&h.item).map(|d| &d.kind), Some(ItemKind::Tool { .. } | ItemKind::Seed { .. } | ItemKind::Furniture { .. }))) { self.use_held(s, false); } else { self.walk_to = Some((m, 6.0)); }
     }
 
@@ -403,7 +408,7 @@ impl World {
         let Some(ItemKind::Furniture { placement, size, .. }) = c.item(&g.item).map(|d| d.kind.clone()) else { self.ghost = None; return };
         // The stack may have been used up or moved meanwhile.
         if let Some(slot) = g.slot && s.me.inventory.slots.get(slot as usize).and_then(|q| q.as_ref()).is_none_or(|q| q.item != g.item) { self.ghost = None; return; }
-        let (x, y) = if self.mouse_mode { self.pointed(5.0) } else {
+        let (x, y) = if self.mouse_mode { self.pointed(PLACE_RANGE) } else {
             let (w, h) = if g.rot % 2 == 1 { (size.1 as i32, size.0 as i32) } else { (size.0 as i32, size.1 as i32) };
             let (bx, by) = (self.pred.body.x.floor() as i32, self.pred.body.y.floor() as i32);
             match self.facing { Facing::Down => (bx - (w - 1) / 2, by + h), Facing::Up => (bx - (w - 1) / 2, by - 1 - i32::from(placement == Placement::Wall)), Facing::Left => (bx - w, by), Facing::Right => (bx + 1, by) }
