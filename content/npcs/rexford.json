@@ -81,13 +81,14 @@
     "pebbles": 200,
     "items": [
      ["wheat", 5]
-    ]
+    ],
+    "recipes": ["dino_nuggets"]
    },
    "3": {
     "items": [
      ["strawberry", 5]
     ],
-    "recipes": ["strawberry_cake"]
+    "recipes": ["strawberry_cake", "egg_shaped_cookie"]
    },
    "4": {
     "items": [
@@ -98,7 +99,8 @@
     "pebbles": 400,
     "items": [
      ["cherry_tart", 3]
-    ]
+    ],
+    "recipes": ["pumpkin_pie"]
    },
    "6": {
     "items": [

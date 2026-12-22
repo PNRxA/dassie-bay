@@ -1,0 +1,135 @@
+[
+ {
+  "id": "bronwyn_1",
+  "name": "A Label for Everything",
+  "kind": "friendship",
+  "giver": "bronwyn",
+  "summary": "Bronwyn is running out of labels, and a town hall without labels is only a building full of surprises.",
+  "requires": [
+   {"type": "friendship", "npc": "bronwyn", "level": 2},
+   {"type": "quest", "quest": "small_wonders"}
+  ],
+  "offer": ["I'm down to my last label, dear. It says \"Last label\". I shan't waste it. Could you find me some paper? The reeds by the water are good for it."],
+  "steps": [
+   {
+    "text": "Bring Bronwyn five sheets of paper",
+    "goal": {"type": "deliver", "npc": "bronwyn", "what": "paper", "count": 5},
+    "say": ["Perfect. Now, while I write, would you pop some little thing out in the village? A bench, a pot. Something I've never labelled. I do like a challenge."]
+   },
+   {
+    "text": "Place two things around your home or the bay",
+    "goal": {"type": "place", "count": 2}
+   }
+  ],
+  "complete": [
+   "I was peeling off the old ones, and I found this. It was stuck to the back of my own neck. It must have been there for years.",
+   "It says, \"Bronwyn. You are kind. The rest will come back.\" It's in my mother's writing. Well. I shan't be needing a new one of those."
+  ],
+  "reward": {
+   "pebbles": 250,
+   "items": [
+    ["flower_box", 1],
+    ["paper", 2]
+   ],
+   "friendship": [
+    ["bronwyn", 60]
+   ]
+  }
+ },
+ {
+  "id": "bronwyn_2",
+  "name": "The Drawer Marked \"Later\"",
+  "kind": "friendship",
+  "giver": "bronwyn",
+  "summary": "There is a drawer in the town hall that Bronwyn keeps forgetting to open. She has not forgotten it at all.",
+  "requires": [
+   {"type": "friendship", "npc": "bronwyn", "level": 5},
+   {"type": "quest", "quest": "the_sun_pearl"}
+  ],
+  "offer": [
+   "You've seen the drawer marked \"Later\". I tell people I've lost the key. I haven't, dear. It's round my neck. It's been round my neck three years.",
+   "They're from the Mainland Council. \"Declining population.\" \"Consider closing the bay.\" If I read them, I'd have to answer them.",
+   "Moss understands that sort of letter. Would you ask? Only don't let anybody else know. They'd worry. That's my job."
+  ],
+  "steps": [
+   {
+    "text": "Ask Moss, quietly, about the council's letters",
+    "goal": {"type": "talk", "npc": "moss"},
+    "say": ["\"Declining population.\" Ah. I know this form. It has a box nobody ever fills in: \"Reasons to remain.\"", "It has no size limit. I would find a great many reasons."]
+   },
+   {
+    "text": "Collect five pretty shells as evidence",
+    "goal": {"type": "have", "what": "tag:shell", "count": 5}
+   },
+   {
+    "text": "Show the shells to Bronwyn",
+    "goal": {"type": "deliver", "npc": "bronwyn", "what": "tag:shell", "count": 5},
+    "say": ["Reason one: scallops. Reason two: whatever this one is. Oh, I see. Oh, we're going to need a bigger form."]
+   }
+  ],
+  "complete": [
+   "\"Reasons to remain.\" Do you know, I'd only ever read the first line of those letters. It's the same with bad dreams, isn't it?",
+   "I'm going to answer them. I'm going to go round every door and ask every soul for one reason. Give me a little time. I write slowly, but I do write."
+  ],
+  "reward": {
+   "pebbles": 500,
+   "items": [
+    ["writing_desk", 1]
+   ],
+   "friendship": [
+    ["bronwyn", 80],
+    ["moss", 30]
+   ]
+  }
+ },
+ {
+  "id": "bronwyn_3",
+  "name": "Reasons to Remain",
+  "kind": "friendship",
+  "giver": "bronwyn",
+  "summary": "Bronwyn's answer to the Mainland Council is forty pages long. It needs only a few last reasons.",
+  "requires": [
+   {"type": "friendship", "npc": "bronwyn", "level": 8},
+   {"type": "quest", "quest": "bronwyn_2"},
+   {"type": "quest", "quest": "four_pearls"}
+  ],
+  "offer": [
+   "It's nearly finished! Forty pages. Nibbles gave me nine reasons and an invoice. Boulder wrote \"Yes.\" I've had it framed.",
+   "I've saved the last pages for you to fill. Go and ask Pip. And ask Bristle. Those are the two the council would never think to count."
+  ],
+  "steps": [
+   {
+    "text": "Ask Pip for a reason to stay",
+    "goal": {"type": "talk", "npc": "pip"},
+    "say": ["A reason? Just ONE? Okay. Um. Because when you fall over here, somebody always says your name. Is that a reason? Can I do another one?"]
+   },
+   {
+    "text": "Ask Bristle for a reason to stay",
+    "goal": {"type": "talk", "npc": "bristle"},
+    "say": ["A reason. ... There's a light in every window I look down on. Put that. No. Put that I count them."]
+   },
+   {
+    "text": "Bring Bronwyn a flower to press between the pages",
+    "goal": {"type": "deliver", "npc": "bronwyn", "what": "tag:flower", "count": 1},
+    "say": ["There. Page forty-one. No words, just a flower. Let them find a box for that!"]
+   }
+  ],
+  "complete": [
+   "Pterry took it over this morning, and the answer came straight back. It's one line. \"Dear Mayor, how does one apply to move there?\"",
+   "I've been frightened of that drawer for three years. I've put a new label on it. \"Biscuits.\" Go on, dear. Have one."
+  ],
+  "reward": {
+   "pebbles": 1500,
+   "sunstones": 5,
+   "items": [
+    ["tea_set", 1],
+    ["bluebell", 3]
+   ],
+   "friendship": [
+    ["bronwyn", 100],
+    ["pip", 30],
+    ["bristle", 30]
+   ]
+  }
+ }
+]

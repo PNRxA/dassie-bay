@@ -91,7 +91,8 @@
    "3": {
     "items": [
      ["bone_table", 1]
-    ]
+    ],
+    "recipes": ["painting_hyrax"]
    },
    "4": {
     "pebbles": 300,

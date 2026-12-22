@@ -1,0 +1,146 @@
+[
+ {
+  "id": "bristle_1",
+  "name": "The Second Cup",
+  "kind": "friendship",
+  "giver": "bristle",
+  "summary": "Old Bristle always puts out two cups. He says it is habit. He would not say no to some help with the second.",
+  "requires": [
+   {"type": "friendship", "npc": "bristle", "level": 2},
+   {"type": "quest", "quest": "the_dark_lighthouse"}
+  ],
+  "offer": ["You're back. Kettle's on. ... There's no tea, mind. I ran out in the spring. I've been boiling water and looking at it.", "I'd not ask. But if you happened to be passing something warm."],
+  "steps": [
+   {
+    "text": "Bring Bristle a hot drink or a dish",
+    "goal": {"type": "deliver", "npc": "bristle", "what": "tag:food", "count": 1},
+    "say": ["That's kind. Sit there. No, that one. That was Marta's chair. It's all right. It's a chair. It's meant to be sat on. I'd forgotten that."]
+   },
+   {
+    "text": "Fetch some sea glass for her window",
+    "goal": {"type": "deliver", "npc": "bristle", "what": "sea_glass", "count": 3},
+    "say": ["She had a row of it, there on the sill. Every colour. They fell in the Blow.", "I swept them up, and I couldn't say what I did with them. Put them where the sun gets in."]
+   },
+   {
+    "text": "Tidy up your own nest: place one thing at home",
+    "goal": {"type": "place", "count": 1}
+   }
+  ],
+  "complete": [
+   "There's green on the floor again, about four o'clock. When the sun comes round. I'd stopped looking at that bit of floor.",
+   "She used to say, \"You keep the light, Bristle, and I'll keep you.\" She was good at it. Come again. If you like. There's a second cup."
+  ],
+  "reward": {
+   "pebbles": 350,
+   "items": [
+    ["driftwood_lamp", 1]
+   ],
+   "friendship": [
+    ["bristle", 60]
+   ]
+  }
+ },
+ {
+  "id": "bristle_2",
+  "name": "Yellow Paint",
+  "kind": "friendship",
+  "giver": "bristle",
+  "summary": "The lighthouse rail used to be yellow. Bristle has nearly bought the paint for seven years.",
+  "requires": [
+   {"type": "friendship", "npc": "bristle", "level": 5},
+   {"type": "quest", "quest": "bristle_1"},
+   {"type": "quest", "quest": "first_light"}
+  ],
+  "offer": [
+   "I got as far as the shop door. For the paint. Then Nibbles waved at me, and I came home.",
+   "... It's been a long time since folk waved. I didn't know what to do with my face.",
+   "I can't buy it. But I could make it. She did, the first time.",
+   "Sunny colours, boiled down, and a bit of beeswax to hold it. Would you ask Clementine what's yellow?"
+  ],
+  "steps": [
+   {
+    "text": "Ask Clementine what makes a good yellow",
+    "goal": {"type": "talk", "npc": "clementine"},
+    "say": ["Oh... for Marta's rail? I remember that yellow. She let me stir it.", "Any bright flowers will do, really. It's mostly the stirring. Tell him I still have her spoon."]
+   },
+   {
+    "text": "Bring Bristle four flowers",
+    "goal": {"type": "deliver", "npc": "bristle", "what": "tag:flower", "count": 4},
+    "say": ["She'd have a word to say about the petals. \"Bristle, that's not yellow, that's custard.\" Well. Custard's yellow."]
+   },
+   {
+    "text": "Bring Bristle two pieces of beeswax",
+    "goal": {"type": "deliver", "npc": "bristle", "what": "beeswax", "count": 2},
+    "say": ["That's the smell. Right there. That's a Sunday in April, that is."]
+   }
+  ],
+  "complete": [
+   "It's done. I did the whole rail. It took all day, because folk kept coming past underneath and shouting up.",
+   "\"Lovely colour, Bristle!\" All of them. I waved. I got better at it.",
+   "Seen it from the dock? You can, Coralie says. I thought I was painting it for Marta.",
+   "But it isn't Marta who needs to find the rail in the fog, is it? It's me."
+  ],
+  "reward": {
+   "pebbles": 900,
+   "items": [
+    ["sunflower_vase", 1]
+   ],
+   "friendship": [
+    ["bristle", 80],
+    ["clementine", 40]
+   ]
+  }
+ },
+ {
+  "id": "bristle_3",
+  "name": "The Tuesday Watch",
+  "kind": "friendship",
+  "giver": "bristle",
+  "summary": "A lighthouse needs a keeper every night. It does not need the same one. Bristle has been thinking about Tuesdays.",
+  "requires": [
+   {"type": "friendship", "npc": "bristle", "level": 8},
+   {"type": "quest", "quest": "bristle_2"},
+   {"type": "quest", "quest": "saltwick_3"}
+  ],
+  "offer": [
+   "I've kept this light for forty years, and I've never had a night off. I thought that was the job. I've begun to think it might just've been me.",
+   "There's room up here for a rota. I've made one. It's got a gap in it for every night but two.",
+   "I've not shown it to anybody. It looks a bit like asking."
+  ],
+  "steps": [
+   {
+    "text": "Ask Saltwick if he would take a night",
+    "goal": {"type": "talk", "npc": "saltwick"},
+    "say": ["Me? Mind the LIGHT? ... I'd be honoured. I'll do it properly. No krakens. A FEW krakens. Tell him Tuesdays. Tell him I'll bring biscuits."]
+   },
+   {
+    "text": "Ask Pterry if he would take a night",
+    "goal": {"type": "talk", "npc": "pterry"},
+    "say": ["I'm there most evenings as it is! I just hadn't told him. Put me down for Fridays. Does it come with a hat? It doesn't need to come with a hat."]
+   },
+   {
+    "text": "Take a watch yourself: bring two candles up the tower",
+    "goal": {"type": "deliver", "npc": "bristle", "what": "candle", "count": 2},
+    "say": ["You did come. You've got the watch, then. I'll just... I'll go and stand on the beach, and look at it. I've never seen it from the beach."]
+   }
+  ],
+  "complete": [
+   "I walked right down to the water. And there she was, going round.",
+   "It comes across the sea and it touches you, and then it goes off to find somebody else, and then it comes back.",
+   "Forty years, and nobody told me how it feels to be on this end of it. ... You all knew.",
+   "You've been stood down here the whole time. Thank you for the light, {name}."
+  ],
+  "reward": {
+   "title": "Keeper of the Light",
+   "pebbles": 2000,
+   "items": [
+    ["painting_bay", 1],
+    ["stone_lantern", 2]
+   ],
+   "friendship": [
+    ["bristle", 100],
+    ["pterry", 30]
+   ]
+  }
+ }
+]

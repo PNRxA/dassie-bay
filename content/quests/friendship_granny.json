@@ -1,0 +1,162 @@
+[
+ {
+  "id": "granny_1",
+  "name": "Winding Wool",
+  "kind": "friendship",
+  "giver": "granny",
+  "summary": "Granny Kopje needs an extra pair of hands. The hands do not need to know anything. She will see to that.",
+  "requires": [
+   {"type": "friendship", "npc": "granny", "level": 2},
+   {"type": "quest", "quest": "room_in_the_roots"}
+  ],
+  "offer": ["You've got lovely hands for winding. Bring us some wool, and then you sit there, and hold them out, and I'll tell you everybody's business."],
+  "steps": [
+   {
+    "text": "Bring Granny six tufts of wool",
+    "goal": {"type": "deliver", "npc": "granny", "what": "wool_tuft", "count": 6},
+    "say": ["Ooh, that's a good fat one. That sheep had opinions. Hold still. Now then. Did you know that Stig irons his scarf?"]
+   },
+   {
+    "text": "Bring Granny something sweet. Gossip is thirsty work",
+    "goal": {"type": "deliver", "npc": "granny", "what": "tag:sweet", "count": 1},
+    "say": ["Mm. That's one of Rexford's, or it's as good as. He'd a shocking time on the stage. But we'll get to him. Budge up."]
+   },
+   {
+    "text": "Ask Tilly, casually, what she thinks of Ankie",
+    "goal": {"type": "talk", "npc": "tilly"},
+    "say": ["What do I think? She's a good builder. What, is this from Granny? Has she sent you? ...", "You can tell her she's got nice hands. ANKIE has. Don't tell her. Tell her. I don't care."]
+   }
+  ],
+  "complete": [
+   "\"Nice HANDS\"! I KNEW it! Oh, that's a hat, that is. That's two hats and a pair of matching mittens. I shall start tonight.",
+   "One row a day I do, on the big scarf. And the rest is for people who haven't noticed they need it yet. That's what old ladies are for."
+  ],
+  "reward": {
+   "pebbles": 350,
+   "items": [
+    ["round_rug", 1],
+    ["striped_scarf", 1]
+   ],
+   "friendship": [
+    ["granny", 60],
+    ["tilly", 20]
+   ]
+  }
+ },
+ {
+  "id": "granny_2",
+  "name": "Dropped Stitches",
+  "kind": "friendship",
+  "giver": "granny",
+  "summary": "There is a mistake in Granny's scarf. There has never been a mistake in Granny's scarf.",
+  "requires": [
+   {"type": "friendship", "npc": "granny", "level": 5},
+   {"type": "quest", "quest": "granny_1"},
+   {"type": "quest", "quest": "first_light"}
+  ],
+  "offer": [
+   "Run your thumb down there. Feel it? That's a dropped stitch. And there's another.",
+   "I've not dropped a stitch since I was seven. I thought it was the lamp. I had Stig make me a better lamp.",
+   "It's not the lamp, my pebble. It's all gone soft at the edges.",
+   "I know you by your feet, and I know Rexford by the crumbs. I've been doing ever so well. Nobody's noticed.",
+   "I don't want them fussing. But I'd like to know that someone knows.",
+   "Twitch found me a stone once with a good bright shine on it. I could see that. Fetch me something with a shine?"
+  ],
+  "steps": [
+   {
+    "text": "Bring Granny a shiny thing she can see",
+    "goal": {"type": "deliver", "npc": "granny", "what": "tag:shiny", "count": 1},
+    "say": ["Oh! There it is. There's a sparkle, right there, like a little wink. Hello, you."]
+   },
+   {
+    "text": "Ask Pip whether Pip would help Granny with colours",
+    "goal": {"type": "talk", "npc": "pip"},
+    "say": ["Does she need the feelings, or the names? I do the feelings one for Veloria. Red's cross.", "Yellow's when you're allowed to stay up. I can do ALL of them. Can I start NOW?"]
+   },
+   {
+    "text": "Bring Granny two lengths of fabric to practise on",
+    "goal": {"type": "deliver", "npc": "granny", "what": "fabric", "count": 2},
+    "say": ["That's a good honest weave. I can read that like a letter. There's a bit where you got bored, look. Just there."]
+   }
+  ],
+  "complete": [
+   "Pip's been here all afternoon. \"This one's sleepy, Granny. This one's got a secret.\"",
+   "I've been knitting eighty years, and nobody ever told me grey's got a SECRET.",
+   "I left those dropped stitches in. I was going to unpick them.",
+   "But that's the days I was frightened, isn't it? They ought to be in there, with the rest. And look. It holds."
+  ],
+  "reward": {
+   "pebbles": 900,
+   "items": [
+    ["fireplace", 1]
+   ],
+   "friendship": [
+    ["granny", 80],
+    ["pip", 40]
+   ]
+  }
+ },
+ {
+  "id": "granny_3",
+  "name": "Casting Off",
+  "kind": "friendship",
+  "giver": "granny",
+  "summary": "The scarf has a row for every night the Great Baobab slept. She is awake now, and Granny Kopje has to decide what comes next.",
+  "requires": [
+   {"type": "friendship", "npc": "granny", "level": 8},
+   {"type": "quest", "quest": "granny_2"},
+   {"type": "quest", "quest": "wake_the_baobab"}
+  ],
+  "offer": [
+   "It's done its job, this scarf. A row a night, so that I'd know how long she'd slept, and be able to tell her.",
+   "And she's up. So I ought to cast off. I've had the needles in my lap for a week.",
+   "It's daft. It's only wool. But I'll be ninety-two, and I've never finished a thing this big.",
+   "I think I've been keeping it going, so as it'd keep ME going. You know?",
+   "Get them all to hold a bit of it, would you? It goes round the tree. I've measured.",
+   "Start with my Dassie, and my Twitch. And bring me some wool. No. I'll tell you after."
+  ],
+  "steps": [
+   {
+    "text": "Ask Dassington to come and hold the scarf",
+    "goal": {"type": "talk", "npc": "dassington"},
+    "say": ["She's FINISHING it? But she's been knitting it since... I'll bring my good hat. ...", "Row nine hundred and four has some of my beard in it. She said that it was \"for texture\"."]
+   },
+   {
+    "text": "Ask Twitch to come and hold the scarf",
+    "goal": {"type": "talk", "npc": "twitch"},
+    "say": ["Do I get the bit with the MOTH hole? That's Mavis! That's Mavis's hole! She only ate one bit, and then she said sorry! YES, I'm coming!"]
+   },
+   {
+    "text": "Bring Granny a last few tufts of wool",
+    "goal": {"type": "deliver", "npc": "granny", "what": "wool_tuft", "count": 5},
+    "say": ["Is it yellow? It's yellow, isn't it? I can nearly tell. It's like holding a warm egg."]
+   },
+   {
+    "text": "Stand with Granny as she casts off, and use any emote",
+    "goal": {"type": "emote", "near_npc": "granny"}
+   }
+  ],
+  "complete": [
+   "There. That's the last loop. It goes all the way round her, with every one of you holding on.",
+   "And I could feel you. All down the wool. Like bells on a string.",
+   "I thought I'd feel empty. I just thought, well, that's THAT finished, then. What's next?",
+   "... So I cast on. Eleven stitches. It's yellow. It's for whoever comes off the boat.",
+   "You take this end, my pebble. The first one. The first row I ever did, the night after the storm.",
+   "It's rough as anything. I was crying. It's held for seven years."
+  ],
+  "reward": {
+   "title": "Holder of the First Row",
+   "pebbles": 2500,
+   "sunstones": 5,
+   "items": [
+    ["rainbow_scarf", 1],
+    ["plush_hyrax", 1]
+   ],
+   "friendship": [
+    ["granny", 100],
+    ["dassington", 30],
+    ["twitch", 30]
+   ]
+  }
+ }
+]

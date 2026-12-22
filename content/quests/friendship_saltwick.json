@@ -1,0 +1,138 @@
+[
+ {
+  "id": "saltwick_1",
+  "name": "The Trouble with Krakens",
+  "kind": "friendship",
+  "giver": "saltwick",
+  "summary": "Captain Saltwick needs props for a story. The story is entirely true. He needs the props to be enormous.",
+  "requires": [
+   {"type": "friendship", "npc": "saltwick", "level": 2},
+   {"type": "quest", "quest": "something_fishy"}
+  ],
+  "offer": ["Pip says my kraken's gone \"a bit samey\". SAMEY! I need evidence!", "A fearsome fish, and something off the sea bed, and I'll swear blind they're his toenails!"],
+  "steps": [
+   {
+    "text": "Catch four fish, the uglier the better",
+    "goal": {"type": "catch", "what": "tag:fish", "count": 4}
+   },
+   {
+    "text": "Bring Saltwick three shells for \"kraken toenails\"",
+    "goal": {"type": "deliver", "npc": "saltwick", "what": "tag:shell", "count": 3},
+    "say": ["Beauties! That's a big toe, that's a little toe, and that's the one he stubbed on Portugal!"]
+   },
+   {
+    "text": "Pay Pip a visit, to see whether it worked",
+    "goal": {"type": "talk", "npc": "pip"},
+    "say": ["They're shells. I KNOW they're shells. But he did the voice and he fell off the barrel, and he looked at me to see if I was laughing. So I was!"]
+   }
+  ],
+  "complete": [
+   "Got a laugh, did I? A proper one? With the snort? Ha! That's worth more than a kraken. Krakens are ten a penny.",
+   "Seven years I've been trying to get that snort regular. ... Well. A captain likes to look after his passengers. That's all. Here, have some chowder."
+  ],
+  "reward": {
+   "pebbles": 350,
+   "items": [
+    ["clam_chowder", 2],
+    ["message_bottle", 1]
+   ],
+   "friendship": [
+    ["saltwick", 60],
+    ["pip", 30]
+   ],
+   "xp": [
+    ["fishing", 20]
+   ]
+  }
+ },
+ {
+  "id": "saltwick_2",
+  "name": "A Story with No Squid",
+  "kind": "friendship",
+  "giver": "saltwick",
+  "summary": "There is one story Captain Saltwick does not tell. Tonight he has started it four times and turned each one into a lobster.",
+  "requires": [
+   {"type": "friendship", "npc": "saltwick", "level": 5},
+   {"type": "quest", "quest": "saltwick_1"},
+   {"type": "quest", "quest": "first_light"}
+  ],
+  "offer": [
+   "There I was. Black night. Waves like... like... and a LOBSTER came up, and... no. No. It weren't a lobster.",
+   "I'm going to tell you a thing, and I'll need something to do with my hands.",
+   "Fetch me some driftwood. I'll whittle. If I'm whittling, I'm not looking at you."
+  ],
+  "steps": [
+   {
+    "text": "Bring Saltwick three pieces of driftwood",
+    "goal": {"type": "deliver", "npc": "saltwick", "what": "driftwood", "count": 3},
+    "say": [
+     "Good. Right. ... I shouldn't have sailed. The glass was dropping like a stone.",
+     "But there was a pup on the quay with a label on, and nobody with it. So I sailed.",
+     "We were going under, {name}. And there was this one little light, coming at us, up and down, up and down. A rowing boat. In THAT. It was Bristle."
+    ]
+   },
+   {
+    "text": "Sit with him a while, using any emote beside him",
+    "goal": {"type": "emote", "near_npc": "saltwick"}
+   }
+  ],
+  "complete": [
+   "He thinks he let the lamp go out. He's thought it for seven years.",
+   "And I KNOW he came out for us, and I never said. I couldn't get the words to stay the right size.",
+   "I made it a joke, you see. Then I made it a hundred jokes. And now it's so far down under all them squid, I don't know how to get it up.",
+   "There. I've whittled a boat. That's what it was. That's how big it was. ... I'll tell him. I will. Only not tonight."
+  ],
+  "reward": {
+   "pebbles": 900,
+   "items": [
+    ["old_compass", 1]
+   ],
+   "friendship": [
+    ["saltwick", 80],
+    ["bristle", 20]
+   ]
+  }
+ },
+ {
+  "id": "saltwick_3",
+  "name": "The Short Version",
+  "kind": "friendship",
+  "giver": "saltwick",
+  "summary": "The logbook has told the bones of it. But Captain Saltwick has a last thing to say to Old Bristle, and this time he will not add a lobster.",
+  "requires": [
+   {"type": "friendship", "npc": "saltwick", "level": 8},
+   {"type": "quest", "quest": "saltwick_2"},
+   {"type": "quest", "quest": "the_night_in_the_logbook"}
+  ],
+  "offer": [
+   "He's read it in his own hand. He knows he rowed out. But he doesn't know what it was like from OUR side.",
+   "I'm the only one who can give him that. There's no one else.",
+   "I've written it down short. It's nine words. I've crossed out \"kraken\" twice.",
+   "I'll need something warm to take up with me. And I'll need you to walk behind me, so I can't turn round."
+  ],
+  "steps": [
+   {
+    "text": "Bring Saltwick a dish to carry up the stairs",
+    "goal": {"type": "deliver", "npc": "saltwick", "what": "tag:food", "count": 1},
+    "say": ["Smells grand. Right. Hundred and twelve steps. If I start telling you about a mermaid, you're to push."]
+   }
+  ],
+  "complete": [
+   "He came up. He'd no hat on. He stood just there, and he said, \"I looked up, and there was a light. It was you.\" Then he handed me a pie.",
+   "Nine words. I counted them after. He's told eleven thousand stories in this bay, and that's the only one I'd ever want to hear twice.",
+   "So I put the kettle on, and he did the kraken for me. All of it. I'd missed the kraken. ... I'll be needing a third cup, regular."
+  ],
+  "reward": {
+   "pebbles": 1800,
+   "items": [
+    ["ship_wheel", 1],
+    ["captain_hat", 1]
+   ],
+   "friendship": [
+    ["saltwick", 100],
+    ["bristle", 100]
+   ]
+  },
+  "turn_in": "bristle"
+ }
+]

@@ -7,7 +7,7 @@
   "bio": "Flop! Champion of the Skerries! Holder of the Cup! Narrator of Flop! Beneath the commentary there is a seal who practises the same corner alone, every evening, long after anyone could be watching.",
   "birthday": ["winter", 1],
   "loves": ["icefish", "party_hat", "seal_sundae", "ice_sofa"],
-  "likes": ["tag:sweet", "tag:fish", "red_scarf", "snow_cone", "popcorn"],
+  "likes": ["tag:sweet", "tag:fish", "tag:cold", "red_scarf", "snow_cone", "popcorn"],
   "dislikes": ["stone", "kelp_noodles"],
   "schedule": [
    {"hour": 7, "spot": "skerries_igloo", "activity": "idle"},
@@ -92,12 +92,14 @@
     "pebbles": 200,
     "items": [
      ["ice_shard", 8]
-    ]
+    ],
+    "recipes": ["surfboard"]
    },
    "4": {
     "items": [
      ["ice_table", 1]
-    ]
+    ],
+    "recipes": ["starfruit_sorbet"]
    },
    "5": {
     "items": [

@@ -7,7 +7,7 @@
   "bio": "Has sailed the seven seas, or by his count, eleven. Captain Saltwick runs the ferry and a trade in stories so tall they need rigging. Ask him about the giant squid. Do not ask him about the storm.",
   "birthday": ["summer", 4],
   "loves": ["lobster_roll", "sunken_crown", "captain_hat", "old_compass", "swordfish"],
-  "likes": ["tag:fish", "tag:shell", "driftwood", "clam_chowder", "message_bottle"],
+  "likes": ["tag:fish", "tag:shell", "tag:treasure", "driftwood", "clam_chowder", "message_bottle"],
   "dislikes": ["garden_salad", "kelp_noodles", "tag:bug"],
   "schedule": [
    {"hour": 6, "spot": "dock", "activity": "work"},
@@ -96,7 +96,8 @@
    "5": {
     "items": [
      ["coral_egg", 1]
-    ]
+    ],
+    "recipes": ["clam_bed"]
    },
    "6": {
     "pebbles": 800,

@@ -1,0 +1,278 @@
+[
+ {
+  "id": "fix_fountain",
+  "name": "The Plaza Fountain",
+  "desc": "Seven years dry, and full of leaves and one boot. New pipes and a good scrub will have it running again. Bronwyn has drawn a duck on the sign, to encourage you.",
+  "requires": [],
+  "pebbles": 500,
+  "items": [
+   ["wood", 20],
+   ["stone", 30],
+   ["clay", 6]
+  ],
+  "effect": "The fountain runs again, and there are always one or two neighbours sitting on the edge of it with their feet in.",
+  "reward": {
+   "title": "Fountain Friend",
+   "pebbles": 200,
+   "sunstones": 2,
+   "items": [
+    ["potted_flower", 2]
+   ],
+   "friendship": [
+    ["bronwyn", 50]
+   ],
+   "xp": [
+    ["crafting", 30]
+   ]
+  }
+ },
+ {
+  "id": "repair_bridge",
+  "name": "The Vale Bridge",
+  "desc": "The bridge to Fern Vale went down the river in the Big Blow. Ankie has the plans, the enthusiasm and four spare hammers. She only needs the wood.",
+  "requires": [
+   {"type": "project", "project": "fix_fountain"}
+  ],
+  "pebbles": 1200,
+  "items": [
+   ["wood", 40],
+   ["plank", 20],
+   ["stone", 20]
+  ],
+  "effect": "A sturdy new bridge crosses the river east of the village. Fern Vale and Emberpeak are open.",
+  "reward": {
+   "pebbles": 350,
+   "sunstones": 3,
+   "items": [
+    ["wooden_bench", 1]
+   ],
+   "friendship": [
+    ["ankie", 60],
+    ["clementine", 30]
+   ],
+   "xp": [
+    ["crafting", 40]
+   ]
+  }
+ },
+ {
+  "id": "relight_lighthouse",
+  "name": "The Lighthouse",
+  "desc": "The lamp has been dark since the storm. It needs a steady floor, a mended gallery and a clean chimney before it can turn again. Bristle has not asked. Everybody else has.",
+  "requires": [
+   {"type": "project", "project": "repair_bridge"}
+  ],
+  "pebbles": 2500,
+  "items": [
+   ["stone", 40],
+   ["plank", 15],
+   ["glass", 8],
+   ["copper_bar", 5]
+  ],
+  "effect": "The great lamp turns every night, and its beam sweeps right across the bay.",
+  "reward": {
+   "title": "Lamp Lighter",
+   "pebbles": 500,
+   "sunstones": 3,
+   "items": [
+    ["shell_lamp", 1]
+   ],
+   "friendship": [
+    ["bristle", 80],
+    ["saltwick", 30]
+   ],
+   "xp": [
+    ["mining", 40]
+   ]
+  }
+ },
+ {
+  "id": "rebuild_choir_hall",
+  "name": "The Choir Hall",
+  "desc": "It once had the best echo in the bay. Now it has a tree in it. A new roof, new benches and a great many new windows (Maestro Yowl will be singing) will put it right.",
+  "requires": [
+   {"type": "project", "project": "relight_lighthouse"}
+  ],
+  "pebbles": 4000,
+  "items": [
+   ["plank", 40],
+   ["hardwood", 20],
+   ["brick", 12],
+   ["fabric", 6]
+  ],
+  "effect": "The choir hall opens its doors on Burrow Lane, with two pianos and an echo that lasts until Thursday.",
+  "reward": {
+   "pebbles": 700,
+   "sunstones": 4,
+   "items": [
+    ["music_stand", 1]
+   ],
+   "friendship": [
+    ["yowl", 70],
+    ["parker", 40]
+   ],
+   "xp": [
+    ["friendship", 40]
+   ]
+  }
+ },
+ {
+  "id": "clear_mine",
+  "name": "The Old Mine",
+  "desc": "Boulder shut it on the night of the storm. It is time to open it, gently, with good timber props and somebody holding the other end.",
+  "requires": [
+   {"type": "project", "project": "relight_lighthouse"}
+  ],
+  "pebbles": 6000,
+  "items": [
+   ["wood", 50],
+   ["stone", 80],
+   ["coal", 20],
+   ["vine_rope", 8]
+  ],
+  "effect": "The rubble is gone from the kopje, and the way down into the Ember Caves is open.",
+  "reward": {
+   "pebbles": 900,
+   "sunstones": 4,
+   "items": [
+    ["miner_helmet", 1]
+   ],
+   "friendship": [
+    ["boulder", 80],
+    ["stig", 30]
+   ],
+   "xp": [
+    ["mining", 60]
+   ]
+  }
+ },
+ {
+  "id": "restore_springs",
+  "name": "The Hot Springs",
+  "desc": "Something has been blocking the springs for seven years. New pipes, new pools and a proper roof will turn the trickle back into a spa. Moss has costed it and is quietly thrilled.",
+  "requires": [
+   {"type": "project", "project": "clear_mine"}
+  ],
+  "pebbles": 9000,
+  "items": [
+   ["basalt_chunk", 40],
+   ["brick", 25],
+   ["copper_bar", 12],
+   ["bamboo", 20]
+  ],
+  "effect": "The springs run hot, the pools are full, and the spa opens its doors on the slopes of Emberpeak.",
+  "reward": {
+   "title": "Well Soaked",
+   "pebbles": 1200,
+   "sunstones": 5,
+   "items": [
+    ["bathtub", 1]
+   ],
+   "friendship": [
+    ["moss", 80],
+    ["sunny", 60]
+   ],
+   "xp": [
+    ["crafting", 60]
+   ]
+  }
+ },
+ {
+  "id": "mend_ferry",
+  "name": "The Ferry \"Second Helping\"",
+  "desc": "The ferry needs a new hull, a new boiler and rather fewer barrels in the holes. Then Captain Saltwick can carry folk to the Seal Skerries, as he used to.",
+  "requires": [
+   {"type": "project", "project": "restore_springs"}
+  ],
+  "pebbles": 14000,
+  "items": [
+   ["plank", 50],
+   ["hardwood", 30],
+   ["iron_bar", 8],
+   ["fabric", 10],
+   ["sticky_sap", 12]
+  ],
+  "effect": "The ferry sails again, and the Skerries have a proper pier and a travel post.",
+  "reward": {
+   "pebbles": 1800,
+   "sunstones": 6,
+   "items": [
+    ["anchor_decor", 1]
+   ],
+   "friendship": [
+    ["saltwick", 80],
+    ["flop", 40]
+   ],
+   "xp": [
+    ["fishing", 60]
+   ]
+  }
+ },
+ {
+  "id": "moon_gate",
+  "name": "The Moon Gate",
+  "desc": "An old stone door on the lagoon, stiff with age and moonlight. The founders built it to be opened by many hands, so that nobody could ever come here alone and sad.",
+  "requires": [
+   {"type": "project", "project": "mend_ferry"}
+  ],
+  "pebbles": 22000,
+  "items": [
+   ["quartz", 25],
+   ["sea_glass", 20],
+   ["moonflower", 12],
+   ["iron_bar", 8],
+   ["gold_bar", 3]
+  ],
+  "effect": "The gate stands open on the lagoon, and beyond it the Crystal Grotto is glowing.",
+  "reward": {
+   "title": "Gatekeeper",
+   "pebbles": 2500,
+   "sunstones": 8,
+   "items": [
+    ["star_rug", 1]
+   ],
+   "friendship": [
+    ["selkie", 80]
+   ],
+   "xp": [
+    ["mining", 80]
+   ]
+  }
+ },
+ {
+  "id": "grand_baobab",
+  "name": "The Great Baobab",
+  "desc": "She kept the whole bay warm for a night, and it wore her out. Brace her roots, mend her bark, build her a level shelf and hang a light in every branch. It is our turn.",
+  "requires": [
+   {"type": "project", "project": "moon_gate"}
+  ],
+  "pebbles": 40000,
+  "items": [
+   ["plank", 80],
+   ["hardwood", 50],
+   ["moss", 40],
+   ["fabric", 15],
+   ["string_lights", 10],
+   ["gold_bar", 5],
+   ["stardust", 8]
+  ],
+  "effect": "The Great Baobab is braced and mended and hung with lights, all the way up. She looks very well looked after.",
+  "reward": {
+   "title": "Bay Builder",
+   "pebbles": 5000,
+   "sunstones": 15,
+   "items": [
+    ["star_projector", 1],
+    ["golden_egg", 1]
+   ],
+   "friendship": [
+    ["bronwyn", 100],
+    ["granny", 100],
+    ["ankie", 80]
+   ],
+   "xp": [
+    ["friendship", 120]
+   ]
+  }
+ }
+]

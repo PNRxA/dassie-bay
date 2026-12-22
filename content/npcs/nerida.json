@@ -11,16 +11,16 @@
   "dislikes": ["firefly", "spicy_ramen", "plush_pile"],
   "schedule": [
    {"hour": 7, "spot": "tidepools", "activity": "work"},
-   {"hour": 10, "spot": "entry", "zone": "museum", "activity": "work"},
+   {"hour": 10, "spot": "wing_fish", "zone": "museum", "activity": "work"},
    {"hour": 14, "spot": "tidepools", "activity": "work"},
    {"hour": 17, "spot": "surf_rock", "activity": "idle"},
-   {"hour": 19, "spot": "entry", "zone": "museum", "activity": "work"},
+   {"hour": 19, "spot": "wing_fish", "zone": "museum", "activity": "work"},
    {"hour": 22, "spot": "home_nerida", "activity": "sleep"}
   ],
   "rainy_schedule": [
-   {"hour": 8, "spot": "entry", "zone": "museum", "activity": "work"},
+   {"hour": 8, "spot": "wing_fish", "zone": "museum", "activity": "work"},
    {"hour": 13, "spot": "entry", "zone": "bakery", "activity": "sit"},
-   {"hour": 14, "spot": "entry", "zone": "museum", "activity": "work"},
+   {"hour": 14, "spot": "wing_shells", "zone": "museum", "activity": "work"},
    {"hour": 20, "spot": "entry", "zone": "lighthouse", "activity": "idle"},
    {"hour": 22, "spot": "home_nerida", "activity": "sleep"}
   ],
@@ -96,7 +96,8 @@
    "3": {
     "items": [
      ["coral_shelf", 1]
-    ]
+    ],
+    "recipes": ["painting_seal"]
    },
    "4": {
     "pebbles": 300,

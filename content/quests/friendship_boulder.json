@@ -1,0 +1,147 @@
+[
+ {
+  "id": "boulder_1",
+  "name": "Quiet Work",
+  "kind": "friendship",
+  "giver": "boulder",
+  "summary": "Boulder needs a hand on the kopje. This has been communicated by a nod, and a second pickaxe.",
+  "requires": [
+   {"type": "friendship", "npc": "boulder", "level": 2},
+   {"type": "quest", "quest": "small_wonders"}
+  ],
+  "offer": ["... You free? Good. Rocks need shifting. Not all of them. Just the ones in the wrong place."],
+  "steps": [
+   {
+    "text": "Break five rocks with your pickaxe",
+    "goal": {"type": "mine", "count": 5}
+   },
+   {
+    "text": "Bring Boulder four copper ore",
+    "goal": {"type": "deliver", "npc": "boulder", "what": "copper_ore", "count": 4},
+    "say": ["Hm. You picked the good seam. Most folk take the shiny one."]
+   },
+   {
+    "text": "Sit with him on the kopje and use any emote. He will not mind",
+    "goal": {"type": "emote", "near_npc": "boulder"}
+   }
+  ],
+  "complete": ["Good day's work. Nobody said \"how are you getting on\". Did you notice?", "... How are you getting on?"],
+  "reward": {
+   "pebbles": 400,
+   "items": [
+    ["potato_chowder", 2],
+    ["coal", 5]
+   ],
+   "friendship": [
+    ["boulder", 60]
+   ],
+   "xp": [
+    ["mining", 40]
+   ]
+  }
+ },
+ {
+  "id": "boulder_2",
+  "name": "The Notebook",
+  "kind": "friendship",
+  "giver": "boulder",
+  "summary": "Boulder has dropped something. He has dropped it directly in front of you, twice, and gone rather red.",
+  "requires": [
+   {"type": "friendship", "npc": "boulder", "level": 5},
+   {"type": "quest", "quest": "boulder_1"},
+   {"type": "quest", "quest": "the_sealed_mine"}
+  ],
+  "offer": [
+   "Dropped this. ... It fell. Again. You could pick it up. If you wanted.",
+   "It's not. It's nothing. It's words. Some of them end the same. Don't read it. ... You can read the one with the corner turned down.",
+   "\"The mountain does not say it's cold. / It has been cold for years. / But put your hand on it at dusk / and it is warm from being near.\"",
+   "... That's all. That's the poem."
+  ],
+  "steps": [
+   {
+    "text": "Bring Boulder some paper. The notebook is nearly full",
+    "goal": {"type": "deliver", "npc": "boulder", "what": "paper", "count": 4},
+    "say": ["For more? You think there should be more? ... Hm. Hm! I've got one about soup."]
+   },
+   {
+    "text": "Ask Granny Kopje, in confidence, what makes a poem good",
+    "goal": {"type": "talk", "npc": "granny"},
+    "say": ["Poetry, is it? Whose? Never mind, I'll know by the weekend.", "It's good if you'd say it to somebody at a bus stop, and they'd miss the bus. That's all there is to it."]
+   },
+   {
+    "text": "Bring Boulder any mineral, for a paperweight",
+    "goal": {"type": "deliver", "npc": "boulder", "what": "tag:mineral", "count": 1},
+    "say": ["Heavy. Good. Now they can't blow away. ... Bit worried about that, now. They might've been waiting to."]
+   }
+  ],
+  "complete": [
+   "\"They'd miss the bus.\" ... I'd miss a bus for the soup one.",
+   "People think I've nothing to say. It's all right. It's easier. But it does get heavy. I can lift most things. I couldn't lift that on my own."
+  ],
+  "reward": {
+   "pebbles": 900,
+   "items": [
+    ["poetry_book", 1]
+   ],
+   "friendship": [
+    ["boulder", 80],
+    ["granny", 20]
+   ],
+   "xp": [
+    ["friendship", 30]
+   ]
+  }
+ },
+ {
+  "id": "boulder_3",
+  "name": "Out Loud",
+  "kind": "friendship",
+  "giver": "boulder",
+  "summary": "Boulder has agreed to read a poem aloud, in front of people. He agreed by not leaving the room.",
+  "requires": [
+   {"type": "friendship", "npc": "boulder", "level": 8},
+   {"type": "quest", "quest": "boulder_2"},
+   {"type": "project", "project": "rebuild_choir_hall"}
+  ],
+  "offer": [
+   "Told Nibbles about the poems. He printed a poster. It's got nine exclamation marks on it. It's tonight.",
+   "Knees have gone. Never happened before. I've held up a ROOF. ... Need something to hold.",
+   "And something in my belly. And you at the front. Don't clap. Just be there."
+  ],
+  "steps": [
+   {
+    "text": "Bring Boulder a hot dish for his nerves",
+    "goal": {"type": "deliver", "npc": "boulder", "what": "tag:food", "count": 1},
+    "say": ["Soup. You knew. ... It's a good omen, soup."]
+   },
+   {
+    "text": "Bring him a lump of basalt from his own mountain",
+    "goal": {"type": "deliver", "npc": "boulder", "what": "basalt_chunk", "count": 1},
+    "say": ["Aye. That's got some weight to it. I'll hold on to that, and it'll hold on to me."]
+   },
+   {
+    "text": "Stand at the front, and use any emote beside him",
+    "goal": {"type": "emote", "near_npc": "boulder"}
+   }
+  ],
+  "complete": [
+   "Read three. Voice shook, on the first one. Then I looked at the rock. Then I looked at you. Then I just said it.",
+   "Nobody missed a bus. There's no bus. But they didn't go home. They sat there.",
+   "Stig said, \"Again.\" YOWL said nothing, for a whole minute. That's a review.",
+   "Wrote one on the way back. It's short. \"I thought I was the mountain. / I was only standing in front of the door.\" You can keep that. I know it now."
+  ],
+  "reward": {
+   "pebbles": 2000,
+   "sunstones": 3,
+   "items": [
+    ["star_sapphire", 1],
+    ["hyrax_statue", 1]
+   ],
+   "friendship": [
+    ["boulder", 100],
+    ["nibbles", 50],
+    ["stig", 20]
+   ]
+  }
+ }
+]

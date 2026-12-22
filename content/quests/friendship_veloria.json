@@ -1,0 +1,143 @@
+[
+ {
+  "id": "veloria_1",
+  "name": "Pins and Needles",
+  "kind": "friendship",
+  "giver": "veloria",
+  "summary": "Veloria's spools have fallen off the wall, and all of their name tags have come off. She is laughing about it a little too much.",
+  "requires": [
+   {"type": "friendship", "npc": "veloria", "level": 2},
+   {"type": "quest", "quest": "room_in_the_roots"}
+  ],
+  "offer": ["Disaster, comedy, disaster! The whole wall came down! Spools everywhere!", "Tags everywhere! Ha! It's fine! It's not fine! I need new tags, and wool, and a hand!"],
+  "steps": [
+   {
+    "text": "Bring Veloria three sheets of paper for tags",
+    "goal": {"type": "deliver", "npc": "veloria", "what": "paper", "count": 3},
+    "say": ["Good, good, now you read me the spools, and I'll write. Just call them out. No reason. It's faster. \"Blue.\" Blue. Right. This one's blue. Good."]
+   },
+   {
+    "text": "Weave two lengths of fabric at a loom",
+    "goal": {"type": "craft", "what": "fabric", "count": 2}
+   },
+   {
+    "text": "Bring the fabric to Veloria",
+    "goal": {"type": "deliver", "npc": "veloria", "what": "fabric", "count": 2},
+    "say": ["Ooh, gorgeous hand on that. And it's... what would you say that is? The colour? Just in your own words? For fun?"]
+   }
+  ],
+  "complete": [
+   "All tagged! All up! You're an angel, that would've taken me... longer. On my own. Because of the light. The light's dreadful in here.",
+   "Anyway! Neckline! You need one! Take this! Don't thank me, stop thanking me, off you go, bye, bye!"
+  ],
+  "reward": {
+   "pebbles": 350,
+   "items": [
+    ["blue_bandana", 1],
+    ["fabric", 2]
+   ],
+   "friendship": [
+    ["veloria", 60]
+   ],
+   "xp": [
+    ["crafting", 30]
+   ]
+  }
+ },
+ {
+  "id": "veloria_2",
+  "name": "What the Tags Say",
+  "kind": "friendship",
+  "giver": "veloria",
+  "summary": "Veloria has made Rexford a splendid green waistcoat. It is red. She has shut the shop and pulled the blinds down.",
+  "requires": [
+   {"type": "friendship", "npc": "veloria", "level": 5},
+   {"type": "quest", "quest": "veloria_1"}
+  ],
+  "offer": [
+   "It's red. He said, \"What a daring red.\" I thought it was green. I've been so careful. The tag had come off in the WASH.",
+   "I can't see it, {name}. Red, green. I never could. It's all one sort of brown soup to me. Blue, I've got. Yellow, I've got. The rest is reading.",
+   "Best tailor in the bay, and I'm doing it with LABELS. If people knew... no, don't be nice about it, go and DO something. Find out if he hates it."
+  ],
+  "steps": [
+   {
+    "text": "Ask Rexford what he thinks of the waistcoat",
+    "goal": {"type": "talk", "npc": "rexford"},
+    "say": ["HATE it? I look like a sunset with a job! Boulder saluted me! Tell her I want four more! In every colour she did not intend!"]
+   },
+   {
+    "text": "Bring Veloria a blue or yellow treasure: any two shiny things",
+    "goal": {"type": "deliver", "npc": "veloria", "what": "tag:shiny", "count": 2},
+    "say": ["You found things that SHINE. I can see shine. I can always see shine. Oh, you clever, clever thing."]
+   }
+  ],
+  "complete": [
+   "He LIKES it? He wore it to the shop? He wore it OUTDOORS? ... Well. I suppose I did get the shoulders right.",
+   "I see the fold. I see how it falls, and who's hiding in it. I've been so busy covering up what I can't do, I never told anyone what I CAN.",
+   "Pip's known for a year, by the way. \"The cross one\", \"the sleepy one\". That's how Pip says colours to me. I thought that was just Pip."
+  ],
+  "reward": {
+   "pebbles": 700,
+   "items": [
+    ["mirror", 1],
+    ["star_sapphire", 1]
+   ],
+   "friendship": [
+    ["veloria", 80],
+    ["pip", 30],
+    ["rexford", 20]
+   ]
+  }
+ },
+ {
+  "id": "veloria_3",
+  "name": "The Sea Coat",
+  "kind": "friendship",
+  "giver": "veloria",
+  "summary": "Veloria is making a new collection. There will be no tags. It is for touching with your eyes shut.",
+  "requires": [
+   {"type": "friendship", "npc": "veloria", "level": 8},
+   {"type": "quest", "quest": "veloria_2"},
+   {"type": "quest", "quest": "the_tide_pearl"}
+  ],
+  "offer": [
+   "New idea. Big idea. I'm not even talking fast, that's how big it is.",
+   "Clothes you can FEEL the colour of. So \"blue\" is cold on one side, and rough like salt.",
+   "I want one that's the whole sea. I need things from it. Not to look right. To feel right. Bring me the sea, darling. Bring it in your pockets."
+  ],
+  "steps": [
+   {
+    "text": "Bring Veloria four strands of seaweed for the deep",
+    "goal": {"type": "deliver", "npc": "veloria", "what": "seaweed", "count": 4},
+    "say": ["Slippery. Cool. That's the lining. That's what being a bit frightened feels like. Yes."]
+   },
+   {
+    "text": "Bring Veloria three pieces of sea glass for the shallows",
+    "goal": {"type": "deliver", "npc": "veloria", "what": "sea_glass", "count": 3},
+    "say": ["Smooth. It was sharp once, wasn't it? You can tell. That's the cuffs. That's for people who've been through it."]
+   },
+   {
+    "text": "Ask Granny Kopje to be the first to try it on",
+    "goal": {"type": "talk", "npc": "granny"},
+    "say": ["You want me? In a fashion show? I'm ninety-one and I'm shaped like a loaf. ...", "Oh. Oh, feel that. That's the bay, that is. That's the bay at six in the morning."]
+   }
+  ],
+  "complete": [
+   "Granny had it on for an hour. She said, \"Blue. I'd forgotten blue.\"",
+   "She thought I didn't hear. {name}, she can't see it either. She can't see it EITHER.",
+   "I spent my whole life thinking I was making clothes with a bit missing. I was making them for people like us. I'm going to need a bigger shop."
+  ],
+  "reward": {
+   "pebbles": 1800,
+   "sunstones": 4,
+   "items": [
+    ["royal_cloak", 1],
+    ["fabric", 5]
+   ],
+   "friendship": [
+    ["veloria", 100],
+    ["granny", 50]
+   ]
+  }
+ }
+]

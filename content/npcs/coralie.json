@@ -81,12 +81,15 @@
    },
    "2": {
     "pebbles": 200,
-    "recipes": ["fish_skewer"]
+    "items": [
+     ["fish_skewer", 2]
+    ]
    },
    "3": {
     "items": [
      ["fishing_rod_2", 1]
-    ]
+    ],
+    "recipes": ["sushi_roll"]
    },
    "4": {
     "items": [
@@ -96,8 +99,7 @@
    "5": {
     "items": [
      ["sushi_roll", 2]
-    ],
-    "recipes": ["sushi_roll"]
+    ]
    },
    "6": {
     "pebbles": 400,

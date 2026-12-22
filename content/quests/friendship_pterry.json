@@ -1,0 +1,140 @@
+[
+ {
+  "id": "pterry_1",
+  "name": "Lost Property",
+  "kind": "friendship",
+  "giver": "pterry",
+  "summary": "Pterry's flying goggles went missing seven years ago. He says he does not need them. He has mentioned not needing them four times today.",
+  "requires": [
+   {"type": "friendship", "npc": "pterry", "level": 2},
+   {"type": "quest", "quest": "something_fishy"}
+  ],
+  "offer": [
+   "Item: one pair of goggles, brass, sentimental. Lost the night of the storm. I don't NEED them. I walk. One doesn't need goggles to walk.",
+   "It's just that they'd have washed up by now, if they were going to. On the beach, say. If somebody happened to be there. With a spade."
+  ],
+  "steps": [
+   {
+    "text": "Look along Sunrise Beach",
+    "goal": {"type": "visit", "region": "sunrise_beach"}
+   },
+   {
+    "text": "Dig in three sparkling spots",
+    "goal": {"type": "dig", "count": 3}
+   },
+   {
+    "text": "Ask Nerida whether anything has washed up",
+    "goal": {"type": "talk", "npc": "nerida"},
+    "say": ["Goggles? Brass? Yes, specimen forty. A hermit crab was using them as a conservatory. I negotiated. He's got a teacup now, and we're both happy."]
+   }
+  ],
+  "complete": [
+   "Those are... yes. Those are mine. The strap's gone. There's still a scratch on the left, from a very rude albatross.",
+   "I'll just hang them here. On the hook. Where I can see them. That's all I'll be doing with them. ... Goodness, don't they shine."
+  ],
+  "reward": {
+   "pebbles": 300,
+   "items": [
+    ["pterry_goggles", 1],
+    ["feather", 3]
+   ],
+   "friendship": [
+    ["pterry", 60],
+    ["nerida", 30]
+   ]
+  }
+ },
+ {
+  "id": "pterry_2",
+  "name": "Regulation Zero",
+  "kind": "friendship",
+  "giver": "pterry",
+  "summary": "Pterry has explained the regulations against flying. There are now fifty-one of them, and some are about soup.",
+  "requires": [
+   {"type": "friendship", "npc": "pterry", "level": 5},
+   {"type": "quest", "quest": "pterry_1"},
+   {"type": "quest", "quest": "the_dark_lighthouse"}
+  ],
+  "offer": [
+   "Regulation forty-four: no flying on days with a \"y\" in them. You're looking at me. You've got a very looking sort of face.",
+   "All right. The night of the Blow, I went up. There was a boat in trouble, and I thought I'd spot it.",
+   "A gust just took me. It folded me up like a letter.",
+   "I don't know how I got down. I woke up somewhere warm, with a goose on me. And ever since, I get as far as the edge of a step, and my wings say no.",
+   "Would you come up to the kopje with me? I'm not going to do anything. I'd only like to stand somewhere high and not do it with company."
+  ],
+  "steps": [
+   {
+    "text": "Go up to the Kopje Highlands",
+    "goal": {"type": "visit", "region": "kopje_highlands"}
+   },
+   {
+    "text": "Bring Pterry five feathers. He is \"just comparing\"",
+    "goal": {"type": "deliver", "npc": "pterry", "what": "feather", "count": 5},
+    "say": ["Gull, gull, tern... look at the barbs on that. All zipped up. Mine are just the same underneath. I checked. For the first time in... I checked."]
+   },
+   {
+    "text": "Wave to Pterry, using any emote beside him",
+    "goal": {"type": "emote", "near_npc": "pterry"}
+   }
+  ],
+  "complete": [
+   "I opened them. Did you see? All the way out. I'd forgotten they go on so LONG. I only stood there. But I stood there with them open.",
+   "I've crossed out regulation forty-four. In pen. Let's not go mad. There are fifty more."
+  ],
+  "reward": {
+   "pebbles": 700,
+   "items": [
+    ["explorer_hat", 1]
+   ],
+   "friendship": [
+    ["pterry", 80]
+   ]
+  }
+ },
+ {
+  "id": "pterry_3",
+  "name": "Air Mail",
+  "kind": "friendship",
+  "giver": "pterry",
+  "summary": "There is a letter for the Skerries that has to go today. The ferry is out. Pterry is looking at the sky as though it owes him money.",
+  "requires": [
+   {"type": "friendship", "npc": "pterry", "level": 8},
+   {"type": "quest", "quest": "pterry_2"},
+   {"type": "quest", "quest": "first_light"}
+  ],
+  "offer": [
+   "It's a birthday card. For Flop. From his mum.",
+   "It's TODAY, and the ferry's gone the other way, and there are no roads on the sea. I've checked. I checked twice.",
+   "I've got the goggles on. I've got a run-up measured. I just need somebody at the other end to aim for.",
+   "Would you go on ahead? To the Skerries? And be... visible?"
+  ],
+  "steps": [
+   {
+    "text": "Go to Seal Skerries and wait for him",
+    "goal": {"type": "visit", "region": "seal_skerries"}
+   },
+   {
+    "text": "Tell Flop there is post on the way",
+    "goal": {"type": "talk", "npc": "flop"},
+    "say": ["Post? From MUM? By AIR? But Pterry doesn't... LOOK! Look UP! Ladies and gentlemen, on the approach!", "He's wobbling! He's GLORIOUS! He's going to hit the igl... he's DOWN!"]
+   }
+  ],
+  "complete": [
+   "I flew! Over WATER! I overtook a GULL! He was FURIOUS! I went right through the igloo, and I've never been so happy to be cold!",
+   "My mother always landed laughing, and I never knew what was funny. It isn't that anything's funny. It's just that it has to come OUT somewhere.",
+   "I'm tearing up the regulations. All except one. \"The post gets through.\" I don't think I'd ever noticed that it doesn't say how."
+  ],
+  "reward": {
+   "pebbles": 1500,
+   "sunstones": 4,
+   "items": [
+    ["tiny_wings", 1],
+    ["sandy_egg", 1]
+   ],
+   "friendship": [
+    ["pterry", 100],
+    ["flop", 40]
+   ]
+  }
+ }
+]

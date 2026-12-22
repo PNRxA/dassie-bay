@@ -100,7 +100,8 @@
     "pebbles": 400,
     "items": [
      ["abalone", 1]
-    ]
+    ],
+    "recipes": ["floor_cloud"]
    },
    "6": {
     "items": [
@@ -122,7 +123,8 @@
    "9": {
     "items": [
      ["pearl_necklace_old", 1]
-    ]
+    ],
+    "recipes": ["star_cloak"]
    },
    "10": {
     "title": "Moon's Own Company",

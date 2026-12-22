@@ -1,0 +1,155 @@
+[
+ {
+  "id": "dassington_1",
+  "name": "Dear Elephant",
+  "kind": "friendship",
+  "giver": "dassington",
+  "summary": "Professor Dassington has written to the elephants eleven times. He feels that his twelfth letter needs evidence.",
+  "requires": [
+   {"type": "friendship", "npc": "dassington", "level": 2},
+   {"type": "quest", "quest": "small_wonders"}
+  ],
+  "offer": [
+   "They haven't replied. One understands. They're busy. They are LARGE. But perhaps I've been relying too much on charm, and not enough on data.",
+   "I should like to enclose specimens! Something ancient, to show our lineage, and something green, as elephants are known to be fond of a leaf."
+  ],
+  "steps": [
+   {
+    "text": "Bring Dassington any fossil",
+    "goal": {"type": "deliver", "npc": "dassington", "what": "tag:fossil", "count": 1},
+    "say": ["A splendid one! I'll write, \"From your cousin's cabinet to yours.\" Is that too forward? I'll put \"respectfully\"."]
+   },
+   {
+    "text": "Bring Dassington three fern fronds",
+    "goal": {"type": "deliver", "npc": "dassington", "what": "fern_frond", "count": 3},
+    "say": ["Fresh! They'll be compost by the time they reach the savannah. But what is compost, if not a fern with experience?"]
+   },
+   {
+    "text": "Ask Pterry how long the post takes to reach an elephant",
+    "goal": {"type": "talk", "npc": "pterry"},
+    "say": ["Elephants? It's nine weeks by barge, and then a man called Obi takes it on a bicycle.", "I've sent all eleven. He says the elephants listen very politely while he reads them out."]
+   }
+  ],
+  "complete": [
+   "He reads them OUT? To the elephants? And they LISTEN? But, my dear {name}, that's... that isn't being ignored at all! That's a LECTURE SERIES!",
+   "Politely, he said! Oh, I shall do a twelfth, and a thirteenth! I may do one with slides!"
+  ],
+  "reward": {
+   "pebbles": 400,
+   "items": [
+    ["amber_mosquito", 1]
+   ],
+   "friendship": [
+    ["dassington", 60],
+    ["pterry", 20]
+   ]
+  }
+ },
+ {
+  "id": "dassington_2",
+  "name": "The Wrong Coat",
+  "kind": "friendship",
+  "giver": "dassington",
+  "summary": "A real professor is coming from the mainland to visit the museum. Dassington has locked himself in with the pottery.",
+  "requires": [
+   {"type": "friendship", "npc": "dassington", "level": 5},
+   {"type": "quest", "quest": "dassington_1"},
+   {"type": "quest", "quest": "what_the_ruins_remember"}
+  ],
+  "offer": [
+   "She's coming on Friday. A Professor. An ACTUAL Professor. From a university, with a door. She will ask me where I studied, {name}.",
+   "In a cupboard. That's where. I studied in a cupboard, under a stair, with a candle end. I've no degree.",
+   "I've no certificate. I have a hat. I've let everyone call me \"Professor\" for forty years.",
+   "I'm a rock hyrax who read some books. When it comes out, they'll take down the sign.",
+   "Would you... would you tell Granny for me? I can't. She'll be so ashamed."
+  ],
+  "steps": [
+   {
+    "text": "Dig up two finds, so that the museum looks its best",
+    "goal": {"type": "dig", "count": 2}
+   },
+   {
+    "text": "Donate one to the museum",
+    "goal": {"type": "donate", "count": 1}
+   }
+  ],
+  "complete": [
+   "Ashamed? Of my Dassie? Who d'you think PAINTED that sign? He was six.",
+   "He'd read every book in the crates and he was giving a talk on spoons to a row of turnips.",
+   "I said, \"Well, Professor, what's next?\" And he stood up so STRAIGHT. It was never a joke, pebble.",
+   "It was a job title. I gave it to him, and he's been doing it ever since.",
+   "He was left on my step in a book crate, you know. \"Assorted, some damage.\" I thought, we'll see about that. You go and tell him to put his hat on."
+  ],
+  "reward": {
+   "pebbles": 1000,
+   "items": [
+    ["stone_tablet", 1],
+    ["writing_desk", 1]
+   ],
+   "friendship": [
+    ["dassington", 80],
+    ["granny", 40]
+   ]
+  },
+  "turn_in": "granny"
+ },
+ {
+  "id": "dassington_3",
+  "name": "Viva Voce",
+  "kind": "friendship",
+  "giver": "dassington",
+  "summary": "The mainland professor has come. Dassington has resolved to tell her the truth before she asks, and has asked you to stand near the door, in case he runs at it.",
+  "requires": [
+   {"type": "friendship", "npc": "dassington", "level": 8},
+   {"type": "quest", "quest": "dassington_2"},
+   {"type": "quest", "quest": "the_night_in_the_logbook"}
+  ],
+  "offer": [
+   "She's in the fossil wing. She's looking at the labels. She's TAKING NOTES. I'm going to tell her.",
+   "I'm going to walk up and say, \"Madam, I am self-taught.\" And then I shall faint.",
+   "An examination has to have witnesses. That's the rule, in universities.",
+   "I looked it up. Would you ask Nerida and Twitch? One for rigour, and one for legs."
+  ],
+  "steps": [
+   {
+    "text": "Ask Nerida to be a witness",
+    "goal": {"type": "talk", "npc": "nerida"},
+    "say": ["Of course I'll come. I've been peer-reviewing that hyrax for ten years.", "His Latin's dreadful, and his work is excellent. I've got it in writing. I've got it in RED writing."]
+   },
+   {
+    "text": "Ask Twitch to be a witness",
+    "goal": {"type": "talk", "npc": "twitch"},
+    "say": ["Dassington's got a TEST? He knows EVERYTHING! He knew what my beetle was from its BUM! I'm coming! I'm bringing the BEETLE!"]
+   },
+   {
+    "text": "Bring a mineral, fossil, or relic for the final question: donate it",
+    "goal": {"type": "donate", "count": 1}
+   },
+   {
+    "text": "Give him a cheer, using any emote beside him",
+    "goal": {"type": "emote", "near_npc": "dassington"}
+   }
+  ],
+  "complete": [
+   "I told her. All of it, the cupboard, the candle, the crates. And do you know what she said?",
+   "\"I've used your pamphlet on fern imprints for six years. I thought you'd be taller.\"",
+   "They voted! She'd a form in her bag! She says that's what forms are FOR!",
+   "\"Professor, honoris causa, by unanimous vote.\" Twitch voted twice! The beetle ABSTAINED!",
+   "I have wanted so much for somebody to find me out, {name}. And now they have. And it was only me in there, the whole time, reading."
+  ],
+  "reward": {
+   "title": "Witness for the Professor",
+   "pebbles": 2200,
+   "sunstones": 4,
+   "items": [
+    ["giant_hyrax_skull", 1],
+    ["globe", 1]
+   ],
+   "friendship": [
+    ["dassington", 100],
+    ["nerida", 30],
+    ["twitch", 30]
+   ]
+  }
+ }
+]

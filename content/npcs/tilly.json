@@ -97,7 +97,8 @@
    "5": {
     "items": [
      ["scarecrow", 1]
-    ]
+    ],
+    "recipes": ["pumpkin_hat"]
    },
    "6": {
     "pebbles": 500,
@@ -114,7 +115,8 @@
    "8": {
     "items": [
      ["pumpkin_pie", 3]
-    ]
+    ],
+    "recipes": ["pumpkin_lantern"]
    },
    "9": {
     "pebbles": 1000,

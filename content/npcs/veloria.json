@@ -7,7 +7,7 @@
   "bio": "Talks at the speed of a sewing machine and thinks slightly faster. Veloria dresses the whole bay and has firm views on your cuffs. Every spool in the shop wears a little name tag, and nobody has thought to ask why.",
   "birthday": ["spring", 5],
   "loves": ["blue_morpho", "sunflower", "star_sapphire", "lace_ruff", "butterfly_wings"],
-  "likes": ["fabric", "wool_tuft", "tag:wearable", "tag:shell", "amethyst"],
+  "likes": ["tag:fancy", "fabric", "wool_tuft", "tag:wearable", "tag:shell", "amethyst"],
   "dislikes": ["clay", "glow_mushroom", "coal"],
   "schedule": [
    {"hour": 7, "spot": "baobab", "activity": "wander"},
@@ -89,7 +89,8 @@
     "items": [
      ["wool_tuft", 8],
      ["bow_tie", 1]
-    ]
+    ],
+    "recipes": ["painting_dino"]
    },
    "5": {
     "items": [
