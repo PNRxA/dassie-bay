@@ -19,6 +19,9 @@ const AUTOSAVE: Duration = Duration::from_secs(60);
 /// Requested saves (someone left, a new day) wait at least this long after the last one.
 const SAVE_GAP: Duration = Duration::from_secs(3);
 
+/// At most this much of each tick goes to messages.
+const COMMAND_TIME: Duration = Duration::from_millis(15);
+
 #[derive(Clone, Debug)]
 pub struct ServerConfig {
     /// Used when the bay is first created, and kept up to date after that.
@@ -181,7 +184,9 @@ impl Bay {
         let step = Duration::from_secs_f64(1.0 / TICK_HZ as f64);
         let mut next = Instant::now();
         while !stop.load(Ordering::Relaxed) {
-            for _ in 0..20_000 { match rx.try_recv() { Ok(c) => self.command(c), Err(_) => break } }
+            // Whatever is left waits for the next tick, so that no amount of messages stops the clock.
+            let until = Instant::now() + COMMAND_TIME;
+            while Instant::now() < until { match rx.try_recv() { Ok(c) => self.command(c), Err(_) => break } }
             if let Some(TickHook(f)) = self.on_tick.clone() { guard("tick hook", || f(&mut self.g)); }
             guard("tick", || systems::tick(&mut self.g));
             let since = self.saved.elapsed();

@@ -61,6 +61,25 @@ pub fn rebuild_blocked(g: &mut Game, zone: &str) {
     if let Some(z) = g.zones.get_mut(zone) { z.blocked = b; }
 }
 
+/// Is this tile taken by a map object or furniture, leaving out one piece? The same rule as `Blocked::build`.
+pub fn is_blocked(g: &Game, zone: &str, t: (i32, i32), except: Option<u32>) -> bool {
+    let Some(z) = g.zones.get(zone) else { return false };
+    let object = |i: &ObjectIdx| {
+        let o = &z.template.objects[*i as usize];
+        z.objects.get(i) != Some(&ObjectState::Depleted) && object_present(o, &|id| g.project_done(id)) && object_tiles(g.c, o).any(|s| s == t)
+    };
+    let furniture = |f: &Placed| Some(f.id) != except && matches!(g.c.item(&f.item).map(|d| &d.kind),
+        Some(ItemKind::Furniture { placement: Placement::Floor | Placement::Surface, size, .. }) if footprint(*size, f.rot, f.x, f.y).any(|s| s == t));
+    z.at.get(&t).is_some_and(|v| v.iter().any(object)) || g.placed_in(zone).iter().any(furniture)
+}
+
+/// `rebuild_blocked` for a few tiles only.
+pub fn reblock(g: &mut Game, zone: &str, tiles: &[(i32, i32)]) {
+    let now: Vec<bool> = tiles.iter().map(|t| is_blocked(g, zone, *t, None)).collect();
+    let Some(z) = g.zones.get_mut(zone) else { return };
+    for (t, solid) in tiles.iter().zip(now) { if solid { z.blocked.0.insert(*t); } else { z.blocked.0.remove(t); } }
+}
+
 /// Change a map object's state and tell everyone in the zone. `back` = day it recovers, for `Depleted`.
 pub fn set_object(g: &mut Game, zone: &str, idx: ObjectIdx, state: ObjectState, back: Option<u32>) {
     let Some(z) = g.zones.get_mut(zone) else { return };

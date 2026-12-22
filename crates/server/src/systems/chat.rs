@@ -5,16 +5,12 @@ use dassie_shared::*;
 const CHAT_MAX: usize = 200;
 /// Messages that may be sent in a burst; one more is earned every 1.5 s.
 const BURST: f32 = 5.0;
-const PER_TICK: f32 = 1.0 / (1.5 * TICK_HZ as f32);
+const PER_SECOND: f32 = 1.0 / 1.5;
 
-fn allowed(g: &mut Game, p: PlayerId, cost: f32) -> bool {
+/// One budget for everything a player does that shows up on other people's screens unasked.
+pub fn allowed(g: &mut Game, p: PlayerId, cost: f32) -> bool {
     let tick = g.tick;
-    let Some(pl) = g.players.get_mut(&p) else { return false };
-    let (at, level) = pl.chatter;
-    let level = (level - tick.saturating_sub(at) as f32 * PER_TICK).max(0.0);
-    let ok = level + cost <= BURST;
-    pl.chatter = (tick, if ok { level + cost } else { level });
-    ok
+    g.players.get_mut(&p).is_some_and(|pl| pl.chatter.spend(tick, cost, BURST, PER_SECOND))
 }
 
 pub fn say(g: &mut Game, p: PlayerId, text: &str) {

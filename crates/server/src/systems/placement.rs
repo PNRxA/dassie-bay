@@ -51,7 +51,7 @@ fn check(g: &Game, p: PlayerId, zone: &str, f: &Placed) -> Result<(), &'static s
         let o = &map.objects[*i as usize];
         object_present(o, &|id| g.project_done(id)) && c.objects.get(&o.kind).is_none_or(|d| d.interact != Interact::None || d.solid.0 > 0)
     }));
-    let solid = matches!(s.placement, Placement::Floor | Placement::Surface);
+    let solid = solid(c, f);
     for t in &mine {
         let (x, y) = *t;
         let terrain = map.terrain(x, y);
@@ -96,39 +96,72 @@ fn keeps_ways_open(g: &Game, zone: &str, f: &Placed, mine: &[(i32, i32)]) -> boo
     let Some(start) = map.spots.get(start).map(|s| (s.x.floor() as i32, s.y.floor() as i32)) else { return true };
     let tile = |s: &Spot| (s.x.floor() as i32, s.y.floor() as i32);
     if map.spots.values().any(|s| { let (x, y) = tile(s); mine.iter().any(|m| (m.0 - x).abs() <= 1 && (m.1 - y).abs() <= 1) && zone == OVERWORLD || mine.contains(&(x, y)) }) { return false; }
-    let caps = MoveCaps::default();
     // Without this piece (it may be moving) and with it.
-    let done = |id: &str| g.project_done(id);
-    let depleted = |i: u32| z.objects.get(&i) == Some(&ObjectState::Depleted);
-    let mut blocked = Blocked::build(g.c, map, &done, &depleted, g.placed_in(zone).iter().filter(|o| o.id != f.id));
-    let before = reach(map, &blocked, &caps, start);
-    blocked.0.extend(mine);
-    let after = reach(map, &blocked, &caps, start);
+    let old = g.placed_in(zone).iter().find(|o| o.id == f.id).filter(|o| solid(g.c, o)).map(|o| tiles(g.c, o)).unwrap_or_default();
+    let mut open = Ground::new(map, &z.blocked);
+    for t in old { if !super::zones::is_blocked(g, zone, t, Some(f.id)) { open.free(map, t); } }
+    let used = |o: &MapObject| g.c.objects.get(&o.kind).is_some_and(|d| !matches!(d.interact, Interact::None | Interact::Node { .. } | Interact::Pick { .. }));
+    // Fixtures are used from an adjacent tile.
+    let beside_fixture = mine.iter().flat_map(|t| around(*t).into_iter().chain([*t]))
+        .any(|t| z.at.get(&t).is_some_and(|v| v.iter().any(|i| { let o = &map.objects[*i as usize]; (o.x, o.y) == t && used(o) })));
+    // Usually one can simply walk around it, which settles the matter without looking at the whole map.
+    if !beside_fixture && open.goes_around(mine) { return true; }
+    let before = open.reach(start);
+    for t in mine { open.block(*t); }
+    let after = open.reach(start);
     let mut keep: Vec<(i32, i32)> = map.spots.values().map(tile).collect();
     keep.extend(g.players.values().filter(|p| p.save.zone == zone).map(|p| p.tile()));
-    // Fixtures are used from an adjacent tile.
-    let beside = |set: &Reach, (x, y): (i32, i32)| set.contains(&(x, y)) || [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(dx, dy)| set.contains(&(x + dx, y + dy)));
-    let fixtures = map.objects.iter().filter(|o| g.c.objects.get(&o.kind).is_some_and(|d| !matches!(d.interact, Interact::None | Interact::Node { .. } | Interact::Pick { .. })))
-        .flat_map(|o| [(o.x, o.y)]);
-    keep.iter().all(|t| !before.contains(t) || after.contains(t)) && fixtures.into_iter().all(|t| !beside(&before, t) || beside(&after, t))
+    let beside = |set: &Ground, t: (i32, i32)| set.has(t) || around(t).into_iter().any(|t| set.has(t));
+    keep.iter().all(|t| !before.has(*t) || after.has(*t))
+        && map.objects.iter().filter(|o| used(o)).all(|o| !beside(&before, (o.x, o.y)) || beside(&after, (o.x, o.y)))
 }
 
-struct Reach { width: i32, height: i32, seen: Vec<bool> }
-impl Reach {
-    fn index(&self, x: i32, y: i32) -> Option<usize> { ((0..self.width).contains(&x) && (0..self.height).contains(&y)).then(|| (y * self.width + x) as usize) }
-    fn contains(&self, t: &(i32, i32)) -> bool { self.index(t.0, t.1).is_some_and(|i| self.seen[i]) }
-}
+fn around((x, y): (i32, i32)) -> [(i32, i32); 4] { [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] }
 
-fn reach(map: &WorldMap, blocked: &Blocked, caps: &MoveCaps, start: (i32, i32)) -> Reach {
-    let mut r = Reach { width: map.width, height: map.height, seen: vec![false; map.ground.len()] };
-    let mut stack = vec![start];
-    while let Some((x, y)) = stack.pop() {
-        let Some(i) = r.index(x, y) else { continue };
-        if r.seen[i] || !passable(map, blocked, caps, x, y) { continue; }
-        r.seen[i] = true;
-        stack.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]);
+/// Does it stand in the way (rugs and wall things don't)?
+fn solid(c: &Content, f: &Placed) -> bool { shape(c, &f.item).is_some_and(|s| matches!(s.placement, Placement::Floor | Placement::Surface)) }
+
+/// A set of tiles of one map: those one can walk on, or those one can get to.
+struct Ground { width: i32, height: i32, set: Vec<bool> }
+impl Ground {
+    /// Everything walkable without special gear.
+    fn new(map: &WorldMap, blocked: &Blocked) -> Ground {
+        let mut g = Ground { width: map.width, height: map.height, set: vec![false; map.ground.len()] };
+        for y in 0..map.height { for x in 0..map.width { g.free(map, (x, y)); } }
+        for t in &blocked.0 { g.block(*t); }
+        g
     }
-    r
+    fn index(&self, (x, y): (i32, i32)) -> Option<usize> { ((0..self.width).contains(&x) && (0..self.height).contains(&y)).then(|| (y * self.width + x) as usize) }
+    fn has(&self, t: (i32, i32)) -> bool { self.index(t).is_some_and(|i| self.set[i]) }
+    fn block(&mut self, t: (i32, i32)) { if let Some(i) = self.index(t) { self.set[i] = false; } }
+    fn free(&mut self, map: &WorldMap, t: (i32, i32)) { if let Some(i) = self.index(t) { self.set[i] = passable(map, &Blocked::default(), &MoveCaps::default(), t.0, t.1); } }
+    fn reach(&self, start: (i32, i32)) -> Ground {
+        let mut r = Ground { width: self.width, height: self.height, set: vec![false; self.set.len()] };
+        let mut todo = vec![start];
+        while let Some(t) = todo.pop() {
+            let Some(i) = self.index(t).filter(|i| self.set[*i] && !r.set[*i]) else { continue };
+            r.set[i] = true;
+            todo.extend(around(t));
+        }
+        r
+    }
+    /// Are all ways into these tiles joined by the tiles right around them? Then covering them cuts nothing off.
+    fn goes_around(&self, mine: &[(i32, i32)]) -> bool {
+        let ring: HashSet<(i32, i32)> = mine.iter().flat_map(|(x, y)| (-1..=1).flat_map(move |dx| (-1..=1).map(move |dy| (x + dx, y + dy))))
+            .filter(|t| !mine.contains(t) && self.has(*t)).collect();
+        let doors: Vec<(i32, i32)> = mine.iter().flat_map(|t| around(*t)).filter(|t| ring.contains(t)).collect();
+        let (mut seen, mut todo) = (HashSet::new(), doors.first().copied().into_iter().collect::<Vec<_>>());
+        while let Some(t) = todo.pop() { if ring.contains(&t) && seen.insert(t) { todo.extend(around(t)); } }
+        doors.iter().all(|t| seen.contains(t))
+    }
+}
+
+/// Moving furniture takes some thinking from the bay, so there is a limit to how fast anyone redecorates.
+fn too_fast(g: &mut Game, p: PlayerId) -> bool {
+    let tick = g.tick;
+    let fast = g.players.get_mut(&p).is_none_or(|pl| !pl.decorating.spend(tick, 1.0, 12.0, 4.0));
+    if fast { g.notice(p, NoticeKind::Info, "One thing at a time! Your paws need a moment."); }
+    fast
 }
 
 fn near(g: &Game, p: PlayerId, x: i32, y: i32) -> bool {
@@ -146,12 +179,13 @@ pub fn place(g: &mut Game, p: PlayerId, slot: u8, x: i32, y: i32, rot: u8) {
         return g.notice(p, NoticeKind::Info, "That's a lot of furniture! Pick something up first.");
     }
     let mut f = Placed { id: 0, item, x, y, rot, owner: p };
+    if too_fast(g, p) { return; }
     if let Err(why) = check(g, p, &zone, &f) { return g.notice(p, NoticeKind::Info, why); }
     if !g.take_slot(p, slot, 1) { return; }
     f.id = g.next_id();
     let Some(list) = list_mut(g, &zone) else { return };
     list.push(f.clone());
-    super::zones::rebuild_blocked(g, &zone);
+    super::zones::reblock(g, &zone, &tiles(g.c, &f));
     g.send_zone(&zone, ServerMsg::Placed(f.clone()));
     g.fx(&zone, Fx::Place, x as f32 + 0.5, y as f32 + 0.5, None);
     g.emit(p, GameEvent::Placed { item: f.item });
@@ -182,6 +216,7 @@ fn own(g: &Game, p: PlayerId, id: u32) -> Option<(Id, Placed)> {
 
 pub fn pick_up(g: &mut Game, p: PlayerId, id: u32) {
     let Some((zone, f)) = own(g, p, id) else { return };
+    if too_fast(g, p) { return; }
     // Back into the bag quietly: it was already theirs.
     let max = g.c.item(&f.item).map_or(1, |d| d.stack.max(1));
     let Some(s) = g.save_mut(p) else { return };
@@ -191,7 +226,7 @@ pub fn pick_up(g: &mut Game, p: PlayerId, id: u32) {
     else { return g.notice(p, NoticeKind::Warn, "Your bag is full!"); }
     if let Some(l) = list_mut(g, &zone) { l.retain(|o| o.id != id); }
     g.sync_inventory(p);
-    super::zones::rebuild_blocked(g, &zone);
+    super::zones::reblock(g, &zone, &tiles(g.c, &f));
     g.send_zone(&zone, ServerMsg::PlacedGone(id));
     g.fx(&zone, Fx::Pickup, f.x as f32 + 0.5, f.y as f32 + 0.5, None);
 }
@@ -199,10 +234,13 @@ pub fn pick_up(g: &mut Game, p: PlayerId, id: u32) {
 pub fn move_placed(g: &mut Game, p: PlayerId, id: u32, x: i32, y: i32, rot: u8) {
     if rot > 3 || !near(g, p, x, y) || !on_map(g, p, x, y) { return; }
     let Some((zone, mut f)) = own(g, p, id) else { return };
+    if (f.x, f.y, f.rot) == (x, y, rot) || too_fast(g, p) { return; }
+    let mut touched = tiles(g.c, &f);
     (f.x, f.y, f.rot) = (x, y, rot);
+    touched.extend(tiles(g.c, &f));
     if let Err(why) = check(g, p, &zone, &f) { return g.notice(p, NoticeKind::Info, why); }
     if let Some(o) = list_mut(g, &zone).and_then(|l| l.iter_mut().find(|o| o.id == id)) { *o = f.clone(); }
-    super::zones::rebuild_blocked(g, &zone);
+    super::zones::reblock(g, &zone, &touched);
     g.send_zone(&zone, ServerMsg::Placed(f));
     g.fx(&zone, Fx::Place, x as f32 + 0.5, y as f32 + 0.5, None);
 }
@@ -330,6 +368,70 @@ mod tests {
         assert_eq!(placed, 3);
         put(&mut g, a, 5.5, 5.5);
         assert!(put_down(&mut g, a, "wooden_chair", 5, 4, 0).is_none(), "doors and spawn stay clear");
+    }
+
+    /// The short cut and the piecemeal updates must agree with the long way round.
+    #[test]
+    fn piecemeal_updates_match_a_rebuild() {
+        use rand::{Rng, SeedableRng, rngs::SmallRng};
+        let mut r = SmallRng::seed_from_u64(3);
+        let mut g = game();
+        let (a, _ra) = join(&mut g, "Ann");
+        for item in ["wooden_chair", "wooden_table", "candle", "round_rug"] { g.give(a, item, 40); }
+        let mut placed = 0;
+        for _ in 0..600 {
+            g.tick += 30;
+            let (x, y) = (r.random_range(2..24), r.random_range(3..22));
+            put(&mut g, a, x as f32 + 0.5, y as f32 - 0.5);
+            let some = g.world.placed.get(r.random_range(0..40)).map(|f| f.id);
+            let m = match (r.random_range(0..6), some) {
+                (0, Some(id)) => ClientMsg::PickUp(id),
+                (1 | 2, Some(id)) => ClientMsg::MovePlaced { id, x, y, rot: r.random_range(0..4) },
+                _ => ClientMsg::Place { slot: r.random_range(8..14), x, y, rot: r.random_range(0..4) },
+            };
+            let before = Ground::new(g.zones["overworld"].template, &g.zones["overworld"].blocked).reach((5, 5));
+            let n = g.world.placed.len();
+            dispatch(&mut g, a, m);
+            placed += (g.world.placed.len() > n) as u32;
+            let z = &g.zones["overworld"];
+            let now = z.blocked.clone();
+            let after = Ground::new(z.template, &now).reach((5, 5));
+            for s in z.template.spots.values() { let t = (s.x as i32, s.y as i32); assert!(!before.has(t) || after.has(t)); }
+            super::super::zones::rebuild_blocked(&mut g, "overworld");
+            assert_eq!(now.0, g.zones["overworld"].blocked.0);
+        }
+        assert!(placed > 30, "{placed}");
+    }
+
+    /// One visitor turning a chair as fast as the connection allows must not hold up everybody else.
+    #[test]
+    fn furniture_spam_is_cheap() {
+        let mut g = Game::new(WorldSave { seed: 7, ..Default::default() });
+        let (a, mut rx) = join(&mut g, "Ann");
+        let map = g.zones["overworld"].template;
+        let slot = slot_of(&mut g, a, "wooden_chair");
+        let (sx, sy) = g.spot("overworld", "spawn").unwrap();
+        let id = (0..40 * 40).find_map(|i| {
+            let (x, y) = (sx as i32 + i % 40 - 20, sy as i32 + i / 40 - 20);
+            g.tick += 30;
+            put(&mut g, a, x as f32 + 0.5, y as f32 + 1.5);
+            dispatch(&mut g, a, ClientMsg::Place { slot, x, y, rot: 0 });
+            g.world.placed.first().map(|f| f.id)
+        }).unwrap_or_else(|| panic!("nowhere to put a chair on {}", map.id));
+        g.tick += 300;
+        drain(&mut rx);
+        let f = g.world.placed[0].clone();
+        let mut turn = |g: &mut Game, i: u8| {
+            dispatch(g, a, ClientMsg::MovePlaced { id, x: f.x, y: f.y, rot: i % 4 });
+            drain(&mut rx).iter().filter(|m| matches!(m, ServerMsg::Placed(_))).count()
+        };
+        assert_eq!(turn(&mut g, 0), 0, "nothing changed");
+        let start = std::time::Instant::now();
+        let done: usize = (1..=250u8).map(|i| turn(&mut g, i)).sum();
+        assert!(done <= 12, "{done} of 250 went through");
+        assert!(start.elapsed().as_millis() < 400, "{:?}", start.elapsed());
+        g.tick += 30;
+        assert_eq!(turn(&mut g, 2) + turn(&mut g, 3), 2, "a little patience is all it takes");
     }
 
     #[test]
