@@ -1,0 +1,11 @@
+[
+  {"id": "big_pot", "name": "The Big Pot", "solid": [2, 1], "interact": {"type": "pot"}, "light": 2},
+  {"id": "seesaw", "name": "A Very Long Plank", "solid": [0, 0], "interact": {"type": "seesaw"}},
+  {"id": "big_dig", "name": "Something Large Below", "solid": [0, 0], "interact": {"type": "big_dig"}, "flat": true},
+  {"id": "guestbook_obj", "name": "Visitors' Book", "solid": [1, 1], "interact": {"type": "guestbook"}},
+  {"id": "door_ranch", "name": "Ranch Gate", "solid": [0, 0], "interact": {"type": "door", "zone": "ranch", "spot": "entry"}},
+  {"id": "exit_ranch", "name": "Way Out", "solid": [0, 0], "interact": {"type": "door", "zone": "overworld", "spot": "door_ranch"}, "flat": true},
+  {"id": "ranch_shed", "name": "Feed Shed", "solid": [5, 2], "interact": {"type": "ranch_shed"}},
+  {"id": "ranch_nursery", "name": "Nursery", "solid": [2, 1], "interact": {"type": "ranch_nursery"}, "light": 2},
+  {"id": "feed_trough", "name": "Feed Trough", "solid": [2, 1], "interact": {"type": "none"}}
+]

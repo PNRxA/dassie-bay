@@ -177,7 +177,7 @@ fn every_door_goes_both_ways() {
     let mut doors = 0;
     for (i, o) in map.objects.iter().enumerate() {
         let Some(Interact::Door { zone, .. }) = b.g.c.objects.get(&o.kind).map(|d| &d.interact) else { continue };
-        if zone == "home" { continue; }
+        if zone == "home" || zone == "ranch" { continue; } // these ask whose first
         let (x, y) = b.g.spot("overworld", &format!("door_{zone}")).unwrap_or_else(|| panic!("no door spot for {zone}"));
         b.g.teleport(b.p, "overworld", x, y);
         b.send(ClientMsg::Interact(Target::Object(i as u32)));

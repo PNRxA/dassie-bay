@@ -110,8 +110,9 @@ def smooth(m, times=2):
 
 
 class Map:
-    def __init__(self, id, name, w, h, fill=" ", seed=7, music=None, dark=False):
+    def __init__(self, id, name, w, h, fill=" ", seed=7, music=None, dark=False, underwater=False, outdoors=False):
         self.id, self.name, self.w, self.h, self.music, self.dark = id, name, w, h, music, dark
+        self.underwater, self.outdoors = underwater, outdoors
         self.g = np.full((h, w), fill, "<U1")
         self.region = np.full((h, w), ".", "<U1")
         self.region_key, self.objects, self.spots = {}, [], {}
@@ -304,6 +305,16 @@ class Map:
         self.keep[max(0, y - clear):y + clear + 1, max(0, x - clear):x + clear + 1] = True
         self.low[y:y + 4, max(0, x - 1):x + 2] = True
 
+    def clear(self, x0, y0, x1, y1, kinds):
+        """Takes away loose decoration of `kinds` standing in an inclusive rectangle; anything else there is a mistake."""
+        stay = []
+        for o in self.objects:
+            t = self.tiles(o["kind"], o["x"], o["y"]) or [(o["x"], o["y"])]
+            if not any(x0 <= a <= x1 and y0 <= b <= y1 for a, b in t): stay.append(o); continue
+            assert o["kind"] in kinds, f"{self.id}: {o['kind']} at {o['x']},{o['y']} is in the way"
+            for a, b in self.tiles(o["kind"], o["x"], o["y"]): self.solid[b, a] = False
+        self.objects = stay
+
     def scatter(self, mask, table, density, spacing=2, on=LAND, tries=None, margin=0):
         """Poisson-ish scatter. `table`: {kind: weight}; `density`: 0..1 array or number."""
         ys, xs = np.nonzero(mask & self.is_(on))
@@ -358,7 +369,8 @@ class Map:
         self.objects.sort(key=lambda o: (o["y"], o["x"], o["kind"]))
         doc = {"id": self.id, "name": self.name, "width": self.w, "height": self.h}
         if self.music: doc["music"] = self.music
-        if self.dark: doc["dark"] = True
+        for flag in ("dark", "underwater", "outdoors"):
+            if getattr(self, flag): doc[flag] = True
         doc["ground"] = ["".join(r) for r in self.g]
         if self.region_key:
             doc["region_key"] = self.region_key

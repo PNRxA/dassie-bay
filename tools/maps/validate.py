@@ -7,6 +7,7 @@ from collections import deque
 import numpy as np
 
 from lib import IDS, ROOT, SIZES, ZONES, load_solids
+from places import DIGS
 
 CHARS = set(" DwhsdgmjfrbnipkCvFWcL")
 PROJECTS = ["fix_fountain", "repair_bridge", "relight_lighthouse", "rebuild_choir_hall", "clear_mine", "restore_springs", "mend_ferry", "moon_gate", "grand_baobab"]
@@ -14,7 +15,7 @@ NPCS = re.findall(r"^\| ([a-z]+) \|", (ROOT / "docs/IDS.md").read_text(), re.M)[
 NEED = """spawn plaza plaza_bench plaza_stage fountain market dock dock_end baobab beach_fire beach_towels tidepools surf_rock farm_gate farm_field farm_barn
 orchard beehives kopje_top kopje_sunrock kopje_sunrock2 kopje_mine kopje_lookout choir_rocks vale_gate vale_nest vale_swamp vale_ruins vale_falls woods_glade woods_pond
 woods_shrine woods_hollow skerries_dock skerries_ice skerries_igloo skerries_floe ember_foot ember_springs ember_rim ember_forge lagoon_shore lagoon_isle lagoon_glow
-lighthouse_point""".split() + [f"door_{z}" for z in ZONES] + [f"home_{n}" for n in NPCS] + [
+lighthouse_point""".split() + [f"door_{z}" for z in ZONES] + ["door_ranch", *DIGS] + [f"home_{n}" for n in NPCS] + [
     f"{c}_{i}" for c, n in (("slide", 6), ("dash", 7), ("swim", 6), ("climb", 6), ("jungle", 7)) for i in range(1, n + 1)]
 # What each place may ask of a player. Everything not listed must be reachable on day one with bare paws.
 VALE = {"vale_gate", "vale_nest", "vale_swamp", "vale_ruins", "vale_falls", "ember_foot", "ember_springs", "ember_rim", "ember_forge", "ember_secret", "home_moss", "door_spa"} | {f"jungle_{i}" for i in range(1, 8)}
@@ -46,6 +47,20 @@ class Check:
         for x, y in self.blocked(done): ok[y, x] = False
         return ok
 
+    def around(self, o):
+        """Where one stands to use it."""
+        t = self.tiles(o) or [(o["x"] + a, o["y"] - b) for a in range({"seesaw": 4, "big_dig": 4}.get(o["kind"], 1)) for b in range(3 if o["kind"] == "big_dig" else 1)]
+        return [(a + i, b + j) for a, b in t for i, j in ((0, 1), (1, 0), (-1, 0), (0, -1), (0, 0))]
+
+    def places(self, reach):
+        """A roped-off site is walkable all over; a plank has both ends over water and somewhere dry beside it."""
+        for o in self.d["objects"]:
+            x, y = o["x"], o["y"]
+            if o["kind"] == "big_dig" and not reach[y - 2:y + 1, x:x + 4].all(): self.e("big dig is not clear at", x, y)
+            if o["kind"] == "seesaw":
+                if self.g[y, x] not in "Dw" or self.g[y, x + 3] not in "Dw": self.e("seesaw over land at", x, y)
+                if not any(reach[b, a] and self.g[b, a] not in "Dw" for a, b in self.around(o)): self.e("nowhere to get on the seesaw at", x, y)
+
     def flood(self, ok, start):
         seen = np.zeros_like(ok)
         x, y = start
@@ -66,7 +81,7 @@ class Check:
         if "regions" in d:
             if [len(r) for r in d["regions"]] != [d["width"]] * d["height"]: self.e("bad region rows")
             if bad := set("".join(d["regions"])) - set(d["region_key"]) - {"."}: self.e("unknown regions", bad)
-        elif d["id"] == "overworld" or d.get("dark"): self.e("no regions")
+        elif d["id"] == "overworld" or d.get("dark") or d.get("underwater"): self.e("no regions")
         content = {i["id"] for f in (ROOT / "content/objects").glob("*.json") for i in json.loads(f.read_text())}
         owner = {}
         for o in d["objects"]:
@@ -77,7 +92,7 @@ class Check:
                 if p and p not in PROJECTS: self.e("unknown project", p)
             if not (0 <= o["x"] < d["width"] and 0 <= o["y"] < d["height"]): self.e(k, "off map")
             if k == "signpost" and not o.get("text"): self.e("blank sign", o["x"], o["y"])
-            if (self.g[o["y"], o["x"]] in "D ") and k not in ("buoy", "ferry_boat", "rowboat"): self.e(k, "in the deep at", o["x"], o["y"])
+            if (self.g[o["y"], o["x"]] in "D ") and k not in ("buoy", "ferry_boat", "rowboat", "seesaw"): self.e(k, "in the deep at", o["x"], o["y"])
             for t in self.tiles(o):
                 if not (0 <= t[0] < d["width"] and 0 <= t[1] < d["height"]): self.e(k, "off map"); continue
                 for other in owner.get(t, ()):
@@ -90,9 +105,10 @@ class Check:
         for s in NEED:
             if s not in spots: self.e("missing spot", s)
         kinds = [o["kind"] for o in self.d["objects"]]
-        for k in [f"door_{z}" for z in ZONES] + ["door_home", "mailbox", "notice_board", "seed_stall_obj", "bait_stall_obj", "ferry_stall_obj", "sunstone_stall_obj"] + [f"project_{p}" for p in PROJECTS] + [f"flag_{c}" for c in ("belly_slide", "village_dash", "bay_swim", "kopje_scramble", "vale_run")]:
+        for k in [f"door_{z}" for z in ZONES] + ["door_home", "door_ranch", "big_pot", "seesaw", "mailbox", "notice_board", "seed_stall_obj", "bait_stall_obj", "ferry_stall_obj", "sunstone_stall_obj"] + [f"project_{p}" for p in PROJECTS] + [f"flag_{c}" for c in ("belly_slide", "village_dash", "bay_swim", "kopje_scramble", "vale_run")]:
             if k not in kinds: self.e("missing object", k)
         if kinds.count("travel_post") < 8: self.e("too few travel posts")
+        if sorted(o.get("text", "") for o in self.d["objects"] if o["kind"] == "big_dig") != sorted(DIGS): self.e("the big digs need their names")
         gear_all = {"flippers", "climbing_claws"}
         reach = {}
         for name, done, gear in (("day one", set(), set()), ("bridge", {"repair_bridge"}, set()), ("flippers", set(), {"flippers"}), ("all", set(PROJECTS), gear_all), ("all, no gear", set(PROJECTS), set()), ("gear only", set(), gear_all)):
@@ -116,9 +132,9 @@ class Check:
         final = reach["all"]
         for o in self.d["objects"]:
             if self.g[o["y"], o["x"]] == "C" and o["y"] < 8 and "tree" in o["kind"]: continue  # mountain treeline
-            t = self.tiles(o) or [(o["x"], o["y"])]
-            near = [(a + i, b + j) for a, b in t for i, j in ((0, 1), (1, 0), (-1, 0), (0, -1), (0, 0))]
+            near = self.around(o)
             if not any(0 <= a < final.shape[1] and 0 <= b < final.shape[0] and final[b, a] for a, b in near): self.e(o["kind"], "cannot be reached at", o["x"], o["y"])
+        self.places(final)
         self.pockets("all", reach["all"], self.passable(set(PROJECTS), gear_all))
         # Main routes: a two-tile body gets between all the big places.
         ok = self.passable(set(PROJECTS), set())
@@ -145,9 +161,10 @@ class Check:
 
     def interior(self):
         d, spots = self.d, {k: (int(v["x"]), int(v["y"])) for k, v in self.d["spots"].items()}
-        for s in ("entry", "counter") if not d.get("dark") else ("entry",):
+        ranch = d["id"].startswith("ranch")
+        for s in ("entry", "pasture", "pot", "shed", "nursery") if ranch else ("entry",) if d.get("dark") else ("entry", "counter"):
             if s not in spots: self.e("missing spot", s); return
-        ex = [o for o in d["objects"] if o["kind"] == ("exit_home" if d["id"].startswith("home") else f"exit_{d['id']}")]
+        ex = [o for o in d["objects"] if o["kind"] == ("exit_home" if d["id"].startswith("home") else "exit_ranch" if ranch else f"exit_{d['id']}")]
         if len(ex) != 1: return self.e("needs one exit")
         ok = self.passable(set(), {"flippers"} if d.get("dark") else set())
         r = self.flood(ok, spots["entry"])
@@ -156,17 +173,22 @@ class Check:
         for s, (x, y) in spots.items():
             if not dry[y, x]: self.e("spot", s, "unreachable", (x, y), self.g[y, x])
         for o in d["objects"]:
-            t = self.tiles(o) or [(o["x"], o["y"])]
-            if not any(r[b + j, a + i] for a, b in t for i, j in ((0, 1), (1, 0), (-1, 0), (0, -1), (0, 0)) if 0 <= a + i < r.shape[1] and 0 <= b + j < r.shape[0]): self.e(o["kind"], "cannot be reached at", o["x"], o["y"])
+            if (d.get("outdoors") or d.get("underwater")) and self.g[o["y"], o["x"]] == "C": continue  # what grows on top of the rocks
+            if not any(0 <= a < r.shape[1] and 0 <= b < r.shape[0] and r[b, a] for a, b in self.around(o)): self.e(o["kind"], "cannot be reached at", o["x"], o["y"])
         if d["id"].startswith("home"):
-            for k in ("bed_obj", "nest_obj", "wardrobe_obj", "storage_chest", "home_upgrade_desk", "mailbox"):
+            for k in ("bed_obj", "nest_obj", "wardrobe_obj", "storage_chest", "home_upgrade_desk", "mailbox", "guestbook_obj"):
                 if not any(o["kind"] == k for o in d["objects"]): self.e("missing", k)
+        if ranch:
+            for k in ("ranch_shed", "ranch_nursery", "big_pot"):
+                if not any(o["kind"] == k for o in d["objects"]): self.e("missing", k)
+            x, y = spots["pasture"]
+            if not r[y - 2:y + 3, x - 3:x + 4].all(): self.e("the pasture is not open")
         self.pockets("all", r, ok)
 
 
 def main():
     maps = {p.stem: json.loads(p.read_text()) for p in (ROOT / "content/maps").glob("*.json")}
-    err = [f"missing map {z}" for z in ["overworld", *ZONES, *(f"home_{i}" for i in (1, 2, 3, 4))] if z not in maps]
+    err = [f"missing map {z}" for z in ["overworld", *ZONES, *(f"home_{i}" for i in (1, 2, 3, 4)), *(f"ranch_{i}" for i in (1, 2, 3))] if z not in maps]
     for name, d in sorted(maps.items()):
         c = Check(d)
         c.basics()

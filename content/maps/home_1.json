@@ -26,6 +26,7 @@
   {"kind": "storage_chest", "x": 9, "y": 3},
   {"kind": "bed_obj", "x": 1, "y": 4},
   {"kind": "home_upgrade_desk", "x": 10, "y": 5},
+  {"kind": "guestbook_obj", "x": 8, "y": 10},
   {"kind": "mailbox", "x": 11, "y": 10},
   {"kind": "exit_home", "x": 6, "y": 11}
  ]
