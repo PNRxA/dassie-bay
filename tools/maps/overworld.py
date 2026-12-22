@@ -33,6 +33,7 @@ def build():
     sea(m)
     mend(m)
     m.seal((163, 114))
+    m.dressing = True
     dress(m, level)
     while m.seal((163, 114)): pass
     # A treeline on the mountains that close off the north.
