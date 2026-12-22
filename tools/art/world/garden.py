@@ -175,6 +175,50 @@ def fan(s, d):
     return finish(t, (16, 29.6, 9, 1.8))
 
 
+def small_fan(w, h, ramp, bright, spread, lean=0):
+    """A younger fan than the purple ones: open fingers, no lattice."""
+    def draw(s, d):
+        t = Cv(w, h)
+        cx = w / 2 - .5
+        t.ell(cx + .5, h - 3.4, w * .24, 2, SEA[1]); t.ell(cx, h - 4, w * .2, 1.6, SEA[3])
+        n = 4
+        for i in range(-n, n + 1):
+            a = math.pi / 2 + i * spread / n + lean
+            r = (h - 7) * (1 - .035 * i * i) - (i % 2) * 2
+            for l in range(1, round(r) + 1):
+                x, y = round(cx + math.cos(a) * l * w / h), round(h - 5 - math.sin(a) * l)
+                if 1 <= x < w - 1 and 1 <= y < h:
+                    t.px(x, y, f"{ramp}2" if i % 2 else f"{ramp}3")
+                    if l > r * .55: t.px(min(w - 2, x + 1), y, f"{ramp}2")
+            x, y = round(cx + math.cos(a) * r * w / h), round(h - 5 - math.sin(a) * r)
+            if 1 <= x < w - 1 and 1 <= y < h: t.px(x, y, bright)
+        t.rect(round(cx) - 1, h - 8, 3, 4, f"{ramp}1"); t.px(round(cx) - 1, h - 8, f"{ramp}2")
+        return finish(t, (cx, h - 2.6, w * .28, 1.4))
+    return draw
+
+
+D["coral_fan_gold"] = small_fan(26, 26, "orange", "yellow3", 1.05)
+D["coral_fan_rose"] = small_fan(20, 20, "pink", "white3", .85, .12)
+
+
+@obj("coral_branch")
+def branch(s, d):
+    t = Cv(32, 34)
+    t.ell(16, 30.6, 8, 2.4, SEA[1]); t.ell(15.6, 30, 7, 2, SEA[3])
+    def arm(x, y, a, l, w):
+        for k in range(l):
+            px, py = x + math.cos(a) * k, y - math.sin(a) * k
+            t.rect(round(px), round(py), w, 2, "teal2"); t.px(round(px) + w - 1, round(py), "teal1"); t.px(round(px) + w - 1, round(py) + 1, "teal1")
+        ex, ey = round(x + math.cos(a) * l), round(y - math.sin(a) * l)
+        t.rect(ex, ey, w, 2, "teal3"); t.px(ex, ey, "white3")
+        return x + math.cos(a) * l * .55, y - math.sin(a) * l * .55
+    for x, a, l, w in ((15, 1.57, 24, 3), (14, 2.3, 17, 3), (17, .85, 16, 3), (13, 2.8, 9, 2), (17, .35, 8, 2)):
+        jx, jy = arm(x, 28, a, l, w)
+        if l > 15:
+            arm(jx, jy, a + .75, l // 3, 2); arm(jx, jy, a - .75, l // 3, 2)
+    return finish(t, (16, 31.4, 9, 1.8))
+
+
 @obj("coral_tower")
 def tower(s, d):
     t = Cv(36, 48)

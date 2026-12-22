@@ -330,6 +330,15 @@ def stones(name="path", colors=("#d6c3a0", "#dfcdac", "#eaddbf"), gap="#b89c79",
         for _ in range(1):
             ground |= sh(ground, 1, 0) | sh(ground, -1, 0) | sh(ground, 0, 1) | sh(ground, 0, -1)
         ground |= tufted(mask, name, 2.4, 1.6)
+        # The stones happen to end in one straight column on the east side: some pebbles spill over it, one is missing.
+        for x, y, rad, out_by in ((8.2, 3.6, 2.6, -1), (8.0, 13.4, 2.1, -1)):
+            for ox in (-16, 0, 16):
+                for oy in (-16, 0, 16):
+                    if float(field_at(mask, np.float64(x + ox), np.float64(y + oy))) > out_by and -P <= x + ox <= 16 + P and -P <= y + oy <= 16 + P:
+                        ground |= (XX - x - ox) ** 2 + (YY - y - oy) ** 2 <= rad * rad
+        if abs(float(field_at(mask, np.float64(8), np.float64(8.4)))) < 1:
+            gone = (XX - 8) ** 2 + (YY - 8.4) ** 2 <= 4
+            ground &= ~gone; body &= ~gone
         out[ground] = h(gap)
         low = sh(ground, 0, 1) & ~ground
         out[low] = h(side)

@@ -72,6 +72,7 @@ def check(frames):
     courses = re.search(r"## Courses\n(.*)", ids).group(1)
     missing += [f"flag_{w}" for w in courses.split(", ") if f"flag_{w}" not in frames]
     zones = re.search(r"## Zones.*?\n(.*)", ids).group(1).split(".")[0].split(", ")
+    zones = [re.sub(r"^ranch_\d$", "ranch", z) for z in zones]     # one gate mat for every size of ranch
     missing += [f"exit_{z}" for z in zones if z != "overworld" and not z.startswith("home_") and f"exit_{z}" not in frames]
     for kind, folder in (("wall", "wallpaper"), ("floor", "flooring")):
         line = next(l for l in ids.splitlines() if l.startswith(f"**{folder}**"))

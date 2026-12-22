@@ -307,9 +307,21 @@ def g_star(t):
         t.px(x, y, "white3")
 
 
+def g_bell(t):
+    """Dulse's locker, down on the seabed: helmets, a coil of rope, a lamp and bells."""
+    for x in (14, 25):
+        t.ell(x, 26.5, 4.4, 4.4, "water3"); t.ell(x + .6, 27, 3.4, 3.4, "water2"); t.px(x - 2, 24, "white3"); t.px(x - 1, 23, "white3"); t.rect(x - 4, 30, 9, 2, "yellow2"); t.rect(x - 4, 30, 9, 1, "yellow3")
+    for y in (30, 28, 26):
+        t.rect(32, y, 7, 2, "sand1"); t.rect(32, y, 7, 1, "sand3")
+    t.poly([(41, 31), (47, 31), (46, 25), (42, 25)], "yellow1"); t.poly([(42, 30), (45, 30), (44, 24), (43, 24)], "yellow2"); t.px(43, 26, "yellow3"); t.px(44, 32, "ink1")
+    for x, c in ((8, "pink"), (47, "purple")):
+        t.ell(x, 45, 4.4, 3.6, f"{c}1"); t.ell(x - .4, 44.4, 3.4, 2.6, f"{c}2"); t.pts([(x - 2, 43), (x, 42)], f"{c}3")
+
+
 D["market_stall"] = stall("red2", "white3", g_market)
 D["seed_stall_obj"] = stall("grass3", "white3", g_seed, board=lambda q: (q.rect(27, 41, 2, 4, "grass1"), q.pts([(25, 40), (26, 41), (30, 40), (29, 41), (24, 40), (31, 40)], "grass2")))
 D["bait_stall_obj"] = stall("water2", "white3", g_bait, "drift", lambda q: q.art(23, 40, ["...oo...o", ".oooooo.o", "oeooooooo", ".oooooo.o", "...oo...o"], dict(o="water1", e="white3")))
+D["bell_stall_obj"] = stall("teal2", "sand3", g_bell, "drift", lambda q: q.art(24, 39, ["...yy...", "..yyyy..", "..ywyy..", ".yyyyyy.", ".yyyyyy.", "...oo..."], dict(y="yellow2", w="yellow3", o="ink1")))
 D["ferry_stall_obj"] = stall("orange2", "sand3", g_ferry, "wood", lambda q: q.art(24, 39, ["....w...", "...ww.r.", "..www.r.", ".wwww.r.", "bbbbbbbb", ".bbbbbb."], dict(w="water2", r="red2", b="wood1")))
 D["sunstone_stall_obj"] = stall("purple1", "purple3", g_star, "night", lambda q: q.art(25, 39, ["..yy..", ".yyyy.", "yywwyy", "yywwyy", ".yyyy.", "..yy.."], dict(y="yellow2", w="yellow3")), True)
 

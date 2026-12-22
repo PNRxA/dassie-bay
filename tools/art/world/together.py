@@ -150,6 +150,7 @@ def big_dig(stage):
 
 for _k in range(4):
     D[f"big_dig_{_k}"] = big_dig(_k)
+D["big_dig"] = D["big_dig_0"]
 
 
 @obj("guestbook_obj")
