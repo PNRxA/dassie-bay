@@ -127,7 +127,7 @@ fn choice<S: Screen>(icon: &str, s: &str, f: impl Fn(&mut S, &mut Cx) + 'static)
         let h = p.size.y;
         if me.has_focus() {
             p.rect(r(2.0, 2.0, p.size.x - 4.0, h - 5.0), hex(0xffe9b8));
-            if now() % 0.8 < 0.4 { p.ui_c("icon_play", -7.0, h / 2.0); } else { p.ui_c("icon_play", -6.0, h / 2.0); }
+            if calm() || now() % 0.8 < 0.4 { p.ui_c("icon_play", -7.0, h / 2.0); } else { p.ui_c("icon_play", -6.0, h / 2.0); }
         }
         if icon.is_empty() || !p.ui_c(&icon, 14.0, h / 2.0) { p.text(11.0, 6.0, "·", col::BARK); }
         p.read(27.0, if big() { 4.0 } else { 6.0 }, &s, col::BARK);
@@ -154,7 +154,7 @@ impl Screen for DialogueBox {
             // portrait sits proud of the box
             let t = talk.borrow();
             let speaking = !t.typed();
-            let bob = if speaking && (now() * 9.0) as i64 % 2 == 0 { -1.0 } else { 0.0 };
+            let bob = if speaking && !calm() && (now() * 9.0) as i64 % 2 == 0 { -1.0 } else { 0.0 };
             p.nine("panel", r(x + 8.0, y - 2.0, 64.0, 64.0));
             p.portrait(&npc, *mood.borrow(), x + 16.0, y + 6.0 + bob, 1.0);
             let nw = title_width(&name) + 20.0;

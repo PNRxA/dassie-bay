@@ -65,7 +65,7 @@ pub struct Settings {
     pub sfx: f32,
     pub ambience: f32,
     pub fullscreen: bool,
-    /// No lightning or camera flashes, no wobbling trees, no windows sliding in.
+    /// No flashes from lightning, cameras or fireworks, no wobbling or blinking, no windows sliding in, and slow fades at doors.
     pub calm: bool,
     /// 0 regular, 1 large.
     pub text_size: u8,
@@ -290,8 +290,8 @@ impl Ui {
         o.screen.closed(&mut Cx { s, core: &mut self.core });
         o.holder.set_focus_behavior_recursive(godot::classes::control::FocusBehaviorRecursive::DISABLED);
         o.holder.set_mouse_behavior_recursive(godot::classes::control::MouseBehaviorRecursive::DISABLED);
-        if sound && !o.screen.quiet() {
-            self.core.actions.push(UiAction::PlaySfx("ui_close"));
+        if sound && !o.screen.quiet() { self.core.actions.push(UiAction::PlaySfx("ui_close")); }
+        if sound && !o.screen.quiet() && !kit::calm() {
             let done = o.holder.callable("queue_free");
             let mut t = o.holder.create_tween();
             t.tween_property(&o.holder, "modulate:a", &0.0.to_variant(), 0.09);

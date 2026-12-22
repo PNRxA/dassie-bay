@@ -131,7 +131,7 @@ fn draw(p: &mut Painter, vw: &View) {
     let ly = |l: usize| y + 34.0 + l as f32 * lane_h;
     let right = x + bw - 10.0;
     let speed = (right - hit) as f64 / AHEAD;
-    let pulse = 1.0 - (t.rem_euclid(vw.beat) / vw.beat) as f32;
+    let pulse = if calm() { 0.0 } else { 1.0 - (t.rem_euclid(vw.beat) / vw.beat) as f32 };
     for (l, c) in LANES.into_iter().enumerate() {
         let c = hex(c);
         let my = ly(l) + lane_h / 2.0 - 2.0;
@@ -144,7 +144,7 @@ fn draw(p: &mut Painter, vw: &View) {
         let mut b = (t / vw.beat).ceil();
         loop { let bx = hit + ((b * vw.beat - t) * speed) as f32; if bx > right { break; } p.rect(r(bx.round(), ly(l), 1.0, lane_h - 3.0), Color::from_rgba(1.0, 1.0, 1.0, if (b as i64).rem_euclid(4) == 0 { 0.16 } else { 0.05 })); b += 1.0; }
         // the singer: mouth open while the key is down
-        let lit = (1.0 - (now() - vw.flash[l]) / 0.18).clamp(0.0, 1.0) as f32;
+        let lit = (1.0 - (now() - vw.flash[l]) / 0.18).clamp(0.0, 1.0) as f32 * if calm() { 0.35 } else { 1.0 };
         let who = [(Species::Dinosaur, 0u8), (Species::Hyrax, 0), (Species::Seal, 1), (Species::Hyrax, 3)][l];
         let up = if vw.held[l] || lit > 0.3 { 15 } else { (t * 1.5) as i32 & 1 };
         p.doll(&Appearance { species: who.0, palette: who.1, wearing: Default::default() }, Row::Down, up, x + 27.0, ly(l) + 28.0, 1.0);

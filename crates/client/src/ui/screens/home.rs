@@ -70,7 +70,7 @@ impl Screen for NestScreen {
                 col_of(5, vec![
                     anim(130.0, 74.0, move |p| {
                         p.disc(65.0, 42.0, 34.0, hex(0xf6dfa8));
-                        let k = if ready { (now() * 22.0).sin() * if (now() * 0.8).fract() < 0.45 { 2.0 } else { 0.0 } } else { (now() * 1.4).sin() * 0.6 };
+                        let k = if calm() { 0.0 } else if ready { (now() * 22.0).sin() * if (now() * 0.8).fract() < 0.45 { 2.0 } else { 0.0 } } else { (now() * 1.4).sin() * 0.6 };
                         p.item_x(&egg, 49.0 + k.round() as f32, 24.0, 2.0, Color::WHITE);
                         for i in 0..26 { let x = 28.0 + i as f32 * 3.0; let y = 58.0 + ((i * 37) % 7) as f32 - ((x - 65.0) / 20.0).powi(2) * 1.4; p.rect(r(x, y, 8.0, 1.0), hex(if i % 3 == 0 { 0xe8bf8a } else { 0xc98f62 })); p.rect(r(x - 2.0, y + 3.0, 7.0, 1.0), hex(0x8f6552)); }
                     }).center(),

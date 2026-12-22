@@ -10,6 +10,7 @@ mod fx;
 pub mod herd;
 mod festival;
 mod interact;
+mod labels;
 mod light;
 mod paint;
 mod predict;
@@ -34,12 +35,12 @@ use terrain::Terrains;
 use weather::{Scene, Sky};
 
 const IRIS: &str = "shader_type canvas_item; render_mode unshaded;
-uniform vec2 view; uniform vec2 center; uniform float open;
+uniform vec2 view; uniform vec2 center; uniform float open; uniform bool plain;
 void fragment() {
   vec2 p = floor(UV * view) + 0.5;
   float r = open * length(max(center, view - center)) * 1.05;
   float d = distance(p, center);
-  COLOR = vec4(0.105, 0.09, 0.165, d > r ? 1.0 : (d > r - 2.0 && open < 0.999 ? 0.55 : 0.0));
+  COLOR = vec4(0.105, 0.09, 0.165, plain ? 1.0 - open : d > r ? 1.0 : (d > r - 2.0 && open < 0.999 ? 0.55 : 0.0));
 }";
 const CELL: i32 = 8;
 
@@ -109,6 +110,9 @@ pub struct World {
     legs: Legs,
     cast: Option<Vector2>,
     race: Option<(Id, usize)>,
+    glide: labels::Glide,
+    /// Through a door as soon as the picture is dark.
+    leaving: Option<ClientMsg>,
     song: bool,
     settings: Settings,
     pub script: Script,
@@ -172,13 +176,16 @@ impl World {
         let iris = p.layer(top, 9);
         let iris_m = p.shader(iris, IRIS);
         let audio = Audio::new(&mut root, settings);
+        let mut fx = Effects::new();
+        fx.calm = settings.calm;
+        p.large(settings.text_size > 0);
         World {
             root, p, art, actors: Actors::default(), terrain, ground, sorted, above, glow, over, iris, cams: [cam_a, cam_b],
-            iris_m, lights, sky, audio, fx: Effects::new(), map: None, zone: String::new(), props: vec![], cells: HashMap::new(), season: None,
+            iris_m, lights, sky, audio, fx, map: None, zone: String::new(), props: vec![], cells: HashMap::new(), season: None,
             blocked: Blocked::default(), stale: false, tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, acc: 0.0,
             facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cost: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
             fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
-            want_slot: None, walk_to: None, legs: Legs::default(), cast: None, race: None, song: false, settings: settings.clone(), script: Script::default(), posing: false,
+            want_slot: None, walk_to: None, legs: Legs::default(), cast: None, race: None, glide: Default::default(), leaving: None, song: false, settings: settings.clone(), script: Script::default(), posing: false,
             #[cfg(debug_assertions)]
             route: Default::default(),
             #[cfg(debug_assertions)]
@@ -189,7 +196,7 @@ impl World {
 
     pub fn take_out(&mut self) -> Vec<ClientMsg> { std::mem::take(&mut self.out) }
     pub fn take_slot(&mut self) -> Option<u8> { self.want_slot.take() }
-    pub fn settings(&mut self, s: &Settings) { self.settings = s.clone(); self.audio.settings(s); }
+    pub fn settings(&mut self, s: &Settings) { self.settings = s.clone(); self.audio.settings(s); self.fx.calm = s.calm; self.p.large(s.text_size > 0); }
     pub fn song(&mut self, track: Option<String>) { self.song = track.is_some(); self.audio.song(track); }
     pub fn flash(&mut self) { if !self.settings.calm { self.sky.flash = 1.0; } }
 
@@ -202,7 +209,7 @@ impl World {
         self.tracks.clear();
         self.fx.clear();
         self.falling.clear();
-        (self.ghost, self.aim, self.cast, self.race, self.walk_to, self.act) = (None, None, None, None, None, None);
+        (self.ghost, self.aim, self.cast, self.race, self.walk_to, self.act, self.leaving) = (None, None, None, None, None, None, None);
         (self.iris_v, self.iris_to) = (0.0, 1.0);
         self.song(None);
     }
@@ -219,7 +226,7 @@ impl World {
         self.tracks.clear();
         let t = self.clock.stamp(self.now);
         for e in s.entities.values() { self.tracks.insert(e.id, Track::new(t, pose_of(e))); }
-        (self.ghost, self.aim, self.walk_to, self.act) = (None, None, None, None);
+        (self.ghost, self.aim, self.walk_to, self.act, self.leaving) = (None, None, None, None, None);
         self.falling.clear();
         self.shaking.clear();
         if !same {
@@ -568,7 +575,7 @@ impl World {
         self.draw_objects(map, area, me, t, dt, hour, &mut list);
         self.draw_furniture(s, area, t, &mut list);
         self.draw_festival(map, s, area, &mut list);
-        self.draw_entities(map, s, me, t, area, &mut list);
+        self.draw_entities(map, s, me, t, dt, area, &mut list);
         self.draw_fishing(s, me, t);
         self.draw_race(map, me, area, t);
         self.draw_aim(map, s, t, &mut list);
@@ -607,13 +614,14 @@ impl World {
 
     fn draw_iris(&mut self, me: Vector2, cam: Vector2, view: Vector2, dt: f32) {
         if self.iris_to < 0.5 {
-            self.iris_v = (self.iris_v - dt * 4.2).max(0.0);
+            self.iris_v = (self.iris_v - dt * if self.settings.calm { 1.8 } else { 5.0 }).max(0.0);
+            if self.iris_v == 0.0 && let Some(m) = self.leaving.take() { self.out.push(m); }
             // Asked for a door that never opened.
             if self.iris_v == 0.0 { self.iris_wait -= dt; if self.iris_wait < -1.2 && !self.attract { self.iris_to = 1.0; self.iris_wait = 0.0; } }
-        } else if self.iris_wait > 0.0 { self.iris_wait -= dt; } else { self.iris_v = (self.iris_v + dt * 2.6).min(1.0); }
+        } else if self.iris_wait > 0.0 { self.iris_wait -= dt; } else { self.iris_v = (self.iris_v + dt * if self.settings.calm { 1.5 } else { 2.6 }).min(1.0); }
         if self.iris_v >= 1.0 { return; }
         let k = self.iris_v * self.iris_v * (3.0 - 2.0 * self.iris_v);
-        for (n, v) in [("view", view.to_variant()), ("center", (me - cam - v2(0.0, 12.0)).to_variant()), ("open", k.to_variant())] { self.iris_m.set_shader_parameter(n, &v); }
+        for (n, v) in [("view", view.to_variant()), ("center", (me - cam - v2(0.0, 12.0)).to_variant()), ("open", k.to_variant()), ("plain", self.settings.calm.to_variant())] { self.iris_m.set_shader_parameter(n, &v); }
         self.p.rs.canvas_item_add_texture_rect(self.iris.0, Rect2::new(Vector2::ZERO, view), Rid::Invalid);
     }
 
@@ -641,7 +649,7 @@ impl World {
                     if !area.intersects(sp.dst) { continue; }
                     let (solid, lit) = q.def.map_or(((0, 0), 0.0), |d| (d.solid, d.light));
                     if lit > 0.0 && !depleted {
-                        let flicker = if o.kind == "campfire" || o.kind == "furnace_obj" { 0.06 * (t * 9.0 + phase).sin() + 0.04 * (t * 23.0).sin() } else { 0.0 };
+                        let flicker = if self.settings.calm { 0.0 } else if o.kind == "campfire" || o.kind == "furnace_obj" { 0.06 * (t * 9.0 + phase).sin() + 0.04 * (t * 23.0).sin() } else { 0.0 };
                         let c = light_color(&o.kind);
                         self.lights.add(anchor + v2(solid.0.max(1) as f32 * PX / 2.0, -(f.1.h as f32 * 0.55).min(40.0)), lit * (1.0 + flicker), c);
                     }
@@ -727,7 +735,8 @@ impl World {
         }
     }
 
-    fn draw_entities(&mut self, map: &WorldMap, s: &ClientState, me: Vector2, t: f32, area: Rect2, list: &mut SortList) {
+    #[allow(clippy::too_many_arguments)]
+    fn draw_entities(&mut self, map: &WorldMap, s: &ClientState, me: Vector2, t: f32, dt: f32, area: Rect2, list: &mut SortList) {
         let play = self.clock.play();
         type Plate = (Vector2, String, Option<String>, u32, EntityId, Marker, bool);
         let mut plates: Vec<Plate> = vec![];
@@ -804,23 +813,42 @@ impl World {
             }
             sub.each(|y, q| list.push(if lie { y + 20.0 } else { y }, q));
         }
-        for (at, name, title, color, id, marker, mine) in plates {
-            let at = at.round();
-            let bubble = self.fx.draw_bubble(&mut self.p, &mut self.art, self.over, id, at - v2(0.0, if mine { 4.0 } else { 6.0 }));
-            if mine { self.fx.draw_popups(&mut self.p, &mut self.art, self.over, at - v2(0.0, if bubble { 26.0 } else { 0.0 })); continue; }
-            if bubble || self.posing { continue; }
-            let lh = self.p.line_h();
-            let mut y = at.y - 2.0;
+        let icon_of = |m| match m { Marker::None => None, Marker::QuestOffer => Some("marker_quest"), Marker::QuestTurnIn => Some("marker_done"), Marker::Birthday => Some("marker_birthday") };
+        let lh = self.p.line_h();
+        let tags: Vec<labels::Tag> = plates.iter().map(|(at, name, title, _, id, marker, mine)| {
+            let mut size = Vector2::ZERO;
+            if !self.posing && !mine {
+                if !name.is_empty() { size = v2(self.p.text_w(name).max(title.as_ref().map_or(0.0, |t| self.p.text_w(t))) + 4.0, lh * if title.is_some() { 2.0 } else { 1.0 }); }
+                if let Some(f) = icon_of(*marker).and_then(|k| self.art.frame("ui", k)) { size = v2(size.x.max(f.1.w as f32), size.y + f.1.h as f32 + 2.0); }
+            }
+            labels::Tag { id: *id, head: at.round() - v2(0.0, 2.0), name: size, bubble: self.fx.bubble_size(&self.p, &mut self.art, *id) }
+        }).collect();
+        let mut places = labels::places(&tags, area);
+        self.glide.ease(&tags, &mut places, dt);
+        // The highest first, so that a long stem passes behind the words below it.
+        let mut order: Vec<usize> = (0..tags.len()).filter(|i| tags[*i].bubble.x > 0.0).collect();
+        order.sort_by(|a, b| places[*a].bubble.position.y.total_cmp(&places[*b].bubble.position.y));
+        for i in order {
+            let to = if tags[i].name.x > 0.0 { v2(tags[i].head.x, places[i].name.position.y) } else { tags[i].head };
+            self.fx.draw_bubble(&mut self.p, &mut self.art, self.over, tags[i].id, places[i].bubble, to);
+        }
+        for ((tag, place), (_, name, title, color, _, marker, mine)) in tags.iter().zip(&places).zip(plates) {
+            if mine {
+                let top = if tag.bubble.x > 0.0 { place.bubble.position.y } else { tag.head.y };
+                self.fx.draw_popups(&mut self.p, &mut self.art, self.over, v2(tag.head.x, top));
+                continue;
+            }
+            if tag.name.x <= 0.0 { continue; }
+            let (x, mut y) = (place.name.center().x, place.name.end().y);
             if !name.is_empty() {
                 y -= lh;
-                self.p.text(self.over, at.x, y, &name, rgba(color, 1.0), Some(rgba(0x3a2c40, 0.85)));
-                if let Some(t) = title { y -= lh; self.p.text(self.over, at.x, y, &t, rgba(0xd9b3ff, 1.0), Some(rgba(0x3a2c40, 0.85))); }
+                self.p.text(self.over, x, y, &name, rgba(color, 1.0), Some(rgba(0x3a2c40, 0.85)));
+                if let Some(t) = title { y -= lh; self.p.text(self.over, x, y, &t, rgba(0xd9b3ff, 1.0), Some(rgba(0x3a2c40, 0.85))); }
             }
-            let icon = match marker { Marker::None => None, Marker::QuestOffer => Some("marker_quest"), Marker::QuestTurnIn => Some("marker_done"), Marker::Birthday => Some("marker_birthday") };
-            if let Some(f) = icon.and_then(|k| self.art.frame("ui", k)) {
+            if let Some(f) = icon_of(marker).and_then(|k| self.art.frame("ui", k)) {
                 let bob = ((t * 3.2).sin() * 1.6).round();
                 let (w, h) = (f.1.w as f32, f.1.h as f32);
-                self.p.tex(self.over, f.0, Rect2::new(v2((at.x - w / 2.0).round(), (y - h - 1.0 + bob).round()), v2(w, h)), crate::atlas::Atlas::rect(f.1, 0), WHITE);
+                self.p.tex(self.over, f.0, Rect2::new(v2((x - w / 2.0).round(), (y - h - 1.0 + bob).round()), v2(w, h)), crate::atlas::Atlas::rect(f.1, 0), WHITE);
             }
         }
     }

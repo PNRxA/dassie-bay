@@ -75,7 +75,7 @@ impl World {
         self.walk_to = None;
         match a {
             Act::Send(m) => self.out.push(m),
-            Act::Door(m) => { self.out.push(m); self.audio.ui("door"); self.iris_to = 0.0; self.iris_wait = 0.0; }
+            Act::Door(m) => { self.leaving = Some(m); self.audio.ui("door"); self.iris_to = 0.0; self.iris_wait = 0.0; }
             Act::Tool(slot, x, y) => self.swing(slot, x, y, s),
             Act::Item(slot, x, y) => self.out.push(ClientMsg::UseItem { slot, x, y }),
             Act::Move(id) => self.start_move(id, s),

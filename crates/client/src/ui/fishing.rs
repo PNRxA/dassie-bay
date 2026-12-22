@@ -147,7 +147,7 @@ fn draw(p: &mut Painter, vw: &View, me: &Appearance) {
     let (a, b) = (g.sweet.0 * (gw - 2.0), g.sweet.1 * (gw - 2.0));
     p.rect(r(gx + 1.0 + a, gy + 1.0, b - a, 12.0), hex(0x66a861));
     p.rect(r(gx + 1.0 + a, gy + 1.0, b - a, 3.0), hex(0x97cb6c));
-    p.rect(r(gx + 1.0 + b, gy + 1.0, gw - 2.0 - b, 12.0), hex(0xa83c4b).lerp(hex(0xf2917e), if g.strain > 0.0 { (t * 14.0).sin().abs() as f64 } else { 0.0 }));
+    p.rect(r(gx + 1.0 + b, gy + 1.0, gw - 2.0 - b, 12.0), hex(0xa83c4b).lerp(hex(0xf2917e), if g.strain > 0.0 && calm() { 0.5 } else if g.strain > 0.0 { (t * 14.0).sin().abs() as f64 } else { 0.0 }));
     p.rect(r(gx + 1.0 + b, gy + 1.0, gw - 2.0 - b, 3.0), hex(0xd95d5b));
     let kx = (gx + 1.0 + g.tension * (gw - 2.0)).round();
     if !p.ui_c("knob", kx, gy + 7.0) { p.boxed(r(kx - 3.0, gy - 2.0, 7.0, 18.0), col::CREAM, col::WOOD, 2); }

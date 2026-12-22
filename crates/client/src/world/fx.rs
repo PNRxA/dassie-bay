@@ -14,7 +14,11 @@ pub struct Bubble { pub emote: Option<Emote>, pub lines: Vec<String>, pub t: f32
 pub struct Effects {
     rng: Rng, parts: Vec<Particle>, once: Vec<Once>, popups: Vec<Popup>, shells: Vec<Shell>, lanterns: Vec<LanternUp>,
     pub bubbles: std::collections::HashMap<EntityId, Bubble>,
+    /// Nothing lights up or goes dark all at once.
+    pub calm: bool,
 }
+/// How bright a firework is `t` seconds after it burst: an instant flash, or for calm pictures a slow glow.
+fn burst_light(t: f32, calm: bool) -> f32 { if calm { (t / 0.6).clamp(0.0, 1.0) * (1.0 - t / 1.5).clamp(0.0, 1.0) * 0.4 } else { (1.0 - t / 1.5).max(0.0) } }
 
 pub fn fx_name(f: Fx) -> &'static str {
     match f {
@@ -34,8 +38,8 @@ pub fn emote_name(e: Emote) -> &'static str {
 const BURST: [u32; 6] = [0xff9eb5, 0xffd27a, 0x9fe0c4, 0xa9c8ff, 0xd9b3ff, 0xfff3c4];
 
 impl Effects {
-    pub fn new() -> Effects { Effects { rng: Rng(0x5eed_1234), parts: vec![], once: vec![], popups: vec![], shells: vec![], lanterns: vec![], bubbles: Default::default() } }
-    pub fn clear(&mut self) { *self = Effects { rng: Rng(self.rng.0), ..Effects::new() }; }
+    pub fn new() -> Effects { Effects { rng: Rng(0x5eed_1234), parts: vec![], once: vec![], popups: vec![], shells: vec![], lanterns: vec![], bubbles: Default::default(), calm: false } }
+    pub fn clear(&mut self) { *self = Effects { rng: Rng(self.rng.0), calm: self.calm, ..Effects::new() }; }
 
     #[allow(clippy::too_many_arguments)]
     fn burst(&mut self, pos: Vector2, n: usize, colors: &[u32], speed: f32, up: f32, gravity: f32, life: f32, light: bool) {
@@ -140,6 +144,8 @@ impl Effects {
         });
         for q in &self.parts {
             let a = (q.life / q.max * 2.0).min(1.0);
+            // Bright things come up gently instead of all at once.
+            let a = if self.calm && q.light { a.min((q.max - q.life) / 0.35) * 0.55 } else { a };
             let c = Color { a, ..q.color };
             p.rect(if q.light { glow } else { l }, q.pos.x.round(), q.pos.y.round(), q.size, q.size, c);
         }
@@ -149,7 +155,7 @@ impl Effects {
                 let at = s.pos - v2((s.t * 9.0).sin() * 1.5, s.rise * k);
                 for j in 0..6 { p.rect(glow, at.x.round(), (at.y + j as f32 * 3.0).round(), 1.0, 2.0, rgba(0xffe6a8, 1.0 - j as f32 / 6.0)); }
                 light(at, 2.0, rgba(0xffd9a0, 0.6));
-            } else { light(s.pos - v2(0.0, s.rise), 11.0, Color { a: (1.0 - (s.t - 0.9) / 1.5).max(0.0), ..rgba(BURST[s.hue as usize % 6], 1.0) }); }
+            } else { light(s.pos - v2(0.0, s.rise), 11.0, Color { a: burst_light(s.t - 0.9, self.calm), ..rgba(BURST[s.hue as usize % 6], 1.0) }); }
         }
         for q in &self.lanterns {
             let t = q.t;
@@ -191,44 +197,57 @@ impl Effects {
         self.bubbles.insert(e, Bubble { emote: None, lines, t: 0.0, max: max.min(9.0) });
     }
 
-    /// Speech or emote bubble with its tail at `at`.
-    pub fn draw_bubble(&self, p: &mut Painter, art: &mut Art, l: Layer, id: EntityId, at: Vector2) -> bool {
-        let Some(b) = self.bubbles.get(&id) else { return false };
+    /// Room the bubble over this head needs, without its tail; zero if there is none.
+    pub fn bubble_size(&self, p: &Painter, art: &mut Art, id: EntityId) -> Vector2 {
+        let Some(b) = self.bubbles.get(&id) else { return Vector2::ZERO };
+        if let Some(e) = b.emote { return art.frame("ui", &format!("emote_{}", emote_name(e))).map_or(v2(24.0, 24.0), |f| v2(f.1.w as f32 + 8.0, f.1.h as f32 + 8.0)); }
+        v2(b.lines.iter().map(|s| p.text_w(s)).fold(0.0, f32::max) + 12.0, p.line_h() * b.lines.len() as f32 + 7.0).round()
+    }
+    /// Speech or emote bubble at `r`, its tail pointing down to `to`.
+    pub fn draw_bubble(&self, p: &mut Painter, art: &mut Art, l: Layer, id: EntityId, r: Rect2, to: Vector2) {
+        let Some(b) = self.bubbles.get(&id) else { return };
         let pop = (b.t / 0.12).min(1.0);
         let a = ((b.max - b.t) / 0.25).min(1.0) * pop;
         let c = Color { a, ..WHITE };
-        let y = at.y - 2.0 + (1.0 - pop) * 5.0;
+        let r = Rect2::new((r.position + v2(0.0, if self.calm { 0.0 } else { (1.0 - pop) * 5.0 })).round(), r.size);
+        self.panel(p, l, r, to, a);
         if let Some(e) = b.emote {
             let icon = art.frame("ui", &format!("emote_{}", emote_name(e)));
-            let (w, h) = icon.map_or((16.0, 16.0), |f| (f.1.w as f32, f.1.h as f32));
-            let r = Rect2::new(v2((at.x - w / 2.0 - 4.0).round(), (y - h - 8.0).round()), v2(w + 8.0, h + 8.0));
-            self.panel(p, art, l, r, a);
-            let bob = if b.t % 0.6 < 0.3 { 0.0 } else { 1.0 };
-            if let Some(f) = icon { p.tex(l, f.0, Rect2::new(r.position + v2(4.0, 4.0 - bob), v2(w, h)), crate::atlas::Atlas::rect(f.1, 0), c); }
+            let bob = if self.calm || b.t % 0.6 < 0.3 { 0.0 } else { 1.0 };
+            if let Some(f) = icon { p.tex(l, f.0, Rect2::new(r.position + v2(4.0, 4.0 - bob), v2(f.1.w as f32, f.1.h as f32)), crate::atlas::Atlas::rect(f.1, 0), c); }
         } else {
             let lh = p.line_h();
-            let w = b.lines.iter().map(|s| p.text_w(s)).fold(0.0, f32::max) + 12.0;
-            let h = lh * b.lines.len() as f32 + 7.0;
-            let r = Rect2::new(v2((at.x - w / 2.0).round(), (y - h).round()), v2(w.round(), h.round()));
-            self.panel(p, art, l, r, a);
-            for (i, s) in b.lines.iter().enumerate() { p.text(l, at.x, r.position.y + 3.0 + i as f32 * lh, s, rgba(0x4a3640, a), None); }
+            for (i, s) in b.lines.iter().enumerate() { p.text(l, r.center().x, r.position.y + 3.0 + i as f32 * lh, s, rgba(0x4a3640, a), None); }
         }
-        true
     }
 
-    fn panel(&self, p: &mut Painter, art: &mut Art, l: Layer, r: Rect2, a: f32) {
+    fn panel(&self, p: &mut Painter, l: Layer, r: Rect2, to: Vector2, a: f32) {
         // Hand-drawn round corners: works at any size and always matches the tail.
         let (x, y, w, h) = (r.position.x, r.position.y, r.size.x, r.size.y);
         let (ink, paper) = (rgba(0x6d5468, a), rgba(0xfff8ea, a));
-        let _ = art;
         p.rect(l, x + 2.0, y - 1.0, w - 4.0, h + 2.0, ink);
         p.rect(l, x - 1.0, y + 2.0, w + 2.0, h - 4.0, ink);
         p.rect(l, x, y, w, h, ink);
         p.rect(l, x + 2.0, y, w - 4.0, h, paper);
         p.rect(l, x, y + 2.0, w, h - 4.0, paper);
         p.rect(l, x + 1.0, y + 1.0, w - 2.0, h - 2.0, paper);
-        let tx = (x + w / 2.0).round();
+        let tx = to.x.round().clamp(x + 6.0, (x + w - 6.0).max(x + 6.0));
+        // Pushed up by somebody else's words: a stem as far as our own head.
+        let reach = to.y.round() - 2.0;
+        if reach > y + h + 4.0 { p.rect(l, tx - 1.0, y + h + 2.0, 2.0, reach - y - h - 2.0, Color { a: a * 0.75, ..ink }); }
         p.rect(l, tx - 3.0, y + h, 6.0, 1.0, paper);
         for i in 0..3 { let i = i as f32; p.rect(l, tx - 3.0 + i, y + h + i, 1.0, 1.0, ink); p.rect(l, tx + 2.0 - i, y + h + i, 1.0, 1.0, ink); p.rect(l, tx - 2.0 + i, y + h + i, (4.0 - 2.0 * i).max(0.0), 1.0, paper); }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// The most the light of a firework jumps from one frame to the next.
+    fn jump(calm: bool) -> f32 { (0..120).map(|i| i as f32 / 60.0).fold((0.0f32, 0.0f32), |(most, was), t| { let l = burst_light(t, calm); (most.max(l - was), l) }).0 }
+    #[test]
+    fn calm_fireworks_glow_instead_of_flashing() {
+        assert!(jump(false) > 0.9 && jump(true) < 0.02, "{} {}", jump(false), jump(true));
+        assert!((0..120).all(|i| burst_light(i as f32 / 60.0, true) <= 0.4));
     }
 }

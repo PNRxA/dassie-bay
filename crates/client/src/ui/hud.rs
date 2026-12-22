@@ -400,7 +400,7 @@ fn clock(p: &mut Painter, st: &Shown) {
         x += sw + 3.0;
     }
     if st.s.mail > 0 {
-        let bob = if (now() * 2.0) as i64 % 4 == 0 { -1.0 } else { 0.0 };
+        let bob = if !calm() && (now() * 2.0) as i64 % 4 == 0 { -1.0 } else { 0.0 };
         glass(p, r(x, 44.0, 28.0, 15.0), 1.0);
         p.ui("icon_mail", x + 2.0, 43.0 + bob);
         p.text(x + 20.0, 48.0, &st.s.mail.min(9).to_string(), col::GOLD);
@@ -600,7 +600,7 @@ fn fanfare(p: &mut Painter, w: f32, f: &Fanfare, age: f64) {
         let a = i as f32 * 0.785 + age as f32 * 0.4;
         let d = 6.0 + ((age as f32 * 3.0 + i as f32).sin() + 1.0) * 4.0;
         let (sx, sy) = (x + bw / 2.0 + a.cos() * (bw / 2.0 + d), y + bh / 2.0 + a.sin() * (bh / 2.0 + d));
-        let c = fade(if i % 2 == 0 { col::GOLD } else { col::CREAM }, k * (0.5 + 0.5 * (age as f32 * 5.0 + i as f32 * 2.0).sin().abs()));
+        let c = fade(if i % 2 == 0 { col::GOLD } else { col::CREAM }, k * if calm() { 0.6 } else { 0.5 + 0.5 * (age as f32 * 5.0 + i as f32 * 2.0).sin().abs() });
         p.rect(r(sx.round() - 1.0, sy.round(), 3.0, 1.0), c);
         p.rect(r(sx.round(), sy.round() - 1.0, 1.0, 3.0), c);
     }

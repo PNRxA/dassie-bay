@@ -105,16 +105,27 @@ impl Art {
 #[derive(Clone, Copy)]
 pub struct Layer(pub Rid);
 
-pub struct Painter { pub rs: Gd<RenderingServer>, pub font: Gd<Font>, pub font_size: i32, bitmap: bool, owned: Vec<Rid>, keep: Vec<Gd<godot::classes::Material>> }
+pub struct Painter { pub rs: Gd<RenderingServer>, pub font: Gd<Font>, pub font_size: i32, /** The other size of lettering. */ other: (Gd<Font>, i32), is_large: bool, bitmap: bool, owned: Vec<Rid>, keep: Vec<Gd<godot::classes::Material>> }
 
 impl Painter {
     pub fn new() -> Painter {
-        let path = "res://assets/fonts/body.fnt";
-        let font = if ResourceLoader::singleton().exists(path) { try_load::<Font>(path).ok() } else { None };
-        let bitmap = font.is_some();
-        let font = font.or_else(|| ThemeDb::singleton().get_fallback_font()).expect("Godot always has a fallback font");
-        let font_size = if bitmap { font.clone().try_cast::<godot::classes::FontFile>().map_or(8, |f| f.get_fixed_size().max(1)) } else { 8 };
-        Painter { rs: RenderingServer::singleton(), font, font_size, bitmap, owned: vec![], keep: vec![] }
+        let load = |path: &str| {
+            let font = if ResourceLoader::singleton().exists(path) { try_load::<Font>(path).ok() } else { None };
+            let bitmap = font.is_some();
+            let font = font.or_else(|| ThemeDb::singleton().get_fallback_font()).expect("Godot always has a fallback font");
+            let size = if bitmap { font.clone().try_cast::<godot::classes::FontFile>().map_or(8, |f| f.get_fixed_size().max(1)) } else { 8 };
+            (font, size, bitmap)
+        };
+        let (font, font_size, bitmap) = load("res://assets/fonts/body.fnt");
+        let (large, size, _) = load("res://assets/fonts/title.fnt");
+        Painter { rs: RenderingServer::singleton(), font, font_size, other: (large, size), is_large: false, bitmap, owned: vec![], keep: vec![] }
+    }
+
+    /// Names and speech in large lettering, or not.
+    pub fn large(&mut self, on: bool) {
+        if std::mem::replace(&mut self.is_large, on) == on { return; }
+        std::mem::swap(&mut self.font, &mut self.other.0);
+        std::mem::swap(&mut self.font_size, &mut self.other.1);
     }
 
     pub fn layer(&mut self, parent: Rid, order: i32) -> Layer {
