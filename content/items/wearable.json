@@ -48,5 +48,6 @@
   {"id": "surfboard", "name": "Surfboard", "desc": "Waxed, waisted and wicked fast, according to Flop, who has never surfed.", "kind": {"type": "wearable", "slot": "back"}, "sell": 190, "stack": 10, "tags": ["beach", "ocean"], "rarity": 2},
   {"id": "guitar_back", "name": "Travelling Guitar", "desc": "Slung over the shoulder, ready to play the four chords you know. They're good chords.", "kind": {"type": "wearable", "slot": "back"}, "sell": 230, "stack": 10, "tags": ["music"], "rarity": 2},
   {"id": "star_cloak", "name": "Star Cloak", "desc": "Cut from the edge of the night, where it was fraying anyway.", "kind": {"type": "wearable", "slot": "back"}, "sell": 520, "stack": 10, "tags": ["star", "magic", "fancy"], "rarity": 4},
-  {"id": "royal_cloak", "name": "Royal Cloak", "desc": "Red velvet and fluffy trim. Sweeps the floor behind you, which is useful.", "kind": {"type": "wearable", "slot": "back"}, "sell": 560, "stack": 10, "tags": ["fancy"], "rarity": 4}
+  {"id": "royal_cloak", "name": "Royal Cloak", "desc": "Red velvet and fluffy trim. Sweeps the floor behind you, which is useful.", "kind": {"type": "wearable", "slot": "back"}, "sell": 560, "stack": 10, "tags": ["fancy"], "rarity": 4},
+  {"id": "fleece_poncho", "name": "Fleece Poncho", "desc": "Has a fringe, like the friend who gave it. You will be leaned on.", "kind": {"type": "wearable", "slot": "back"}, "sell": 225, "stack": 10, "tags": ["cozy", "warm"], "rarity": 3}
 ]

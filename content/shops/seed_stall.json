@@ -36,7 +36,10 @@
       {"item": "wool_tuft", "price": 40},
       {"item": "scarecrow", "price": 220},
       {"item": "flower_box", "price": 170},
-      {"item": "bird_bath", "price": 310, "requires": {"type": "friendship", "npc": "tilly", "level": 3}}
+      {"item": "bird_bath", "price": 310, "requires": {"type": "friendship", "npc": "tilly", "level": 3}},
+      {"item": "quillhen_egg", "price": 700, "requires": {"type": "quest", "quest": "small_thunder"}},
+      {"item": "tuftback_egg", "price": 800, "requires": {"type": "quest", "quest": "small_thunder"}},
+      {"item": "dapplebill_egg", "price": 1500, "requires": {"type": "quest", "quest": "small_thunder"}}
     ],
     "rotating": []
   }

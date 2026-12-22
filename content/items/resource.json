@@ -34,5 +34,8 @@
   {"id": "amber_drop", "name": "Amber Drop", "desc": "Sunlight that got stuck in a tree a very long time ago and decided it liked it there.", "kind": {"type": "resource"}, "sell": 40, "tags": ["ancient", "shiny"], "rarity": 3},
   {"id": "paper", "name": "Paper", "desc": "Blank and full of possibility. Within a day it will be a shopping list.", "kind": {"type": "resource"}, "sell": 6, "tags": ["book"], "rarity": 1},
   {"id": "beeswax", "name": "Beeswax", "desc": "Smells of summer and hard work, neither of which was yours. Say thank you to the bees.", "kind": {"type": "resource"}, "sell": 10, "tags": ["nature", "sweet"], "rarity": 1},
-  {"id": "message_bottle", "name": "Message in a Bottle", "desc": "The ink has run, but you can make out 'wish you were here'. And now, in a way, they are.", "kind": {"type": "resource"}, "sell": 25, "tags": ["ocean", "treasure"], "rarity": 2}
+  {"id": "message_bottle", "name": "Message in a Bottle", "desc": "The ink has run, but you can make out 'wish you were here'. And now, in a way, they are.", "kind": {"type": "resource"}, "sell": 25, "tags": ["ocean", "treasure"], "rarity": 2},
+  {"id": "tuft_fleece", "name": "Tuft Fleece", "desc": "Shed by a tuftback who had finished with it. It still leans towards the brush.", "kind": {"type": "resource"}, "sell": 70, "tags": ["cozy", "warm", "nature"], "rarity": 2},
+  {"id": "quill_plume", "name": "Quill Plume", "desc": "Moulted with great ceremony. The quillhen walked round it twice before leaving it for you.", "kind": {"type": "resource"}, "sell": 28, "tags": ["nature", "fancy"], "rarity": 1},
+  {"id": "dapple_cream", "name": "Dapple Cream", "desc": "Clover, sunshine and a wide spotty bill went into this. It tastes like an afternoon with nothing on.", "kind": {"type": "resource"}, "sell": 45, "tags": ["sweet", "nature"], "rarity": 2}
 ]

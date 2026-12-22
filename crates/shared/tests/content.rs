@@ -231,6 +231,8 @@ fn every_item_can_be_obtained() {
         taught.extend(r.recipes.iter().map(|i| i.as_str()));
     }
     for f in c().festivals.values() { if let FestivalActivity::Hunt { item, .. } = &f.activity { have.insert(item); } }
+    // In the chests that torn maps lead to (`coop::maps`).
+    have.extend(["beetle_compass", "map_rug"]);
     have.extend(c().festivals.values().filter_map(|f| f.encore.as_ref()).map(|e| e.keepsake.as_str()));
     loop {
         let before = have.len();
@@ -490,7 +492,9 @@ fn dailies_and_achievements_can_be_done() {
         check_goal(&mut p, &at, &d.goal);
         check_reward(&mut p, &at, &d.reward);
         p.need((1..=4).contains(&d.reward.sunstones), || format!("{at}: {} sunstones", d.reward.sunstones));
-        // A newcomer must be able to finish it today, in any season it is offered.
+        // A newcomer must be able to finish it today, in any season it is offered. What asks for more is only offered to those who have it.
+        for r in &d.requires { check_requirement(&mut p, &at, r); }
+        if !d.requires.is_empty() { continue; }
         for s in Season::ALL {
             if !d.seasons.is_empty() && !d.seasons.contains(&s) { continue; }
             let early = |r: &&SpawnRule| (r.regions.is_empty() || r.regions.iter().any(|x| EARLY.contains(&x.as_str())))
@@ -507,7 +511,7 @@ fn dailies_and_achievements_can_be_done() {
             p.need(ok, || format!("{at}: not for a newcomer in {}", s.name()));
         }
     }
-    for s in Season::ALL { p.need(c.dailies.values().filter(|d| d.seasons.is_empty() || d.seasons.contains(&s)).count() >= 40, || format!("few dailies in {}", s.name())); }
+    for s in Season::ALL { p.need(c.dailies.values().filter(|d| d.requires.is_empty()).filter(|d| d.seasons.is_empty() || d.seasons.contains(&s)).count() >= 40, || format!("few dailies in {}", s.name())); }
     let mut titles = BTreeSet::new();
     for a in c.achievements.values() {
         let at = format!("achievement {}", a.id);

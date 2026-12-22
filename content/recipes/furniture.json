@@ -108,5 +108,7 @@
   {"id": "festival_stall", "station": "workbench", "inputs": [["plank", 10], ["fabric", 3], ["paper", 4]], "output": "festival_stall", "unlock": {"type": "skill", "skill": "friendship", "level": 5}},
   {"id": "golden_hyrax", "station": "furnace", "inputs": [["gold_bar", 5], ["sunstone_shard", 4]], "output": "golden_hyrax", "unlock": {"type": "skill", "skill": "mining", "level": 9}},
   {"id": "golden_seal", "station": "furnace", "inputs": [["gold_bar", 5], ["aquamarine", 2], ["opal", 1]], "output": "golden_seal", "unlock": {"type": "skill", "skill": "fishing", "level": 9}},
-  {"id": "golden_dino", "station": "furnace", "inputs": [["gold_bar", 5], ["jade", 2], ["fire_opal", 1]], "output": "golden_dino", "unlock": {"type": "skill", "skill": "foraging", "level": 9}}
+  {"id": "golden_dino", "station": "furnace", "inputs": [["gold_bar", 5], ["jade", 2], ["fire_opal", 1]], "output": "golden_dino", "unlock": {"type": "skill", "skill": "foraging", "level": 9}},
+  {"id": "fleece_rug", "station": "loom", "inputs": [["tuft_fleece", 2]], "output": "fleece_rug", "unlock": {"type": "quest", "quest": "small_thunder"}},
+  {"id": "quill_mobile", "station": "workbench", "inputs": [["quill_plume", 3], ["vine_rope", 1]], "output": "quill_mobile", "unlock": {"type": "quest", "quest": "small_thunder"}}
 ]

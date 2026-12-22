@@ -1231,5 +1231,314 @@
    "items": [["writing_desk", 1]],
    "friendship": [["pterry", 60], ["bronwyn", 40]]
   }
+ },
+  {
+  "id": "a_pot_this_big",
+  "name": "A Pot This Big",
+  "kind": "side",
+  "giver": "rexford",
+  "summary": "Rexford has bought the largest pot on the coast, by post, by measuring it against his heart. His arms do not reach the inside.",
+  "requires": [
+   {"type": "quest", "quest": "the_dry_fountain"}
+  ],
+  "offer": [
+   "I have made a PURCHASE! It stands by the plaza! It is magnificent! It is as wide as my AMBITION! There is only one small difficulty!",
+   "... I cannot reach into it. I dropped in a carrot, for luck, and I had to say goodbye to that carrot. I need people with ARMS! I need SEVERAL!"
+  ],
+  "steps": [
+   {
+    "text": "Bring Rexford three vegetables, for him to throw from a distance",
+    "goal": {"type": "deliver", "npc": "rexford", "what": "tag:vegetable", "count": 3},
+    "say": ["Stand clear! ... HA! In! And... in! And that one is in the fountain! Two out of three! The CRITICS may say what they like!"]
+   },
+   {
+    "text": "Cook together at the big pot by the plaza: four different ingredients",
+    "goal": {"type": "together", "what": "pot", "count": 1}
+   }
+  ],
+  "complete": [
+   "You had a bowl! I saw! There was a carrot in it! I KNEW that carrot! It has had such a CAREER!",
+   "I will tell you a thing about pastry. It is one baker, alone, at five in the morning. It is art! It is... quiet.",
+   "But soup is just whoever turned up. Nobody can say, \"That was my soup.\" I think I have been wanting to make something that wasn't mine."
+  ],
+  "reward": {
+   "pebbles": 300,
+   "items": [["veggie_stew", 2]],
+   "friendship": [["rexford", 60]],
+   "xp": [["cooking", 40]]
+  }
+ },
+ {
+  "id": "a_very_long_plank",
+  "name": "A Very Long Plank",
+  "kind": "side",
+  "giver": "coralie",
+  "summary": "There is a very long plank at the end of the dock, with a seat at each end. Coralie says it's for fishing. She has not explained the seats.",
+  "requires": [
+   {"type": "quest", "quest": "something_fishy"}
+  ],
+  "offer": [
+   "See that plank, end of the dock? Goes up and down. You sit on one end with a rod. The other end needs somebody, or you're just sitting in the sea.",
+   "It needs two. I'm not getting on it. I've put a barrel on, for people who haven't got a two. The barrel's good company. Doesn't talk about bait."
+  ],
+  "steps": [
+   {
+    "text": "Land a fish from the long plank, with a friend, a follower or the barrel",
+    "goal": {"type": "together", "what": "seesaw", "count": 1}
+   },
+   {
+    "text": "Ask Pip who put the plank there",
+    "goal": {"type": "talk", "npc": "pip"},
+    "say": [
+     "It was CORALIE! She did it at night! With a lantern in her TEETH! She sat on it by herself for ages and it didn't go anywhere!",
+     "She said it was for the fish. Is it for the fish? I don't think fish like going up and down."
+    ]
+   }
+  ],
+  "complete": [
+   "Pip said what? ... I was testing it. For weight. Takes a while, testing for weight.",
+   "All right. When I was small there was one like it, where I'm from. You'd go up, and you'd see the whole ice. Then it'd be the other one's go.",
+   "Worked out fine. Fish bite better when nobody's trying to be the one who's up. Go on. Barrel's lonely."
+  ],
+  "reward": {
+   "pebbles": 300,
+   "items": [["driftwood_bench", 1]],
+   "friendship": [["coralie", 60], ["pip", 20]],
+   "xp": [["fishing", 40]]
+  }
+ },
+ {
+  "id": "something_large_below",
+  "name": "Something Large Below",
+  "kind": "side",
+  "giver": "dassington",
+  "summary": "Professor Dassington put his ear to the ground, for scientific reasons, and fell asleep. When he woke up he had an idea, and grass on his face.",
+  "requires": [
+   {"type": "quest", "quest": "small_wonders"}
+  ],
+  "offer": [
+   "My dear {name}! I have found something LARGE! I have roped it off! I know it is large, because I walked along it, and had to stop for a sandwich!",
+   "It is a job for sixty good spadefuls, and I am good for three. So I've left the rope open at one end. Anyone may come in. That is the method!"
+  ],
+  "steps": [
+   {
+    "text": "Find the roped-off dig in the bay, and put a day's digging into it",
+    "goal": {"type": "together", "what": "dig", "count": 1}
+   },
+   {
+    "text": "Ask Boulder what he makes of it",
+    "goal": {"type": "talk", "npc": "boulder"},
+    "say": ["Big. Old. Lying on its side. ... Comfy, I'd say. Went to sleep in the sun, like anybody."]
+   }
+  ],
+  "complete": [
+   "Asleep in the sun! Boulder said that? But that isn't in any of the books! They all say \"perished\"! I have written \"perished\" on eleven labels!",
+   "It will come out when it comes out. A bit from you, and a bit from everybody. I've put the names on the plan, and there's no room left for the bones.",
+   "And when it is up, there will be another. There always is. I find that the most cheerful fact in the whole of science."
+  ],
+  "reward": {
+   "pebbles": 350,
+   "items": [["ammonite", 1]],
+   "friendship": [["dassington", 60], ["boulder", 20]],
+   "xp": [["mining", 40]]
+  }
+ },
+ {
+  "id": "half_a_beetle",
+  "name": "Half a Beetle",
+  "kind": "side",
+  "giver": "twitch",
+  "summary": "Twitch's parents draw maps of islands, and sign every one with a beetle. A satchel of them went into the sea. Half a beetle has come home.",
+  "requires": [
+   {"type": "quest", "quest": "twitch_1"}
+  ],
+  "offer": [
+   "LOOK! It's half a BEETLE! My mum and dad draw maps, and they sign them with a beetle, one draws the front, and one draws the back!",
+   "They sent a whole satchel home and the storm got it! So it's all in BITS, all over! And this is a FRONT! Somebody must have a BACK!"
+  ],
+  "steps": [
+   {
+    "text": "Ask Pterry whether any damp post has come in",
+    "goal": {"type": "talk", "npc": "pterry"},
+    "say": [
+     "Undeliverable items, shelf four... Half a map. No name, no stamp. One damp beetle, rear portion. Regulations say I keep it for ten years.",
+     "Regulations also say it goes to the owner's family. I'm going to read that one out loud, twice, so that I'm covered. Here."
+    ]
+   },
+   {
+    "text": "Dig up three things, to practise for the cross",
+    "goal": {"type": "dig", "count": 3}
+   }
+  ],
+  "complete": [
+   "It FITS! It's got ALL SIX LEGS! I've got my mum's bit and my dad's bit, and they're TOUCHING!",
+   "There's a cross on it! You do it! You're the one with the shovel! I'm keeping the beetles in my head, that's where I keep all of them!",
+   "Pterry says he'll look out for more! And if you've got a front, and your friend's got a back, you BOTH get to go! That's how they MADE it!"
+  ],
+  "reward": {
+   "pebbles": 200,
+   "items": [["map_half_left", 1], ["map_half_right", 1]],
+   "friendship": [["twitch", 60], ["pterry", 30]]
+  }
+ },
+ {
+  "id": "the_visitors_book",
+  "name": "The Visitors' Book",
+  "kind": "side",
+  "giver": "granny",
+  "summary": "Granny Kopje says that a house isn't finished until somebody has written in it. She has put a book by your door.",
+  "requires": [
+   {"type": "quest", "quest": "room_in_the_roots"}
+  ],
+  "offer": [
+   "Come here, my pebble. I've put a book by your door. It's for stamps. Folk come, and they put a paw to it, and then you've had them.",
+   "Go and put yours in somebody else's, or sit tight and see who turns up. I'm not saying who might. I'm saying I'd have some biscuits in."
+  ],
+  "steps": [
+   {
+    "text": "Bring Granny a berry for the ink",
+    "goal": {"type": "deliver", "npc": "granny", "what": "tag:berry", "count": 1},
+    "say": ["That'll do for a year of ink, if nobody licks the pad. Twitch licked the pad. Twitch was purple till Thursday."]
+   },
+   {
+    "text": "Sign a friend's book, or have a neighbour call and sign yours",
+    "goal": {"type": "together", "what": "visit", "count": 1}
+   }
+  ],
+  "complete": [
+   "There. One stamp. That's not an empty book any more, that's a book somebody's started.",
+   "I've got mine from when I was small. Most of the first page can't come round now. But they did come. It says so. You can put your paw on it.",
+   "Leave the page open, little one. It's rude to shut a book on somebody who hasn't got there yet."
+  ],
+  "reward": {
+   "pebbles": 200,
+   "items": [["egg_shaped_cookie", 1]],
+   "friendship": [["granny", 60]]
+  }
+ },
+  {
+  "id": "small_thunder",
+  "name": "Small Thunder",
+  "kind": "side",
+  "giver": "tilly",
+  "summary": "Something is nibbling the edge of Tilly's field, about knee high. There are footprints, and there is a good deal of fluff.",
+  "requires": [
+   {"type": "quest", "quest": "into_the_ferns"}
+  ],
+  "offer": [
+   "Something's been at the edge of my field. Neat, mind. It's gone along the row like a hem. About knee high, and it's left fluff on the gate.",
+   "I sat up for it last night. I heard thunder. Very small thunder. Then I heard chewing. Go and ask Stig, would you? He built that fence."
+  ],
+  "steps": [
+   {
+    "text": "Ask Stig how anything got past his fence",
+    "goal": {"type": "talk", "npc": "stig"},
+    "say": [
+     "Fence is fine. They're going under. Three of them. All hair at the front. They came over your new bridge, out of the Vale.",
+     "Saw them Tuesday. One leaned on me. Stood there an hour. ... Left them half my bread. Don't tell Tilly."
+    ]
+   },
+   {
+    "text": "Bring Tilly five vegetables, to put out by the gate",
+    "goal": {"type": "deliver", "npc": "tilly", "what": "tag:vegetable", "count": 5},
+    "say": [
+     "That's the way. You don't chase a guest off the field. You put a plate out, nearer the house.",
+     "Pip asked if they're my cousins. I said, is a hamster yours? They're beasts, and they're good ones. They want brushing, not a job."
+    ]
+   },
+   {
+    "text": "Bring Tilly ten planks, for a gate of their own",
+    "goal": {"type": "deliver", "npc": "tilly", "what": "plank", "count": 10},
+    "say": ["There's grass going spare, west of the barn. I always said I'd do something with it. Turns out I was keeping it for somebody."]
+   }
+  ],
+  "complete": [
+   "There. It's up. And look, they're through it before I've put the hammer down. That big one's asleep on my foot.",
+   "It's yours, that ground. I've a field to run, and they've been following you about all day. Didn't you notice? You want to look behind you more.",
+   "Brush them, and they'll shed for you. That's all they give, and all anybody's to ask. And here. One of them left this in my hat."
+  ],
+  "reward": {
+   "pebbles": 400,
+   "items": [["tuftback_egg", 1]],
+   "friendship": [["tilly", 60], ["stig", 30]],
+   "xp": [["farming", 40]]
+  }
+ },
+ {
+  "id": "a_roof_with_low_beams",
+  "name": "A Roof with Low Beams",
+  "kind": "side",
+  "giver": "ankie",
+  "summary": "Ankie wants to build your herd a shelter. She has measured it against the herd, and not against Ankie.",
+  "requires": [
+   {"type": "quest", "quest": "small_thunder"}
+  ],
+  "offer": [
+   "You've got a RANCH! I came to look over the gate, and one of them sat on my tail! Nobody EVER sits on my tail! They go round!",
+   "They need a roof! With low beams, so it's snug! I've drawn it! Get a few more of them in, so I know how many bottoms to plan for!"
+  ],
+  "steps": [
+   {
+    "text": "Raise a herd of three. Tilly sells eggs, and the nursery hatches them",
+    "goal": {"type": "herd", "count": 3}
+   },
+   {
+    "text": "Brush the herd five times, so they'll stand still for measuring",
+    "goal": {"type": "tend", "count": 5}
+   },
+   {
+    "text": "Bring Ankie twelve planks",
+    "goal": {"type": "deliver", "npc": "ankie", "what": "plank", "count": 12},
+    "say": ["Low beams, low beams... I'll just stand up and see how it... Ow! Yes! That's low! That's EXACTLY low enough!"]
+   }
+  ],
+  "complete": [
+   "I've hit my head on it four times, and it hasn't moved! It's my best work! They all ran in at once and there was a sort of FLUFF noise!",
+   "I left the plans in your shed! When you want it bigger, it's all in there! Pebbles, planks, hardwood, and me! I come with it!",
+   "And nobody minded my tail. They thought it was one of them. It had a little hat of straw on when I looked. I... I left it on."
+  ],
+  "reward": {
+   "pebbles": 600,
+   "items": [["quillhen_egg", 1]],
+   "friendship": [["ankie", 60]],
+   "xp": [["crafting", 40]]
+  }
+ },
+ {
+  "id": "the_colour_book",
+  "name": "The Colour Book",
+  "kind": "side",
+  "giver": "clementine",
+  "summary": "Clementine is painting every colour the herd comes in. She has run out of animals before she has run out of paper.",
+  "requires": [
+   {"type": "quest", "quest": "a_roof_with_low_beams"}
+  ],
+  "offer": [
+   "I've been painting your herd. Through the gate. I, um, hope that's all right. I've done the cream, the russet, and one that was mostly behind a post.",
+   "Clover's the same, you know. You put two together, and you don't get a mixture. You get somebody new. I'd like to paint somebody new."
+  ],
+  "steps": [
+   {
+    "text": "Pair two grown animals of one kind at your nursery",
+    "goal": {"type": "pair", "count": 1}
+   },
+   {
+    "text": "Bring Clementine five sheets of paper",
+    "goal": {"type": "deliver", "npc": "clementine", "what": "paper", "count": 5},
+    "say": ["Five! I only asked for... oh. You think there'll be five. You think there'll be MORE than five. I'd better sharpen something."]
+   }
+  ],
+  "complete": [
+   "I came to see the egg. I told it what colours there are, so that it could choose. It might not have heard. But it might.",
+   "Here's a secret. Cream and slate, sometimes, is dawn. Russet and moss, sometimes, is dusk. Gerald was asleep on the page. I had to wait to turn it.",
+   "I've put your name on the front, next to mine. It isn't finished. I don't think it's meant to be. That's what I like about it."
+  ],
+  "reward": {
+   "pebbles": 600,
+   "sunstones": 2,
+   "items": [["painting_hyrax", 1]],
+   "friendship": [["clementine", 60]],
+   "xp": [["farming", 60]]
+  }
  }
 ]

@@ -46,5 +46,8 @@
   {"id": "seal_sundae", "station": "kitchen", "inputs": [["tag:berry", 4], ["ice_shard", 3], ["sardine", 1], ["wild_honey", 1]], "output": "seal_sundae", "unlock": {"type": "card"}},
   {"id": "festival_dumplings", "station": "kitchen", "inputs": [["cabbage", 1], ["tag:mushroom", 2], ["wheat", 3]], "output": "festival_dumplings", "unlock": {"type": "card"}},
   {"id": "golden_paella", "station": "kitchen", "inputs": [["shrimp", 4], ["lobster", 1], ["pepper", 2], ["wheat", 4]], "output": "golden_paella", "unlock": {"type": "skill", "skill": "cooking", "level": 8}},
-  {"id": "bay_bouillabaisse", "station": "kitchen", "inputs": [["crab", 2], ["snapper", 1], ["sea_bream", 1], ["tomato", 2], ["wild_garlic", 1]], "output": "bay_bouillabaisse", "unlock": {"type": "skill", "skill": "cooking", "level": 9}}
+  {"id": "bay_bouillabaisse", "station": "kitchen", "inputs": [["crab", 2], ["snapper", 1], ["sea_bream", 1], ["tomato", 2], ["wild_garlic", 1]], "output": "bay_bouillabaisse", "unlock": {"type": "skill", "skill": "cooking", "level": 9}},
+  {"id": "cream_scones", "station": "kitchen", "inputs": [["dapple_cream", 1], ["wheat", 3], ["wild_honey", 1]], "output": "cream_scones", "unlock": {"type": "quest", "quest": "small_thunder"}},
+  {"id": "berry_fool", "station": "kitchen", "inputs": [["dapple_cream", 1], ["tag:berry", 3]], "output": "berry_fool", "unlock": {"type": "quest", "quest": "small_thunder"}},
+  {"id": "cream_chowder", "station": "kitchen", "inputs": [["dapple_cream", 2], ["potato", 2], ["wild_onion", 1]], "output": "cream_chowder", "unlock": {"type": "quest", "quest": "a_roof_with_low_beams"}}
 ]

@@ -1,0 +1,5 @@
+[
+  {"id": "tuftback", "name": "Tuftback", "desc": "Four sturdy legs, a great deal of fringe, and somewhere under it two eyes that think you're wonderful. Walks into things. Forgives them.", "egg": "tuftback_egg", "produce": "tuft_fleece", "every": 2, "treats": ["wheat", "fern_frond", "apple", "carrot"], "coats": ["Cream", "Russet", "Slate", "Moss", "Dawn", "Dusk"]},
+  {"id": "quillhen", "name": "Quillhen", "desc": "A feather duster with opinions. Runs everywhere, on two legs, as if late, and then stands about when it arrives.", "egg": "quillhen_egg", "produce": "quill_plume", "every": 1, "treats": ["corn", "tag:berry", "acorn"], "coats": ["Cream", "Russet", "Slate", "Moss", "Dawn", "Dusk"]},
+  {"id": "dapplebill", "name": "Dapplebill", "desc": "Round and spotted, with a wide soft bill that is always a little sticky. Makes cream out of clover and has never explained how.", "egg": "dapplebill_egg", "produce": "dapple_cream", "every": 1, "treats": ["clover_flower", "daisy", "turnip", "cabbage"], "coats": ["Cream", "Russet", "Slate", "Moss", "Dawn", "Dusk"]}
+]

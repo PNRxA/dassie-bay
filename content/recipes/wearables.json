@@ -36,5 +36,6 @@
   {"id": "picnic_basket", "station": "loom", "inputs": [["bamboo", 12], ["fabric", 1]], "output": "picnic_basket", "unlock": {"type": "skill", "skill": "cooking", "level": 3}},
   {"id": "guitar_back", "station": "workbench", "inputs": [["hardwood", 14], ["vine_rope", 3], ["copper_bar", 1]], "output": "guitar_back", "unlock": {"type": "friendship", "npc": "parker", "level": 4}},
   {"id": "surfboard", "station": "workbench", "inputs": [["palm_wood", 20], ["beeswax", 4], ["sticky_sap", 3]], "output": "surfboard", "unlock": {"type": "friendship", "npc": "flop", "level": 3}},
-  {"id": "star_cloak", "station": "loom", "inputs": [["fabric", 6], ["stardust", 4]], "output": "star_cloak", "unlock": {"type": "card"}}
+  {"id": "star_cloak", "station": "loom", "inputs": [["fabric", 6], ["stardust", 4]], "output": "star_cloak", "unlock": {"type": "card"}},
+  {"id": "fleece_poncho", "station": "loom", "inputs": [["tuft_fleece", 2], ["quill_plume", 1]], "output": "fleece_poncho", "unlock": {"type": "quest", "quest": "a_roof_with_low_beams"}}
 ]

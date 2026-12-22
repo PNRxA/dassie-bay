@@ -1,0 +1,4 @@
+[
+  {"id": "map_half_left", "name": "Left Half of a Map", "desc": "Half a coast, half a cross and half a beetle. It has the look of something waiting for somebody.", "kind": {"type": "map_half", "right": false}, "sell": 0, "tags": ["treasure", "ocean"], "rarity": 3},
+  {"id": "map_half_right", "name": "Right Half of a Map", "desc": "The other half of a coast, and the half of the beetle with the feet. Hold it next to a left one.", "kind": {"type": "map_half", "right": true}, "sell": 0, "tags": ["treasure", "ocean"], "rarity": 3}
+]

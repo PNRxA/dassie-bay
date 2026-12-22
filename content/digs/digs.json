@@ -51,5 +51,7 @@
   {"item": "ember_egg", "regions": ["emberpeak", "ember_caves"], "weight": 4},
   {"item": "coral_egg", "regions": ["tide_caves"], "weight": 4},
   {"item": "starry_egg", "regions": ["crystal_grotto", "moonlit_lagoon"], "weight": 2},
-  {"item": "golden_egg", "regions": ["kopje_highlands"], "weight": 1}
+  {"item": "golden_egg", "regions": ["kopje_highlands"], "weight": 1},
+  {"item": "map_half_left", "weight": 6},
+  {"item": "map_half_right", "weight": 6}
 ]

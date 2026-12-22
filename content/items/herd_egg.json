@@ -1,0 +1,5 @@
+[
+  {"id": "tuftback_egg", "name": "Tuftback Egg", "desc": "Warm, a bit heavy, and mostly fringe already. Something inside is having a very small stampede.", "kind": {"type": "herd_egg", "herd": "tuftback", "days": 3}, "sell": 0, "tags": ["cute", "dino"], "rarity": 3},
+  {"id": "quillhen_egg", "name": "Quillhen Egg", "desc": "It rocks when you talk and stops when you stop. It would like you to go on, please.", "kind": {"type": "herd_egg", "herd": "quillhen", "days": 3}, "sell": 0, "tags": ["cute", "dino"], "rarity": 3},
+  {"id": "dapplebill_egg", "name": "Dapplebill Egg", "desc": "Spotty all over, and it hums if you hold it near clover. Best kept out of a draught.", "kind": {"type": "herd_egg", "herd": "dapplebill", "days": 3}, "sell": 0, "tags": ["cute", "dino"], "rarity": 4}
+]
