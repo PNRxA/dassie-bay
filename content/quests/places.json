@@ -1,0 +1,173 @@
+[
+  {
+    "id": "side_kopje_terrace",
+    "name": "Room for a Pile",
+    "kind": "side",
+    "giver": "sunny",
+    "summary": "There's a big flat rock at the top of the kopje, and Sunny has been lying up there on her own. She says that isn't a pile. It's a loaf.",
+    "requires": [
+      {
+        "type": "project",
+        "project": "grand_baobab"
+      }
+    ],
+    "offer": [
+      "There's this ROCK! Top of the kopje, by the lookout! Flat! Sunny! HUGE! And there's nothing ON it! I've been lying up there on my OWN, like a LOAF!",
+      "I want a TERRACE! Two sun rocks, side by side, for a proper PILE! And a POT, that everybody puts something in! There's a board! What do you SAY?"
+    ],
+    "offer_if_done": [
+      "Have you been UP there? The top of the kopje? There's a TERRACE! Two sun rocks! Side by SIDE! And a POT! It's a whole PLACE for lying down!",
+      "But it's never FINISHED, a terrace! Pots want scrubbing! Benches get LEANT on! Put something in at the board, and it's YOURS as well!"
+    ],
+    "steps": [
+      {
+        "text": "Give something to the terrace, at the board by the kopje lookout",
+        "goal": {
+          "type": "contribute",
+          "project": "kopje_terrace",
+          "count": 1
+        }
+      },
+      {
+        "text": "Have a bowl from a big pot. There's one in the village and one on the beach",
+        "goal": {
+          "type": "together",
+          "what": "pot",
+          "count": 1
+        }
+      }
+    ],
+    "complete": [
+      "You had a bowl from the big pot! So now you KNOW! That's not SOUP! That's everybody's LUNCH, lying in a PILE!",
+      "And that's what the rock's for! You bring a carrot, and you lie down next to somebody, and nobody has to ASK! You're in the pile, champ! For LIFE!"
+    ],
+    "complete_if_done": [
+      "There! You've put in, and you've had a bowl! That's the whole CEREMONY! I'd blow the whistle, but there's somebody ASLEEP over there!",
+      "There's a dent in the left-hand rock, look! That's from EVERYBODY! It gets a bit deeper every day! One day it's going to be exactly the right SHAPE!"
+    ],
+    "reward": {
+      "pebbles": 150,
+      "sunstones": 2,
+      "friendship": [
+        [
+          "sunny",
+          60
+        ]
+      ]
+    }
+  },
+  {
+    "id": "side_lantern_walk",
+    "name": "Nearly Home",
+    "kind": "side",
+    "giver": "bristle",
+    "summary": "The great lamp looks after the boats. Old Bristle has started to think about the folk who walk home along the shore, underneath it.",
+    "requires": [
+      {
+        "type": "project",
+        "project": "grand_baobab"
+      }
+    ],
+    "offer": [
+      "She sees to the boats, does the lamp. Goes clean over the heads of anybody walking. I watched Pip come along the shore with a candle in a jar.",
+      "I'd like some lights on that path. Fourteen, from the beach fire to the point. And a plank over the water at the far end, to sit on. With somebody."
+    ],
+    "offer_if_done": [
+      "You'll have seen the lamps along the shore. Fourteen. I go round them when I've done the big one. It's a longer walk to my bed, and I'm glad of it.",
+      "There's always a glass wants seeing to. Put something in, at the board by the beach fire. And try a see-saw, while you're about it. I'll not say why."
+    ],
+    "steps": [
+      {
+        "text": "Give something to the lantern walk, at the board by the beach fire",
+        "goal": {
+          "type": "contribute",
+          "project": "lantern_walk",
+          "count": 1
+        }
+      },
+      {
+        "text": "Land a fish from a see-saw over the water. There's one at the end of the dock",
+        "goal": {
+          "type": "together",
+          "what": "seesaw",
+          "count": 1
+        }
+      }
+    ],
+    "complete": [
+      "Landed one off the plank, did you? It's no use with nobody on the other side. I'd a whole tower to myself for years, and it never once tipped.",
+      "The big lamp's for them that's far out. I thought there should be something for them that's nearly home. It's the last bit that feels long."
+    ],
+    "complete_if_done": [
+      "That's the seventh lamp along. That's yours. It's in the book. I trim it the same as the others, only I say good evening to it.",
+      "Folk wave up at me, going by. I can't make out who. It's just a small light, and somebody stopping beside it. So I wave to all of them."
+    ],
+    "reward": {
+      "pebbles": 200,
+      "sunstones": 2,
+      "friendship": [
+        [
+          "bristle",
+          60
+        ]
+      ]
+    }
+  },
+  {
+    "id": "side_lagoon_stage",
+    "name": "The Lagoon's Been Playing for Ages",
+    "kind": "side",
+    "giver": "parker",
+    "summary": "The Moonlit Lagoon hums to itself all night long, and there's nowhere to stand and join in. Parker has been thinking about that. There's no rush.",
+    "requires": [
+      {
+        "type": "project",
+        "project": "grand_baobab"
+      }
+    ],
+    "offer": [
+      "So the lagoon's been doing this whole set, every night, for like a thousand years. And nobody's ever come on after.",
+      "I keep picturing a little stage. Some crystal lamps. A few benches, for folks who only want to lean. It's a lot to ask. Good thing nobody's in a rush."
+    ],
+    "offer_if_done": [
+      "You been out by the lagoon lately? There's a stage now. It's got the water right next to it, doing the backing.",
+      "You could put a little something in, at the board out there. And then go sing. Any stage. It all kind of runs downhill to that one."
+    ],
+    "steps": [
+      {
+        "text": "Give something to the lagoon stage, at its board by the lagoon",
+        "goal": {
+          "type": "contribute",
+          "project": "lagoon_stage",
+          "count": 1
+        }
+      },
+      {
+        "text": "Sing any song on a choir stage, scoring 40 or more",
+        "goal": {
+          "type": "sing",
+          "song": "",
+          "min_score": 40
+        }
+      }
+    ],
+    "complete": [
+      "I heard that. I mean, I was nowhere near it. But my foot was tapping, and I wasn't doing anything, so.",
+      "That's what the board's for, I think. It isn't really planks. It's so you can start something, and there's a place for whoever's got the next bit."
+    ],
+    "complete_if_done": [
+      "There you go. Now there's some of you in the wood. Wood holds on to stuff. That's kind of its whole deal.",
+      "Go out there some night when nobody's on. Take the end bench. You can hear everybody who ever sang there, sort of... not singing. It's my favourite."
+    ],
+    "reward": {
+      "pebbles": 250,
+      "sunstones": 2,
+      "friendship": [
+        [
+          "parker",
+          60
+        ]
+      ]
+    }
+  }
+]
