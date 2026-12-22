@@ -52,7 +52,7 @@ struct Shown {
 /// The parts of the game state the HUD draws, copied once per frame.
 #[derive(Default, Clone)]
 struct Snapshot {
-    time: f64, weather: Weather, pebbles: u32, sunstones: u32, hotbar: Vec<Option<Stack>>, held: usize, prompt: Option<String>, ask: Option<(String, f32)>, mail: usize,
+    time: f64, weather: Weather, pebbles: u32, sunstones: u32, hotbar: Vec<Option<Stack>>, held: usize, prompt: Option<String>, decor: Vec<(&'static str, &'static str)>, ask: Option<(String, f32)>, mail: usize,
     quest: Option<Tracked>, buffs: Vec<Buff>, chat: Vec<(String, String)>, festival: Option<String>,
 }
 
@@ -302,7 +302,7 @@ impl Hud {
         st.s = Snapshot {
             time: s.world.time, weather: s.world.weather, pebbles: s.me.pebbles, sunstones: s.me.sunstones, hotbar: s.me.inventory.slots.iter().take(10).cloned().collect(), held: s.held_slot as usize,
             ask: core.trade_asks.last().map(|a| (a.name.clone(), ((a.until - t) / ASK_TIME) as f32)),
-            prompt: if visible { s.prompt.clone() } else { None }, mail: s.me.mail.iter().filter(|l| !l.read).count(), quest: tracked(s), buffs: s.me.buffs.clone(),
+            prompt: if visible { s.prompt.clone() } else { None }, decor: s.decor.clone(), mail: s.me.mail.iter().filter(|l| !l.read).count(), quest: tracked(s), buffs: s.me.buffs.clone(),
             chat: s.chat.iter().rev().take(6).rev().cloned().collect(), festival: s.world.festival.as_ref().and_then(|f| content().festivals.get(f)).map(|f| f.name.clone()),
         };
         drop(st);
@@ -487,26 +487,32 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
         glass(p, r(((w - tw) / 2.0).floor(), line - 8.0, tw, 17.0), 1.0);
         p.text((w - tw) / 2.0 + 7.0, line - 3.0, &format!("{s}{dots}"), col::CREAM);
     } else if st.lost && st.s.prompt.is_none() {
-        let keys = [(super::keys::walk_hint(), "walk"), (super::keys::any_hint("run"), "run")];
-        let tw = keys.iter().map(|(k, s)| cap_width(k) + read_width(s) + 16.0).sum::<f32>() - 1.0;
-        let (mut x, y) = (((w - tw) / 2.0).floor(), (h * 0.72).min(line - 8.0).floor());
-        glass(p, r(x, y, tw, 19.0), 1.0);
-        for (k, s) in &keys {
-            p.key(x + 4.0, y + 3.0, k);
-            p.read(x + cap_width(k) + 8.0, y + if big() { 4.0 } else { 6.0 }, s, col::CREAM);
-            x += cap_width(k) + read_width(s) + 16.0;
-        }
+        key_row(p, w, (h * 0.72).min(line - 8.0).floor(), &[(super::keys::walk_hint(), "walk"), (super::keys::any_hint("run"), "run")]);
     } else if let Some(s) = st.s.prompt.as_ref().filter(|s| st.race.is_none() || !s.starts_with("Race:")) {
         let k = super::keys::any_hint("interact");
         let kw = cap_width(&k);
         let tw = read_width(s) + kw + 15.0;
         let px = ((w - tw) / 2.0).floor();
-        let mut py = (h * 0.72).min(line - 8.0).floor();
+        let more = if st.s.decor.is_empty() { 0.0 } else { 21.0 };
+        let mut py = (h * 0.72).min(line - 8.0 - more).floor();
         // Hop over the player when a small room puts them behind it.
-        if (py - 2.0..py + 44.0).contains(&st.feet) { py = (st.feet - 58.0).floor(); }
+        if (py - 2.0..py + 44.0 + more).contains(&st.feet) { py = (st.feet - 58.0 - more).floor(); }
         glass(p, r(px, py, tw, 19.0), 1.0);
         p.key(px + 4.0, py + 3.0, &k);
         p.read(px + kw + 8.0, py + if big() { 4.0 } else { 6.0 }, s, col::CREAM);
+        if more > 0.0 { key_row(p, w, py + more, &st.s.decor.iter().map(|(a, s)| (super::keys::any_hint(a), *s)).collect::<Vec<_>>()); }
+    }
+}
+
+/// Keys and what they do, side by side in the middle.
+fn key_row(p: &mut Painter, w: f32, y: f32, keys: &[(String, &str)]) {
+    let tw = keys.iter().map(|(k, s)| cap_width(k) + read_width(s) + 16.0).sum::<f32>() - 1.0;
+    let mut x = ((w - tw) / 2.0).floor();
+    glass(p, r(x, y, tw, 19.0), 1.0);
+    for (k, s) in keys {
+        p.key(x + 4.0, y + 3.0, k);
+        p.read(x + cap_width(k) + 8.0, y + if big() { 4.0 } else { 6.0 }, s, col::CREAM);
+        x += cap_width(k) + read_width(s) + 16.0;
     }
 }
 

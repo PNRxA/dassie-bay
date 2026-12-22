@@ -590,8 +590,8 @@ impl World {
         let area = Rect2::new(cam, view);
         let outdoors = map.sky();
         let style = terrain::room_style(&map.id);
-        let style = (s.zone.wallpaper.as_deref().unwrap_or(style.0), s.zone.flooring.as_deref().unwrap_or(style.1));
-        self.terrain.update(&mut self.p, &mut self.art, map, s.time().season(), style, area, self.iris_v < 0.05);
+        let styles = room_styles(map, &s.zone, style);
+        self.terrain.update(&mut self.p, &mut self.art, map, s.time().season(), &styles, area, self.iris_v < 0.05);
         let mut list = SortList::default();
         // How much sun there is, for the light on the seabed.
         let day = 1.0 - light::darkness(light::ambient((s.world.time % MINUTES_PER_DAY as f64) as f32, Weather::Sunny));
@@ -753,7 +753,9 @@ impl World {
         }
     }
 
-    fn furniture_frame(&mut self, item: &str, rot: u8) -> Option<(Rid, crate::atlas::Frame)> {
+    /// Painted if there is a picture of it in that colour, or else plain.
+    fn furniture_frame(&mut self, item: &str, rot: u8, tint: u8) -> Option<(Rid, crate::atlas::Frame)> {
+        if tint > 0 && let Some(f) = [rot % 4, rot % 2, 0].into_iter().find_map(|r| self.art.frame("furniture_paint", &format!("{item}_{r}_t{tint}"))) { return Some(f); }
         self.art.frame("furniture", &format!("{item}_{}", rot % 4)).or_else(|| self.art.frame("furniture", &format!("{item}_{}", rot % 2))).or_else(|| self.art.frame("furniture", &format!("{item}_0")))
     }
 
@@ -783,7 +785,7 @@ impl World {
             if !area.grow(80.0).contains_point(anchor) { continue; }
             if self.ghost.as_ref().is_some_and(|g| g.moving == Some(q.id)) { continue; }
             let Some(ItemKind::Furniture { placement, size, light, .. }) = c.item(&q.item).map(|d| &d.kind) else { continue };
-            let Some(f) = self.furniture_frame(&q.item, q.rot) else { continue };
+            let Some(f) = self.furniture_frame(&q.item, q.rot, q.tint) else { continue };
             let mut sp = sprite(f, anim_i(f.1, t), anchor, false, WHITE);
             let mut y = anchor.y;
             match placement {
@@ -1112,6 +1114,12 @@ fn house_lights(l: &mut Lights, w: f32, anchor: Vector2, on: f32) {
     l.add(mid + v2(w * PX * 0.28, 0.0), 2.8, c);
 }
 
+/// Wallpaper and flooring of each room, the main one first. The others look like it until they have their own.
+fn room_styles<'a>(map: &WorldMap, z: &'a ZoneState, plain: (&'a str, &'a str)) -> Vec<(&'a str, &'a str)> {
+    let main = (z.wallpaper.as_deref().unwrap_or(plain.0), z.flooring.as_deref().unwrap_or(plain.1));
+    (0..=map.rooms.len() as u8).map(|i| z.rooms.get(&i).filter(|_| i > 0).map_or(main, |r| (r.wallpaper.as_deref().unwrap_or(main.0), r.flooring.as_deref().unwrap_or(main.1)))).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1129,6 +1137,15 @@ mod tests {
         let at = |age, harvested| crop_stage(&d, &Soil { x: 0, y: 0, watered: false, crop: None, age, harvested, owner: 1 });
         assert_eq!([0, 1, 2, 3, 4, 5, 9].map(|a| at(a, false)), [0, 1, 1, 2, 2, 3, 3]);
         assert_eq!((at(3, true), at(5, true)), (2, 3));
+    }
+
+    #[test]
+    fn rooms_follow_the_main_one_until_they_have_their_own() {
+        let map = WorldMap::from_json(serde_json::json!({"id": "t", "name": "t", "width": 2, "height": 1, "ground": ["DD"], "spots": {}, "objects": [], "rooms": [[8, 0, 4, 8], [0, 0, 2, 8]]}).to_string().as_bytes()).unwrap();
+        let mut z = ZoneState { flooring: Some("floor_moss".into()), ..Default::default() };
+        assert_eq!(room_styles(&map, &z, ("wall_plain", "floor_plank")), vec![("wall_plain", "floor_moss"); 3]);
+        z.rooms.insert(2, RoomStyle { wallpaper: Some("wall_leaf".into()), flooring: None });
+        assert_eq!(room_styles(&map, &z, ("wall_plain", "floor_plank")), [("wall_plain", "floor_moss"), ("wall_plain", "floor_moss"), ("wall_leaf", "floor_moss")]);
     }
 
     /// Enlarged while inside: same zone, other map, and the way out has moved.

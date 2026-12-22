@@ -9,7 +9,7 @@ use crate::social;
 use dassie_shared::*;
 use std::collections::{BTreeMap, HashSet};
 
-const OUTDOOR_MAX: usize = 80;
+pub const OUTDOOR_MAX: usize = 160;
 const HOME_MAX: usize = 250;
 /// Placing may happen a little further away than touching.
 const PLACE_RANGE: f32 = 6.0;
@@ -25,8 +25,9 @@ fn shape(c: &Content, item: &str) -> Option<Shape> {
 
 pub fn tiles(c: &Content, f: &Placed) -> Vec<(i32, i32)> { shape(c, &f.item).map(|s| footprint(s.size, f.rot, f.x, f.y).collect()).unwrap_or_default() }
 
-/// Any furniture (rugs included) on this tile?
-pub fn covered(g: &Game, zone: &str, x: i32, y: i32) -> bool { g.placed_in(zone).iter().any(|f| tiles(g.c, f).contains(&(x, y))) }
+/// Any furniture (rugs included) on this tile? Asked for every tile something might grow on, so most pieces are ruled out
+/// by where they stand: none is larger than 8 by 8.
+pub fn covered(g: &Game, zone: &str, x: i32, y: i32) -> bool { g.placed_in(zone).iter().any(|f| (0..8).contains(&(x - f.x)) && (0..8).contains(&(f.y - y)) && tiles(g.c, f).contains(&(x, y))) }
 
 fn list_mut<'a>(g: &'a mut Game, zone: &str) -> Option<&'a mut Vec<Placed>> {
     if zone == OVERWORLD { return Some(&mut g.world.placed); }
@@ -201,13 +202,28 @@ fn near(g: &Game, p: PlayerId, x: i32, y: i32) -> bool {
     super::zones::home_owner(&pl.save.zone) == Some(p) || (pl.body.x - x as f32 - 0.5).hypot(pl.body.y - y as f32 - 0.5) <= PLACE_RANGE
 }
 
-/// Paint a piece. Not yet.
-pub fn tint(_g: &mut Game, _p: PlayerId, _id: u32, _tint: u8) {}
+/// The stack furniture is taken from. The chest is at hand in one's own burrow only.
+fn stack_at(g: &Game, p: PlayerId, from: SlotRef) -> Option<&Stack> {
+    match from {
+        SlotRef::Bag(i) => g.slot(p, i),
+        SlotRef::Storage(_) if !super::homes::at_home(g, p) => None,
+        SlotRef::Storage(i) => g.save(p)?.home.storage.slots.get(i as usize)?.as_ref(),
+    }
+}
+
+fn take_one(g: &mut Game, p: PlayerId, from: SlotRef) -> bool {
+    match from {
+        SlotRef::Bag(i) => g.take_slot(p, i, 1),
+        SlotRef::Storage(i) => {
+            let took = super::homes::at_home(g, p) && g.save_mut(p).is_some_and(|s| social::bag::take(&mut s.home.storage, i, 1).is_some());
+            if took { super::items::sync_storage(g, p); }
+            took
+        }
+    }
+}
 
 pub fn place(g: &mut Game, p: PlayerId, from: SlotRef, x: i32, y: i32, rot: u8) {
-    // Straight from the chest: not yet.
-    let SlotRef::Bag(slot) = from else { return };
-    let Some(item) = g.slot(p, slot).map(|s| s.item.clone()) else { return };
+    let Some(item) = stack_at(g, p, from).map(|s| s.item.clone()) else { return };
     if shape(g.c, &item).is_none() || rot > 3 || !near(g, p, x, y) || !on_map(g, p, x, y) { return; }
     let zone = g.players[&p].save.zone.clone();
     let mine = g.placed_in(&zone).iter().filter(|f| f.owner == p).count();
@@ -217,7 +233,7 @@ pub fn place(g: &mut Game, p: PlayerId, from: SlotRef, x: i32, y: i32, rot: u8) 
     let mut f = Placed { id: 0, item, x, y, rot, owner: p, tint: 0 };
     if too_fast(g, p) { return; }
     if let Err(why) = check(g, p, &zone, &f) { return g.notice(p, NoticeKind::Info, why); }
-    if !g.take_slot(p, slot, 1) { return; }
+    if !take_one(g, p, from) { return; }
     f.id = g.next_id();
     let Some(list) = list_mut(g, &zone) else { return };
     list.push(f.clone());
@@ -231,8 +247,8 @@ fn on_map(g: &Game, p: PlayerId, x: i32, y: i32) -> bool {
     g.players.get(&p).and_then(|pl| g.zones.get(&pl.save.zone)).is_some_and(|z| (0..z.template.width).contains(&x) && (0..z.template.height).contains(&y))
 }
 
-/// The player's own piece in their zone, with nothing standing on it.
-fn own(g: &Game, p: PlayerId, id: u32) -> Option<(Id, Placed)> {
+/// The player's own piece in their zone.
+fn owned(g: &Game, p: PlayerId, id: u32) -> Option<(Id, Placed)> {
     let zone = g.players.get(&p)?.save.zone.clone();
     let f = g.placed_in(&zone).iter().find(|f| f.id == id)?.clone();
     if !near(g, p, f.x, f.y) { return None; }
@@ -240,6 +256,12 @@ fn own(g: &Game, p: PlayerId, id: u32) -> Option<(Id, Placed)> {
         g.notice(p, NoticeKind::Info, format!("That belongs to {}.", g.name(f.owner)));
         return None;
     }
+    Some((zone, f))
+}
+
+/// The same, with nothing standing on it.
+fn own(g: &Game, p: PlayerId, id: u32) -> Option<(Id, Placed)> {
+    let (zone, f) = owned(g, p, id)?;
     if shape(g.c, &f.item).is_some_and(|s| s.tabletop) {
         let mine = tiles(g.c, &f);
         if g.placed_in(&zone).iter().any(|o| shape(g.c, &o.item).is_some_and(|s| s.placement == Placement::Surface) && mine.contains(&(o.x, o.y))) {
@@ -253,18 +275,32 @@ fn own(g: &Game, p: PlayerId, id: u32) -> Option<(Id, Placed)> {
 pub fn pick_up(g: &mut Game, p: PlayerId, id: u32) {
     let Some((zone, f)) = own(g, p, id) else { return };
     if too_fast(g, p) { return; }
-    // Back into the bag quietly: it was already theirs.
-    let max = g.c.item(&f.item).map_or(1, |d| d.stack.max(1));
+    // Back into the bag quietly: it was already theirs. At home the chest takes what the bag cannot.
+    let (c, home) = (g.c, super::homes::at_home(g, p));
     let Some(s) = g.save_mut(p) else { return };
-    let s_slots = &mut s.inventory.slots;
-    if let Some(st) = s_slots.iter_mut().flatten().find(|st| st.item == f.item && st.count < max) { st.count += 1; }
-    else if let Some(cell) = s_slots.iter_mut().find(|c| c.is_none()) { *cell = Some(Stack { item: f.item.clone(), count: 1 }); }
-    else { return g.notice(p, NoticeKind::Warn, "Your bag is full!"); }
+    let mut to_chest = false;
+    if social::bag::add(c, &mut s.inventory, &f.item, 1) > 0 {
+        to_chest = home && social::bag::add(c, &mut s.home.storage, &f.item, 1) == 0;
+        if !to_chest { return g.notice(p, NoticeKind::Warn, if home { "Your bag and your chest are full!" } else { "Your bag is full!" }); }
+    }
     if let Some(l) = list_mut(g, &zone) { l.retain(|o| o.id != id); }
-    g.sync_inventory(p);
+    if to_chest { super::items::sync_storage(g, p); g.notice(p, NoticeKind::Info, "Your bag is full, so that went into the chest."); } else { g.sync_inventory(p); }
     super::zones::reblock(g, &zone, &tiles(g.c, &f));
     g.send_zone(&zone, ServerMsg::PlacedGone(id));
     g.fx(&zone, Fx::Pickup, f.x as f32 + 0.5, f.y as f32 + 0.5, None);
+    // Stacks have no colours. Said once a day.
+    if f.tint > 0 && social::rewards::turn(g, p, "paint_off") == 1 { g.notice(p, NoticeKind::Info, "The paint comes off when you pick something up. Painting it again is free."); }
+}
+
+/// A coat of paint for one's own piece, or none.
+pub fn tint(g: &mut Game, p: PlayerId, id: u32, tint: u8) {
+    if tint > TINTS { return; }
+    let Some((zone, mut f)) = owned(g, p, id) else { return };
+    if f.tint == tint || !matches!(g.c.item(&f.item).map(|d| &d.kind), Some(ItemKind::Furniture { paint: true, .. })) || too_fast(g, p) { return; }
+    f.tint = tint;
+    if let Some(o) = list_mut(g, &zone).and_then(|l| l.iter_mut().find(|o| o.id == id)) { o.tint = tint; }
+    g.fx(&zone, Fx::Sparkle, f.x as f32 + 0.5, f.y as f32, None);
+    g.send_zone(&zone, ServerMsg::Placed(f));
 }
 
 pub fn move_placed(g: &mut Game, p: PlayerId, id: u32, x: i32, y: i32, rot: u8) {
@@ -542,5 +578,101 @@ mod tests {
         run(&mut g, 20);
         assert_ne!(g.players[&a].anim, Anim::Sit);
         assert!(g.players[&a].body.y > 12.0);
+    }
+
+    /// The fixture, with chairs and tables one can paint.
+    fn painted() -> Game {
+        let mut c = fixture();
+        for i in ["wooden_chair", "wooden_table"] { if let ItemKind::Furniture { paint, .. } = &mut c.items.get_mut(i).unwrap().kind { *paint = true; } }
+        game_with(c)
+    }
+    fn paint(g: &mut Game, p: PlayerId, id: u32, tint: u8) { dispatch(g, p, ClientMsg::Home(HomeMsg::Tint { id, tint })); }
+
+    #[test]
+    fn paint_stays_on_until_it_is_picked_up() {
+        let mut g = painted();
+        let (a, mut ra) = join(&mut g, "Ann");
+        let (b, mut rb) = join(&mut g, "Bob");
+        for p in [a, b] { put(&mut g, p, 15.5, 11.5); }
+        let table = put_down(&mut g, a, "wooden_table", 16, 12, 0).unwrap();
+        let candle = put_down(&mut g, a, "candle", 16, 12, 0).unwrap();
+        drain(&mut rb);
+        paint(&mut g, a, table, 3);
+        assert!(drain(&mut rb).iter().any(|m| matches!(m, ServerMsg::Placed(f) if f.id == table && f.tint == 3)), "friends see it, with a candle on it or not");
+        for (p, id, t) in [(a, table, 6), (a, table, 255), (b, table, 1), (a, candle, 1), (a, 999, 1)] { paint(&mut g, p, id, t); }
+        assert_eq!(g.world.placed.iter().map(|f| f.tint).collect::<Vec<_>>(), [3, 0]);
+        dispatch(&mut g, a, ClientMsg::PickUp(candle));
+        dispatch(&mut g, a, ClientMsg::MovePlaced { id: table, x: 17, y: 13, rot: 1 });
+        assert_eq!((g.world.placed[0].x, g.world.placed[0].tint), (17, 3));
+        // To disk and back, and to someone who comes by later.
+        let saved: WorldSave = serde_json::from_str(&serde_json::to_string(&g.world).unwrap()).unwrap();
+        assert_eq!(saved.placed[0].tint, 3);
+        drain(&mut rb);
+        g.teleport(b, "overworld", 15.5, 11.5);
+        assert!(drain(&mut rb).iter().any(|m| matches!(m, ServerMsg::EnterZone(z) if z.placed[0].tint == 3)));
+        // Twice, but said once.
+        drain(&mut ra);
+        g.tick += 300;
+        dispatch(&mut g, a, ClientMsg::PickUp(table));
+        let again = put_down(&mut g, a, "wooden_table", 16, 12, 0).unwrap();
+        assert_eq!(g.world.placed[0].tint, 0);
+        paint(&mut g, a, again, 1);
+        dispatch(&mut g, a, ClientMsg::PickUp(again));
+        assert_eq!(drain(&mut ra).iter().filter(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("paint"))).count(), 1);
+        assert_eq!(g.count_item(a, "wooden_table"), 1);
+    }
+
+    #[test]
+    fn a_friend_at_home_paints_nothing() {
+        let mut g = painted();
+        let (a, _ra) = join(&mut g, "Ann");
+        let (b, _rb) = join(&mut g, "Bob");
+        for p in [a, b] { g.teleport_spot(p, &format!("home:{a}"), "entry"); }
+        let id = put_down(&mut g, a, "wooden_chair", 5, 5, 0).unwrap();
+        paint(&mut g, b, id, 2);
+        assert_eq!(g.placed_in(&format!("home:{a}"))[0].tint, 0);
+        paint(&mut g, a, id, 2);
+        assert_eq!(g.placed_in(&format!("home:{a}"))[0].tint, 2);
+    }
+
+    #[test]
+    fn furniture_goes_straight_from_the_chest_and_back() {
+        let mut g = game();
+        let (a, mut ra) = join(&mut g, "Ann");
+        let (b, _rb) = join(&mut g, "Bob");
+        let home = format!("home:{a}");
+        for p in [a, b] { g.save_mut(p).unwrap().home.storage.slots[7] = Some(Stack { item: "wooden_chair".into(), count: 1 }); }
+        let from_chest = |g: &mut Game, p: PlayerId, x| { let n = g.placed_in(&home).len() + g.world.placed.len(); dispatch(g, p, ClientMsg::Place { from: SlotRef::Storage(7), x, y: 5, rot: 0 }); g.placed_in(&home).len() + g.world.placed.len() - n };
+        put(&mut g, a, 15.5, 5.5);
+        assert_eq!(from_chest(&mut g, a, 15), 0, "not out in the bay");
+        for p in [a, b] { g.teleport_spot(p, &home, "entry"); }
+        assert_eq!(from_chest(&mut g, b, 4), 0, "nor at a friend's");
+        assert_eq!((from_chest(&mut g, a, 5), from_chest(&mut g, a, 6)), (1, 0), "there was only one");
+        let id = g.placed_in(&home)[0].id;
+        // Both reach for it at once: only its owner has it, once.
+        for p in [b, a, a, b] { dispatch(&mut g, p, ClientMsg::PickUp(id)); }
+        assert_eq!((g.count_item(a, "wooden_chair"), g.count_item(b, "wooden_chair"), g.placed_in(&home).len()), (1, 0, 0));
+        // Full bag: into the chest. Full chest as well: it stays where it is.
+        for _ in 0..2 { put_down(&mut g, a, "wooden_chair", 5, 5, 0); put_down(&mut g, a, "wooden_chair", 6, 5, 0); }
+        let ids: Vec<u32> = g.placed_in(&home).iter().map(|f| f.id).collect();
+        assert_eq!(ids.len(), 2);
+        let s = g.save_mut(a).unwrap();
+        for c in s.inventory.slots.iter_mut().chain(&mut s.home.storage.slots) { *c = Some(Stack { item: "stone".into(), count: 99 }); }
+        s.home.storage.slots[59] = None;
+        g.tick += 300;
+        drain(&mut ra);
+        let mut sofa = g.placed_in(&home)[1].clone();
+        sofa.item = "candle".into();
+        g.save_mut(a).unwrap().home.placed[1] = sofa;
+        for id in &ids { dispatch(&mut g, a, ClientMsg::PickUp(*id)); }
+        let s = g.save(a).unwrap();
+        assert_eq!((s.home.storage.slots[59].as_ref().map(|s| (s.item.as_str(), s.count)), s.home.placed.len()), (Some(("wooden_chair", 1)), 1));
+        assert!(drain(&mut ra).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("bag and your chest are full"))));
+        // Out in the bay a full bag is full.
+        g.teleport(a, OVERWORLD, 15.5, 11.5);
+        g.world.placed.push(Placed { id: 900, item: "candle".into(), x: 16, y: 12, owner: a, ..Default::default() });
+        g.save_mut(a).unwrap().home.storage.slots[59] = None;
+        dispatch(&mut g, a, ClientMsg::PickUp(900));
+        assert_eq!((g.world.placed.len(), g.save(a).unwrap().home.storage.slots[59].is_none()), (1, true));
     }
 }

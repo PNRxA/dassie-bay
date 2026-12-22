@@ -3,6 +3,7 @@ use crate::game::*;
 use crate::social;
 use dassie_shared::*;
 use rand::Rng;
+use std::collections::HashSet;
 
 /// Use whatever is in the slot, in the way that suits it.
 pub fn use_item(g: &mut Game, p: PlayerId, slot: u8, x: i32, y: i32) {
@@ -76,11 +77,6 @@ fn wear(g: &mut Game, p: PlayerId, slot: u8, part: WearSlot, item: &str) {
     g.sync_inventory(p);
     g.player_changed(p);
 }
-
-/// Whatever the chest has some of already goes there. Not yet.
-pub fn stow(_g: &mut Game, _p: PlayerId) {}
-/// `sort`, for the chest. Not yet.
-pub fn sort_storage(_g: &mut Game, _p: PlayerId) {}
 
 pub fn unwear(g: &mut Game, p: PlayerId, part: WearSlot) {
     let Some(item) = g.save(p).and_then(|s| s.appearance.wearing.get(&part)).cloned() else { return };
@@ -163,8 +159,25 @@ pub fn sync_storage(g: &Game, p: PlayerId) {
 pub fn sort(g: &mut Game, p: PlayerId) {
     let c = g.c;
     let Some(s) = g.save_mut(p) else { return };
-    let len = s.inventory.slots.len();
-    let mut items: Vec<Stack> = s.inventory.slots.drain(len.min(10)..).flatten().collect();
+    tidy(c, &mut s.inventory.slots, HOTBAR);
+    g.sync_inventory(p);
+}
+
+/// The same for the chest, which has no hotbar. At home only.
+pub fn sort_storage(g: &mut Game, p: PlayerId) {
+    let c = g.c;
+    if !super::homes::at_home(g, p) { return; }
+    let Some(s) = g.save_mut(p) else { return };
+    tidy(c, &mut s.home.storage.slots, 0);
+    sync_storage(g, p);
+}
+
+const HOTBAR: usize = 10;
+
+/// Merge stacks and group them by kind, leaving the first `keep` slots alone.
+fn tidy(c: &Content, slots: &mut Vec<Option<Stack>>, keep: usize) {
+    let len = slots.len();
+    let mut items: Vec<Stack> = slots.drain(len.min(keep)..).flatten().collect();
     let rank = |id: &str| c.item(id).map_or(99, |d| match d.kind {
         ItemKind::Tool { .. } => 0, ItemKind::Seed { .. } => 1, ItemKind::Food { .. } => 2, ItemKind::Crop => 3, ItemKind::Forage => 4,
         ItemKind::Fish => 5, ItemKind::Bug => 6, ItemKind::Shell => 7, ItemKind::Mineral => 8, ItemKind::Fossil => 9, ItemKind::Relic => 10,
@@ -182,9 +195,33 @@ pub fn sort(g: &mut Game, p: PlayerId) {
         }
         if st.count > 0 { out.push(Some(st)); }
     }
-    out.resize(len.saturating_sub(10), None);
-    s.inventory.slots.extend(out);
-    g.sync_inventory(p);
+    out.resize(len.saturating_sub(keep), None);
+    slots.extend(out);
+}
+
+/// Whatever is in the bag, hotbar excepted, and has a place in the chest already, goes there. What does not fit stays in the bag.
+pub fn stow(g: &mut Game, p: PlayerId) {
+    let c = g.c;
+    if !super::homes::at_home(g, p) { return; }
+    let Some(s) = g.save_mut(p) else { return };
+    let kept: HashSet<Id> = s.home.storage.slots.iter().flatten().map(|st| st.item.clone()).collect();
+    let (mut moved, mut left) = (0, 0);
+    for cell in s.inventory.slots.iter_mut().skip(HOTBAR) {
+        let Some(st) = cell.as_mut().filter(|st| kept.contains(&st.item)) else { continue };
+        let rest = social::bag::add(c, &mut s.home.storage, &st.item, st.count);
+        moved += st.count - rest;
+        left += rest;
+        st.count = rest;
+        if rest == 0 { *cell = None; }
+    }
+    if moved > 0 { g.sync_inventory(p); sync_storage(g, p); }
+    let things = |n: u32| if n == 1 { "1 thing".to_string() } else { format!("{n} things") };
+    match (moved, left) {
+        (0, 0) => g.notice(p, NoticeKind::Info, "Nothing in your bag has a place in the chest yet."),
+        (0, _) => g.notice(p, NoticeKind::Warn, "The chest is full!"),
+        (n, 0) => g.notice(p, NoticeKind::Good, format!("Put away {}.", things(n))),
+        (n, _) => g.notice(p, NoticeKind::Info, format!("Put away {}, and then the chest was full.", things(n))),
+    }
 }
 
 /// Put a whole stack on the ground for anyone to take. At dawn, what is left goes back by post.
@@ -314,5 +351,52 @@ mod tests {
         assert!(g.players[&p].caps.deep && g.players[&p].caps.climb);
         assert_eq!(g.save(p).unwrap().inventory.slots.len(), BIG_BAG);
         assert_eq!(g.count_item(p, "flippers"), 0);
+    }
+
+    fn total(g: &Game, p: PlayerId) -> std::collections::BTreeMap<Id, u32> {
+        let s = g.save(p).unwrap();
+        s.inventory.slots.iter().chain(&s.home.storage.slots).flatten().fold(Default::default(), |mut m, st| { *m.entry(st.item.clone()).or_default() += st.count; m })
+    }
+
+    #[test]
+    fn the_chest_tidies_itself() {
+        let mut g = game();
+        let (p, _rx) = join(&mut g, "Ann");
+        let st = |i: &str, n| Some(Stack { item: i.into(), count: n });
+        let s = g.save_mut(p).unwrap();
+        for (i, it, n) in [(0, "wood", 60), (7, "sardine", 1), (30, "wood", 60), (59, "axe_2", 1)] { s.home.storage.slots[i] = st(it, n); }
+        s.inventory.slots[12] = st("wood", 5);
+        s.inventory.slots[2] = st("wood", 7);
+        s.inventory.slots[13] = st("daisy", 5);
+        s.inventory.slots[14] = st("sardine", 3);
+        let before = (g.save(p).unwrap().clone(), total(&g, p));
+        for m in [HomeMsg::SortStorage, HomeMsg::Stow] { dispatch(&mut g, p, ClientMsg::Home(m)); }
+        assert_eq!(g.save(p).unwrap().home, before.0.home, "only at home");
+        g.teleport_spot(p, &format!("home:{p}"), "entry");
+        dispatch(&mut g, p, ClientMsg::Home(HomeMsg::SortStorage));
+        let s = g.save(p).unwrap();
+        assert_eq!(s.home.storage.slots[..5], [st("axe_2", 1), st("sardine", 1), st("wood", 99), st("wood", 21), None]);
+        assert_eq!(s.home.storage.slots.len(), 60);
+        dispatch(&mut g, p, ClientMsg::Home(HomeMsg::Stow));
+        assert_eq!((bag(&g, p, 12), bag(&g, p, 14), bag(&g, p, 13).unwrap().1, bag(&g, p, 2).unwrap().1), (None, None, 5, 7), "daisies have no place there, and the hotbar is left alone");
+        assert_eq!(total(&g, p), before.1);
+    }
+
+    #[test]
+    fn putting_away_into_a_full_chest_loses_nothing() {
+        let mut g = game();
+        let (p, mut rx) = join(&mut g, "Ann");
+        g.teleport_spot(p, &format!("home:{p}"), "entry");
+        let s = g.save_mut(p).unwrap();
+        for c in &mut s.home.storage.slots { *c = Some(Stack { item: "stone".into(), count: 99 }); }
+        s.home.storage.slots[8] = Some(Stack { item: "wood".into(), count: 90 });
+        for c in s.inventory.slots.iter_mut().skip(10) { *c = Some(Stack { item: "wood".into(), count: 6 }); }
+        let before = total(&g, p);
+        drain(&mut rx);
+        dispatch(&mut g, p, ClientMsg::Home(HomeMsg::Stow));
+        assert_eq!((total(&g, p), bag(&g, p, 10), bag(&g, p, 11).unwrap().1), (before.clone(), None, 3));
+        assert!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("full"))));
+        dispatch(&mut g, p, ClientMsg::Home(HomeMsg::Stow));
+        assert_eq!(total(&g, p), before);
     }
 }

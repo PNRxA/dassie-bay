@@ -21,6 +21,8 @@ pub struct ClientState {
     pub pos: (f32, f32),
     /// What the interact key would do now, e.g. "Talk to Tilly". Written by the world.
     pub prompt: Option<String>,
+    /// What the other keys do while furniture is in hand: action, word. Written by the world.
+    pub decor: Vec<(&'static str, &'static str)>,
     pub region: Option<Id>,
     /// A moment with a neighbour, while it is on.
     pub stage: Option<crate::world::OnStage>,

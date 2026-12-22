@@ -46,7 +46,7 @@ pub fn enter(g: &mut Game, p: PlayerId, owner: PlayerId) {
     }
 }
 
-fn at_home(g: &Game, p: PlayerId) -> bool { g.save(p).is_some_and(|s| home_owner(&s.zone) == Some(p)) }
+pub fn at_home(g: &Game, p: PlayerId) -> bool { g.save(p).is_some_and(|s| home_owner(&s.zone) == Some(p)) }
 
 pub fn open_storage(g: &mut Game, p: PlayerId) {
     if !at_home(g, p) { return g.notice(p, NoticeKind::Info, "No rummaging in other people's things!"); }
@@ -92,24 +92,48 @@ pub fn upgrade(g: &mut Game, p: PlayerId) {
     g.save_now = true;
 }
 
-/// Wallpaper or flooring from the bag, at home. The old one goes back in the bag.
+/// Wallpaper or flooring from the bag, in the room of one's burrow one stands in. The old one goes back in the bag.
 pub fn restyle(g: &mut Game, p: PlayerId, slot: u8, item: &str) {
     if !at_home(g, p) { return g.notice(p, NoticeKind::Info, "Try that at home, in your own burrow."); }
     let wall = g.c.item(item).is_some_and(|d| d.kind == ItemKind::Wallpaper);
-    let Some(s) = g.save(p) else { return };
-    if if wall { &s.home.wallpaper } else { &s.home.flooring }.as_deref() == Some(item) { return; }
+    let room = room_of(g, p);
+    let Some(h) = g.save(p).map(|s| &s.home) else { return };
+    let main = if wall { &h.wallpaper } else { &h.flooring };
+    let own = h.rooms.get(&room).filter(|_| room > 0).and_then(|r| if wall { r.wallpaper.as_ref() } else { r.flooring.as_ref() });
+    if own.or(main.as_ref()).is_some_and(|i| i == item) { return g.notice(p, NoticeKind::Info, "This room looks like that already."); }
     if !g.take_slot(p, slot, 1) { return; }
-    let Some(s) = g.save_mut(p) else { return };
-    let old = if wall { &mut s.home.wallpaper } else { &mut s.home.flooring }.replace(item.into());
-    let (wallpaper, flooring, rooms, tier) = (s.home.wallpaper.clone(), s.home.flooring.clone(), s.home.rooms.clone(), s.home.tier);
+    let Some(h) = g.save_mut(p).map(|s| &mut s.home) else { return };
+    let place = match (room, wall) {
+        (0, true) => &mut h.wallpaper, (0, false) => &mut h.flooring,
+        (r, true) => &mut h.rooms.entry(r).or_default().wallpaper, (r, false) => &mut h.rooms.entry(r).or_default().flooring,
+    };
+    let old = place.replace(item.into());
     if let Some(o) = old { g.give_or_mail(p, &o, 1); }
-    let zone = home_zone(p);
-    g.send_zone(&zone, ServerMsg::HomeStyle { wallpaper, flooring, rooms, tier });
-    g.fx_on(p, Fx::Sparkle);
+    style_changed(g, p);
 }
 
-/// A room other than the main one looks like that again. Not yet.
-pub fn strip(_g: &mut Game, _p: PlayerId, _room: u8) {}
+/// The room a player stands in, by the map of the burrow. 0 is the main one.
+fn room_of(g: &Game, p: PlayerId) -> u8 {
+    let Some(pl) = g.players.get(&p) else { return 0 };
+    let (x, y) = pl.tile();
+    g.zones.get(&pl.save.zone).map_or(0, |z| z.template.room_at(x, y))
+}
+
+/// A side room follows the main one again, and its own rolls come back.
+pub fn strip(g: &mut Game, p: PlayerId, room: u8) {
+    if room == 0 || !at_home(g, p) { return; }
+    let Some(r) = g.save_mut(p).and_then(|s| s.home.rooms.remove(&room)) else { return };
+    for roll in [r.wallpaper, r.flooring].into_iter().flatten() { g.give_or_mail(p, &roll, 1); }
+    style_changed(g, p);
+}
+
+/// Everyone inside sees the new papers.
+fn style_changed(g: &mut Game, p: PlayerId) {
+    let Some(h) = g.save(p).map(|s| &s.home) else { return };
+    let m = ServerMsg::HomeStyle { wallpaper: h.wallpaper.clone(), flooring: h.flooring.clone(), rooms: h.rooms.clone(), tier: h.tier };
+    g.send_zone(&home_zone(p), m);
+    g.fx_on(p, Fx::Sparkle);
+}
 
 #[cfg(test)]
 mod tests {
@@ -181,5 +205,64 @@ mod tests {
         assert_eq!(s.home.wallpaper.as_deref(), Some("wall_leaf"));
         assert_eq!(g.zones[&format!("home:{p}")].template.id, "home_2");
         assert_eq!((g.count_item(p, "wood"), g.count_item(p, "stone")), (5, 0));
+    }
+
+    /// The fixture with a side room on the right of the two larger burrows.
+    fn with_rooms() -> Game {
+        let mut c = fixture();
+        c.maps.get_mut("home_3").unwrap().rooms = vec![[8, 0, 4, 8]];
+        c.maps.get_mut("home_4").unwrap().rooms = vec![[9, 0, 5, 8], [0, 0, 2, 8]];
+        for i in ["wall_reef", "floor_reed"] { let mut d = c.items[if i.starts_with("wall") { "wall_leaf" } else { "floor_moss" }].clone(); d.id = i.into(); c.items.insert(i.into(), d); }
+        game_with(c)
+    }
+    fn roll(g: &mut Game, p: PlayerId, item: &str) { let slot = slot_of(g, p, item); dispatch(g, p, ClientMsg::UseItem { slot, x: 0, y: 0 }); }
+
+    #[test]
+    fn every_room_has_its_own_paper() {
+        let mut g = with_rooms();
+        let (p, mut rx) = join(&mut g, "Ann");
+        g.save_mut(p).unwrap().home.tier = 3;
+        go_home(&mut g, p, p);
+        put(&mut g, p, 4.5, 5.5);
+        roll(&mut g, p, "wall_leaf");
+        put(&mut g, p, 9.5, 5.5);
+        roll(&mut g, p, "wall_leaf");
+        assert!(g.save(p).unwrap().home.rooms.is_empty(), "it follows the main room and looks like that already");
+        assert_eq!(g.count_item(p, "wall_leaf"), 1);
+        drain(&mut rx);
+        for i in ["wall_reef", "floor_reed"] { roll(&mut g, p, i); }
+        let style = RoomStyle { wallpaper: Some("wall_reef".into()), flooring: Some("floor_reed".into()) };
+        assert!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::HomeStyle { rooms, wallpaper: Some(w), .. } if rooms.get(&1) == Some(&style) && w == "wall_leaf")));
+        // The right room is still the right room in the big burrow.
+        g.earn(p, 40_000, 0);
+        for (i, n) in upgrade_cost(4).unwrap().1 { g.give(p, i, *n); }
+        put(&mut g, p, 4.5, 3.5);
+        dispatch(&mut g, p, ClientMsg::UpgradeHome);
+        let h = &g.save(p).unwrap().home;
+        assert_eq!((h.tier, h.rooms.get(&1), h.wallpaper.as_deref()), (4, Some(&style), Some("wall_leaf")));
+        // Back to how the main room looks, with a full bag: the rolls come by post.
+        for c in &mut g.save_mut(p).unwrap().inventory.slots { *c = Some(Stack { item: "stone".into(), count: 99 }); }
+        for room in [0, 2, 9] { dispatch(&mut g, p, ClientMsg::Home(HomeMsg::Strip(room))); }
+        assert_eq!(g.save(p).unwrap().home.rooms.len(), 1);
+        for _ in 0..2 { dispatch(&mut g, p, ClientMsg::Home(HomeMsg::Strip(1))); }
+        let s = g.save(p).unwrap();
+        let post: Vec<&Stack> = s.mail.iter().flat_map(|l| &l.attached).filter(|s| ["wall_reef", "floor_reed"].contains(&s.item.as_str())).collect();
+        assert_eq!((s.home.rooms.len(), post.len()), (0, 2), "each roll once");
+        assert_eq!(s.home.wallpaper.as_deref(), Some("wall_leaf"));
+    }
+
+    #[test]
+    fn nobody_papers_a_friends_room() {
+        let mut g = with_rooms();
+        let (a, _ra) = join(&mut g, "Ann");
+        let (b, _rb) = join(&mut g, "Bob");
+        g.save_mut(a).unwrap().home.tier = 3;
+        g.save_mut(a).unwrap().home.rooms.insert(1, RoomStyle { wallpaper: Some("wall_reef".into()), flooring: None });
+        go_home(&mut g, b, a);
+        put(&mut g, b, 9.5, 5.5);
+        roll(&mut g, b, "wall_leaf");
+        dispatch(&mut g, b, ClientMsg::Home(HomeMsg::Strip(1)));
+        assert_eq!(g.save(a).unwrap().home.rooms[&1].wallpaper.as_deref(), Some("wall_reef"));
+        assert_eq!((g.count_item(b, "wall_leaf"), g.count_item(b, "wall_reef")), (1, 0));
     }
 }

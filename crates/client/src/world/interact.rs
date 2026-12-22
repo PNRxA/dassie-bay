@@ -21,7 +21,14 @@ impl Act {
 }
 
 /// Furniture being placed or moved.
-pub struct Ghost { /** hotbar slot in hand when it began */ held: u8, pub item: Id, slot: Option<u8>, pub moving: Option<u32>, x: i32, y: i32, rot: u8, ok: bool }
+pub struct Ghost { /** hotbar slot in hand when it began */ held: u8, pub item: Id, from: Option<SlotRef>, pub moving: Option<u32>, x: i32, y: i32, rot: u8, tint: u8, ok: bool }
+
+fn paintable(item: &str) -> bool { matches!(content().item(item).map(|d| &d.kind), Some(ItemKind::Furniture { paint: true, .. })) }
+/// Things on walls only face one way.
+fn turns(item: &str) -> bool { !matches!(content().item(item).map(|d| &d.kind), Some(ItemKind::Furniture { placement: Placement::Wall, .. })) }
+fn stack_at(s: &ClientState, from: SlotRef) -> Option<&Stack> {
+    match from { SlotRef::Bag(i) => s.me.inventory.slots.get(i as usize), SlotRef::Storage(i) => s.me.home.storage.slots.get(i as usize) }?.as_ref()
+}
 
 const ROD_RANGE: i32 = 5;
 
@@ -51,10 +58,10 @@ impl World {
     /// The big pot has a panel of its own, which opens without asking the server.
     pub fn is_pot(&self, i: ObjectIdx) -> bool { self.props.get(i as usize).is_some_and(|p| p.def.is_some_and(|d| d.interact == Interact::Pot)) }
 
-    pub fn begin_place(&mut self, slot: u8, s: &ClientState) {
-        let Some(st) = s.me.inventory.slots.get(slot as usize).and_then(|x| x.as_ref()) else { return };
+    pub fn begin_place(&mut self, from: SlotRef, s: &ClientState) {
+        let Some(st) = stack_at(s, from) else { return };
         if !matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. })) { return; }
-        self.ghost = Some(Ghost { held: s.held_slot, item: st.item.clone(), slot: Some(slot), moving: None, x: 0, y: 0, rot: 0, ok: false });
+        self.ghost = Some(Ghost { held: s.held_slot, item: st.item.clone(), from: Some(from), moving: None, x: 0, y: 0, rot: 0, tint: 0, ok: false });
     }
 
     fn mouse_world(&self) -> Vector2 { self.root.get_global_mouse_position() + self.snapped() }
@@ -97,7 +104,7 @@ impl World {
             Act::Tool(slot, x, y) => self.swing(slot, x, y, s),
             Act::Item(slot, x, y) => self.out.push(ClientMsg::UseItem { slot, x, y }),
             Act::Move(id) => self.start_move(id, s),
-            Act::Furnish => self.begin_place(s.held_slot, s),
+            Act::Furnish => self.begin_place(SlotRef::Bag(s.held_slot), s),
         }
     }
 
@@ -126,7 +133,7 @@ impl World {
                 let (x, y) = self.tool_tile(s, *tool, self.mouse_mode);
                 self.swing(s.held_slot, x, y, s);
             }
-            ItemKind::Furniture { .. } => self.begin_place(s.held_slot, s),
+            ItemKind::Furniture { .. } => self.begin_place(SlotRef::Bag(s.held_slot), s),
             ItemKind::Seed { .. } => { let (x, y) = self.seed_tile(s); self.out.push(ClientMsg::UseItem { slot: s.held_slot, x, y }); }
             _ => { let (x, y) = self.front(); self.out.push(ClientMsg::UseItem { slot: s.held_slot, x, y }); }
         }
@@ -372,7 +379,13 @@ impl World {
 
     /// Decide what E would do, write the prompt, and open doors we walk into.
     pub(super) fn pick_aim(&mut self, map: &'static WorldMap, s: &mut ClientState, input: bool, dt: f32) {
+        s.decor.clear();
         if let Some(g) = &self.ghost {
+            if turns(&g.item) { s.decor.push(("rotate", "Turn")); }
+            if g.moving.is_some() {
+                if paintable(&g.item) { s.decor.push(("photo", "Colour")); }
+                s.decor.push(("use_item", "Pick up"));
+            }
             s.prompt = Some(match (g.ok, g.moving.is_some()) { (true, false) => "Place it here".into(), (true, true) => "Put it here".into(), (false, _) => "It doesn't fit here".into() });
             self.aim = None;
             return;
@@ -461,16 +474,18 @@ impl World {
 
     fn start_move(&mut self, id: u32, s: &ClientState) {
         let Some(q) = s.zone.placed.iter().find(|q| q.id == id) else { return };
-        self.ghost = Some(Ghost { held: s.held_slot, item: q.item.clone(), slot: None, moving: Some(id), x: q.x, y: q.y, rot: q.rot, ok: true });
+        self.ghost = Some(Ghost { held: s.held_slot, item: q.item.clone(), from: None, moving: Some(id), x: q.x, y: q.y, rot: q.rot, tint: q.tint, ok: true });
         self.audio.ui("pickup");
     }
 
     fn ghost_event(&mut self, e: &Gd<InputEvent>, click: Option<MouseButton>, s: &ClientState) {
         let Some(g) = &mut self.ghost else { return };
-        // Things on walls only face one way.
-        let turns = !matches!(content().item(&g.item).map(|d| &d.kind), Some(ItemKind::Furniture { placement: Placement::Wall, .. }));
-        if turns && (e.is_action_pressed("rotate") || matches!(click, Some(MouseButton::WHEEL_UP | MouseButton::WHEEL_DOWN))) {
+        if turns(&g.item) && (e.is_action_pressed("rotate") || matches!(click, Some(MouseButton::WHEEL_UP | MouseButton::WHEEL_DOWN))) {
             g.rot = (g.rot + if click == Some(MouseButton::WHEEL_UP) { 3 } else { 1 }) % 4;
+            self.audio.ui("ui_hover");
+        } else if let Some(id) = g.moving.filter(|_| paintable(&g.item) && e.is_action_pressed("photo")) {
+            g.tint = (g.tint + 1) % (TINTS + 1);
+            self.out.push(ClientMsg::Home(HomeMsg::Tint { id, tint: g.tint }));
             self.audio.ui("ui_hover");
         } else if e.is_action_pressed("cancel") || click == Some(MouseButton::RIGHT) {
             self.ghost = None;
@@ -482,12 +497,12 @@ impl World {
         } else if e.is_action_pressed("interact") || e.is_action_pressed("use_tool") || click == Some(MouseButton::LEFT) {
             if !g.ok { self.audio.ui("ui_error"); return; }
             let (x, y, rot) = (g.x, g.y, g.rot);
-            match (g.moving, g.slot) {
+            match (g.moving, g.from) {
                 (Some(id), _) => { self.out.push(ClientMsg::MovePlaced { id, x, y, rot }); self.ghost = None; }
-                (None, Some(slot)) => {
-                    self.out.push(ClientMsg::Place { from: SlotRef::Bag(slot), x, y, rot });
+                (None, Some(from)) => {
+                    self.out.push(ClientMsg::Place { from, x, y, rot });
                     // Keep going while there are more in the stack.
-                    if s.me.inventory.slots.get(slot as usize).and_then(|q| q.as_ref()).is_none_or(|q| q.count < 2) { self.ghost = None; }
+                    if stack_at(s, from).is_none_or(|q| q.count < 2) { self.ghost = None; }
                 }
                 _ => self.ghost = None,
             }
@@ -496,12 +511,12 @@ impl World {
 
     fn update_ghost(&mut self, map: &WorldMap, s: &ClientState) {
         // Taking something else in hand swaps the ghost, or puts it away.
-        if self.ghost.as_ref().is_some_and(|g| g.moving.is_none() && g.held != s.held_slot) { self.ghost = None; self.begin_place(s.held_slot, s); }
+        if self.ghost.as_ref().is_some_and(|g| g.moving.is_none() && g.held != s.held_slot) { self.ghost = None; self.begin_place(SlotRef::Bag(s.held_slot), s); }
         let Some(g) = &self.ghost else { return };
         let c = content();
         let Some(ItemKind::Furniture { placement, size, .. }) = c.item(&g.item).map(|d| d.kind.clone()) else { self.ghost = None; return };
         // The stack may have been used up or moved meanwhile.
-        if let Some(slot) = g.slot && s.me.inventory.slots.get(slot as usize).and_then(|q| q.as_ref()).is_none_or(|q| q.item != g.item) { self.ghost = None; return; }
+        if let Some(from) = g.from && stack_at(s, from).is_none_or(|q| q.item != g.item) { self.ghost = None; return; }
         let (x, y) = if self.mouse_mode { self.pointed(PLACE_RANGE) } else {
             let (w, h) = if g.rot % 2 == 1 { (size.1 as i32, size.0 as i32) } else { (size.0 as i32, size.1 as i32) };
             let (bx, by) = (self.pred.body.x.floor() as i32, self.pred.body.y.floor() as i32);
@@ -556,14 +571,16 @@ impl World {
 
     fn draw_ghost(&mut self, t: f32, list: &mut SortList) {
         let Some(g) = &self.ghost else { return };
-        let (item, x, y, rot, ok) = (g.item.clone(), g.x, g.y, g.rot, g.ok);
+        let (item, x, y, rot, paint, ok) = (g.item.clone(), g.x, g.y, g.rot, g.tint, g.ok);
         let Some(ItemKind::Furniture { size, .. }) = content().item(&item).map(|d| d.kind.clone()) else { return };
         let (w, h) = if rot % 2 == 1 { (size.1, size.0) } else { size };
         let tint = if ok { rgba(0xc8ffd0, 0.72 + 0.1 * (t * 5.0).sin()) } else { rgba(0xff9a8f, 0.6) };
         let (px, py) = (x as f32 * PX, (y + 1) as f32 * PX - h as f32 * PX);
         self.p.rect(self.ground, px, py, w as f32 * PX, h as f32 * PX, Color { a: 0.28, ..tint });
         self.corner_box(px, py, w as f32 * PX, h as f32 * PX, Color { a: 0.9, ..tint });
-        if let Some(f) = self.furniture_frame(&item, rot) { list.push((y + 1) as f32 * PX + 0.5, sprite(f, 0, v2(px, (y + 1) as f32 * PX), false, tint)); }
+        // Paler than its frame, so that one can tell the colours apart.
+        let tint = if ok { rgba(0xf0fff2, tint.a + 0.12) } else { tint };
+        if let Some(f) = self.furniture_frame(&item, rot, paint) { list.push((y + 1) as f32 * PX + 0.5, sprite(f, 0, v2(px, (y + 1) as f32 * PX), false, tint)); }
     }
 }
 
@@ -577,6 +594,14 @@ mod tests {
         s.me.inventory.slots[15] = Some(Stack { item: "axe_2".into(), count: 1 });
         assert_eq!(tool_slot(&s, ToolKind::Axe), Some(15));
         assert!(!in_hotbar(15) && in_hotbar(9) && !in_hotbar(10));
+    }
+
+    #[test]
+    fn furniture_from_the_chest_or_the_bag() {
+        let mut s = ClientState::default();
+        s.me.inventory.slots = vec![None, Some(Stack { item: "a".into(), count: 1 })];
+        s.me.home.storage.slots = vec![Some(Stack { item: "b".into(), count: 1 })];
+        assert_eq!([SlotRef::Bag(1), SlotRef::Storage(0), SlotRef::Bag(0), SlotRef::Storage(9)].map(|r| stack_at(&s, r).map(|q| q.item.as_str())), [Some("a"), Some("b"), None, None]);
     }
 
     /// The prompt named the chair, and the rug next to it was asked about.

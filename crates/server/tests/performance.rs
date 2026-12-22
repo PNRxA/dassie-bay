@@ -189,3 +189,63 @@ fn a_morning_in_a_crowded_garden() {
     if cfg!(debug_assertions) { return; }
     assert!(at(&ticks, 0.99) < 10.0 && at(&ticks, 1.0) < 25.0, "over budget");
 }
+
+/// Eight players with everything outside that is allowed, who never stop moving it about.
+#[test]
+#[ignore = "a measurement; needs --release"]
+fn a_day_of_decorating_at_the_limit() {
+    const MAX: usize = systems::placement::OUTDOOR_MAX;
+    let c = content();
+    let mut world = WorldSave { seed: 21, bay_name: "Busy Bay".into(), ..Default::default() };
+    for id in c.projects.keys() { world.projects.insert(id.clone(), ProjectState { done: true, ..Default::default() }); }
+    let mut g = Game::new(world);
+    systems::zones::ensure(&mut g, "overworld");
+    let mut rng = SmallRng::seed_from_u64(4);
+    let mut bots: Vec<(PlayerId, Receiver<ServerMsg>, f32)> = (0..8).map(|i| { let (p, rx) = join(&mut g, &format!("Bot {i}")); (p, rx, 0.0) }).collect();
+    // Two tiles apart where people decorate, so that everybody can still get through, and everything can be moved by one.
+    let map = &c.maps["overworld"];
+    let caps = MoveCaps::default();
+    let mut lawn: Vec<(i32, i32)> = (0..map.height / 3).flat_map(|y| (0..map.width / 3).map(move |x| (x * 3, y * 3)))
+        .filter(|t| map.region_at(t.0, t.1).and_then(|r| c.regions.get(r)).is_some_and(|r| r.decoratable) && matches!(map.terrain(t.0, t.1), Terrain::Grass | Terrain::Sand | Terrain::Meadow))
+        .filter(|t| (0..2).all(|dx| systems::zones::walkable(&g, "overworld", &caps, t.0 + dx, t.1))).collect();
+    let middle = &c.maps["overworld"].spots["plaza"];
+    lawn.sort_by_key(|t| ((t.0 as f32 - middle.x).hypot(t.1 as f32 - middle.y) * 8.0) as i32);
+    assert!(lawn.len() >= MAX * 8, "{} places", lawn.len());
+    for (i, (x, y)) in lawn.iter().take(MAX * 8).enumerate() {
+        g.world.placed.push(Placed { id: i as u32 + 1, item: "wooden_chair".into(), x: *x, y: *y, owner: bots[i % 8].0, ..Default::default() });
+    }
+    systems::zones::rebuild_blocked(&mut g, "overworld");
+    let all = 24_000u32;
+    let (mut ticks, mut moved, mut painted, mut refused) = (Vec::with_capacity(all as usize), 0, 0, 0);
+    // Most of a day, dawn and all.
+    g.world.time = 4.0 * 60.0;
+    for t in 0..all {
+        let start = cpu();
+        for (i, (p, _, way)) in bots.iter_mut().enumerate() {
+            let p = *p;
+            if t % 45 == 0 { *way = rng.random_range(0.0..std::f32::consts::TAU); }
+            dispatch(&mut g, p, ClientMsg::Input(MoveInput { seq: t + 1, dx: (way.cos() * 127.0) as i8, dy: (way.sin() * 127.0) as i8, run: true }));
+            // As fast as the server lets anybody.
+            if !(t as usize + i).is_multiple_of(8) { continue; }
+            let Some(f) = g.world.placed.iter().filter(|f| f.owner == p).nth(rng.random_range(0..MAX)).cloned() else { continue };
+            if t % 240 < 8 { let pl = g.players.get_mut(&p).unwrap(); (pl.body.x, pl.body.y) = (f.x as f32 + 0.5, f.y as f32 + 1.5); }
+            let near = g.world.placed.iter().filter(|f| f.owner == p).min_by(|a, b| { let b0 = g.players[&p].body; (a.x as f32 - b0.x).hypot(a.y as f32 - b0.y).total_cmp(&(b.x as f32 - b0.x).hypot(b.y as f32 - b0.y)) }).cloned().unwrap();
+            if rng.random_range(0..3) == 0 { dispatch(&mut g, p, ClientMsg::Home(HomeMsg::Tint { id: near.id, tint: near.tint % 5 + 1 })); }
+            else { dispatch(&mut g, p, ClientMsg::MovePlaced { id: near.id, x: near.x + if t / 8 % 2 == 0 { 1 } else { -1 }, y: near.y, rot: near.rot + 1 }); }
+        }
+        let messages = cpu() - start;
+        systems::tick(&mut g);
+        ticks.push(cpu() - start);
+        if at(&ticks[t as usize..], 1.0) > 12.0 { println!("tick {t} at {:.2}: {:.1} ms, {:.1} of it messages", g.world.time / 60.0, at(&ticks[t as usize..], 1.0), messages.as_secs_f64() * 1000.0); }
+        for (n, (_, rx, _)) in bots.iter_mut().enumerate() {
+            for m in drain(rx) { match m { ServerMsg::Placed(f) if n == 0 => if f.tint > 0 { painted += 1 } else { moved += 1 }, ServerMsg::Notice { .. } => refused += 1, _ => {} } }
+        }
+    }
+    assert_eq!(g.world.placed.len(), MAX * 8, "nothing lost, nothing doubled");
+    let mut busy = ticks.clone();
+    busy.sort();
+    println!("{} pieces, {moved} moved, {painted} painted, {refused} refusals; ms per tick: p50 {:.3}, p99 {:.3}, max {:.3}", MAX * 8, at(&busy, 0.5), at(&busy, 0.99), at(&busy, 1.0));
+    assert!(moved + painted > 1000, "they were busy");
+    if cfg!(debug_assertions) { return; }
+    assert!(at(&busy, 0.99) < 10.0 && at(&busy, 1.0) < 25.0, "over budget");
+}

@@ -42,7 +42,7 @@ pub enum UiAction {
     Quit,
     SetHeldSlot(u8),
     /// The world enters ghost-placement mode for this furniture slot.
-    BeginPlace { slot: u8 },
+    BeginPlace { from: SlotRef },
     PlaySfx(&'static str),
     /// Play/stop a choir track, `None` restores the music.
     PlaySong(Option<String>),
@@ -521,7 +521,8 @@ impl Ui {
         if self.phase != Phase::Playing { return false; }
         let mut cx = Cx { s, core: &mut self.core };
         if self.hud.input(e, &mut cx) { return true; }
-        if pressed("photo") { cx.act(UiAction::TakePhoto); return true; }
+        // With furniture in hand it is the paint pot.
+        if pressed("photo") && !cx.s.decor.iter().any(|d| d.0 == "photo") { cx.act(UiAction::TakePhoto); return true; }
         // The same key answers the last one who asked.
         if pressed("trade") && let Some(a) = cx.trade_asks.last().map(|a| a.from) { screens::ask(a, &mut cx); return true; }
         if pressed("menu_pause") { cx.open(screens::Pause); return true; }

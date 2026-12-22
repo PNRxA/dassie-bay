@@ -120,6 +120,7 @@ fn digging(s: &mut ClientState) {
     s.me.quests.active = [(id.clone(), QuestProgress::default())].into();
     s.me.quests.tracked = Some(id);
 }
+fn at_home(s: &mut ClientState) { (s.zone.zone, s.zone.template, s.zone.owned) = (format!("home:{}", s.my_id), "home_3".into(), true); }
 fn open(ui: &mut Ui, s: impl Screen) { ui.core.nav.push(Nav::Open(Box::new(s))); }
 fn msg(ui: &mut Ui, s: &mut ClientState, m: ServerMsg) { s.apply(&m); ui.on_msg(&m, s); }
 fn at_title(ui: &mut Ui, m: title::Mode) { ui.phase = super::Phase::Title; open(ui, title::Title::at(m)); }
@@ -152,10 +153,12 @@ const SHOTS: &[(&str, Setup)] = &[
     ("bag_carry", |u, _| open(u, Bag::holding(16, 6))),
     ("bag_big", |u, s| { s.me.inventory.slots.resize(60, None); open(u, Bag::on(22)); }),
     ("storage", |u, _| open(u, Storage::default())),
+    ("storage_find", |u, _| open(u, Storage::finding("wood", false))),
     ("gift", |u, _| open(u, GiftPicker::on("tilly", 14))),
     ("craft", |u, _| open(u, CraftScreen::new(Station::Hand))),
     ("craft_kitchen", |u, _| open(u, CraftScreen::new(Station::Kitchen))),
     ("craft_bench", |u, _| open(u, CraftScreen::new(Station::Workbench))),
+    ("craft_chest", |u, s| { at_home(s); s.me.inventory.slots.iter_mut().for_each(|q| *q = None); for (i, id) in ["wood", "plank", "rope", "nails"].iter().enumerate() { s.me.home.storage.slots[i + 40] = Some(Stack { item: (*id).into(), count: 40 }); } s.me.inventory.slots[3] = Some(Stack { item: "plank".into(), count: 1 }); s.me.recipes = content().recipes.keys().cloned().collect(); open(u, CraftScreen::new(Station::Workbench).finding("chair")); }),
     ("craft_locked", |u, s| { s.me.recipes.clear(); let r = content().recipes.values().find(|r| r.station == Station::Kitchen && r.unlock != Unlock::Start).map(|r| r.id.clone()).unwrap_or_default(); open(u, CraftScreen::on(Station::Kitchen, &r)); }),
     ("shop_buy", |u, _| open(u, Shop::new("general_store".into(), stock("general_store")))),
     ("shop_tailor", |u, _| open(u, Shop::new("tailor".into(), stock("tailor")))),
@@ -182,6 +185,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("mail_write", |u, _| open(u, Compose::staged())),
     ("homes", |u, _| open(u, Homes { list: vec![home(1, "Juniper", true, true), home(2, "Maximilian", true, true), home(3, "Nia", false, true), home(4, "Bo", false, false)] })),
     ("upgrade", |u, _| open(u, Upgrade { tier: Some(2), pebbles: 5000, items: vec![("wood".into(), 60), ("stone".into(), 40), ("clay".into(), 20)] })),
+    ("upgrade_rooms", |u, s| { at_home(s); s.zone.rooms.insert(1, RoomStyle { wallpaper: Some("wall_leaf".into()), flooring: Some("floor_moss".into()) }); s.zone.template = "home_4".into(); open(u, Upgrade { tier: None, pebbles: 0, items: vec![] }); }),
     ("pot_empty", |u, s| { s.me.inventory.slots.iter_mut().for_each(|s| *s = None); open(u, BigPot::new(3)); }),
     ("pot_stew", |u, s| { larder(s); msg(u, s, ServerMsg::Coop(CoopUpdate::Pot { idx: 3, inside: larder_ids().into_iter().take(4).collect(), cooks: vec!["Juniper".into(), "Maximilian".into()], serve_in: 48 })); open(u, BigPot::new(3)); }),
     ("pot_full", |u, s| { larder(s); msg(u, s, ServerMsg::Coop(CoopUpdate::Pot { idx: 3, inside: larder_ids().into_iter().take(12).collect(), cooks: vec!["Juniper".into(), "Maximilian".into(), "Nia".into()], serve_in: 12 })); open(u, BigPot::new(3)); }),

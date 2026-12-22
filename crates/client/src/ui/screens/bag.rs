@@ -31,7 +31,7 @@ fn under_pointer() -> Option<SlotRef> {
     k.strip_prefix('b').and_then(n).map(SlotRef::Bag).or_else(|| k.strip_prefix('s').and_then(n).map(SlotRef::Storage))
 }
 
-fn cells<S: Moves>(s: &mut S, slots: &[Option<Stack>], make: fn(u8) -> SlotRef, range: std::ops::Range<usize>, columns: i32) -> Gd<Control> {
+fn cells<S: Moves>(s: &mut S, slots: &[Option<Stack>], make: fn(u8) -> SlotRef, range: impl Iterator<Item = usize>, columns: i32) -> Gd<Control> {
     let carry = s.mover().carry;
     let kids = range.filter(|i| *i < slots.len()).map(|i| {
         let r_ = make(i as u8);
@@ -154,7 +154,7 @@ impl Bag {
             ItemKind::RecipeCard { .. } => v.push(primary("Learn", use_it)),
             ItemKind::Wearable { .. } => v.push(primary("Wear", use_it)),
             ItemKind::Wallpaper | ItemKind::Flooring => v.push(primary("Put up at home", use_it).off(!cx.s.zone.owned)),
-            ItemKind::Furniture { .. } => v.push(primary("Place", move |_: &mut Bag, cx| { cx.act(UiAction::BeginPlace { slot }); cx.close_all(); })),
+            ItemKind::Furniture { .. } => v.push(primary("Place", move |_: &mut Bag, cx| { cx.act(UiAction::BeginPlace { from: SlotRef::Bag(slot) }); cx.close_all(); })),
             ItemKind::MapHalf { .. } => v.push(primary("Hold it out", move |s: &mut Bag, cx| { use_it(s, cx); cx.close_all(); }).tip("Fits a different half, yours or a friend's beside you")),
             _ if d.id == "message_bottle" => v.push(primary("Open", use_it)),
             ItemKind::Seed { .. } | ItemKind::Tool { .. } if hand => v.push(primary("Hold", move |_: &mut Bag, cx| { cx.act(UiAction::SetHeldSlot(slot)); cx.close_all(); })),
@@ -234,8 +234,29 @@ impl Screen for Bag {
     fn page(&self) -> Option<Page> { Some(Page::Bag) }
 }
 
+/// Does an item go by what was typed? Every word has to be in its name, its kind or its tags.
+pub fn finds(typed: &str, item: &str) -> bool {
+    let typed = typed.to_lowercase();
+    if typed.trim().is_empty() { return true; }
+    let kind = content().item(item).map_or(String::new(), |d| format!("{} {}", text::kind_name(&d.kind), d.tags.join(" ")));
+    let all = format!("{} {kind}", text::item_name(item)).to_lowercase();
+    typed.split_whitespace().all(|w| all.contains(w))
+}
+/// A line to type a search in.
+pub fn search<S: Screen>(typed: &str, f: impl Fn(&mut S, String) + 'static) -> Gd<Control> {
+    let mut e = entry_with(typed, "Find", 24, false, move |s: &mut S, cx, v| { f(s, v); cx.dirty = true; }, |_: &mut S, _| {}).key("find");
+    // Nobody opens a chest to write.
+    e.set_meta("last", &true.to_variant());
+    e
+}
+
 #[derive(Default)]
-pub struct Storage { m: Mover }
+pub struct Storage { m: Mover, find: String, /** Only what one can put down somewhere. */ furniture: bool }
+impl Storage {
+    #[cfg(debug_assertions)]
+    pub fn finding(what: &str, furniture: bool) -> Storage { Storage { find: what.into(), furniture, ..Default::default() } }
+    fn shows(&self, st: &Stack) -> bool { finds(&self.find, &st.item) && (!self.furniture || matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. }))) }
+}
 impl Moves for Storage {
     fn mover(&mut self) -> &mut Mover { &mut self.m }
     fn quick(&self, from: SlotRef, cx: &Cx) -> Option<SlotRef> {
@@ -253,10 +274,24 @@ impl Screen for Storage {
         let (bag, chest) = (me.inventory.slots.clone(), me.home.storage.slots.clone());
         let used = |s: &[Option<Stack>]| s.iter().flatten().count();
         let head = |n: &str, s: &[Option<Stack>]| row_of(4, vec![t(n), space(), dim(&format!("{}/{}", used(s), s.len()))]).min(200.0, 0.0);
-        let left = col_of(4, vec![head("Chest", &chest), scroll("chest", cells(self, &chest, SlotRef::Storage, 0..chest.len(), 9))]).min(206.0, 0.0);
-        let right = col_of(4, vec![head("Bag", &bag), scroll("bag", cells(self, &bag, SlotRef::Bag, 0..bag.len(), 9))]).min(206.0, 0.0);
-        let name = self.m.sel.get().and_then(|r| at(*r, &me)).map_or(String::new(), |s| text::item_name(&s.item));
-        let foot = row_of(6, vec![cut(&name, col::WOOD), hints(&[("Shift", "move across"), ("Right-click", "half")])]);
+        // While looking for something the empty places are out of the way.
+        let looking = self.furniture || !self.find.trim().is_empty();
+        let range: Vec<usize> = (0..chest.len()).filter(|i| !looking || chest[*i].as_ref().is_some_and(|st| self.shows(st))).collect();
+        let list = if range.is_empty() { nothing(if self.find.trim().is_empty() { "No furniture in here just now." } else { "Nothing like that in here." }, 170.0) } else { scroll("chest", cells(self, &chest, SlotRef::Storage, range.into_iter(), 9)) };
+        let only = self.furniture;
+        let tools = row_of(3, vec![search(&self.find, |s: &mut Storage, v| s.find = v),
+            chip("Furniture", only, move |s: &mut Storage, _| s.furniture = !only).mid(),
+            button("Sort", |s: &mut Storage, cx| { s.m.carry = None; cx.send(ClientMsg::Home(HomeMsg::SortStorage)); }).key("sort").mid()]);
+        let left = col_of(4, vec![head("Chest", &chest), tools, list]).min(206.0, 0.0);
+        let stow = button("Put away what has a place here", |s: &mut Storage, cx| { s.m.carry = None; cx.send(ClientMsg::Home(HomeMsg::Stow)); }).key("stow").tip("Your hotbar stays as it is").grow();
+        let right = col_of(4, vec![head("Bag", &bag), row_of(3, vec![stow]), scroll("bag", cells(self, &bag, SlotRef::Bag, 0..bag.len(), 9).first())]).min(206.0, 0.0);
+        let shown = self.m.sel.get().copied().and_then(|r| Some((r, at(r, &me)?)));
+        let mut foot = vec![cut(&shown.map_or(String::new(), |s| text::item_name(&s.1.item)), col::WOOD)];
+        if let Some((from, st)) = shown && self.m.carry.is_none() && matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. })) {
+            foot.push(primary("Place", move |_: &mut Storage, cx| { cx.act(UiAction::BeginPlace { from }); cx.close_all(); }).key("place"));
+        }
+        foot.push(hints(&[("Shift", "move across"), ("Right-click", "half")]));
+        let foot = row_of(6, foot);
         let body = col_of(5, vec![row_of(10, vec![left, right]).tall(), foot]);
         let mut root = plain();
         root.add_child(&centred(window::<Storage>(446.0, 224.0, "icon_home", "Storage", vec![], body)));
@@ -264,7 +299,10 @@ impl Screen for Storage {
         root
     }
     fn input(&mut self, e: &Gd<InputEvent>, cx: &mut Cx) -> bool { drag_end(self, e, cx) }
-    fn back(&mut self, cx: &mut Cx) { if self.m.carry.take().is_some() { cx.dirty = true; } else { cx.close(); } }
+    fn back(&mut self, cx: &mut Cx) {
+        // What is in hand goes back first, then what was typed.
+        if self.m.carry.take().is_some() || !std::mem::take(&mut self.find).is_empty() { cx.dirty = true; } else { cx.close(); }
+    }
 }
 
 /// Choose something from the bag to give a neighbour.
@@ -309,4 +347,18 @@ pub fn known_tastes(npc: &str, me: &PlayerSave) -> Vec<String> {
     let lvl = me.friends.get(npc).map_or(0, |f| f.level());
     let all: Vec<&String> = d.likes.iter().chain(&d.loves).collect();
     all.into_iter().take((lvl as usize) * 2).map(|w| match w.strip_prefix("tag:") { Some(_) => text::what_name(w, 1).to_lowercase(), None => text::item_name(w).to_lowercase() }).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn finding_things_by_name_kind_and_tag() {
+        assert!(finds("", "wood") && finds("  ", "wood"));
+        assert!(finds("CHAIR wood", "wooden_chair") && !finds("chair shell", "wooden_chair"));
+        assert!(finds("furn", "wooden_chair") && !finds("furn", "sardine"));
+        let s = Storage::finding("wood", true);
+        let st = |i: &str| Stack { item: i.into(), count: 1 };
+        assert!(s.shows(&st("wooden_chair")) && !s.shows(&st("wood")));
+    }
 }

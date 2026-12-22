@@ -206,7 +206,7 @@ impl App {
             UiAction::Leave => { let kept = self.leave(); self.set_phase(Phase::Title); self.tell_lost(kept); }
             UiAction::Quit => self.quit(),
             UiAction::SetHeldSlot(s) => { self.state.held_slot = s; self.send(ClientMsg::Hold(s)); }
-            UiAction::BeginPlace { slot } => if let Some(w) = &mut self.world { w.begin_place(slot, &self.state) },
+            UiAction::BeginPlace { from } => if let Some(w) = &mut self.world { w.begin_place(from, &self.state) },
             UiAction::PlaySfx(n) => if let Some(w) = &mut self.world { w.audio.ui(n) },
             UiAction::PlaySong(t) => if let Some(w) = &mut self.world { w.song(t) },
             UiAction::SettingsChanged(s) => { if let Some(w) = &mut self.world { w.settings(&s); } apply_window(&s); config::save_settings(&s); self.settings = s; }

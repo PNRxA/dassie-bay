@@ -1,6 +1,6 @@
 //! Burrows, the nest and the wardrobe.
 use super::*;
-use crate::ui::text;
+use crate::{state::ClientState, ui::text};
 
 pub struct Homes { pub list: Vec<HomeEntry> }
 impl Screen for Homes {
@@ -28,13 +28,31 @@ impl Screen for Homes {
     }
 }
 
+const ROOMS: [&str; 3] = ["The room on the right", "The room on the left", "The room at the back"];
+/// The other rooms and what is on their walls and floors.
+fn rooms(s: &ClientState, w: f32) -> Kids {
+    let n = content().map(&s.zone.template).map_or(0, |m| m.rooms.len());
+    if n == 0 { return vec![]; }
+    let mut v = vec![dim("Wallpaper and flooring go up in the room you stand in")];
+    v.extend(ROOMS.iter().zip(1u8..).take(n).map(|(name, i)| {
+        let own: Vec<String> = s.zone.rooms.get(&i).into_iter().flat_map(|r| [&r.wallpaper, &r.flooring]).flatten().map(|x| text::item_name(x)).collect();
+        let words = if own.is_empty() { "Same as the main room".to_string() } else { text::list(&own, "and") };
+        let mut row = vec![col_of(1, vec![cut(name, col::INK), cut(&words, col::SOFT)]).grow()];
+        if !own.is_empty() { row.push(button("Same as the main room", move |_: &mut Upgrade, cx| cx.send(ClientMsg::Home(HomeMsg::Strip(i)))).mid().tip("You get the rolls back").key(&format!("strip{i}"))); }
+        row_of(4, row).min(w, 0.0)
+    }));
+    vec![card(col_of(3, v))]
+}
+
 pub struct Upgrade { pub tier: Option<u32>, pub pebbles: u32, pub items: Vec<(Id, u32)> }
 impl Screen for Upgrade {
     fn window(&self) -> Window { Window::Upgrade }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let (w, title) = (300.0, "Home improvements");
         let Some(tier) = self.tier else {
-            return centred(window::<Upgrade>(w, 120.0, "icon_home", title, vec![], row_of(8, vec![portrait("ankie", 1, 1.0), para("Your burrow is as grand as they come. I couldn't add a thing without knocking something over!", wide(220.0), col::INK)])));
+            let mut v = vec![row_of(8, vec![portrait("ankie", 1, 1.0), para("Your burrow is as grand as they come. I couldn't add a thing without knocking something over!", wide(220.0), col::INK)])];
+            v.extend(rooms(cx.s, wide(268.0)));
+            return centred(window::<Upgrade>(w, 0.0, "icon_home", title, vec![], col_of(6, v)));
         };
         let words = ["", "", "A second room to rattle about in, and space for a proper kitchen.", "Twice the floor, a big window, and somewhere to put the piano.", "The grandest burrow in the baobab. Bring friends."][tier.min(4) as usize];
         let ok = cx.s.me.pebbles >= self.pebbles && self.items.iter().all(|(i, n)| cx.s.count(i) >= *n);
@@ -45,12 +63,13 @@ impl Screen for Upgrade {
         rows.extend(self.items.iter().map(|(i, n)| need(i, cx.s.count(i), *n, wide(268.0))));
         let map_size = |t_: u32| content().maps.get(&format!("home_{t_}")).map(|m| { let n = m.ground.iter().filter(|g| **g == Terrain::Floor).count(); format!("{n} tiles") });
         let size = match (map_size(tier - 1), map_size(tier)) { (Some(a), Some(b)) => format!("Floor: {a} → {b}"), _ => String::new() };
-        let body = col_of(6, vec![
+        let mut body = vec![
             row_of(8, vec![portrait("ankie", 1, 1.0), col_of(4, vec![para(words, wide(220.0), col::INK), dim(&size)])]),
             card(col_of(2, rows)),
-            plain().tall(),
             row_of(4, vec![primary("Build it!", |_: &mut Upgrade, cx| { cx.send(ClientMsg::UpgradeHome); cx.close(); }).off(!ok).grow(), button("Not today", |s: &mut Upgrade, cx| s.back(cx)).grow()]),
-        ]);
+        ];
+        body.extend(rooms(cx.s, wide(268.0)));
+        let body = col_of(6, body);
         centred(window::<Upgrade>(w, 0.0, "icon_home", title, vec![dim(&format!("Size {} of 4 ", tier))], body))
     }
 }

@@ -56,16 +56,16 @@ void fragment() { COLOR = texture(TEXTURE, UV + vec2(0.0, floor(mod(TIME * 3.0, 
 /// One canvas item per depth; neighbours overlap by half a tile, so depths must not mix across chunks.
 struct Chunk([Layer; 4]);
 
-pub struct Terrains { chunks: HashMap<(i32, i32), Chunk>, parents: [Layer; 4], water_mat: Option<godot::obj::Gd<godot::classes::ShaderMaterial>>, key: (String, Season, String, String) }
+pub struct Terrains { chunks: HashMap<(i32, i32), Chunk>, parents: [Layer; 4], water_mat: Option<godot::obj::Gd<godot::classes::ShaderMaterial>>, key: (String, Season, Vec<(String, String)>) }
 
 impl Terrains {
-    pub fn new(p: &mut Painter, parent: Rid) -> Terrains { Terrains { chunks: HashMap::new(), parents: [0, 1, 2, 3].map(|i| p.layer(parent, i)), water_mat: None, key: (String::new(), Season::Spring, String::new(), String::new()) } }
+    pub fn new(p: &mut Painter, parent: Rid) -> Terrains { Terrains { chunks: HashMap::new(), parents: [0, 1, 2, 3].map(|i| p.layer(parent, i)), water_mat: None, key: (String::new(), Season::Spring, vec![]) } }
 
     /// Keep chunks around the view ready. `all` builds everything now (behind a
     /// fade); otherwise one chunk per frame, starting a chunk ahead of the view.
     #[allow(clippy::too_many_arguments)]
-    pub fn update(&mut self, p: &mut Painter, art: &mut Art, map: &WorldMap, season: Season, style: (&str, &str), view: Rect2, all: bool) {
-        let key = (map.id.clone(), season, style.0.to_string(), style.1.to_string());
+    pub fn update(&mut self, p: &mut Painter, art: &mut Art, map: &WorldMap, season: Season, styles: &[(&str, &str)], view: Rect2, all: bool) {
+        let key = (map.id.clone(), season, styles.iter().map(|q| (q.0.to_string(), q.1.to_string())).collect());
         let fresh = key != self.key;
         if fresh {
             for (_, c) in self.chunks.drain() { for l in c.0 { p.free_layer(l); } }
@@ -83,7 +83,7 @@ impl Terrains {
                     if self.chunks.contains_key(&(cx, cy)) { continue; }
                     // On screen: must exist now. Off screen: spread the work.
                     if ring == 1 && !(all || fresh) { if budget == 0 { return; } budget -= 1; }
-                    let c = self.build(p, art, map, season, style, cx, cy);
+                    let c = self.build(p, art, map, season, styles, cx, cy);
                     self.chunks.insert((cx, cy), c);
                 }
             }
@@ -91,7 +91,7 @@ impl Terrains {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn build(&mut self, p: &mut Painter, art: &mut Art, map: &WorldMap, season: Season, (wallpaper, flooring): (&str, &str), cx: i32, cy: i32) -> Chunk {
+    fn build(&mut self, p: &mut Painter, art: &mut Art, map: &WorldMap, season: Season, styles: &[(&str, &str)], cx: i32, cy: i32) -> Chunk {
         let [water, surf, land, detail] = self.parents.map(|q| p.layer(q.0, 0));
         for l in [water, surf] {
             match &self.water_mat { Some(m) => p.rs.canvas_item_set_material(l.0, m.get_rid()), None => self.water_mat = Some(p.shader(l, WATER_SHADER)) }
@@ -143,7 +143,7 @@ impl Terrains {
                 p.tex(if animated(t) { surf } else { detail }, deco.rid, dst, Rect2::new(v2(v as f32 * PX, 0.0), v2(PX, PX)), WHITE);
             }
         }
-        if !map.sky() && !map.dark && !map.underwater { self.room(p, art, map, land, wallpaper, flooring, cells()); }
+        if !map.sky() && !map.dark && !map.underwater { self.room(p, art, map, land, styles, cells()); }
         // Cliffs: grassy top edge, then faces, then vines on them.
         // Their stone follows the ground around them: plain, basalt or snowy.
         let kinds = ["", "_basalt", "_snow"].map(|k| ["cliff", "cliff_face", "cliff_ridge"].map(|n| file(art, &format!("{n}{k}"), false)));
@@ -191,28 +191,29 @@ impl Terrains {
         Chunk([water, surf, land, detail])
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn room(&mut self, p: &mut Painter, art: &mut Art, map: &WorldMap, l: Layer, wallpaper: &str, flooring: &str, cells: impl Iterator<Item = (i32, i32)>) {
-        let (wall, floor) = (art.file(&format!("tiles/wallpaper/{wallpaper}")), art.file(&format!("tiles/flooring/{flooring}")));
+    /// `styles`: wallpaper and flooring by `WorldMap::room_at`.
+    fn room(&mut self, p: &mut Painter, art: &mut Art, map: &WorldMap, l: Layer, styles: &[(&str, &str)], cells: impl Iterator<Item = (i32, i32)>) {
+        let looks: Vec<_> = styles.iter().map(|(wall, floor)| (art.file(&format!("tiles/wallpaper/{wall}")), art.file(&format!("tiles/flooring/{floor}")))).collect();
         let at = |x, y| map.terrain(x, y);
         let solid = |t| matches!(t, Terrain::Wall | Terrain::Void);
         let papered = |x: i32, y: i32| at(x, y) == Terrain::Wall && (!solid(at(x, y + 1)) || at(x, y + 1) == Terrain::Wall && !solid(at(x, y + 2)));
         // Side and front walls are not on the map; every edge of the floor gets a cut-away one.
         let edge = |x: i32, y: i32| at(x, y) == Terrain::Void && (-1..=1).any(|dy| (-1..=1).any(|dx| at(x + dx, y + dy) != Terrain::Void));
         for (x, y) in cells {
+            let Some((wall, floor)) = looks.get(map.room_at(x, y) as usize) else { continue };
             let (px, py) = (x as f32 * PX, y as f32 * PX);
             let dst = Rect2::new(v2(px, py), v2(PX, PX));
             let quarter = |sx: i32, sy: i32| Rect2::new(v2(sx.rem_euclid(2) as f32 * PX, sy as f32 * PX), v2(PX, PX));
             match at(x, y) {
                 Terrain::Floor => {
-                    match &floor { Some(t) => p.tex(l, t.rid, dst, quarter(x, y.rem_euclid(2)), WHITE), None => p.rect(l, px, py, PX, PX, fallback(Terrain::Floor)) }
+                    match floor { Some(t) => p.tex(l, t.rid, dst, quarter(x, y.rem_euclid(2)), WHITE), None => p.rect(l, px, py, PX, PX, fallback(Terrain::Floor)) }
                     // Contact shadow under the back wall and beside the sides.
                     if solid(at(x, y - 1)) { p.rect(l, px, py, PX, 3.0, rgba(0x2b1f33, 0.28)); p.rect(l, px, py + 3.0, PX, 2.0, rgba(0x2b1f33, 0.14)); }
                     if solid(at(x - 1, y)) { p.rect(l, px, py, 2.0, PX, rgba(0x2b1f33, 0.18)); }
                 }
                 Terrain::Wall if papered(x, y) => {
                     let row = i32::from(!solid(at(x, y + 1)));
-                    match &wall { Some(t) => p.tex(l, t.rid, dst, quarter(x, row), WHITE), None => p.rect(l, px, py, PX, PX, fallback(Terrain::Wall)) }
+                    match wall { Some(t) => p.tex(l, t.rid, dst, quarter(x, row), WHITE), None => p.rect(l, px, py, PX, PX, fallback(Terrain::Wall)) }
                     if row == 1 { p.rect(l, px, py + PX - 3.0, PX, 3.0, rgba(0x6b4a3a, 1.0)); p.rect(l, px, py + PX - 3.0, PX, 1.0, rgba(0x8f6a4e, 1.0)); }
                 }
                 Terrain::Wall | Terrain::Void if at(x, y) == Terrain::Wall || edge(x, y) => {

@@ -124,12 +124,12 @@ impl World {
             // A felled tree grows back: its place is taken.
             let blocked = Blocked::build(content(), map, &|id| s.project_done(id), &|_| false, &s.zone.placed);
             let pictures: HashMap<&str, Rect2> = self.props.iter().zip(&map.objects).filter_map(|(p, o)| p.full.map(|(_, q)| (o.kind.as_str(), picture(q)))).collect();
-            let tall: HashMap<&str, f32> = encore(f, year).filter_map(|e| Some((e.0, self.furniture_frame(e.0, 0)?.1.h as f32))).collect();
+            let tall: HashMap<&str, f32> = encore(f, year).filter_map(|e| Some((e.0, self.furniture_frame(e.0, 0, 0)?.1.h as f32))).collect();
             let set = set_out(f, year, map, &blocked, &|id| s.project_done(id), &|k| pictures.get(k).copied(), &|i| tall.get(i).copied().unwrap_or(PX));
             self.extras = Some((&f.id, year, set));
         }
         for Extra { item, flat, x, y, .. } in self.extras.iter().flat_map(|e| e.2.clone()).collect::<Vec<_>>() {
-            let Some(fr) = self.furniture_frame(item, 0) else { continue };
+            let Some(fr) = self.furniture_frame(item, 0, 0) else { continue };
             let at = v2(x as f32, (y + 1) as f32) * PX;
             let sp = sprite(fr, anim_i(fr.1, self.now as f32), at, false, WHITE);
             if flat { self.p.tex(self.ground, sp.tex, sp.dst, sp.src, WHITE); } else { list.push(at.y, sp); }

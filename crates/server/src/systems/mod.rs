@@ -320,7 +320,7 @@ mod tests {
             let kinds = |i: &Interact| matches!(i, Interact::Pot | Interact::Seesaw | Interact::BigDig | Interact::Guestbook | Interact::RanchShed | Interact::RanchNursery);
             let mut done = Done::default();
             let mut seq = [0u32; 3];
-            for n in 0..6000 {
+            for n in 0..8000 {
                 let i = r.random_range(0..3);
                 let p = players[i].0;
                 if r.random_range(0..20) == 0 { let it = items.choose(&mut r).unwrap(); let k = r.random_range(1..60); g.give(p, it, k); }
