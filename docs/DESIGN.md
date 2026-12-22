@@ -85,7 +85,12 @@ Terrains grass/meadow/forest/jungle have seasonal files `<terrain>_<season>.png`
 Decoration: `<terrain>_deco.png` (and `<terrain>_deco_<season>.png` for the seasonal four): 128x16, a strip of 8 transparent 16x16 variants.
 The client scatters one on some tiles whose terrain it is and whose 8 neighbours are the same terrain, picked by a hash of (x, y): e.g.
 `h % 5 == 0` places variant `(h / 5) % 8`. Variants 0-4 are plain (blades, pebbles, cracks), 5-7 special (flowers, shells): rarer is nicer. Water/deep/hot_spring/lava
-strips are 128x64 (4 animation frames stacked). Footprints, sprite sizes and extra keys of objects: `docs/OBJECT_SIZES.md`.
+strips are 128x64 (4 animation frames stacked).
+Skip a layer in any dual tile where no corner is exactly that terrain (otherwise grass or sand rims peek out under docks); in the tiles that remain, later
+terrains count as inside as described above. `foam.png` (64x256, 4 frames) is animated surf: same 16-mask, bit = corner is *not* deep/water/hot_spring/lava,
+draw it right after `water` in tiles that have at least one water/deep corner. Cliff faces: `cliff_face` lower row on a Cliff tile whose south neighbour is not
+Cliff/Vines, upper row on the Cliff tile above that one; left/right column where the west/east neighbour is not Cliff/Vines. Vines tile = `cliff_face` mid column + `vines`.
+Footprints, sprite sizes and extra keys of objects: `docs/OBJECT_SIZES.md`.
 
 **Characters** `game/assets/characters/<name>.png`, 32x32 frames, feet at (16, 29). Rows: 0 down, 1 up, 2 side (faces
 right, flipped for left). Columns: 0-1 idle, 2-5 walk (run = faster), 6-9 swim (body half submerged, waterline drawn),
