@@ -109,6 +109,17 @@ impl Terrains {
                 dst.position -= v2(PX / 2.0, PX / 2.0);
                 p.tex(layer, tex.rid, dst, src, WHITE);
             }
+            if t == Terrain::Water && let Some(foam) = art.file("tiles/foam") {
+                for (x, y) in cells() {
+                    let c = corners(x, y);
+                    if !c.iter().any(|t| matches!(t, Terrain::Water | Terrain::Deep)) { continue; }
+                    let m: i32 = c.iter().enumerate().filter(|(_, t)| !animated(**t)).map(|(i, _)| 1 << i).sum();
+                    if m == 0 || m == 15 { continue; }
+                    let (mut dst, src) = tile(x, y, m);
+                    dst.position -= v2(PX / 2.0, PX / 2.0);
+                    p.tex(water, foam.rid, dst, src, WHITE);
+                }
+            }
             let Some(deco) = file(art, &format!("{}_deco", t.name()), seasonal(t)) else { continue };
             for (x, y) in cells() {
                 let h = hash(x, y, 7);
@@ -138,9 +149,8 @@ impl Terrains {
             if let Some(tex) = &face
                 && let Some(row) = if !cliffy(at(x, y + 1)) { Some(1) } else if !cliffy(at(x, y + 2)) { Some(0) } else { None }
             {
-                let foot = y + 1 - row; // the tile whose south side is open
-                let edge = |dx: i32| !cliffy(at(x + dx, foot)) || cliffy(at(x + dx, foot + 1));
-                let col = if edge(-1) && !edge(1) { 0.0 } else if edge(1) && !edge(-1) { 2.0 } else { 1.0 };
+                let (left, right) = (cliffy(at(x - 1, y)), cliffy(at(x + 1, y)));
+                let col = match (left, right) { (false, true) => 0.0, (true, false) => 2.0, _ => 1.0 };
                 let dst = Rect2::new(v2(x as f32 * PX, y as f32 * PX), v2(PX, PX));
                 p.tex(land, tex.rid, dst, Rect2::new(v2(col * PX, row as f32 * PX), v2(PX, PX)), WHITE);
             }

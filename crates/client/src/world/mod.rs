@@ -1,16 +1,893 @@
 //! Everything in the world view: rendering, prediction, input and effects.
-use crate::state::ClientState;
-use dassie_shared::*;
-use godot::classes::{InputEvent, Node2D};
-use godot::prelude::*;
+//!
+//! The view is redrawn every frame from `ClientState`, so state changes never
+//! need matching scene edits. Only terrain is cached, in chunks.
+mod actor;
+pub mod audio;
+mod fx;
+mod interact;
+mod light;
+mod paint;
+mod predict;
+mod terrain;
+mod weather;
 
-pub struct World { out: Vec<ClientMsg> }
+use crate::state::ClientState;
+use crate::ui::Settings;
+use actor::{Actors, Look, species};
+use audio::{Audio, Mood};
+use dassie_shared::*;
+use fx::Effects;
+use godot::classes::canvas_item_material::BlendMode;
+use godot::classes::{Input, Node2D, ShaderMaterial};
+use godot::prelude::*;
+use interact::{Aim, Ghost};
+use light::Lights;
+use paint::*;
+use predict::{DELAY, Env, Pose, Predictor, ServerClock, Track};
+use std::collections::HashMap;
+use terrain::Terrains;
+use weather::{Scene, Sky};
+
+const IRIS: &str = "shader_type canvas_item; render_mode unshaded;
+uniform vec2 view; uniform vec2 center; uniform float open;
+void fragment() {
+  vec2 p = floor(UV * view) + 0.5;
+  float r = open * length(max(center, view - center)) * 1.05;
+  float d = distance(p, center);
+  COLOR = vec4(0.105, 0.09, 0.165, d > r ? 1.0 : (d > r - 2.0 && open < 0.999 ? 0.55 : 0.0));
+}";
+const CELL: i32 = 8;
+
+/// Precomputed facts about one map object.
+struct Prop { def: Option<&'static ObjectDef>, full: Option<(Rid, crate::atlas::Frame)>, empty: Option<(Rid, crate::atlas::Frame)>, /** Current state. */ state: ObjectState, present: bool }
+/// A felled tree tipping over.
+struct Falling { idx: usize, t: f32, dir: f32 }
+
+pub struct World {
+    root: Gd<Node2D>,
+    p: Painter,
+    art: Art,
+    actors: Actors,
+    // Canvas items, bottom to top. `ground`..`above` scroll with the camera.
+    terrain: Terrains,
+    ground: Layer,
+    sorted: Layer,
+    above: Layer,
+    glow: Layer,
+    over: Layer,
+    iris: Layer,
+    cams: [Layer; 2],
+    iris_m: Gd<ShaderMaterial>,
+    lights: Lights,
+    sky: Sky,
+    pub audio: Audio,
+    fx: Effects,
+
+    map: Option<&'static WorldMap>,
+    zone: Id,
+    props: Vec<Prop>,
+    cells: HashMap<(i32, i32), Vec<u32>>,
+    season: Option<Season>,
+    blocked: Blocked,
+    tracks: HashMap<EntityId, Track>,
+    pred: Predictor,
+    clock: ServerClock,
+    now: f64,
+    acc: f32,
+    facing: Facing,
+    running: bool,
+    /// Our own swing, seconds since it started.
+    act: Option<f32>,
+    cooldown: f32,
+    /// How long we have been walking into a door; negative right after using one.
+    door_t: f32,
+    cam: Vector2,
+    step_t: f32,
+    /// Iris: 0 closed .. 1 open, and where it is going.
+    iris_v: f32,
+    iris_to: f32,
+    iris_wait: f32,
+    fade: HashMap<u32, f32>,
+    shaking: HashMap<u32, f32>,
+    falling: Vec<Falling>,
+    rng: Rng,
+    aim: Option<Aim>,
+    ghost: Option<Ghost>,
+    mouse_mode: bool,
+    want_slot: Option<u8>,
+    /// Walk to a clicked spot.
+    walk_to: Option<(Vector2, f32)>,
+    cast: Option<Vector2>,
+    race: Option<(Id, usize)>,
+    song: bool,
+    settings: Settings,
+    pub script: Script,
+    /// Showing the bay behind the title screen.
+    attract: bool,
+    attract_t: f32,
+    out: Vec<ClientMsg>,
+}
+
+/// Scripted input for tests: held direction and run flag.
+#[derive(Default)]
+pub struct Script { pub dir: (f32, f32), pub run: bool }
 
 impl World {
-    pub fn new(_root: &Gd<Node2D>) -> World { World { out: vec![] } }
-    pub fn on_msg(&mut self, _m: &ServerMsg, _s: &mut ClientState) {}
-    pub fn frame(&mut self, _s: &mut ClientState, _dt: f64, _input: bool, _live: bool) {}
-    pub fn event(&mut self, _e: &Gd<InputEvent>, _s: &ClientState) {}
-    pub fn begin_place(&mut self, _slot: u8) {}
+    pub fn new(root: &Gd<Node2D>, settings: &Settings) -> World {
+        let mut root = root.clone();
+        let mut p = Painter::new();
+        let mut art = Art::default();
+        let top = root.get_canvas_item();
+        let cam_a = p.layer(top, 0);
+        let terrain_parent = p.layer(cam_a.0, 0);
+        let (ground, sorted, above) = (p.layer(cam_a.0, 1), p.layer(cam_a.0, 2), p.layer(cam_a.0, 3));
+        let sky = Sky::new(&mut p, top, 1);
+        let lights = Lights::new(&mut p, &mut root, &mut art, 4);
+        let cam_b = p.layer(top, 7);
+        let (glow, over) = (p.layer(cam_b.0, 0), p.layer(cam_b.0, 1));
+        p.blend(glow, BlendMode::ADD);
+        let iris = p.layer(top, 9);
+        let iris_m = p.shader(iris, IRIS);
+        let audio = Audio::new(&mut root, settings);
+        World {
+            root, p, art, actors: Actors::default(), terrain: Terrains::new(terrain_parent.0), ground, sorted, above, glow, over, iris, cams: [cam_a, cam_b],
+            iris_m, lights, sky, audio, fx: Effects::new(), map: None, zone: String::new(), props: vec![], cells: HashMap::new(), season: None,
+            blocked: Blocked::default(), tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, acc: 0.0,
+            facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
+            fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
+            want_slot: None, walk_to: None, cast: None, race: None, song: false, settings: settings.clone(), script: Script::default(),
+            attract: false, attract_t: 0.0, out: vec![],
+        }
+    }
+
     pub fn take_out(&mut self) -> Vec<ClientMsg> { std::mem::take(&mut self.out) }
+    pub fn take_slot(&mut self) -> Option<u8> { self.want_slot.take() }
+    pub fn settings(&mut self, s: &Settings) { self.settings = s.clone(); self.audio.settings(s); }
+    pub fn song(&mut self, track: Option<String>) { self.song = track.is_some(); self.audio.song(track); }
+    pub fn flash(&mut self) { self.sky.flash = 1.0; }
+
+    /// Back to the title.
+    pub fn reset(&mut self) {
+        self.map = None;
+        self.zone.clear();
+        self.tracks.clear();
+        self.fx.clear();
+        self.falling.clear();
+        (self.ghost, self.aim, self.cast, self.race, self.walk_to, self.act) = (None, None, None, None, None, None);
+        (self.iris_v, self.iris_to) = (0.0, 1.0);
+        self.song(None);
+    }
+
+    fn enter(&mut self, s: &ClientState) {
+        let Some(map) = content().map(&s.zone.template) else { godot_error!("unknown map `{}`", s.zone.template); return };
+        let moved = v2(s.zone.x, s.zone.y) - v2(self.pred.body.x, self.pred.body.y);
+        let same = self.zone == s.zone.zone && self.map.is_some();
+        let resumed = same && moved.length() < 6.0;
+        self.zone = s.zone.zone.clone();
+        self.map = Some(map);
+        self.pred.reset(s.zone.x, s.zone.y);
+        self.tracks.clear();
+        let t = self.clock.now(self.now);
+        for e in s.entities.values() { self.tracks.insert(e.id, Track::new(t, pose_of(e))); }
+        (self.ghost, self.aim, self.walk_to, self.act) = (None, None, None, None);
+        self.falling.clear();
+        self.shaking.clear();
+        if !same {
+            self.season = None;
+            self.cells.clear();
+            for (i, o) in map.objects.iter().enumerate() { self.cells.entry((o.x.div_euclid(CELL), o.y.div_euclid(CELL))).or_default().push(i as u32); }
+        }
+        self.refresh_props(s);
+        if !resumed {
+            self.fx.clear();
+            self.cast = None;
+            self.lights.jump();
+            // The fade closed while we waited; if the server moved us unasked, start from black.
+            (self.iris_v, self.iris_to, self.iris_wait) = (0.0, 1.0, 0.08);
+            self.cam = Vector2::new(f32::NAN, 0.0);
+            self.fade.clear();
+        }
+    }
+
+    /// Sprites and collision for every object, after a zone, season, project or object change.
+    fn refresh_props(&mut self, s: &ClientState) {
+        let Some(map) = self.map else { return };
+        let c = content();
+        let season = s.time().season();
+        if self.season != Some(season) || self.props.len() != map.objects.len() {
+            self.season = Some(season);
+            let sn = season.name().to_lowercase();
+            let mut cache: HashMap<&str, _> = HashMap::new();
+            let art = &mut self.art;
+            self.props = map.objects.iter().map(|o| {
+                let (def, full, empty) = *cache.entry(o.kind.as_str()).or_insert_with(|| {
+                    let k = &o.kind;
+                    let def = c.objects.get(k);
+                    let full = art.frame("objects", &format!("{k}_{sn}")).or_else(|| art.frame("objects", k));
+                    let empty = art.frame("objects", &format!("{k}_depleted_{sn}")).or_else(|| art.frame("objects", &format!("{k}_depleted")));
+                    let axe = matches!(def.map(|d| &d.interact), Some(Interact::Node { tool: ToolKind::Axe, .. }));
+                    let pick = matches!(def.map(|d| &d.interact), Some(Interact::Pick { .. }));
+                    let empty = empty.or_else(|| if axe { art.frame("objects", &format!("stump_{sn}")).or_else(|| art.frame("objects", "stump")) } else if pick { full } else { None });
+                    (def, full, empty)
+                });
+                Prop { def, full, empty, state: ObjectState::Ready, present: true }
+            }).collect();
+        }
+        let done = |id: &str| s.project_done(id);
+        for (p, o) in self.props.iter_mut().zip(&map.objects) { p.present = object_present(o, &done); p.state = ObjectState::Ready; }
+        for (i, st) in &s.zone.objects { if let Some(p) = self.props.get_mut(*i as usize) { p.state = *st; } }
+        self.rebuild_blocked(s);
+    }
+
+    fn rebuild_blocked(&mut self, s: &ClientState) {
+        let Some(map) = self.map else { return };
+        self.blocked = blocked_of(content(), map, s);
+    }
+
+    pub fn on_msg(&mut self, m: &ServerMsg, s: &mut ClientState) {
+        let px = |x: f32, y: f32| v2(x * PX, y * PX);
+        match m {
+            ServerMsg::Welcome { .. } => { self.attract = false; self.clock = ServerClock::default(); self.race = None; self.cast = None; }
+            ServerMsg::EnterZone(_) => self.enter(s),
+            ServerMsg::Snapshot(snap) => {
+                self.clock.observe(snap.tick, self.now);
+                if let Some(map) = self.map { self.pred.reconcile(&Env { map, blocked: &self.blocked, caps: &s.caps }, snap.ack, snap.body); }
+                let t = snap.tick as f64 * TICK_DT as f64;
+                for (id, x, y, facing, anim) in &snap.moved {
+                    let pose = Pose { x: *x, y: *y, facing: *facing, anim: *anim };
+                    self.tracks.entry(*id).or_insert_with(|| Track::new(t, pose)).push(t, pose);
+                }
+            }
+            ServerMsg::EntityEnter(e) | ServerMsg::EntityUpdate(e) => {
+                let t = self.clock.now(self.now);
+                self.tracks.entry(e.id).or_insert_with(|| Track::new(t, pose_of(e)));
+            }
+            ServerMsg::EntityLeave(id) => { self.tracks.remove(id); }
+            ServerMsg::Object { idx, state } => {
+                let i = *idx as usize;
+                let Some(p) = self.props.get_mut(i) else { return };
+                let before = std::mem::replace(&mut p.state, *state);
+                match state {
+                    ObjectState::Damaged(_) => { self.shaking.insert(*idx, 0.0); }
+                    ObjectState::Depleted if before != ObjectState::Depleted => {
+                        self.shaking.insert(*idx, 0.0);
+                        if matches!(p.def.map(|d| &d.interact), Some(Interact::Node { tool: ToolKind::Axe, .. })) && let Some(o) = self.map.and_then(|m| m.objects.get(i)) {
+                            self.falling.push(Falling { idx: i, t: 0.0, dir: if self.pred.body.x > o.x as f32 + 0.5 { -1.0 } else { 1.0 } });
+                        }
+                    }
+                    _ => {}
+                }
+                self.rebuild_blocked(s);
+            }
+            ServerMsg::Placed(_) | ServerMsg::PlacedGone(_) => self.rebuild_blocked(s),
+            ServerMsg::World(WorldUpdate::Project(..)) => self.refresh_props(s),
+            ServerMsg::Fx { fx, x, y, entity } => {
+                let at = entity.filter(|e| *e != s.my_entity).and_then(|e| s.entities.get(&e)).map_or(px(*x, *y), |e| px(e.x, e.y));
+                let at = if *entity == Some(s.my_entity) { let v = self.pred.view(1.0); px(v.0, v.1) } else { at };
+                self.fx.play(*fx, at);
+                self.audio.at(fx::fx_name(*fx), at, 1.0);
+            }
+            ServerMsg::Emote { entity, emote } => {
+                self.fx.emote(*entity, *emote);
+                if let Some(e) = s.entities.get(entity) && let EntityKind::Player { appearance, .. } = &e.kind { let (n, at) = (blip(appearance.species), px(e.x, e.y)); self.audio.at(n, at, 0.8); }
+            }
+            ServerMsg::Chat { entity: Some(e), text, .. } => {
+                self.fx.say(*e, text);
+                if let Some(e) = s.entities.get(e) && let EntityKind::Player { appearance, .. } = &e.kind { let (n, at) = (blip(appearance.species), px(e.x, e.y)); self.audio.at(n, at, 0.8); }
+            }
+            ServerMsg::Gained(items) => self.fx.gained(items),
+            ServerMsg::FishCast { x, y } => { self.cast = Some(px(*x, *y)); self.fx.play(Fx::Splash, px(*x, *y)); self.audio.at("splash", px(*x, *y), 0.7); }
+            ServerMsg::Bite { .. } => if let Some(c) = self.cast { self.fx.play(Fx::Splash, c); },
+            ServerMsg::FishEnd { .. } => { if let Some(c) = self.cast.take() { self.fx.play(Fx::Splash, c); } }
+            ServerMsg::Race(r) => match r {
+                RaceMsg::Countdown { course, .. } | RaceMsg::Go { course } => self.race = Some((course.clone(), 1)),
+                RaceMsg::Checkpoint { index, .. } => {
+                    if let Some(r) = &mut self.race { r.1 = *index as usize + 1; }
+                    let v = self.pred.view(1.0);
+                    self.fx.play(Fx::Sparkle, px(v.0, v.1));
+                }
+                RaceMsg::Finish { .. } | RaceMsg::Cancelled => self.race = None,
+            },
+            _ => {}
+        }
+    }
+
+    /// Advance and draw. `input`: the player controls the character. `live`: connected.
+    pub fn frame(&mut self, s: &mut ClientState, dt: f64, input: bool, live: bool) {
+        let dt = dt.min(0.25);
+        self.now += dt;
+        let view = self.root.get_viewport_rect().size;
+        if self.map.is_none() || self.attract { self.title_view(s, dt as f32); }
+        let Some(map) = self.map else { self.audio_title(dt as f32); return };
+        let f = dt as f32;
+        if live {
+            s.world.time += dt * GAME_MINUTES_PER_SECOND as f64;
+            self.simulate(map, s, f, input);
+        }
+        self.pred.smooth(f);
+        if self.season != Some(s.time().season()) { self.refresh_props(s); }
+        let me = if self.attract { v2(self.pred.body.x, self.pred.body.y) } else { let v = self.pred.view((self.acc / TICK_DT).min(1.0)); v2(v.0, v.1) };
+        s.pos = (me.x, me.y);
+        s.region = map.region_at(me.x.floor() as i32, me.y.floor() as i32).cloned();
+        self.camera(map, me * PX, view, f);
+        if self.attract { s.prompt = None; } else { self.pick_aim(map, s, input); }
+        self.draw(map, s, me * PX, view, f);
+        self.hear(map, s, view, f);
+    }
+
+    /// The bay drifting by behind the title menu.
+    fn title_view(&mut self, s: &mut ClientState, dt: f32) {
+        let Some(map) = content().map("overworld") else { return };
+        const TOUR: [&str; 7] = ["plaza", "beach_fire", "farm_field", "kopje_sunrock", "vale_falls", "lagoon_glow", "dock"];
+        const STAY: f32 = 16.0;
+        if !self.attract {
+            self.attract = true;
+            self.attract_t = 0.0;
+            s.zone = ZoneState { zone: "overworld".into(), template: "overworld".into(), ..Default::default() };
+            s.world.time = 16.6 * 60.0;
+            self.enter(s);
+        }
+        let before = (self.attract_t / STAY) as usize;
+        self.attract_t += dt;
+        let now = (self.attract_t / STAY) as usize;
+        let phase = self.attract_t % STAY;
+        if phase > STAY - 0.9 { self.iris_to = 0.0; }
+        if now != before { (self.iris_v, self.iris_to, self.iris_wait) = (0.0, 1.0, 0.1); self.cam.x = f32::NAN; }
+        let spots: Vec<&Spot> = TOUR.iter().filter_map(|n| map.spots.get(*n)).collect();
+        let (x, y) = if spots.is_empty() { (map.width as f32 / 2.0, map.height as f32 / 2.0) } else { let p = spots[now % spots.len()]; (p.x, p.y) };
+        self.pred.reset(x - 4.0 + phase * 0.5, y);
+    }
+
+    fn audio_title(&mut self, dt: f32) {
+        let m = Mood { music: Some("title".into()), region: "", weather: Weather::Sunny, hour: 12.0, season: Season::Spring, outdoors: false, cave: false, shore: 0.0 };
+        self.audio.update(&m, Vector2::ZERO, dt);
+    }
+
+    fn simulate(&mut self, map: &'static WorldMap, s: &mut ClientState, dt: f32, input: bool) {
+        if let Some(a) = &mut self.act { *a += dt; if *a > actor::ACT_TIME { self.act = None; } }
+        self.cooldown -= dt;
+        self.acc = (self.acc + dt).min(TICK_DT * 8.0);
+        while self.acc >= TICK_DT {
+            self.acc -= TICK_DT;
+            let (dx, dy, run) = self.steer(map, s, input);
+            // Rooted for the first half of a swing, and while doors open.
+            let rooted = self.act.is_some_and(|a| a < 0.16) || self.iris_to < 0.5 || self.iris_v < 0.3;
+            let (dx, dy) = if rooted { (0, 0) } else { (dx, dy) };
+            if dx != 0 || dy != 0 {
+                self.running = run;
+                self.facing = if (dx as i32).abs() >= (dy as i32).abs() { if dx > 0 { Facing::Right } else { Facing::Left } } else if dy > 0 { Facing::Down } else { Facing::Up };
+                self.cast = None;
+            }
+            if let Some(i) = self.pred.tick(&Env { map, blocked: &self.blocked, caps: &s.caps }, dx, dy, run) { self.out.push(ClientMsg::Input(i)); }
+        }
+        self.footsteps(map, dt);
+    }
+
+    fn steer(&mut self, map: &WorldMap, s: &ClientState, input: bool) -> (i8, i8, bool) {
+        if self.script.dir != (0.0, 0.0) { return ((self.script.dir.0 * 127.0) as i8, (self.script.dir.1 * 127.0) as i8, self.script.run); }
+        if !input { self.walk_to = None; return (0, 0, false); }
+        let i = Input::singleton();
+        let v = i.get_vector_ex("move_left", "move_right", "move_up", "move_down").deadzone(0.25).done();
+        let run = i.is_action_pressed("run") != self.settings.always_run;
+        if v.length_squared() > 0.01 {
+            self.walk_to = None;
+            // Ease stick input so a light tilt still walks at a pleasant pace.
+            let v = v.normalized() * v.length().max(0.45);
+            return ((v.x * 127.0) as i8, (v.y * 127.0) as i8, run);
+        }
+        let Some((to, left)) = self.walk_to else { return (0, 0, false) };
+        let d = to - v2(self.pred.body.x, self.pred.body.y);
+        let stuck = left < 1.5 && self.pred.body.vx.hypot(self.pred.body.vy) < 0.3;
+        if d.length() < 0.2 || left <= 0.0 || stuck { self.walk_to = None; return (0, 0, false); }
+        self.walk_to = Some((to, left - TICK_DT));
+        // Look a step ahead and slide around corners.
+        let dir = d.normalized();
+        let ok = |a: f32| { let q = dir.rotated(a) * 0.7 + v2(self.pred.body.x, self.pred.body.y); passable(map, &self.blocked, &s.caps, q.x.floor() as i32, q.y.floor() as i32) };
+        let a = [0.0, 0.7, -0.7, 1.3, -1.3].into_iter().find(|a| ok(*a)).unwrap_or(0.0);
+        let v = dir.rotated(a);
+        ((v.x * 127.0) as i8, (v.y * 127.0) as i8, run || d.length() > 5.0)
+    }
+
+    fn footsteps(&mut self, map: &WorldMap, dt: f32) {
+        let b = self.pred.body;
+        let v = b.vx.hypot(b.vy);
+        if v < 0.8 { self.step_t = 0.1; return; }
+        self.step_t -= dt * v / WALK_SPEED;
+        if self.step_t > 0.0 { return; }
+        self.step_t = 0.27;
+        let t = map.terrain(b.x.floor() as i32, b.y.floor() as i32);
+        let at = v2(b.x * PX, b.y * PX);
+        let (name, dust): (_, &[u32]) = match t {
+            Terrain::Deep | Terrain::Water | Terrain::HotSpring => { self.fx.ripple(at); self.step_t = 0.5; ("swim", &[]) }
+            Terrain::Sand => ("step_sand", &[0xf3e2b5, 0xe5cd96]),
+            Terrain::Dirt | Terrain::Path => ("step_sand", &[0xd8bd92, 0xc4a478]),
+            Terrain::Snow | Terrain::Ice => ("step_snow", &[0xffffff, 0xdfeaf4]),
+            Terrain::Rock | Terrain::Basalt | Terrain::CaveFloor | Terrain::Cliff => ("step_stone", &[0xb9b0a8]),
+            Terrain::Plank | Terrain::Floor => ("step_wood", &[]),
+            _ => ("step_grass", &[]),
+        };
+        if !dust.is_empty() { self.fx.dust(at, dust); }
+        self.audio.at(name, at, 0.45);
+    }
+
+    fn camera(&mut self, map: &WorldMap, me: Vector2, view: Vector2, dt: f32) {
+        let (w, h) = (map.width as f32 * PX, map.height as f32 * PX);
+        let bound = |c: f32, v: f32, m: f32| if m <= v { (m - v) / 2.0 } else { c.clamp(0.0, m - v) };
+        let want = me - v2(0.0, 10.0) - view / 2.0;
+        let want = v2(bound(want.x, view.x, w), bound(want.y, view.y, h));
+        if self.cam.x.is_nan() || (want - self.cam).length() > 400.0 { self.cam = want; }
+        self.cam += (want - self.cam) * (1.0 - (-dt * 9.0).exp());
+        if (want - self.cam).length() < 0.05 { self.cam = want; }
+    }
+
+    /// Snap to whole screen pixels so sprites stay crisp while scrolling.
+    fn snapped(&self) -> Vector2 {
+        let k = self.root.get_viewport().map_or(1.0, |v| v.get_stretch_transform().a.x).max(1.0);
+        v2((self.cam.x * k).round() / k, (self.cam.y * k).round() / k)
+    }
+
+    fn own_pose(&self, map: &WorldMap, s: &ClientState, me: Vector2) -> Pose {
+        let t = map.terrain((me.x / PX).floor() as i32, (me.y / PX).floor() as i32);
+        let moving = self.pred.body.vx.hypot(self.pred.body.vy) > 0.6;
+        let told = s.entities.get(&s.my_entity).map_or(Anim::Idle, |e| e.anim);
+        let anim = if t.is_swim() { Anim::Swim }
+            else if t == Terrain::Vines { Anim::Climb }
+            else if moving { if self.running { Anim::Run } else { Anim::Walk } }
+            else if matches!(told, Anim::Sit | Anim::Sleep | Anim::Sing) { told }
+            else if self.cast.is_some() { Anim::Fish }
+            else { Anim::Idle };
+        Pose { x: me.x / PX, y: me.y / PX, facing: self.facing, anim }
+    }
+
+    fn draw(&mut self, map: &'static WorldMap, s: &ClientState, me: Vector2, view: Vector2, dt: f32) {
+        let c = content();
+        let cam = self.snapped();
+        for l in self.cams { self.p.at(l, -cam); }
+        for l in [self.ground, self.sorted, self.above, self.glow, self.over, self.iris] { self.p.clear(l); }
+        let t = self.now as f32 % 3600.0;
+        let area = Rect2::new(cam, view);
+        let outdoors = map.id == "overworld";
+        let style = terrain::room_style(&map.id);
+        let style = (s.zone.wallpaper.as_deref().unwrap_or(style.0), s.zone.flooring.as_deref().unwrap_or(style.1));
+        self.terrain.update(&mut self.p, &mut self.art, map, s.time().season(), style, area, self.iris_v < 0.05);
+        let mut list = SortList::default();
+
+        // Soil under everything.
+        let on = |x: f32, y: f32, m: f32| area.grow(m).contains_point(v2(x * PX, y * PX));
+        for q in &s.zone.soil {
+            if !on(q.x as f32, q.y as f32, 40.0) { continue; }
+            let at = v2(q.x as f32 * PX, (q.y + 1) as f32 * PX);
+            if let Some(f) = self.art.frame("crops", if q.watered { "soil_wet" } else { "soil_dry" }) { let s = sprite(f, 0, at, false, WHITE); self.p.tex(self.ground, s.tex, s.dst, s.src, s.color); }
+            else { self.p.rect(self.ground, at.x + 1.0, at.y - 15.0, 14.0, 14.0, rgba(if q.watered { 0x6b4a3a } else { 0x9a6f4e }, 1.0)); }
+            if let Some(d) = q.crop.as_ref().and_then(|k| c.crops.get(k)) {
+                let stage = crop_stage(d, q);
+                if let Some(f) = self.art.frame("crops", &format!("{}_{stage}", d.id)) {
+                    let mut sp = sprite(f, 0, at, false, WHITE);
+                    // Ripe crops wiggle a little to say so.
+                    if stage as usize == d.stages.len() { sp.rot = (t * 2.2 + q.x as f32).sin() * 0.05; sp.pivot = at + v2(8.0, 0.0); }
+                    list.push(at.y - 3.0, sp);
+                }
+            }
+        }
+
+        self.draw_objects(map, area, me, t, dt, &mut list);
+        self.draw_furniture(s, area, t, &mut list);
+        self.draw_entities(map, s, me, t, area, &mut list);
+        self.draw_fishing(s, me, t);
+        self.draw_race(map, me, area, t);
+        self.draw_aim(map, s, t, &mut list);
+        list.flush(&mut self.p, self.sorted);
+
+        self.fx.update(dt);
+        let lights = &mut self.lights;
+        self.fx.draw(&mut self.p, &mut self.art, self.above, self.glow, &mut |p, r, c| lights.add(p, r, c));
+        let hour = s.time().minute_of_day() as f32 / 60.0;
+        let region = s.region.as_deref().unwrap_or("");
+        if outdoors { self.ambience(map, s, area, t, hour, region); }
+
+        let scene = Scene { weather: s.world.weather, season: s.time().season(), hour, region, outdoors, shake_ok: self.settings.screen_shake };
+        let water = |x: f32, y: f32| map.terrain(x.floor() as i32, y.floor() as i32).is_swim();
+        let thunder = self.sky.render(&mut self.p, &mut self.art, self.above, cam, view, scene, dt, &water);
+        if thunder { self.audio.at("thunder", me, 0.9); }
+
+        // Grading.
+        let minute = (s.world.time % MINUTES_PER_DAY as f64) as f32;
+        let target = if map.dark { [0.17, 0.18, 0.31] } else if outdoors { light::ambient(minute, s.world.weather) } else {
+            // Rooms are lamp-lit: a gentle echo of the day outside.
+            let a = light::ambient(minute, Weather::Sunny);
+            [0.62 + 0.38 * a[0], 0.56 + 0.44 * a[1], 0.60 + 0.40 * a[2]]
+        };
+        let lantern = s.me.gear.contains("lantern");
+        if !self.attract {
+            let r = if lantern { 6.5 + (t * 5.0).sin() * 0.12 } else { 2.8 };
+            let strong = if map.dark { 1.0 } else if lantern { 0.75 } else { 0.0 };
+            self.lights.add(me - v2(0.0, 9.0), r, rgba(0xffe2b0, strong * if lantern { 1.0 } else { 0.55 }));
+        }
+        self.lights.render(&mut self.p, cam, view, target, self.sky.flash, dt);
+        self.draw_iris(me, cam, view, dt);
+    }
+
+    fn draw_iris(&mut self, me: Vector2, cam: Vector2, view: Vector2, dt: f32) {
+        if self.iris_to < 0.5 {
+            self.iris_v = (self.iris_v - dt * 4.2).max(0.0);
+            // Asked for a door that never opened.
+            if self.iris_v == 0.0 { self.iris_wait -= dt; if self.iris_wait < -1.2 && !self.attract { self.iris_to = 1.0; self.iris_wait = 0.0; } }
+        } else if self.iris_wait > 0.0 { self.iris_wait -= dt; } else { self.iris_v = (self.iris_v + dt * 2.6).min(1.0); }
+        if self.iris_v >= 1.0 { return; }
+        let k = self.iris_v * self.iris_v * (3.0 - 2.0 * self.iris_v);
+        for (n, v) in [("view", view.to_variant()), ("center", (me - cam - v2(0.0, 12.0)).to_variant()), ("open", k.to_variant())] { self.iris_m.set_shader_parameter(n, &v); }
+        self.p.rs.canvas_item_add_texture_rect(self.iris.0, Rect2::new(Vector2::ZERO, view), Rid::Invalid);
+    }
+
+    fn draw_objects(&mut self, map: &'static WorldMap, area: Rect2, me: Vector2, t: f32, dt: f32, list: &mut SortList) {
+        // Tall sprites reach far up and somewhat sideways from their anchor.
+        let (x0, y0) = (((area.position.x / PX) as i32 - 12).div_euclid(CELL), ((area.position.y / PX) as i32 - 3).div_euclid(CELL));
+        let (x1, y1) = (((area.end().x / PX) as i32 + 4).div_euclid(CELL), ((area.end().y / PX) as i32 + 13).div_euclid(CELL));
+        self.shaking.retain(|_, v| { *v += dt; *v < 0.35 });
+        for f in &mut self.falling { f.t += dt; }
+        self.falling.retain(|f| f.t < 1.1);
+        let body = Rect2::new(me - v2(7.0, 24.0), v2(14.0, 22.0));
+        for cy in y0..=y1 {
+            for cx in x0..=x1 {
+                let Some(ids) = self.cells.get(&(cx, cy)) else { continue };
+                for &i in ids {
+                    let (o, q) = (&map.objects[i as usize], &self.props[i as usize]);
+                    if !q.present { continue; }
+                    let depleted = q.state == ObjectState::Depleted;
+                    let Some(f) = (if depleted { q.empty } else { q.full }) else { continue };
+                    let anchor = v2(o.x as f32 * PX, (o.y + 1) as f32 * PX);
+                    let phase = hashf(o.x, o.y, 3) * 5.0;
+                    let mut sp = sprite(f, anim_i(f.1, t + phase), anchor, false, WHITE);
+                    if !area.intersects(sp.dst) { continue; }
+                    let (solid, lit) = q.def.map_or(((0, 0), 0.0), |d| (d.solid, d.light));
+                    if lit > 0.0 && !depleted {
+                        let flicker = if o.kind == "campfire" || o.kind == "furnace_obj" { 0.06 * (t * 9.0 + phase).sin() + 0.04 * (t * 23.0).sin() } else { 0.0 };
+                        let c = light_color(&o.kind);
+                        self.lights.add(anchor + v2(solid.0.max(1) as f32 * PX / 2.0, -(f.1.h as f32 * 0.55).min(40.0)), lit * (1.0 + flicker), c);
+                    }
+                    if o.kind.starts_with("house_") || o.kind.starts_with("cottage_") { house_lights(&mut self.lights, &sp, solid.0 as f32, anchor); }
+                    if q.def.is_some_and(|d| d.flat) { self.p.tex(self.ground, sp.tex, sp.dst, sp.src, WHITE); continue; }
+                    if let Some(k) = self.shaking.get(&i) { sp.rot = (k * 55.0).sin() * 0.05 * (1.0 - k / 0.35); sp.pivot = anchor + v2(solid.0.max(1) as f32 * PX / 2.0, 0.0); }
+                    // Walk-through scenery sits a little behind its tile's front edge; gates and caves behind whoever enters.
+                    let y = if solid.0 > 0 { anchor.y } else if o.kind.starts_with("door_") || o.kind == "moon_gate_open" { anchor.y - PX } else { anchor.y - 5.0 };
+                    // See-through when it hides us.
+                    let covers = f.1.h > 30 && y > me.y && sp.dst.grow(-3.0).intersects(body) && !depleted;
+                    let a = self.fade.entry(i).or_insert(1.0);
+                    *a += (if covers { 0.42 } else { 1.0 } - *a) * (1.0 - (-dt * 9.0).exp());
+                    if *a > 0.995 { self.fade.remove(&i); } else { sp.color.a = *a; }
+                    list.push(y, sp);
+                }
+            }
+        }
+        for q in &self.falling {
+            let (o, prop) = (&map.objects[q.idx], &self.props[q.idx]);
+            let Some(f) = prop.full else { continue };
+            let anchor = v2(o.x as f32 * PX, (o.y + 1) as f32 * PX);
+            let k = (q.t / 0.7).min(1.0);
+            let mut sp = sprite(f, 0, anchor, false, Color { a: ((1.1 - q.t) / 0.4).min(1.0), ..WHITE });
+            sp.rot = q.dir * 1.5 * k * k * k;
+            sp.pivot = anchor + v2(8.0, -3.0);
+            list.push(anchor.y + 0.5, sp);
+        }
+    }
+
+    fn furniture_frame(&mut self, item: &str, rot: u8) -> Option<(Rid, crate::atlas::Frame)> {
+        self.art.frame("furniture", &format!("{item}_{}", rot % 4)).or_else(|| self.art.frame("furniture", &format!("{item}_{}", rot % 2))).or_else(|| self.art.frame("furniture", &format!("{item}_0")))
+    }
+
+    /// Height of a tabletop under a surface item, if there is one.
+    fn table_lift(s: &ClientState, id: u32, x: i32, y: i32) -> Option<f32> {
+        let c = content();
+        s.zone.placed.iter().filter(|q| q.id != id).find_map(|q| match c.item(&q.item)?.kind {
+            ItemKind::Furniture { tabletop: true, size, .. } => footprint(size, q.rot, q.x, q.y).any(|t| t == (x, y)).then_some((q.y + 1) as f32 * PX),
+            _ => None,
+        })
+    }
+
+    fn draw_furniture(&mut self, s: &ClientState, area: Rect2, t: f32, list: &mut SortList) {
+        let c = content();
+        for q in &s.zone.placed {
+            let anchor = v2(q.x as f32 * PX, (q.y + 1) as f32 * PX);
+            if !area.grow(80.0).contains_point(anchor) { continue; }
+            if self.ghost.as_ref().is_some_and(|g| g.moving == Some(q.id)) { continue; }
+            let Some(ItemKind::Furniture { placement, size, light, .. }) = c.item(&q.item).map(|d| &d.kind) else { continue };
+            let Some(f) = self.furniture_frame(&q.item, q.rot) else { continue };
+            let mut sp = sprite(f, anim_i(f.1, t), anchor, false, WHITE);
+            let mut y = anchor.y;
+            match placement {
+                Placement::Rug => { self.p.tex(self.ground, sp.tex, sp.dst, sp.src, WHITE); continue; }
+                Placement::Wall => y = anchor.y - PX * 2.0,
+                Placement::Surface => if let Some(base) = Self::table_lift(s, q.id, q.x, q.y) { sp.dst.position.y -= 10.0; y = base + 0.2; },
+                Placement::Floor => {}
+            }
+            if *light > 0.0 { self.lights.add(anchor + v2(size.0 as f32 * PX / 2.0, -14.0), *light, light_color(&q.item)); }
+            list.push(y, sp);
+        }
+    }
+
+    fn draw_entities(&mut self, map: &WorldMap, s: &ClientState, me: Vector2, t: f32, area: Rect2, list: &mut SortList) {
+        let play = self.clock.now(self.now) - DELAY;
+        let mut plates: Vec<(Vector2, String, Option<String>, u32, EntityId, Marker, bool)> = vec![];
+        for e in s.entities.values() {
+            let mine = e.id == s.my_entity;
+            let pose = if mine { self.own_pose(map, s, me) } else { self.tracks.get_mut(&e.id).map_or(pose_of(e), |k| k.sample(play)) };
+            let pos = v2(pose.x * PX, pose.y * PX);
+            if !area.grow(64.0).contains_point(pos) { continue; }
+            let phase = (e.id % 97) as f32 * 0.37;
+            // On a seat or a bed: in front of it.
+            let lie = matches!(pose.anim, Anim::Sit | Anim::Sleep);
+            let mut sub = SortList::default();
+            let near = (pos - me).length() < 46.0;
+            match &e.kind {
+                EntityKind::Player { appearance: a, held, name, title, .. } => {
+                    let sp = species(a.species);
+                    let body = format!("player_{sp}");
+                    let look = Look { sheet: format!("{body}_{}", a.palette % 8), body: &body, wearing: Some(a), held: held.as_deref(), act: if mine { self.act } else { None }, phase, color: WHITE };
+                    let h = self.actors.draw(&mut self.art, &mut sub, pos, pose, &look, t);
+                    if map.dark && !mine { self.lights.add(pos - v2(0.0, 9.0), 3.0, rgba(0xffe2b0, 0.7)); }
+                    let head = pos - v2(0.0, h);
+                    if mine { plates.push((head, String::new(), None, 0, e.id, Marker::None, true)); }
+                    else { plates.push((head, name.clone(), title.clone(), 0xfff3d6, e.id, Marker::None, false)); }
+                }
+                EntityKind::Npc { id, marker } => {
+                    let look = Look { sheet: format!("npc_{id}"), body: "", wearing: None, held: None, act: None, phase, color: WHITE };
+                    let h = self.actors.draw(&mut self.art, &mut sub, pos, pose, &look, t);
+                    if map.dark { self.lights.add(pos - v2(0.0, 9.0), 3.0, rgba(0xffe2b0, 0.7)); }
+                    let name = if near { content().npcs.get(id).map_or(id.clone(), |n| n.name.clone()) } else { String::new() };
+                    plates.push((pos - v2(0.0, h), name, None, 0xffe08a, e.id, *marker, false));
+                }
+                EntityKind::Bug { item } => {
+                    let fly = content().bugs.iter().find(|b| b.item == *item).is_some_and(|b| b.habitat == "flying");
+                    let at = if fly { pos - v2(0.0, 12.0 + (t * 2.0 + phase).sin() * 4.0) } else { pos };
+                    if let Some(f) = self.art.frame("critters", &format!("bug_{item}")) { sub.push(pos.y, sprite(f, anim_i(f.1, t * if pose.anim == Anim::Idle && !fly { 0.4 } else { 1.0 } + phase), at.round(), pose.facing == Facing::Left, WHITE)); }
+                    if fly && let Some(f) = self.art.frame("fx", "shadow") { let mut q = sprite(f, 0, pos, false, rgba(0xffffff, 0.35)); q.dst = Rect2::new(pos - v2(4.0, 1.5), v2(8.0, 3.0)); sub.push(pos.y - 0.5, q); }
+                    if matches!(item.as_str(), "firefly" | "glow_worm" | "star_moth" | "ember_beetle" | "luna_moth") { self.lights.add(at, 1.6, rgba(if item == "ember_beetle" { 0xff9a5c } else { 0xd8f59a }, 0.55 + 0.3 * (t * 2.5 + phase).sin())); }
+                }
+                EntityKind::Pickup { item, .. } => {
+                    if let Some(f) = self.art.frame("fx", "shadow") { let mut q = sprite(f, 0, pos, false, rgba(0xffffff, 0.7)); q.dst = Rect2::new(pos - v2(6.0, 2.0), v2(12.0, 5.0)); sub.push(pos.y - 0.3, q); }
+                    if let Some(f) = self.art.frame("items", item).or_else(|| self.art.frame("items", "unknown")) {
+                        let bob = ((t * 2.4 + phase * 3.0).sin() * 1.2).round();
+                        sub.push(pos.y, Sprite { tex: f.0, dst: Rect2::new((pos - v2(8.0, 15.0 - bob)).round(), v2(16.0, 16.0)), src: crate::atlas::Atlas::rect(f.1, 0), color: WHITE, rot: 0.0, pivot: pos });
+                        // An occasional glint.
+                        let g = (t * 0.45 + phase).fract();
+                        if g < 0.12 { let k = (g / 0.12 * 3.0) as i32; let q = pos + v2(4.0, -12.0); let r = [1.0, 2.0, 1.0][k.min(2) as usize]; self.p.rect(self.above, q.x - r, q.y, 2.0 * r + 1.0, 1.0, rgba(0xffffff, 0.9)); self.p.rect(self.above, q.x, q.y - r, 1.0, 2.0 * r + 1.0, rgba(0xffffff, 0.9)); }
+                    }
+                }
+                EntityKind::DigSpot => {
+                    if let Some(f) = self.art.frame("critters", "dig_spot") { let q = sprite(f, anim_i(f.1, t + phase), pos, false, WHITE); self.p.tex(self.ground, q.tex, q.dst, q.src, WHITE); }
+                    let g = (t * 0.8 + phase).fract();
+                    self.p.rect(self.glow, (pos.x - 3.0 + 6.0 * hashf(e.id as i32, (t * 0.8 + phase) as i32, 1)).round(), (pos.y - 4.0 - g * 9.0).round(), 1.0, 1.0, rgba(0xffe9a0, 1.0 - g));
+                }
+                EntityKind::FishShadow { big } => {
+                    if let Some(f) = self.art.frame("critters", if *big { "fish_shadow_big" } else { "fish_shadow_small" }) { let q = sprite(f, anim_i(f.1, t + phase), pos.round(), pose.facing == Facing::Left, rgba(0xffffff, 0.8)); self.p.tex(self.ground, q.tex, q.dst, q.src, q.color); }
+                    for k in 0..2 { let r = ((t * 0.5 + phase + k as f32 * 0.5).fract() * 9.0).round(); let a = 0.5 * (1.0 - r / 9.0); self.p.rect(self.ground, pos.x.round() - r, pos.y.round() + 3.0, 3.0, 1.0, rgba(0xe6f4fb, a)); self.p.rect(self.ground, pos.x.round() + r - 2.0, pos.y.round() + 3.0, 3.0, 1.0, rgba(0xe6f4fb, a)); }
+                }
+                EntityKind::Companion { id, name, .. } => {
+                    let flies = content().companions.get(id).is_some_and(|d| d.flies);
+                    self.actors.small(&mut self.art, &mut sub, pos, pose, id, flies, t + phase);
+                    if matches!(id.as_str(), "star_sprite" | "ember_newt") { self.lights.add(pos - v2(0.0, 8.0), 2.4, rgba(if id == "star_sprite" { 0xcfe0ff } else { 0xffa86b }, 0.8)); }
+                    plates.push((pos - v2(0.0, 18.0), if near && !name.is_empty() { name.clone() } else { String::new() }, None, 0xd9f0c8, e.id, Marker::None, false));
+                }
+                EntityKind::Critter { kind } => {
+                    let flies = matches!(kind.as_str(), "butterfly_critter" | "bee_critter") || matches!(kind.as_str(), "seagull" | "sparrow") && matches!(pose.anim, Anim::Walk | Anim::Run);
+                    self.actors.small(&mut self.art, &mut sub, pos, pose, kind, flies, t + phase);
+                }
+            }
+            sub.each(|y, q| list.push(if lie { y + 20.0 } else { y }, q));
+        }
+        for (at, name, title, color, id, marker, mine) in plates {
+            let at = at.round();
+            let bubble = self.fx.draw_bubble(&mut self.p, &mut self.art, self.over, id, at - v2(0.0, if mine { 4.0 } else { 6.0 }));
+            if mine { self.fx.draw_popups(&mut self.p, &mut self.art, self.over, at - v2(0.0, if bubble { 26.0 } else { 0.0 })); continue; }
+            if bubble { continue; }
+            let lh = self.p.line_h();
+            let mut y = at.y - 2.0;
+            if !name.is_empty() {
+                y -= lh;
+                self.p.text(self.over, at.x, y, &name, rgba(color, 1.0), Some(rgba(0x3a2c40, 0.85)));
+                if let Some(t) = title { y -= lh; self.p.text(self.over, at.x, y, &t, rgba(0xd9b3ff, 1.0), Some(rgba(0x3a2c40, 0.85))); }
+            }
+            let icon = match marker { Marker::None => None, Marker::QuestOffer => Some("marker_quest"), Marker::QuestTurnIn => Some("marker_done"), Marker::Birthday => Some("marker_birthday") };
+            if let Some(f) = icon.and_then(|k| self.art.frame("ui", k)) {
+                let bob = ((t * 3.2).sin() * 1.6).round();
+                let (w, h) = (f.1.w as f32, f.1.h as f32);
+                self.p.tex(self.over, f.0, Rect2::new(v2((at.x - w / 2.0).round(), (y - h - 1.0 + bob).round()), v2(w, h)), crate::atlas::Atlas::rect(f.1, 0), WHITE);
+            }
+        }
+    }
+
+    fn draw_fishing(&mut self, s: &ClientState, me: Vector2, t: f32) {
+        let mut line = |p: &mut Painter, from: Vector2, to: Vector2, bob: bool| {
+            let n = 16;
+            for i in 0..=n {
+                let k = i as f32 / n as f32;
+                let q = from.lerp(to, k) + v2(0.0, (k * std::f32::consts::PI).sin() * 7.0);
+                p.rect(self.above, q.x.round(), q.y.round(), 1.0, 1.0, rgba(0xfdf6e6, 0.8));
+            }
+            if bob {
+                let y = to.y.round() + if t % 1.4 < 0.7 { 0.0 } else { 1.0 };
+                p.rect(self.above, to.x.round() - 1.0, y - 3.0, 3.0, 2.0, rgba(0xe8604c, 1.0));
+                p.rect(self.above, to.x.round() - 1.0, y - 1.0, 3.0, 2.0, rgba(0xfff8ea, 1.0));
+                p.rect(self.above, to.x.round() - 3.0, y + 1.0, 7.0, 1.0, rgba(0xe6f4fb, 0.6));
+            }
+        };
+        let tip = |pos: Vector2, f: Facing| pos + match f { Facing::Down => v2(8.0, -14.0), Facing::Up => v2(-6.0, -26.0), Facing::Left => v2(-15.0, -20.0), Facing::Right => v2(15.0, -20.0) };
+        if let Some(c) = self.cast { line(&mut self.p, tip(me, self.facing), c, true); }
+        for e in s.entities.values() {
+            if e.id == s.my_entity || e.anim != Anim::Fish { continue; }
+            let pos = v2(e.x * PX, e.y * PX);
+            let d = match e.facing { Facing::Down => v2(0.0, 40.0), Facing::Up => v2(0.0, -40.0), Facing::Left => v2(-46.0, 4.0), Facing::Right => v2(46.0, 4.0) };
+            line(&mut self.p, tip(pos, e.facing), pos + d, true);
+        }
+    }
+
+    /// The next checkpoint: a ring on the ground and an arrow when it is off screen.
+    fn draw_race(&mut self, map: &WorldMap, me: Vector2, area: Rect2, t: f32) {
+        let Some((course, i)) = &self.race else { return };
+        let Some(spot) = content().courses.get(course).and_then(|c| c.checkpoints.get(*i)).and_then(|n| map.spots.get(n)) else { return };
+        let at = v2(spot.x * PX, spot.y * PX);
+        for k in 0..28 {
+            let a = k as f32 / 28.0 * std::f32::consts::TAU + t;
+            let r = 20.0 + (t * 4.0).sin() * 2.0;
+            let q = at + v2(a.cos() * r, a.sin() * r * 0.6);
+            self.p.rect(self.above, q.x.round(), q.y.round(), 2.0, 2.0, rgba(if k % 2 == 0 { 0xffe08a } else { 0xffffff }, 0.95));
+        }
+        self.lights.add(at, 3.0, rgba(0xffe08a, 0.8));
+        let d = at - me;
+        if area.grow(-20.0).contains_point(at) || d.length() < 1.0 { return; }
+        let q = me - v2(0.0, 12.0) + d.normalized() * (34.0 + (t * 6.0).sin() * 2.0);
+        let n = d.normalized();
+        for k in 0..6 { let w = 6 - k; for j in -w..=w { let z = q + n * k as f32 * 1.4 + v2(-n.y, n.x) * j as f32 * 0.8; self.p.rect(self.over, z.x.round(), z.y.round(), 1.0, 1.0, rgba(0xffe08a, 1.0)); } }
+    }
+
+    /// Glints on water, fireflies, festival skies.
+    fn ambience(&mut self, map: &WorldMap, s: &ClientState, area: Rect2, t: f32, hour: f32, region: &str) {
+        let night = !(5.5..19.0).contains(&hour);
+        let wet = matches!(s.world.weather, Weather::Rain | Weather::Storm);
+        let (x0, y0) = ((area.position.x / PX) as i32 - 1, (area.position.y / PX) as i32 - 1);
+        let (w, h) = ((area.size.x / PX) as i32 + 3, (area.size.y / PX) as i32 + 3);
+        for y in y0..y0 + h {
+            for x in x0..x0 + w {
+                if !map.terrain(x, y).is_swim() { continue; }
+                let phase = t * 0.35 + hashf(x, y, 91) * 7.0;
+                if hash(x, y, phase as u32) % 9 != 0 { continue; }
+                let k = phase.fract();
+                let a = (k * std::f32::consts::PI).sin() * if night { 0.45 } else { 0.85 };
+                let c = rgba(if night { 0xbfd0ff } else if hour > 17.0 { 0xffd9a8 } else { 0xffffff }, a);
+                let q = v2(x as f32 * PX + 2.0 + 11.0 * hashf(x, y, 92), y as f32 * PX + 2.0 + 11.0 * hashf(x, y, 93)).round();
+                self.p.rect(self.ground, q.x - 1.0, q.y, 3.0, 1.0, c);
+                if k > 0.3 && k < 0.7 { self.p.rect(self.ground, q.x, q.y - 1.0, 1.0, 3.0, c); }
+            }
+        }
+        // Fireflies on warm dry nights where it is green.
+        let green = matches!(region, "clover_meadow" | "whisper_woods" | "fern_vale" | "moonlit_lagoon" | "burrow_lane");
+        if night && !wet && green && s.time().season() != Season::Winter {
+            for i in 0..26 {
+                let (cw, ch) = (area.size.x + 60.0, area.size.y + 60.0);
+                let wob = v2((t * 0.6 + i as f32 * 1.9).sin() * 16.0 + (t * 0.23 + i as f32).cos() * 14.0, (t * 0.5 + i as f32 * 2.7).cos() * 11.0);
+                let bx = (hashf(i, 0, 95) * cw + wob.x - area.position.x).rem_euclid(cw) + area.position.x - 30.0;
+                let by = (hashf(i, 1, 95) * ch + wob.y - area.position.y).rem_euclid(ch) + area.position.y - 30.0;
+                let a = ((t * 1.6 + i as f32 * 1.3).sin() * 0.5 + 0.35).clamp(0.0, 1.0);
+                if a < 0.02 { continue; }
+                self.p.rect(self.glow, bx.round(), by.round(), 2.0, 2.0, rgba(0xe6ff9a, a));
+                self.lights.add(v2(bx, by), 1.3, rgba(0xd8f59a, a * 0.8));
+            }
+        }
+        // Festival evenings.
+        let Some(f) = s.world.festival.as_ref().and_then(|f| content().festivals.get(f)) else { return };
+        let Some(spot) = map.spots.get(&f.spot) else { return };
+        let at = v2(spot.x * PX, spot.y * PX);
+        if !area.grow(260.0).contains_point(at) { return; }
+        match f.activity {
+            FestivalActivity::Fireworks if self.rng.f() < 0.018 => {
+                let q = at + v2(self.rng.range(-170.0, 170.0), self.rng.range(-40.0, 60.0));
+                self.fx.play(Fx::Firework, q);
+                self.audio.at("firework", q, 0.8);
+            }
+            FestivalActivity::Lanterns if night && self.rng.f() < 0.02 => {
+                let q = v2(area.position.x + self.rng.f() * area.size.x, area.position.y + self.rng.f() * area.size.y);
+                let sea = map.terrain((q.x / PX) as i32, (q.y / PX) as i32).is_swim();
+                if sea || self.rng.f() < 0.3 { self.fx.lantern_adrift(q, sea); }
+            }
+            _ => {}
+        }
+    }
+
+    fn hear(&mut self, map: &WorldMap, s: &ClientState, view: Vector2, dt: f32) {
+        let outdoors = map.id == "overworld";
+        let region = s.region.as_deref().unwrap_or("");
+        let cave = map.dark;
+        let music = if self.attract { Some("title".to_string()) }
+            else if outdoors && s.world.festival.as_ref().and_then(|f| content().festivals.get(f)).and_then(|f| map.spots.get(&f.spot)).is_some_and(|q| (v2(q.x, q.y) - v2(s.pos.0, s.pos.1)).length() < 26.0) { Some("festival".into()) }
+            else if outdoors { content().regions.get(region).map(|r| r.music.clone()) }
+            else { map.music.clone() };
+        // How much open water is around the camera, sampled coarsely.
+        let mut sea = 0;
+        if outdoors {
+            for i in 0..35 {
+                let q = self.cam + v2((i % 7) as f32 / 6.0 * view.x, (i / 7) as f32 / 4.0 * view.y);
+                if matches!(map.terrain((q.x / PX) as i32, (q.y / PX) as i32), Terrain::Deep | Terrain::Water) { sea += 1; }
+            }
+        }
+        let mood = Mood { music, region, weather: s.world.weather, hour: s.time().minute_of_day() as f32 / 60.0, season: s.time().season(), outdoors, cave, shore: (sea as f32 / 14.0).min(1.0) };
+        self.audio.update(&mood, self.cam, dt);
+    }
+}
+
+fn blip(s: Species) -> &'static str { match s { Species::Dinosaur => "chat_blip_dino", Species::Seal => "chat_blip_seal", Species::Hyrax => "chat_blip_hyrax" } }
+fn pose_of(e: &EntityInfo) -> Pose { Pose { x: e.x, y: e.y, facing: e.facing, anim: e.anim } }
+
+/// Exactly the server's collision set, derived from mirrored state.
+pub fn blocked_of(c: &Content, map: &WorldMap, s: &ClientState) -> Blocked {
+    let depleted: std::collections::HashSet<u32> = s.zone.objects.iter().filter(|o| o.1 == ObjectState::Depleted).map(|o| o.0).collect();
+    Blocked::build(c, map, &|id| s.project_done(id), &|i| depleted.contains(&i), &s.zone.placed)
+}
+
+/// Sprite stage 0..=stages.len(); the last means ripe. Regrowing plants stay leafy.
+pub fn crop_stage(d: &CropDef, s: &Soil) -> u32 {
+    let n = d.stages.len() as u32;
+    let total = d.stages.iter().sum::<u32>().max(1);
+    if s.age >= total { return n; }
+    if s.harvested { return n.saturating_sub(1); }
+    let mut sum = 0;
+    d.stages.iter().take_while(|k| { sum += **k; sum <= s.age }).count() as u32
+}
+
+fn light_color(kind: &str) -> Color {
+    let c = match kind {
+        k if k.contains("glow_shroom") || k.contains("jelly") => 0x9af0d8,
+        k if k.contains("crystal") || k.contains("star") || k.contains("moon") => 0xc8b8ff,
+        k if k.contains("aquarium") || k.contains("shell") => 0xa8dcff,
+        k if k.contains("exit_") => 0xfff6dc,
+        k if k.contains("furnace") || k.contains("volcano") || k.contains("campfire") || k.contains("fireplace") => 0xff9f55,
+        _ => 0xffc983,
+    };
+    rgba(c, 0.95)
+}
+
+/// Warm spill in front of an occupied-looking house.
+fn house_lights(l: &mut Lights, sp: &Sprite, w: f32, anchor: Vector2) {
+    let mid = anchor + v2(w * PX / 2.0, -10.0);
+    let c = rgba(0xffc070, 0.62);
+    let _ = sp;
+    l.add(mid - v2(w * PX * 0.28, 0.0), 2.6, c);
+    l.add(mid + v2(w * PX * 0.28, 0.0), 2.6, c);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn crop_stages() {
+        let d = CropDef { id: "t".into(), name: "T".into(), seed: "s".into(), produce: "p".into(), stages: vec![1, 2, 2], regrow_days: Some(2), seasons: vec![], yields: (1, 1) };
+        let at = |age, harvested| crop_stage(&d, &Soil { x: 0, y: 0, watered: false, crop: None, age, harvested, owner: 1 });
+        assert_eq!([0, 1, 2, 3, 4, 5, 9].map(|a| at(a, false)), [0, 1, 1, 2, 2, 3, 3]);
+        assert_eq!((at(3, true), at(5, true)), (2, 3));
+    }
+
+    #[test]
+    fn collision_matches_mirrored_state() {
+        let c = content();
+        let Some(tree) = c.objects.values().find(|o| o.solid.0 > 0 && matches!(o.interact, Interact::Node { .. })) else { return };
+        let Some(chair) = c.items.values().find(|i| matches!(i.kind, ItemKind::Furniture { placement: Placement::Floor, size: (1, 1), .. })) else { return };
+        let rug = c.items.values().find(|i| matches!(i.kind, ItemKind::Furniture { placement: Placement::Rug, .. }));
+        let j = serde_json::json!({"id": "t", "name": "t", "width": 20, "height": 20, "ground": vec!["g".repeat(20); 20], "spots": {}, "objects": [
+            {"kind": tree.id, "x": 2, "y": 2}, {"kind": tree.id, "x": 8, "y": 8}, {"kind": tree.id, "x": 14, "y": 14, "if_project": "p"}]});
+        let map = WorldMap::from_json(j.to_string().as_bytes()).unwrap();
+        let mut s = ClientState::default();
+        s.apply(&ServerMsg::Object { idx: 1, state: ObjectState::Depleted });
+        s.apply(&ServerMsg::Object { idx: 0, state: ObjectState::Damaged(1) });
+        s.apply(&ServerMsg::Placed(Placed { id: 1, item: chair.id.clone(), x: 5, y: 5, rot: 0, owner: 1 }));
+        if let Some(r) = rug { s.apply(&ServerMsg::Placed(Placed { id: 2, item: r.id.clone(), x: 10, y: 5, rot: 1, owner: 1 })); }
+        let b = blocked_of(c, &map, &s).0;
+        assert!(b.contains(&(2, 2)) && b.contains(&(5, 5)));
+        assert!(!b.contains(&(8, 8)) && !b.contains(&(14, 14)) && !b.contains(&(10, 5)));
+        s.apply(&ServerMsg::World(WorldUpdate::Project("p".into(), ProjectState { done: true, ..Default::default() })));
+        s.apply(&ServerMsg::Object { idx: 1, state: ObjectState::Ready });
+        s.apply(&ServerMsg::PlacedGone(1));
+        let b = blocked_of(c, &map, &s).0;
+        assert!(b.contains(&(8, 8)) && b.contains(&(14, 14)) && !b.contains(&(5, 5)));
+    }
 }

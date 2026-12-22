@@ -52,7 +52,7 @@ impl INode for App {
         layer.set_name("Ui");
         self.base_mut().add_child(&root);
         self.base_mut().add_child(&layer);
-        self.world = Some(World::new(&root));
+        self.world = Some(World::new(&root, &self.settings));
         self.ui = Some(Ui::new(layer, self.settings.clone()));
         self.set_phase(Phase::Title);
         self.start_cli();
@@ -65,6 +65,7 @@ impl INode for App {
         let mut world = self.world.take().expect("ready ran");
         world.frame(&mut self.state, dt, input, live);
         for m in world.take_out() { self.send(m); }
+        if let Some(slot) = world.take_slot() { self.state.held_slot = slot; self.send(ClientMsg::Hold(slot)); }
         self.world = Some(world);
         let state = std::mem::take(&mut self.state);
         self.ui().update(&state, dt);
@@ -138,10 +139,10 @@ impl App {
             UiAction::Leave => { self.leave(); self.set_phase(Phase::Title); }
             UiAction::Quit => self.quit(),
             UiAction::SetHeldSlot(s) => { self.state.held_slot = s; self.send(ClientMsg::Hold(s)); }
-            UiAction::BeginPlace { slot } => if let Some(w) = &mut self.world { w.begin_place(slot) },
-            UiAction::PlaySfx(_) => {}
-            UiAction::PlaySong(_) => {}
-            UiAction::SettingsChanged(s) => { apply_window(&s); config::save_settings(&s); self.settings = s; }
+            UiAction::BeginPlace { slot } => if let Some(w) = &mut self.world { w.begin_place(slot, &self.state) },
+            UiAction::PlaySfx(n) => if let Some(w) = &mut self.world { w.audio.ui(n) },
+            UiAction::PlaySong(t) => if let Some(w) = &mut self.world { w.song(t) },
+            UiAction::SettingsChanged(s) => { if let Some(w) = &mut self.world { w.settings(&s); } apply_window(&s); config::save_settings(&s); self.settings = s; }
             UiAction::TakePhoto => {}
         }
     }
@@ -175,6 +176,7 @@ impl App {
         self.net = None;
         if let Some(l) = self.local.take() { l.stop(); }
         self.state = ClientState::default();
+        if let Some(w) = &mut self.world { w.reset(); }
     }
 
     fn quit(&mut self) {

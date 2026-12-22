@@ -1,0 +1,446 @@
+//! What the player can do right now: targets, tools and furniture placement.
+use super::paint::*;
+use super::{World, actor};
+use crate::state::ClientState;
+use dassie_shared::*;
+use godot::classes::{Input, InputEvent, InputEventJoypadButton, InputEventJoypadMotion, InputEventKey, InputEventMouse, InputEventMouseButton};
+use godot::global::MouseButton;
+use godot::prelude::*;
+
+/// The best thing in reach.
+pub struct Aim { pub at: Vector2, pub label: String, act: Act }
+#[derive(Clone)]
+enum Act { Send(ClientMsg), Tool(u8, i32, i32), Item(u8, i32, i32), Door(ClientMsg), Move(u32) }
+
+/// Furniture being placed or moved.
+pub struct Ghost { pub item: Id, slot: Option<u8>, pub moving: Option<u32>, x: i32, y: i32, rot: u8, ok: bool }
+
+const ROD_RANGE: i32 = 5;
+
+fn dir(f: Facing) -> Vector2 { match f { Facing::Down => v2(0.0, 1.0), Facing::Up => v2(0.0, -1.0), Facing::Left => v2(-1.0, 0.0), Facing::Right => v2(1.0, 0.0) } }
+fn facing(d: Vector2) -> Facing { if d.x.abs() >= d.y.abs() { if d.x > 0.0 { Facing::Right } else { Facing::Left } } else if d.y > 0.0 { Facing::Down } else { Facing::Up } }
+fn name_of(id: &str) -> &str { content().item(id).map_or(id, |d| &d.name) }
+fn tool_of(id: &str) -> Option<(ToolKind, u32)> { match content().item(id)?.kind { ItemKind::Tool { tool, tier } => Some((tool, tier)), _ => None } }
+
+/// Bag slot of the best tool of a kind: the one in hand if it matches, else the highest tier.
+pub fn tool_slot(s: &ClientState, kind: ToolKind) -> Option<u8> {
+    if s.held().and_then(|h| tool_of(&h.item)).is_some_and(|t| t.0 == kind) { return Some(s.held_slot); }
+    s.me.inventory.slots.iter().enumerate().filter_map(|(i, x)| tool_of(&x.as_ref()?.item).filter(|t| t.0 == kind).map(|t| (t.1, i as u8))).max().map(|t| t.1)
+}
+
+impl World {
+    pub fn begin_place(&mut self, slot: u8, s: &ClientState) {
+        let Some(st) = s.me.inventory.slots.get(slot as usize).and_then(|x| x.as_ref()) else { return };
+        if !matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. })) { return; }
+        self.ghost = Some(Ghost { item: st.item.clone(), slot: Some(slot), moving: None, x: 0, y: 0, rot: 0, ok: false });
+    }
+
+    fn mouse_world(&self) -> Vector2 { self.root.get_global_mouse_position() + self.snapped() }
+
+    pub fn event(&mut self, e: &Gd<InputEvent>, s: &ClientState) {
+        if e.clone().try_cast::<InputEventMouse>().is_ok() { self.mouse_mode = true; }
+        else if e.clone().try_cast::<InputEventJoypadButton>().is_ok() || e.clone().try_cast::<InputEventJoypadMotion>().is_ok_and(|m| m.get_axis_value().abs() > 0.4)
+            || e.clone().try_cast::<InputEventKey>().is_ok() && ["move_left", "move_right", "move_up", "move_down"].iter().any(|a| e.is_action_pressed(*a)) { self.mouse_mode = false; }
+
+        for i in 0..10u8 { if e.is_action_pressed(&format!("hotbar_{}", i + 1)) { self.want_slot = Some(i); return; } }
+        if e.is_action_pressed("hotbar_next") { self.want_slot = Some((s.held_slot + 1) % 10); return; }
+        if e.is_action_pressed("hotbar_prev") { self.want_slot = Some((s.held_slot + 9) % 10); return; }
+        let click = e.clone().try_cast::<InputEventMouseButton>().ok().filter(|b| b.is_pressed()).map(|b| b.get_button_index());
+        if self.ghost.is_some() { self.ghost_event(e, click, s); return; }
+        match click {
+            Some(MouseButton::WHEEL_UP) => { self.want_slot = Some((s.held_slot + 9) % 10); return; }
+            Some(MouseButton::WHEEL_DOWN) => { self.want_slot = Some((s.held_slot + 1) % 10); return; }
+            Some(MouseButton::LEFT) => { self.left_click(s); return; }
+            Some(MouseButton::RIGHT) => { self.use_held(s, true); return; }
+            _ => {}
+        }
+        if e.is_action_pressed("interact") { if let Some(a) = &self.aim { let a = a.act.clone(); self.perform(a, s); } }
+        else if e.is_action_pressed("use_tool") { self.use_held(s, false); }
+        else if e.is_action_pressed("use_item") { self.use_held(s, false); }
+        else if e.is_action_pressed("rotate") {
+            // Pick up the nearest piece of our own furniture to move it.
+            if let Some(id) = self.own_furniture(s) { self.start_move(id, s); }
+        } else if e.is_action_pressed("cancel") && self.cast.is_some() { self.out.push(ClientMsg::CancelFishing); self.cast = None; }
+    }
+
+    fn perform(&mut self, a: Act, s: &ClientState) {
+        self.walk_to = None;
+        match a {
+            Act::Send(m) => self.out.push(m),
+            Act::Door(m) => { self.out.push(m); self.audio.ui("door"); self.iris_to = 0.0; self.iris_wait = 0.0; }
+            Act::Tool(slot, x, y) => self.swing(slot, x, y, s),
+            Act::Item(slot, x, y) => self.out.push(ClientMsg::UseItem { slot, x, y }),
+            Act::Move(id) => self.start_move(id, s),
+        }
+    }
+
+    fn swing(&mut self, slot: u8, x: i32, y: i32, s: &ClientState) {
+        if self.cooldown > 0.0 { return; }
+        let Some(kind) = s.me.inventory.slots.get(slot as usize).and_then(|q| tool_of(&q.as_ref()?.item)) else { return };
+        // The server keeps the same pause between swings.
+        self.cooldown = actor::ACT_TIME;
+        if slot != s.held_slot { self.want_slot = Some(slot); }
+        let b = self.pred.body;
+        let d = v2(x as f32 + 0.5 - b.x, y as f32 + 0.5 - b.y);
+        if d.length() > 0.4 { self.facing = facing(d); }
+        if self.cast.take().is_some() && kind.0 == ToolKind::FishingRod { self.out.push(ClientMsg::CancelFishing); return; }
+        self.act = Some(0.0);
+        self.out.push(ClientMsg::UseTool { slot, x, y });
+        self.audio.at("swing", v2(b.x * PX, b.y * PX), 0.35);
+    }
+
+    /// Use whatever is in hand, on the pointed-at or facing tile.
+    fn use_held(&mut self, s: &ClientState, right: bool) {
+        let Some(h) = s.held() else { if right { self.aim_click(s); } return };
+        let Some(def) = content().item(&h.item) else { return };
+        match &def.kind {
+            ItemKind::Tool { tool, .. } => {
+                if right && self.aim_click(s) { return; }
+                let (x, y) = self.tool_tile(s, *tool);
+                self.swing(s.held_slot, x, y, s);
+            }
+            ItemKind::Furniture { .. } => self.begin_place(s.held_slot, s),
+            ItemKind::Seed { .. } => { let (x, y) = self.seed_tile(s); self.out.push(ClientMsg::UseItem { slot: s.held_slot, x, y }); }
+            _ => { let (x, y) = self.front(); self.out.push(ClientMsg::UseItem { slot: s.held_slot, x, y }); }
+        }
+    }
+
+    /// Interact with what is under the cursor. False if nothing is.
+    fn aim_click(&mut self, s: &ClientState) -> bool {
+        let m = self.mouse_world();
+        let Some(map) = self.map else { return false };
+        let best = self.targets(map, s).into_iter().filter(|(_, a)| (a.at - v2(0.0, 6.0) - m).length() < 20.0).min_by(|a, b| (a.1.at - m).length().total_cmp(&(b.1.at - m).length()));
+        let Some((_, a)) = best else { return false };
+        self.perform(a.act, s);
+        true
+    }
+
+    fn left_click(&mut self, s: &ClientState) {
+        let m = self.mouse_world() / PX;
+        let far = (m - v2(self.pred.body.x, self.pred.body.y)).length() > REACH + 0.6;
+        let tool = s.held().and_then(|h| tool_of(&h.item)).map(|t| t.0);
+        if tool == Some(ToolKind::FishingRod) && self.map.is_some_and(|q| q.terrain(m.x.floor() as i32, m.y.floor() as i32).is_swim()) { return self.use_held(s, false); }
+        if far { self.walk_to = Some((m, 12.0)); return; }
+        if self.aim_click(s) { return; }
+        if s.held().is_some_and(|h| matches!(content().item(&h.item).map(|d| &d.kind), Some(ItemKind::Tool { .. } | ItemKind::Seed { .. } | ItemKind::Furniture { .. }))) { self.use_held(s, false); } else { self.walk_to = Some((m, 6.0)); }
+    }
+
+    /// The tile in front of our feet.
+    fn front(&self) -> (i32, i32) {
+        let q = v2(self.pred.body.x, self.pred.body.y - 0.1) + dir(self.facing) * 0.95;
+        (q.x.floor() as i32, q.y.floor() as i32)
+    }
+
+    /// Pointed-at tile, pulled in to `range` tiles.
+    fn pointed(&self, range: f32) -> (i32, i32) {
+        let me = v2(self.pred.body.x, self.pred.body.y);
+        let d = self.mouse_world() / PX - me;
+        let q = me + if d.length() > range { d.normalized() * range } else { d };
+        (q.x.floor() as i32, q.y.floor() as i32)
+    }
+
+    fn seed_tile(&self, s: &ClientState) -> (i32, i32) {
+        let free = |t: (i32, i32)| s.zone.soil.iter().any(|q| (q.x, q.y) == t && q.crop.is_none());
+        if self.mouse_mode { return self.pointed(REACH); }
+        let f = self.front();
+        let me = (self.pred.body.x.floor() as i32, self.pred.body.y.floor() as i32);
+        [f, me].into_iter().find(|t| free(*t)).unwrap_or(f)
+    }
+
+    fn tool_tile(&self, s: &ClientState, kind: ToolKind) -> (i32, i32) {
+        let Some(map) = self.map else { return self.front() };
+        let water = |t: (i32, i32)| map.terrain(t.0, t.1).is_swim();
+        if self.mouse_mode {
+            let range = if kind == ToolKind::FishingRod { ROD_RANGE as f32 } else { REACH };
+            return self.pointed(range);
+        }
+        match kind {
+            ToolKind::FishingRod => {
+                let me = v2(self.pred.body.x, self.pred.body.y);
+                // Fish on offer nearby win over plain water ahead.
+                let ripple = s.entities.values().filter(|e| matches!(e.kind, EntityKind::FishShadow { .. })).map(|e| v2(e.x, e.y)).filter(|q| (*q - me).length() < 4.2)
+                    .min_by(|a, b| (*a - me).length().total_cmp(&(*b - me).length()));
+                if let Some(q) = ripple { return (q.x.floor() as i32, q.y.floor() as i32); }
+                let f = dir(self.facing);
+                (1..=4).rev().map(|i| { let q = me + f * i as f32; (q.x.floor() as i32, q.y.floor() as i32) }).find(|t| water(*t)).unwrap_or(self.front())
+            }
+            ToolKind::Axe | ToolKind::Pickaxe | ToolKind::Shovel | ToolKind::Net => {
+                let want = |a: &Act| matches!(a, Act::Tool(slot, ..) if s.me.inventory.slots.get(*slot as usize).and_then(|q| tool_of(&q.as_ref()?.item)).is_some_and(|t| t.0 == kind));
+                self.targets(map, s).into_iter().filter(|(_, a)| want(&a.act)).min_by(|a, b| a.0.total_cmp(&b.0)).and_then(|(_, a)| if let Act::Tool(_, x, y) = a.act { Some((x, y)) } else { None }).unwrap_or(self.front())
+            }
+            _ => self.front(),
+        }
+    }
+
+    /// Everything in reach with a score; lower is better.
+    fn targets(&self, map: &'static WorldMap, s: &ClientState) -> Vec<(f32, Aim)> {
+        let c = content();
+        let me = v2(self.pred.body.x, self.pred.body.y);
+        let look = dir(self.facing);
+        let mut out = vec![];
+        // `near` is the closest point of the thing, tiles; `at` is where the marker goes, px.
+        let mut add = |near: Vector2, at: Vector2, bonus: f32, reach: f32, label: String, act: Act| {
+            let d = near - me;
+            let dist = d.length();
+            if dist > reach { return; }
+            let turn = if dist < 0.3 { 0.0 } else { 0.7 * (1.0 - d.normalized().dot(look)) };
+            out.push((dist + turn - bonus, Aim { at, label, act }));
+        };
+        let me_tile = (me.x.floor() as i32, me.y.floor() as i32);
+        for e in s.entities.values() {
+            if e.id == s.my_entity { continue; }
+            let q = v2(e.x, e.y);
+            let talk = Act::Send(ClientMsg::Interact(Target::Entity(e.id)));
+            let at = q * PX;
+            let tile = (q.x.floor() as i32, q.y.floor() as i32);
+            match &e.kind {
+                EntityKind::Npc { id, marker } => add(q, at, if *marker == Marker::None { 0.7 } else { 1.0 }, REACH, format!("Talk to {}", c.npcs.get(id).map_or(id.as_str(), |n| &n.name)), talk),
+                EntityKind::Pickup { item, .. } => add(q, at, 0.6, 1.9, format!("Pick up {}", name_of(item)), talk),
+                EntityKind::DigSpot => match tool_slot(s, ToolKind::Shovel) { Some(t) => add(q, at, 0.4, 2.0, "Dig here".into(), Act::Tool(t, tile.0, tile.1)), None => add(q, at, 0.2, 2.0, "Look at the wobbly ground".into(), talk) },
+                EntityKind::Bug { item } => match tool_slot(s, ToolKind::Net) { Some(t) => add(q, at, 0.8, 2.3, format!("Net the {}", name_of(item).to_lowercase()), Act::Tool(t, tile.0, tile.1)), None => add(q, at, 0.1, 2.0, format!("Look at the {}", name_of(item).to_lowercase()), talk) },
+                EntityKind::FishShadow { .. } => if let Some(t) = tool_slot(s, ToolKind::FishingRod) { add(q, at, 1.2, 4.2, "Cast a line".into(), Act::Tool(t, tile.0, tile.1)); },
+                EntityKind::Companion { id, name, .. } => add(q, at, -0.9, 1.5, format!("Pet {}", if name.is_empty() { c.companions.get(id).map_or(id.as_str(), |d| &d.name) } else { name }), talk),
+                EntityKind::Player { name, .. } => add(q, at, -0.6, 1.6, format!("Say hello to {name}"), talk),
+                EntityKind::Critter { .. } => {}
+            }
+        }
+        for cy in (me_tile.1 - 5).div_euclid(super::CELL)..=(me_tile.1 + 6).div_euclid(super::CELL) {
+            for cx in (me_tile.0 - 11).div_euclid(super::CELL)..=(me_tile.0 + 4).div_euclid(super::CELL) {
+                for &i in self.cells.get(&(cx, cy)).into_iter().flatten() {
+                    let (o, p) = (&map.objects[i as usize], &self.props[i as usize]);
+                    let Some(d) = p.def else { continue };
+                    if !p.present || d.interact == Interact::None { continue; }
+                    let (w, h) = (d.solid.0.max(1) as f32, d.solid.1.max(1) as f32);
+                    let (x0, y1) = (o.x as f32, (o.y + 1) as f32);
+                    let near = v2(me.x.clamp(x0, x0 + w), me.y.clamp(y1 - h, y1));
+                    let at = v2((x0 + w / 2.0) * PX, y1 * PX);
+                    let go = Act::Send(ClientMsg::Interact(Target::Object(i)));
+                    let name = &d.name;
+                    let gone = p.state == ObjectState::Depleted;
+                    match &d.interact {
+                        Interact::Node { tool, .. } => {
+                            if gone { continue; }
+                            let verb = match tool { ToolKind::Axe => "Chop", ToolKind::Pickaxe => "Mine", _ => "Dig up" };
+                            match tool_slot(s, *tool) { Some(t) => add(near, at, 0.0, 1.8, format!("{verb} {}", name.to_lowercase()), Act::Tool(t, o.x, o.y)), None => add(near, at, -0.3, 1.8, format!("Look at {}", name.to_lowercase()), go) }
+                        }
+                        Interact::Pick { .. } => if !gone { add(near, at, 0.1, 1.8, if h > 0.0 && p.full.is_some_and(|f| f.1.h > 40) { format!("Shake {}", name.to_lowercase()) } else { format!("Pick from {}", name.to_lowercase()) }, go) },
+                        Interact::Door { zone, .. } => {
+                            let label = if zone == "overworld" { "Go outside".to_string() } else if zone == "home" { "Visit the burrows".to_string() } else { format!("Enter {}", c.maps.get(zone).map_or(zone.as_str(), |m| &m.name)) };
+                            let act = if zone == "home" { go } else { Act::Door(ClientMsg::Interact(Target::Object(i))) };
+                            add(v2(x0 + 0.5, y1 - 0.5), v2((x0 + 0.5) * PX, y1 * PX), 0.8, 1.7, label, act);
+                        }
+                        other => {
+                            let label = match other {
+                                Interact::Shop { shop } => format!("Browse {}", c.shops.get(shop).map_or("the shop", |q| &q.name)),
+                                Interact::Craft { .. } => format!("Use {}", name.to_lowercase()),
+                                Interact::MuseumDesk => "Donate or browse the collection".into(),
+                                Interact::ProjectBoard { project } => format!("Help with: {}", c.projects.get(project).map_or("project", |q| &q.name)),
+                                Interact::DailyBoard => "Read the notice board".into(),
+                                Interact::Mailbox => "Check the post".into(),
+                                Interact::Nest => "Tend the nest".into(),
+                                Interact::Wardrobe => "Change outfit".into(),
+                                Interact::Storage => "Open storage".into(),
+                                Interact::Seat => "Sit down".into(),
+                                Interact::SunRock => "Sunbathe".into(),
+                                Interact::ChoirStage => "Sing with the choir".into(),
+                                Interact::RaceFlag { course } => format!("Race: {}", c.courses.get(course).map_or("race", |q| &q.name)),
+                                Interact::TravelPost => "Travel".into(),
+                                Interact::Sign => "Read the sign".into(),
+                                Interact::HomeUpgrade => "Plan a bigger burrow".into(),
+                                Interact::Bed => "Go to bed".into(),
+                                _ => name.clone(),
+                            };
+                            // Big walkable things (stage, sun rock) are reached anywhere on them.
+                            let near = if d.solid == (0, 0) && let Some(f) = p.full { v2(me.x.clamp(x0, x0 + (f.1.w as f32 / PX - 1.0).max(1.0)), me.y.clamp(y1 - (f.1.h as f32 / PX).max(1.0), y1)) } else { near };
+                            let near = if (near - v2(me.x.clamp(x0, x0 + 1.0), me.y.clamp(y1 - 1.0, y1))).length() > REACH { v2(me.x.clamp(x0, x0 + 1.0), me.y.clamp(y1 - 1.0, y1)) } else { near };
+                            add(near, at, 0.2, 1.8, label, go);
+                        }
+                    }
+                }
+            }
+        }
+        for q in &s.zone.soil {
+            let near = v2(q.x as f32 + 0.5, q.y as f32 + 0.5);
+            if (near - me).length() > REACH { continue; }
+            let at = v2(near.x * PX, (q.y + 1) as f32 * PX);
+            match q.crop.as_ref().and_then(|k| c.crops.get(k)) {
+                Some(d) if q.age >= d.stages.iter().sum::<u32>().max(1) => if q.owner == s.my_id { add(near, at, 0.7, 2.0, format!("Harvest {}", d.name.to_lowercase()), Act::Send(ClientMsg::Interact(Target::Tile(q.x, q.y)))); },
+                Some(d) => if !q.watered { if let Some(t) = tool_slot(s, ToolKind::WateringCan) { add(near, at, 0.3, 1.9, format!("Water {}", d.name.to_lowercase()), Act::Tool(t, q.x, q.y)); } } else { add(near, at, -0.8, 1.1, format!("Check on {}", d.name.to_lowercase()), Act::Send(ClientMsg::Interact(Target::Tile(q.x, q.y)))); },
+                None => {
+                    if let Some(h) = s.held() && let Some(ItemKind::Seed { crop }) = c.item(&h.item).map(|d| &d.kind) && q.owner == s.my_id {
+                        add(near, at, 0.5, 1.7, format!("Plant {}", c.crops.get(crop).map_or("seeds".into(), |d| d.name.to_lowercase())), Act::Item(s.held_slot, q.x, q.y));
+                    } else if !q.watered && let Some(t) = tool_slot(s, ToolKind::WateringCan) { add(near, at, -0.6, 1.5, "Water the soil".into(), Act::Tool(t, q.x, q.y)); }
+                }
+            }
+        }
+        for q in &s.zone.placed {
+            let Some((name, ItemKind::Furniture { placement, size, seat, station, .. })) = c.item(&q.item).map(|d| (&d.name, &d.kind)) else { continue };
+            let (w, h) = if q.rot % 2 == 1 { (size.1, size.0) } else { *size };
+            let (x0, y1) = (q.x as f32, (q.y + 1) as f32);
+            let near = v2(me.x.clamp(x0, x0 + w as f32), me.y.clamp(y1 - h as f32, y1));
+            let at = v2((x0 + w as f32 / 2.0) * PX, y1 * PX);
+            let go = Act::Send(ClientMsg::Interact(Target::Placed(q.id)));
+            let ours = if s.zone.zone.starts_with("home:") { s.zone.owned } else { q.owner == s.my_id };
+            if *seat { add(near, at, 0.1, 1.7, format!("Sit on {}", name.to_lowercase()), go); }
+            else if station.is_some() { add(near, at, 0.2, 1.7, format!("Use {}", name.to_lowercase()), go); }
+            else if ours { add(near, at, if *placement == Placement::Rug { -1.6 } else { -0.9 }, 1.6, format!("Move {}", name.to_lowercase()), Act::Move(q.id)); }
+        }
+        out
+    }
+
+    /// Decide what E would do, write the prompt, and open doors we walk into.
+    pub(super) fn pick_aim(&mut self, map: &'static WorldMap, s: &mut ClientState, input: bool) {
+        if let Some(g) = &self.ghost {
+            s.prompt = Some(match (g.ok, g.moving.is_some()) { (true, false) => "Place it here".into(), (true, true) => "Put it here".into(), (false, _) => "It doesn't fit here".into() });
+            self.aim = None;
+            return;
+        }
+        self.aim = if input && self.act.is_none() && self.iris_v > 0.6 { self.targets(map, s).into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).map(|a| a.1) } else { None };
+        s.prompt = self.aim.as_ref().map(|a| a.label.clone());
+        // Walking into a doorway is as good as asking.
+        let want = Input::singleton().get_vector("move_left", "move_right", "move_up", "move_down") + v2(self.script.dir.0, self.script.dir.1);
+        let mut pushing = false;
+        if let Some(Aim { act: Act::Door(m), at, .. }) = &self.aim && input && self.iris_to > 0.5 && self.iris_v >= 1.0 {
+            let d = *at / PX - v2(0.0, 0.5) - v2(self.pred.body.x, self.pred.body.y);
+            pushing = want.length() > 0.5 && d.length() < 1.15 && (d.length() < 0.35 || want.normalized().dot(d.normalized()) > 0.75) && self.pred.body.vx.hypot(self.pred.body.vy) < 2.0 + 9.0 * f32::from(d.length() < 0.8);
+            if pushing && self.door_t > 0.16 { let a = Act::Door(m.clone()); self.door_t = -1.5; self.perform(a, s); return; }
+        }
+        self.door_t = if pushing || self.door_t < 0.0 { self.door_t + 1.0 / 60.0 } else { 0.0 };
+    }
+
+    pub(super) fn draw_aim(&mut self, map: &'static WorldMap, s: &ClientState, t: f32, list: &mut SortList) {
+        if self.ghost.is_some() { self.update_ghost(map, s); self.draw_ghost(t, list); return; }
+        if let Some(a) = &self.aim {
+            // A little bouncing bracket under the target.
+            let q = v2(a.at.x.round(), a.at.y.round() - 1.0);
+            let w = 8.0 + if t % 0.8 < 0.4 { 0.0 } else { 1.0 };
+            let c = rgba(0xfff3c4, 0.95);
+            for sx in [-1.0, 1.0] {
+                let x = q.x + sx * w - if sx > 0.0 { 1.0 } else { 0.0 };
+                self.p.rect(self.ground, x, q.y - 2.0, 1.0, 3.0, c);
+                self.p.rect(self.ground, if sx < 0.0 { x } else { x - 3.0 }, q.y, 4.0, 1.0, c);
+            }
+        }
+        // Tile highlight for tools that work the ground.
+        let Some((kind, _)) = s.held().and_then(|h| tool_of(&h.item)) else { return };
+        let busy = self.act.is_some() || self.cast.is_some() || self.iris_v < 1.0;
+        if busy || !matches!(kind, ToolKind::Hoe | ToolKind::WateringCan | ToolKind::Shovel) && !(kind == ToolKind::FishingRod && self.mouse_mode) { return; }
+        let (x, y) = self.tool_tile(s, kind);
+        let useful = match kind { ToolKind::Hoe => map.terrain(x, y).is_tillable() && !self.blocked.0.contains(&(x, y)), ToolKind::WateringCan => s.zone.soil.iter().any(|q| (q.x, q.y) == (x, y)), ToolKind::FishingRod => map.terrain(x, y).is_swim(), _ => true };
+        let c = if useful { rgba(0xffffff, 0.75) } else { rgba(0xffffff, 0.22) };
+        self.corner_box(x as f32 * PX, y as f32 * PX, PX, PX, c);
+    }
+
+    fn corner_box(&mut self, x: f32, y: f32, w: f32, h: f32, c: Color) {
+        for (cx, cy, sx, sy) in [(x, y, 1.0, 1.0), (x + w, y, -1.0, 1.0), (x, y + h, 1.0, -1.0), (x + w, y + h, -1.0, -1.0)] {
+            let (hx, vx) = (if sx > 0.0 { cx } else { cx - 4.0 }, if sx > 0.0 { cx } else { cx - 1.0 });
+            let (hy, vy) = (if sy > 0.0 { cy } else { cy - 1.0 }, if sy > 0.0 { cy + 1.0 } else { cy - 4.0 });
+            self.p.rect(self.ground, hx, hy, 4.0, 1.0, c);
+            self.p.rect(self.ground, vx, vy, 1.0, 3.0, c);
+        }
+    }
+
+    // ---- furniture ----
+
+    fn own_furniture(&self, s: &ClientState) -> Option<u32> {
+        let me = v2(self.pred.body.x, self.pred.body.y);
+        let look = me + dir(self.facing) * 0.8;
+        let p = if self.mouse_mode { self.mouse_world() / PX } else { look };
+        let c = content();
+        s.zone.placed.iter().filter(|q| if s.zone.zone.starts_with("home:") { s.zone.owned } else { q.owner == s.my_id }).filter_map(|q| {
+            let ItemKind::Furniture { placement, size, .. } = c.item(&q.item)?.kind else { return None };
+            let (w, h) = if q.rot % 2 == 1 { (size.1, size.0) } else { size };
+            let near = v2(p.x.clamp(q.x as f32, (q.x + w as i32) as f32), p.y.clamp((q.y + 1 - h as i32) as f32, (q.y + 1) as f32));
+            if (near - me).length() > REACH { return None; }
+            // Small things on top win over tables, tables over rugs.
+            let order = match placement { Placement::Surface => -0.3, Placement::Rug => 0.6, _ => 0.0 };
+            Some(((near - p).length() + order, q.id))
+        }).filter(|q| q.0 < 1.6).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1)
+    }
+
+    fn start_move(&mut self, id: u32, s: &ClientState) {
+        let Some(q) = s.zone.placed.iter().find(|q| q.id == id) else { return };
+        self.ghost = Some(Ghost { item: q.item.clone(), slot: None, moving: Some(id), x: q.x, y: q.y, rot: q.rot, ok: true });
+        self.audio.ui("pickup");
+    }
+
+    fn ghost_event(&mut self, e: &Gd<InputEvent>, click: Option<MouseButton>, s: &ClientState) {
+        let Some(g) = &mut self.ghost else { return };
+        if e.is_action_pressed("rotate") || matches!(click, Some(MouseButton::WHEEL_UP | MouseButton::WHEEL_DOWN)) {
+            g.rot = (g.rot + if click == Some(MouseButton::WHEEL_UP) { 3 } else { 1 }) % 4;
+            self.audio.ui("ui_hover");
+        } else if e.is_action_pressed("cancel") || click == Some(MouseButton::RIGHT) {
+            self.ghost = None;
+            self.audio.ui("ui_close");
+        } else if e.is_action_pressed("use_item") {
+            // Back into the bag.
+            if let Some(id) = g.moving { self.out.push(ClientMsg::PickUp(id)); }
+            self.ghost = None;
+        } else if e.is_action_pressed("interact") || e.is_action_pressed("use_tool") || click == Some(MouseButton::LEFT) {
+            if !g.ok { self.audio.ui("ui_error"); return; }
+            let (x, y, rot) = (g.x, g.y, g.rot);
+            match (g.moving, g.slot) {
+                (Some(id), _) => { self.out.push(ClientMsg::MovePlaced { id, x, y, rot }); self.ghost = None; }
+                (None, Some(slot)) => {
+                    self.out.push(ClientMsg::Place { slot, x, y, rot });
+                    // Keep going while there are more in the stack.
+                    if s.me.inventory.slots.get(slot as usize).and_then(|q| q.as_ref()).is_none_or(|q| q.count < 2) { self.ghost = None; }
+                }
+                _ => self.ghost = None,
+            }
+        }
+    }
+
+    fn update_ghost(&mut self, map: &WorldMap, s: &ClientState) {
+        let Some(g) = &self.ghost else { return };
+        let c = content();
+        let Some(ItemKind::Furniture { placement, size, .. }) = c.item(&g.item).map(|d| d.kind.clone()) else { self.ghost = None; return };
+        // The stack may have been used up or moved meanwhile.
+        if let Some(slot) = g.slot && s.me.inventory.slots.get(slot as usize).and_then(|q| q.as_ref()).is_none_or(|q| q.item != g.item) { self.ghost = None; return; }
+        let (x, y) = if self.mouse_mode { self.pointed(5.0) } else {
+            let (w, h) = if g.rot % 2 == 1 { (size.1 as i32, size.0 as i32) } else { (size.0 as i32, size.1 as i32) };
+            let (bx, by) = (self.pred.body.x.floor() as i32, self.pred.body.y.floor() as i32);
+            match self.facing { Facing::Down => (bx - (w - 1) / 2, by + h), Facing::Up => (bx - (w - 1) / 2, by - 1 - i32::from(placement == Placement::Wall)), Facing::Left => (bx - w, by), Facing::Right => (bx + 1, by) }
+        };
+        let (rot, moving) = (g.rot, g.moving);
+        let ok = self.fits(map, s, placement, size, rot, x, y, moving);
+        if let Some(g) = &mut self.ghost { (g.x, g.y, g.ok) = (x, y, ok); }
+    }
+
+    /// Mirrors the server's rules closely enough to colour the ghost; the server decides.
+    #[allow(clippy::too_many_arguments)]
+    fn fits(&self, map: &WorldMap, s: &ClientState, placement: Placement, size: (u32, u32), rot: u8, x: i32, y: i32, moving: Option<u32>) -> bool {
+        let c = content();
+        let home = s.zone.zone.starts_with("home:");
+        if home && !s.zone.owned { return false; }
+        let covers = |t: (i32, i32), f: &dyn Fn(Placement, bool) -> bool| s.zone.placed.iter().filter(|q| Some(q.id) != moving).any(|q| match c.item(&q.item).map(|d| &d.kind) {
+            Some(ItemKind::Furniture { placement, size, tabletop, .. }) => f(*placement, *tabletop) && footprint(*size, q.rot, q.x, q.y).any(|u| u == t),
+            _ => false,
+        });
+        let me = (self.pred.body.x.floor() as i32, self.pred.body.y.floor() as i32);
+        let fixed = |t: (i32, i32)| map.objects.iter().zip(&self.props).any(|(o, p)| p.present && p.state != ObjectState::Depleted && object_tiles(c, o).any(|u| u == t));
+        footprint(size, rot, x, y).all(|t| {
+            let ground = map.terrain(t.0, t.1);
+            if !home && !map.region_at(t.0, t.1).and_then(|r| c.regions.get(r)).is_some_and(|r| r.decoratable) { return false; }
+            match placement {
+                Placement::Wall => ground == Terrain::Wall && map.terrain(t.0, t.1 + 1) != Terrain::Wall && !covers(t, &|p, _| p == Placement::Wall),
+                Placement::Rug => ground != Terrain::Wall && ground != Terrain::Void && !ground.is_swim() && !covers(t, &|p, _| p == Placement::Rug),
+                Placement::Surface if covers(t, &|_, top| top) => !covers(t, &|p, _| p == Placement::Surface),
+                _ => !matches!(ground, Terrain::Wall | Terrain::Void | Terrain::Cliff | Terrain::Vines | Terrain::Lava) && !ground.is_swim() && t != me && !fixed(t)
+                    && !covers(t, &|p, _| matches!(p, Placement::Floor | Placement::Surface)) && !s.zone.soil.iter().any(|q| (q.x, q.y) == t),
+            }
+        })
+    }
+
+    fn draw_ghost(&mut self, t: f32, list: &mut SortList) {
+        let Some(g) = &self.ghost else { return };
+        let (item, x, y, rot, ok) = (g.item.clone(), g.x, g.y, g.rot, g.ok);
+        let Some(ItemKind::Furniture { size, .. }) = content().item(&item).map(|d| d.kind.clone()) else { return };
+        let (w, h) = if rot % 2 == 1 { (size.1, size.0) } else { size };
+        let tint = if ok { rgba(0xc8ffd0, 0.72 + 0.1 * (t * 5.0).sin()) } else { rgba(0xff9a8f, 0.6) };
+        let (px, py) = (x as f32 * PX, (y + 1) as f32 * PX - h as f32 * PX);
+        self.p.rect(self.ground, px, py, w as f32 * PX, h as f32 * PX, Color { a: 0.28, ..tint });
+        self.corner_box(px, py, w as f32 * PX, h as f32 * PX, Color { a: 0.9, ..tint });
+        if let Some(f) = self.furniture_frame(&item, rot) { list.push((y + 1) as f32 * PX + 0.5, sprite(f, 0, v2(px, (y + 1) as f32 * PX), false, tint)); }
+    }
+}

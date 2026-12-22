@@ -39,7 +39,8 @@ pub fn column(anim: Anim, act: Option<f32>, t: f32) -> usize {
     if let Some(a) = act { return 10 + ((a / ACT_TIME * 3.0) as usize).min(2); }
     let cycle = |n: usize, fps: f32| (t * fps) as usize % n;
     match anim {
-        Anim::Idle => if t % 2.6 < 1.7 { 0 } else { 1 },
+        // Column 1 is a blink.
+        Anim::Idle => usize::from(t % 3.4 > 3.25),
         Anim::Walk => 2 + cycle(4, 7.5),
         Anim::Run => 2 + cycle(4, 11.5),
         Anim::Climb => 2 + cycle(4, 5.0),
@@ -111,6 +112,7 @@ impl Actors {
                     1 => (v2(-5.0, -13.0), 0.9, -1.6, -0.1),
                     _ => (v2(5.0 * side, -10.0), -1.4, 0.9, 0.1),
                 };
+                let hand = self.anchor(look.body, "hand", r, col).map_or(hand, |(x, y)| v2(if flip { fs - x } else { x }, y) - feet);
                 let ease = 1.0 - (1.0 - k) * (1.0 - k);
                 let ang = (a0 + (a1 - a0) * ease) * if r == 2 { side } else { 1.0 };
                 // Icons are drawn handle bottom-left, head top-right.

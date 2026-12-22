@@ -138,6 +138,7 @@ pub struct Sprite { pub tex: Rid, pub dst: Rect2, pub src: Rect2, pub color: Col
 pub struct SortList { items: Vec<(f32, u32, Sprite)> }
 impl SortList {
     pub fn push(&mut self, y: f32, s: Sprite) { let n = self.items.len() as u32; self.items.push((y, n, s)); }
+    pub fn each(self, mut f: impl FnMut(f32, Sprite)) { for (y, _, s) in self.items { f(y, s); } }
     pub fn flush(&mut self, p: &mut Painter, l: Layer) {
         self.items.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         for (_, _, s) in self.items.drain(..) {
