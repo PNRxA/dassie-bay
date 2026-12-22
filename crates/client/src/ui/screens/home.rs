@@ -37,9 +37,9 @@ fn rooms(s: &ClientState, w: f32) -> Kids {
     v.extend(ROOMS.iter().zip(1u8..).take(n).map(|(name, i)| {
         let own: Vec<String> = s.zone.rooms.get(&i).into_iter().flat_map(|r| [&r.wallpaper, &r.flooring]).flatten().map(|x| text::item_name(x)).collect();
         let words = if own.is_empty() { "Same as the main room".to_string() } else { text::list(&own, "and") };
-        let mut row = vec![col_of(1, vec![cut(name, col::INK), cut(&words, col::SOFT)]).grow()];
+        let mut row = vec![cut(name, col::INK).grow()];
         if !own.is_empty() { row.push(button("Same as the main room", move |_: &mut Upgrade, cx| cx.send(ClientMsg::Home(HomeMsg::Strip(i)))).mid().tip("You get the rolls back").key(&format!("strip{i}"))); }
-        row_of(4, row).min(w, 0.0)
+        col_of(1, vec![row_of(4, row), cut(&words, col::SOFT)]).min(w, 0.0)
     }));
     vec![card(col_of(3, v))]
 }
