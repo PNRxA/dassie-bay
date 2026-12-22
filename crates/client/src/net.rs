@@ -21,8 +21,6 @@ pub struct Hello { pub token: String, pub name: String, pub appearance: Appearan
 #[derive(Debug)]
 pub enum NetEvent {
     Msg(Box<ServerMsg>),
-    /// Round trip in seconds.
-    Rtt(f32),
     /// The line dropped; attempt number starting at 1.
     Reconnecting(u32),
     /// Over. Human-readable reason.
@@ -185,7 +183,6 @@ fn session(mut ws: Socket, hello: &Hello, out: &Receiver<ClientMsg>, events: &Se
                     match decode::<ServerMsg>(&b) {
                         // Pongs that are not ours answer the interface's own pings.
                         Ok(ServerMsg::Pong(k)) if pings.iter().any(|p| p.0 == k) => {
-                            if let Some((_, t)) = pings.iter().find(|p| p.0 == k) { let _ = events.send(NetEvent::Rtt(t.elapsed().as_secs_f32())); }
                             pings.retain(|p| p.0 > k);
                         }
                         Ok(ServerMsg::Refused { reason, retry }) => return if retry && *welcomed { End::Lost(reason) } else { End::Fatal(reason) },
@@ -257,7 +254,6 @@ mod tests {
                 NetEvent::Msg(_) => log.push("welcome".to_string()),
                 NetEvent::Reconnecting(n) => log.push(format!("retry {n}")),
                 NetEvent::Failed(r) => log.push(format!("failed {r}")),
-                NetEvent::Rtt(_) => {}
             }
         }
         assert_eq!(log, ["welcome", "retry 1", "welcome", "retry 1", "failed nope"]);

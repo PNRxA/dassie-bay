@@ -32,9 +32,9 @@ impl Rng {
 }
 
 #[derive(Clone)]
-pub struct Tex { pub gd: Gd<Texture2D>, pub rid: Rid, pub w: f32, pub h: f32 }
+pub struct Tex { /** keeps `rid` alive */ _gd: Gd<Texture2D>, pub rid: Rid, pub w: f32, pub h: f32 }
 impl Tex {
-    pub fn new(gd: Gd<Texture2D>) -> Tex { let (rid, w, h) = (gd.get_rid(), gd.get_width() as f32, gd.get_height() as f32); Tex { gd, rid, w, h } }
+    pub fn new(gd: Gd<Texture2D>) -> Tex { let (rid, w, h) = (gd.get_rid(), gd.get_width() as f32, gd.get_height() as f32); Tex { _gd: gd, rid, w, h } }
 }
 
 /// Texture and atlas lookups with cached RIDs.
@@ -151,17 +151,13 @@ impl Painter {
     pub fn rect(&mut self, l: Layer, x: f32, y: f32, w: f32, h: f32, c: Color) { self.rs.canvas_item_add_rect(l.0, Rect2::new(v2(x, y), v2(w, h)), c); }
     pub fn transform(&mut self, l: Layer, t: Transform2D) { self.rs.canvas_item_add_set_transform(l.0, t); }
 
-    pub fn nine(&mut self, l: Layer, tex: Rid, f: Frame, dst: Rect2, margin: f32, c: Color) {
-        self.rs.canvas_item_add_nine_patch_ex(l.0, dst, Atlas::rect(f, 0), tex, v2(margin, margin), v2(margin, margin)).modulate(c).done();
-    }
-
     pub fn text_w(&self, s: &str) -> f32 { self.font.get_string_size_ex(s).font_size(self.font_size).done().x }
     pub fn line_h(&self) -> f32 { self.font.get_height_ex().font_size(self.font_size).done() }
     /// Centred on x, baseline-independent: `y` is the top of the line.
     pub fn text(&mut self, l: Layer, x: f32, y: f32, s: &str, c: Color, outline: Option<Color>) {
         let w = self.text_w(s);
         let base = v2((x - w / 2.0).round(), (y + self.font.get_ascent_ex().font_size(self.font_size).done()).round());
-        let mut put = |o: Vector2, c: Color| self.font.draw_string_ex(l.0, base + o, s).alignment(HorizontalAlignment::LEFT).font_size(self.font_size).modulate(c).done();
+        let put = |o: Vector2, c: Color| self.font.draw_string_ex(l.0, base + o, s).alignment(HorizontalAlignment::LEFT).font_size(self.font_size).modulate(c).done();
         if let Some(o) = outline {
             for d in if self.bitmap { &[(-1., 0.), (1., 0.), (0., -1.), (0., 1.), (-1., -1.), (1., 1.), (1., -1.), (-1., 1.)][..] } else { &[(0.5, 0.5)][..] } { put(v2(d.0, d.1), o); }
         }

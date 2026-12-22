@@ -1,5 +1,5 @@
 //! Named-frame atlases (`game/assets/atlas/<name>.png` + `.json`), see docs/DESIGN.md.
-use godot::classes::{AtlasTexture, FileAccess, ResourceLoader, Texture2D};
+use godot::classes::{FileAccess, ResourceLoader, Texture2D};
 use godot::prelude::*;
 use serde::Deserialize;
 use std::cell::RefCell;
@@ -34,15 +34,6 @@ impl Atlas {
     pub fn rect(f: Frame, i: i32) -> Rect2 {
         let i = i.rem_euclid(f.n.max(1));
         Rect2::new(Vector2::new((f.x + i * f.w) as f32, f.y as f32), Vector2::new(f.w as f32, f.h as f32))
-    }
-
-    /// A standalone texture for one frame, for Controls.
-    pub fn texture_of(&self, key: &str) -> Option<Gd<Texture2D>> {
-        let f = self.frame(key)?;
-        let mut t = AtlasTexture::new_gd();
-        t.set_atlas(&self.texture);
-        t.set_region(Self::rect(f, 0));
-        Some(t.upcast())
     }
 }
 

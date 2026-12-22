@@ -55,8 +55,7 @@ impl World {
             _ => {}
         }
         if e.is_action_pressed("interact") { if let Some(a) = &self.aim { let a = a.act.clone(); self.perform(a, s); } }
-        else if e.is_action_pressed("use_tool") { self.use_held(s, false); }
-        else if e.is_action_pressed("use_item") { self.use_held(s, false); }
+        else if e.is_action_pressed("use_tool") || e.is_action_pressed("use_item") { self.use_held(s, false); }
         else if e.is_action_pressed("rotate") {
             // Pick up the nearest piece of our own furniture to move it.
             if let Some(id) = self.own_furniture(s) { self.start_move(id, s); }

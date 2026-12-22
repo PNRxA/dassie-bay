@@ -137,7 +137,6 @@ impl App {
                     self.ui().on_msg(&m, &state);
                     self.state = state;
                 }
-                NetEvent::Rtt(_) => {}
                 NetEvent::Reconnecting(n) => { self.state.connected = false; self.set_phase(Phase::Reconnecting(n)); }
                 NetEvent::Failed(reason) => { self.leave(); self.set_phase(Phase::Failed(reason)); }
             }
@@ -215,7 +214,7 @@ impl App {
             if let Some(w) = &mut self.world { w.preview(&mut self.state, &c.over, &p); }
             self.set_phase(Phase::Playing);
         } else if let Some(a) = c.join { self.join(a, c.password, p); }
-        else if c.solo { self.start_local(c.save.unwrap_or_else(|| "Dassie Bay".into()), false, 0, c.password, p); }
+        else if c.solo { self.start_local(c.save.unwrap_or_else(|| "Dassie Bay".into()), c.host, 0, c.password, p); }
     }
 }
 
@@ -231,7 +230,7 @@ impl App {
             if !ok { godot_warn!("could not save {path}"); }
             if path.starts_with("user://photos") {
                 if let Some(l) = &mut self.layer { l.set_visible(!self.cli.hide_ui); }
-                if let Some(w) = &mut self.world { w.flash(); w.audio.ui("photo"); }
+                if let Some(w) = &mut self.world { w.flash(); w.audio.ui("sparkle"); }
                 let text = if ok { "Photo saved to your album!" } else { "The photo couldn't be saved." };
                 let m = ServerMsg::Notice { kind: if ok { NoticeKind::Good } else { NoticeKind::Warn }, text: text.into(), icon: None };
                 let state = std::mem::take(&mut self.state);
@@ -270,6 +269,8 @@ impl App {
             "slot" => { self.state.held_slot = secs as u8; self.send(ClientMsg::Hold(secs as u8)); }
             "chat" => self.send(ClientMsg::Chat(arg.into())),
             "state" => if let Some(w) = &self.world { godot_print!("state {arg}: {:?} {}", self.phase, w.report(&self.state)); },
+            "sound" => if let Some(w) = &self.world { godot_print!("sound {arg}: {}", w.audio.report()); },
+            "song" => if let Some(w) = &mut self.world { w.audio.song((!arg.is_empty()).then(|| arg.to_string())); },
             // `place:item@x@y@rot`, straight to the server; refusals show up as notices.
             "place" => {
                 let mut a = arg.split('@');

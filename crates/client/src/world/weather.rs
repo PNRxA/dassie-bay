@@ -71,9 +71,9 @@ impl Sky {
 
         if self.wet > 0.03 {
             let slant = if self.wet > 1.2 { -110.0 } else { -45.0 };
-            for i in 0..n(150.0 * self.wet) {
+            for i in 0..n(210.0 * self.wet) {
                 let (at, k) = place(i, 11, v2(slant, 430.0));
-                let c = rgba(0xcfe6f5, 0.38 + 0.25 * k);
+                let c = rgba(0xcfe6f5, 0.55 + 0.25 * k);
                 let len = 7.0 + 4.0 * k;
                 let dx = slant / 430.0 * len;
                 p.rect(above, at.x.round(), at.y.round(), 1.0, (len / 2.0).round(), c);

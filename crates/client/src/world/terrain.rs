@@ -135,10 +135,10 @@ impl Terrains {
             let Some(deco) = file(art, &format!("{}_deco", t.name()), seasonal(t)) else { continue };
             for (x, y) in cells() {
                 let h = hash(x, y, 7);
-                if h % 5 != 0 || (-1..=1).any(|dy| (-1..=1).any(|dx| at(x + dx, y + dy) != t)) { continue; }
+                if !h.is_multiple_of(5) || (-1..=1).any(|dy| (-1..=1).any(|dx| at(x + dx, y + dy) != t)) { continue; }
                 // The special variants (5..8) are three times rarer.
                 let mut v = h / 5 % 8;
-                if v >= 5 && h / 40 % 3 != 0 { v -= 5; }
+                if v >= 5 && !(h / 40).is_multiple_of(3) { v -= 5; }
                 let dst = Rect2::new(v2(x as f32 * PX, y as f32 * PX), v2(PX, PX));
                 p.tex(if animated(t) { surf } else { detail }, deco.rid, dst, Rect2::new(v2(v as f32 * PX, 0.0), v2(PX, PX)), WHITE);
             }

@@ -87,7 +87,7 @@ impl Actors {
                 if a.wearing.contains_key(&slot) { wear.push((slot == WearSlot::Back && r != 1, slot, name)); }
             }
         }
-        let mut layer = |me: &mut Actors, art: &mut Art, behind: bool, put: &mut dyn FnMut(_, _, _)| {
+        let layer = |me: &mut Actors, art: &mut Art, behind: bool, put: &mut dyn FnMut(_, _, _)| {
             for (b, slot, name) in &wear {
                 if *b != behind { continue; }
                 let Some(item) = look.wearing.and_then(|a| a.wearing.get(slot)) else { continue };
@@ -127,6 +127,7 @@ impl Actors {
     }
 
     /// Small animals: `<kind>_down|_up|_side`, or a single strip `<kind>`.
+    #[allow(clippy::too_many_arguments)]
     pub fn small(&mut self, art: &mut Art, out: &mut SortList, pos: Vector2, pose: Pose, kind: &str, flies: bool, t: f32) {
         let moving = matches!(pose.anim, Anim::Walk | Anim::Run | Anim::Swim);
         let (r, mut flip) = row(pose.facing);

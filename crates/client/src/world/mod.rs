@@ -440,14 +440,15 @@ impl World {
         let (name, dust): (_, &[u32]) = match t {
             Terrain::Deep | Terrain::Water | Terrain::HotSpring => { self.fx.ripple(at); self.step_t = 0.5; ("swim", &[]) }
             Terrain::Sand => ("step_sand", &[0xf3e2b5, 0xe5cd96]),
-            Terrain::Dirt | Terrain::Path => ("step_sand", &[0xd8bd92, 0xc4a478]),
+            Terrain::Dirt => ("step_sand", &[0xd8bd92, 0xc4a478]),
+            Terrain::Path => ("step_stone", &[0xd8bd92]),
             Terrain::Snow | Terrain::Ice => ("step_snow", &[0xffffff, 0xdfeaf4]),
             Terrain::Rock | Terrain::Basalt | Terrain::CaveFloor | Terrain::Cliff => ("step_stone", &[0xb9b0a8]),
             Terrain::Plank | Terrain::Floor => ("step_wood", &[]),
             _ => ("step_grass", &[]),
         };
         if !dust.is_empty() { self.fx.dust(at, dust); }
-        self.audio.at(name, at, 0.45);
+        self.audio.step(name, at, 0.5);
     }
 
     fn camera(&mut self, map: &WorldMap, me: Vector2, view: Vector2, dt: f32) {
@@ -528,7 +529,7 @@ impl World {
         let scene = Scene { weather: s.world.weather, season: s.time().season(), hour, region, outdoors, shake_ok: self.settings.screen_shake };
         let water = |x: f32, y: f32| map.terrain(x.floor() as i32, y.floor() as i32).is_swim();
         let thunder = self.sky.render(&mut self.p, &mut self.art, self.above, cam, view, scene, dt, &water);
-        if thunder { self.audio.at("thunder", me, 0.9); }
+        if thunder { self.audio.thunder(me); }
 
         // Grading.
         let minute = (s.world.time % MINUTES_PER_DAY as f64) as f32;
@@ -671,7 +672,8 @@ impl World {
 
     fn draw_entities(&mut self, map: &WorldMap, s: &ClientState, me: Vector2, t: f32, area: Rect2, list: &mut SortList) {
         let play = self.clock.now(self.now) - DELAY;
-        let mut plates: Vec<(Vector2, String, Option<String>, u32, EntityId, Marker, bool)> = vec![];
+        type Plate = (Vector2, String, Option<String>, u32, EntityId, Marker, bool);
+        let mut plates: Vec<Plate> = vec![];
         for e in s.entities.values() {
             let mine = e.id == s.my_entity;
             let pose = if mine { self.own_pose(map, s, me) } else { self.tracks.get_mut(&e.id).map_or(pose_of(e), |k| k.sample(play)) };
@@ -761,7 +763,7 @@ impl World {
     }
 
     fn draw_fishing(&mut self, s: &ClientState, me: Vector2, t: f32) {
-        let mut line = |p: &mut Painter, from: Vector2, to: Vector2, bob: bool| {
+        let line = |p: &mut Painter, from: Vector2, to: Vector2, bob: bool| {
             let n = 16;
             for i in 0..=n {
                 let k = i as f32 / n as f32;
@@ -814,7 +816,7 @@ impl World {
             for x in x0..x0 + w {
                 if !map.terrain(x, y).is_swim() { continue; }
                 let phase = t * 0.35 + hashf(x, y, 91) * 7.0;
-                if hash(x, y, phase as u32) % 9 != 0 { continue; }
+                if !hash(x, y, phase as u32).is_multiple_of(9) { continue; }
                 let k = phase.fract();
                 let a = (k * std::f32::consts::PI).sin() * if night { 0.45 } else { 0.85 };
                 let c = rgba(if night { 0xbfd0ff } else if hour > 17.0 { 0xffd9a8 } else { 0xffffff }, a);
@@ -904,9 +906,9 @@ fn light_color(kind: &str) -> Color {
         k if k.contains("aquarium") || k.contains("shell") => 0xa8dcff,
         k if k.contains("exit_") => 0xfff6dc,
         k if k.contains("furnace") || k.contains("volcano") || k.contains("campfire") || k.contains("fireplace") => 0xff9f55,
-        _ => 0xffc983,
+        _ => 0xffbd7c,
     };
-    rgba(c, 0.95)
+    rgba(c, 0.82)
 }
 
 /// Warm spill on the ground in front of a house with its lights on.

@@ -1,12 +1,12 @@
 //! Music with day/night crossfades, layered ambience and sound effects.
 //! Every file is optional: a missing one is simply silent.
-use super::paint::{Rng, v2};
+use super::paint::Rng;
 use crate::ui::Settings;
 use dassie_shared::*;
 use godot::classes::{AudioServer, AudioStream, AudioStreamOggVorbis, AudioStreamPlayer, AudioStreamPlayer2D, Node2D, ResourceLoader};
 use godot::global::linear_to_db;
 use godot::prelude::*;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 const AMBIENCE: [&str; 7] = ["waves", "birds", "crickets", "rain", "wind", "cave", "jungle"];
 const VOICES: usize = 14;
@@ -30,10 +30,15 @@ pub struct Audio {
     rng: Rng,
     volume: (f32, f32, f32),
     cave: bool,
+    /// Every effect started so far, for `report`.
+    heard: BTreeSet<String>,
 }
 
 /// What should be heard right now.
 pub struct Mood<'a> { pub music: Option<String>, pub region: &'a str, pub weather: Weather, pub hour: f32, pub season: Season, pub outdoors: bool, pub cave: bool, /** 0..1 */ pub shore: f32 }
+
+/// Music and ambience go round; a choir song is sung once, however it is looked up.
+fn loops(path: &str) -> bool { path.starts_with("music/") || path.starts_with("ambience/") }
 
 fn db(v: f32) -> f32 { if v < 0.001 { -80.0 } else { linear_to_db(v as f64) as f32 } }
 
@@ -55,7 +60,7 @@ impl Audio {
             ears.add_child(&p);
             p
         }).collect();
-        let mut a = Audio { streams: HashMap::new(), music, active: 0, song: None, ambience, voices, ui, next: 0, next_ui: 0, ears, rng: Rng(77), volume: (0.0, 0.0, 0.0), cave: false };
+        let mut a = Audio { streams: HashMap::new(), music, active: 0, song: None, ambience, voices, ui, next: 0, next_ui: 0, ears, rng: Rng(77), volume: (0.0, 0.0, 0.0), cave: false, heard: BTreeSet::new() };
         a.settings(s);
         a
     }
@@ -70,30 +75,43 @@ impl Audio {
         }
     }
 
-    fn stream(&mut self, path: &str, looped: bool) -> Option<Gd<AudioStream>> {
+    fn stream(&mut self, path: &str) -> Option<Gd<AudioStream>> {
         if let Some(s) = self.streams.get(path) { return s.clone(); }
         let full = format!("res://assets/audio/{path}");
         let s = if ResourceLoader::singleton().exists(&full) { try_load::<AudioStream>(&full).ok() } else { None };
-        if looped && let Some(s) = &s && let Ok(mut o) = s.clone().try_cast::<AudioStreamOggVorbis>() { o.set_loop(true); }
+        if let Some(s) = &s && let Ok(mut o) = s.clone().try_cast::<AudioStreamOggVorbis>() { o.set_loop(loops(path)); }
         self.streams.insert(path.to_string(), s.clone());
         s
     }
 
     /// Interface sound, not positional.
     pub fn ui(&mut self, name: &str) {
-        let Some(s) = self.stream(&format!("sfx/{name}.wav"), false) else { return };
+        let Some(s) = self.stream(&format!("sfx/{name}.wav")) else { return };
         let i = self.next_ui;
         self.next_ui = (i + 1) % UI_VOICES;
+        self.heard.insert(name.into());
         self.ui[i].set_stream(&s);
         self.ui[i].play();
     }
 
     /// Sound at a world position (px), pitched a little differently every time.
-    pub fn at(&mut self, name: &str, pos: Vector2, volume: f32) {
-        let Some(s) = self.stream(&format!("sfx/{name}.wav"), false) else { return };
+    pub fn at(&mut self, name: &str, pos: Vector2, volume: f32) { self.at_pitch(name, pos, volume, 1.0); }
+
+    /// One sample per surface, so no two steps may sound the same.
+    pub fn step(&mut self, name: &str, pos: Vector2, volume: f32) {
+        let (pitch, vol) = (self.rng.range(0.9, 1.1), self.rng.range(0.7, 1.0));
+        self.at_pitch(name, pos, volume * vol, pitch);
+    }
+
+    /// Far-off thunder is a rockfall, very slow.
+    pub fn thunder(&mut self, pos: Vector2) { self.at_pitch("rock_break", pos, 0.8, 0.28); }
+
+    fn at_pitch(&mut self, name: &str, pos: Vector2, volume: f32, base: f32) {
+        let Some(s) = self.stream(&format!("sfx/{name}.wav")) else { return };
         let i = self.next;
         self.next = (i + 1) % VOICES;
-        let pitch = self.rng.range(0.94, 1.07);
+        self.heard.insert(name.into());
+        let pitch = base * self.rng.range(0.94, 1.07);
         let v = &mut self.voices[i];
         v.set_stream(&s);
         v.set_position(pos);
@@ -104,8 +122,19 @@ impl Audio {
 
     pub fn song(&mut self, track: Option<String>) { self.song = track; }
 
+    /// What is sounding, for scripted tests: nobody listens to those.
+    pub fn report(&self) -> String {
+        let line = |name: &str, p: &Gd<AudioStreamPlayer>| {
+            let looped = p.get_stream().and_then(|s| s.try_cast::<AudioStreamOggVorbis>().ok()).is_some_and(|s| s.has_loop());
+            format!("{name} at {:.1}s {:.0}dB{}", p.get_playback_position(), p.get_volume_db(), if looped { " looping" } else { " once" })
+        };
+        let music: Vec<_> = self.music.iter().filter(|m| m.player.is_playing()).map(|m| line(&m.name, &m.player)).collect();
+        let ambience: Vec<_> = self.ambience.iter().zip(AMBIENCE).filter(|(a, _)| a.0.is_playing()).map(|(a, n)| line(n, &a.0)).collect();
+        format!("music={music:?} ambience={ambience:?} heard={:?}", self.heard)
+    }
+
     fn first(&mut self, names: &[String]) -> Option<String> {
-        names.iter().find(|n| self.stream(n, true).is_some()).cloned()
+        names.iter().find(|n| self.stream(n).is_some()).cloned()
     }
 
     /// `cam`: world px at the top-left of the view.
@@ -122,7 +151,7 @@ impl Audio {
         }.unwrap_or_default();
         if self.music[self.active].name != want {
             let other = 1 - self.active;
-            let s = if want.is_empty() { None } else { self.stream(&want, !want.starts_with("songs/")) };
+            let s = if want.is_empty() { None } else { self.stream(&want) };
             let song = want.starts_with("songs/");
             let ch = &mut self.music[other];
             if ch.name != want || song {
@@ -162,7 +191,7 @@ impl Audio {
             self.ambience[i].1 = n;
             let playing = self.ambience[i].0.is_playing();
             if to > 0.01 && !playing {
-                if let Some(s) = self.stream(&format!("ambience/{}.ogg", AMBIENCE[i]), true) { let p = &mut self.ambience[i].0; p.set_stream(&s); p.play(); }
+                if let Some(s) = self.stream(&format!("ambience/{}.ogg", AMBIENCE[i])) { let p = &mut self.ambience[i].0; p.set_stream(&s); p.play(); }
             } else if n < 0.01 && playing { self.ambience[i].0.stop(); }
             if playing || to > 0.01 { self.ambience[i].0.set_volume_db(db(n)); }
         }
@@ -172,12 +201,14 @@ impl Audio {
             let i = srv.get_bus_index("Sfx");
             if i >= 0 && srv.get_bus_effect_count(i) > 0 { srv.set_bus_effect_enabled(i, 0, m.cave); }
         }
-        let _ = v2;
     }
+}
 
-    pub fn stop(&mut self) {
-        self.song = None;
-        for m in &mut self.music { m.player.stop(); }
-        for a in &mut self.ambience { a.0.stop(); }
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_songs_end() {
+        assert!(super::loops("music/village_day.ogg") && super::loops("ambience/rain.ogg"));
+        assert!(!super::loops("songs/anything.ogg") && !super::loops("sfx/chop.wav"));
     }
 }
