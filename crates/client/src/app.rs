@@ -268,6 +268,18 @@ impl App {
             "shot" => self.shots.push((arg.to_string(), 1)),
             "slot" => { self.state.held_slot = secs as u8; self.send(ClientMsg::Hold(secs as u8)); }
             "chat" => self.send(ClientMsg::Chat(arg.into())),
+            // `place:item@x@y@rot`, straight to the server; refusals show up as notices.
+            "place" => {
+                let mut a = arg.split('@');
+                let item = a.next().unwrap_or("");
+                let mut n = || a.next().and_then(|v| v.parse::<i32>().ok()).unwrap_or(0);
+                let (x, y, rot) = (n(), n(), n() as u8);
+                match self.state.me.inventory.slots.iter().position(|q| q.as_ref().is_some_and(|q| q.item == item)) {
+                    Some(slot) => self.send(ClientMsg::Place { slot: slot as u8, x, y, rot }),
+                    None => godot_print!("script: no {item} in the bag"),
+                }
+                self.script.wait = 0.3;
+            }
             action => {
                 for pressed in [true, false] {
                     let mut e = InputEventAction::new_gd();

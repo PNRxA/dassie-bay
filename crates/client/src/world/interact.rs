@@ -417,18 +417,35 @@ impl World {
             Some(ItemKind::Furniture { placement, size, tabletop, .. }) => f(*placement, *tabletop) && footprint(*size, q.rot, q.x, q.y).any(|u| u == t),
             _ => false,
         });
-        let me = (self.pred.body.x.floor() as i32, self.pred.body.y.floor() as i32);
-        let fixed = |t: (i32, i32)| map.objects.iter().zip(&self.props).any(|(o, p)| p.present && p.state != ObjectState::Depleted && object_tiles(c, o).any(|u| u == t));
+        let here = |x: f32, y: f32| (x.floor() as i32, y.floor() as i32);
+        // Felled trees keep their ground: they grow back.
+        let fixture = |t: (i32, i32)| map.objects.iter().zip(&self.props).any(|(o, p)| p.present
+            && c.objects.get(&o.kind).is_none_or(|d| d.interact != Interact::None || d.solid.0 > 0)
+            && ((o.x, o.y) == t || object_tiles(c, o).any(|u| u == t)));
+        let someone = |t: (i32, i32)| here(self.pred.body.x, self.pred.body.y) == t
+            || s.entities.values().any(|e| matches!(e.kind, EntityKind::Npc { .. } | EntityKind::Player { .. }) && e.id != s.my_entity && here(e.x, e.y) == t);
+        let solid = matches!(placement, Placement::Floor | Placement::Surface);
+        let room = if home { 0 } else { 1 };
         footprint(size, rot, x, y).all(|t| {
             let ground = map.terrain(t.0, t.1);
-            if !home && !map.region_at(t.0, t.1).and_then(|r| c.regions.get(r)).is_some_and(|r| r.decoratable) { return false; }
-            match placement {
-                Placement::Wall => ground == Terrain::Wall && map.terrain(t.0, t.1 + 1) != Terrain::Wall && !covers(t, &|p, _| p == Placement::Wall),
-                Placement::Rug => ground != Terrain::Wall && ground != Terrain::Void && !ground.is_swim() && !covers(t, &|p, _| p == Placement::Rug),
-                Placement::Surface if covers(t, &|_, top| top) => !covers(t, &|p, _| p == Placement::Surface),
-                _ => !matches!(ground, Terrain::Wall | Terrain::Void | Terrain::Cliff | Terrain::Vines | Terrain::Lava) && !ground.is_swim() && t != me && !fixed(t)
-                    && !covers(t, &|p, _| matches!(p, Placement::Floor | Placement::Surface)) && !s.zone.soil.iter().any(|q| (q.x, q.y) == t),
+            if placement == Placement::Wall {
+                return home && ground == Terrain::Wall && [1, 2].iter().any(|d| map.terrain(t.0, t.1 + d) == Terrain::Floor) && !covers(t, &|p, _| p == Placement::Wall);
             }
+            if home { if ground != Terrain::Floor { return false; } }
+            else {
+                use Terrain::*;
+                if !map.region_at(t.0, t.1).and_then(|r| c.regions.get(r)).is_some_and(|r| r.decoratable) { return false; }
+                if solid && matches!(ground, Path | Plank) || !matches!(ground, Sand | Dirt | Grass | Meadow | Jungle | Forest | Rock | Basalt | Snow | Ice | Path | Plank) { return false; }
+                if s.zone.soil.iter().any(|q| (q.x, q.y) == t) { return false; }
+            }
+            match placement {
+                Placement::Rug => return !covers(t, &|p, _| p == Placement::Rug) && !(self.blocked.0.contains(&t) && fixture(t)),
+                Placement::Surface if covers(t, &|_, top| top) => return !covers(t, &|p, _| p == Placement::Surface),
+                _ => {}
+            }
+            !covers(t, &|p, _| matches!(p, Placement::Floor | Placement::Surface)) && !fixture(t) && !someone(t)
+                // Arrival points and doorways stay clear.
+                && !map.spots.values().map(|q| here(q.x, q.y)).any(|q| (q.0 - t.0).abs() <= room && (q.1 - t.1).abs() <= room)
         })
     }
 
