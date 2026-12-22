@@ -1,6 +1,7 @@
 //! Every window. Each file holds a family of related screens.
 mod bag;
 mod craft;
+mod guestbook;
 mod home;
 mod journal;
 mod mail;
@@ -8,11 +9,14 @@ mod map;
 mod misc;
 mod museum;
 mod people;
+mod pot;
 mod quests;
 mod shop;
+mod treasure;
 
 pub use bag::*;
 pub use craft::*;
+pub use guestbook::*;
 pub use home::*;
 pub use journal::*;
 pub use mail::*;
@@ -20,8 +24,10 @@ pub use map::*;
 pub use misc::*;
 pub use museum::*;
 pub use people::*;
+pub use pot::*;
 pub use quests::*;
 pub use shop::*;
+pub use treasure::*;
 
 use super::choir::Choir;
 use super::dialogue::DialogueBox;
@@ -111,6 +117,8 @@ pub fn on_msg(m: &ServerMsg, cx: &mut Cx, top: Option<&dyn Any>) {
         ServerMsg::OpenWardrobe => cx.open(Wardrobe),
         ServerMsg::OpenHomes(v) => cx.open(Homes { list: v.clone() }),
         ServerMsg::OpenHomeUpgrade { next_tier, pebbles, items } => cx.open(Upgrade { tier: *next_tier, pebbles: *pebbles, items: items.clone() }),
+        ServerMsg::OpenGuestbook { owner, name, entries, may_sign } => cx.open(Guestbook::new(*owner, name.clone(), entries.clone(), *may_sign)),
+        ServerMsg::Me(SelfUpdate::Treasure(Some(_))) if top.is_none_or(|t| t.is::<Bag>()) => cx.open(TreasureMap),
         ServerMsg::OpenTravel => cx.open(TravelScreen::default()),
         ServerMsg::OpenChoir => cx.open(SongPicker::default()),
         ServerMsg::Sign(s) => cx.open(Sign { text: s.clone() }),

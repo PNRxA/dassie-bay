@@ -156,6 +156,7 @@ impl Bag {
             ItemKind::Wearable { .. } => v.push(primary("Wear", use_it)),
             ItemKind::Wallpaper | ItemKind::Flooring => v.push(primary("Put up at home", use_it).off(!cx.s.zone.owned)),
             ItemKind::Furniture { .. } => v.push(primary("Place", move |_: &mut Bag, cx| { cx.act(UiAction::BeginPlace { slot }); cx.close_all(); })),
+            ItemKind::MapHalf { .. } => v.push(primary("Hold it out", move |s: &mut Bag, cx| { use_it(s, cx); cx.close_all(); }).tip("Fits a different half, yours or a friend's beside you")),
             _ if d.id == "message_bottle" => v.push(primary("Open", use_it)),
             ItemKind::Seed { .. } | ItemKind::Tool { .. } if hand => v.push(primary("Hold", move |_: &mut Bag, cx| { cx.act(UiAction::SetHeldSlot(slot)); cx.close_all(); })),
             ItemKind::Seed { .. } | ItemKind::Tool { .. } => v.push(primary("To hand", move |s: &mut Bag, cx| if let Some(to) = s.quick(SlotRef::Bag(slot), cx).or(Some(SlotRef::Bag(cx.s.held_slot))) { cx.send(ClientMsg::MoveStack { from: SlotRef::Bag(slot), to, count: 0 }); s.m.sel.press(to); })),

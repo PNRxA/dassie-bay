@@ -13,6 +13,7 @@ mod interact;
 mod labels;
 mod light;
 mod paint;
+mod plank;
 mod predict;
 mod sea;
 mod stage;
@@ -77,6 +78,8 @@ pub struct World {
     map: Option<&'static WorldMap>,
     zone: Id,
     props: Vec<Prop>,
+    /// Everyone on a see-saw this frame.
+    seated: HashMap<EntityId, (Vector2, f32)>,
     cells: HashMap<(i32, i32), Vec<u32>>,
     season: Option<Season>,
     blocked: Blocked,
@@ -191,7 +194,7 @@ impl World {
         p.large(settings.text_size > 0);
         World {
             root, p, art, actors: Actors::default(), terrain, ground, sorted, above, glow, over, iris, cams: [cam_a, cam_b],
-            iris_m, lights, sky, sea, audio, fx, map: None, zone: String::new(), props: vec![], cells: HashMap::new(), season: None,
+            iris_m, lights, sky, sea, audio, fx, map: None, zone: String::new(), props: vec![], seated: HashMap::new(), cells: HashMap::new(), season: None,
             blocked: Blocked::default(), stale: false, tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, acc: 0.0,
             facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cost: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
             fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
@@ -402,7 +405,7 @@ impl World {
         let me = if self.attract { v2(self.pred.body.x, self.pred.body.y) } else { let v = self.pred.view((self.acc / TICK_DT).min(1.0)); v2(v.0, v.1) };
         s.pos = (me.x, me.y);
         s.region = map.region_at(me.x.floor() as i32, me.y.floor() as i32).cloned();
-        self.camera(map, me * PX, view, f);
+        self.camera(map, s.my_entity, me * PX, view, f);
         if self.attract { s.prompt = None; } else { self.pick_aim(map, s, input, dt as f32); }
         self.draw(map, s, me * PX, view, f);
         self.hear(map, s, view, f);
@@ -540,10 +543,11 @@ impl World {
         self.audio.step(name, at, 0.5);
     }
 
-    fn camera(&mut self, map: &WorldMap, me: Vector2, view: Vector2, dt: f32) {
+    fn camera(&mut self, map: &WorldMap, my_entity: EntityId, me: Vector2, view: Vector2, dt: f32) {
         let (w, h) = (map.width as f32 * PX, map.height as f32 * PX);
         let bound = |c: f32, v: f32, m: f32| if m <= v { (m - v) / 2.0 } else { c.clamp(0.0, m - v) };
-        let want = me - v2(0.0, 10.0) - view / 2.0;
+        // Out on the plank the reel would cover both ends of it, so they sit higher up.
+        let want = me + v2(0.0, if self.seated.contains_key(&my_entity) { 24.0 } else { -10.0 }) - view / 2.0;
         let want = v2(bound(want.x, view.x, w), bound(want.y, view.y, h));
         if self.cam.x.is_nan() || (want - self.cam).length() > 400.0 { self.cam = want; }
         self.cam += (want - self.cam) * (1.0 - (-dt * 9.0).exp());
@@ -560,6 +564,8 @@ impl World {
         let t = map.terrain((me.x / PX).floor() as i32, (me.y / PX).floor() as i32);
         let moving = self.pred.body.vx.hypot(self.pred.body.vy) > 0.6;
         let told = s.entities.get(&s.my_entity).map_or(Anim::Idle, |e| e.anim);
+        // On the plank the server says which way we look, and the water below is only scenery.
+        if self.seated.contains_key(&s.my_entity) && let Some(e) = s.entities.get(&s.my_entity) { return Pose { x: me.x / PX, y: me.y / PX, facing: e.facing, anim: Anim::Sit }; }
         let anim = if map.underwater && !moving && matches!(told, Anim::Sit | Anim::Sleep | Anim::Sing) { told }
             else if map.underwater || t.is_swim() { Anim::Swim }
             else if t == Terrain::Vines { Anim::Climb }
@@ -605,7 +611,8 @@ impl World {
         }
 
         let hour = s.time().minute_of_day() as f32 / 60.0;
-        self.draw_objects(map, area, me, t, dt, hour, &mut list);
+        self.seated = plank::sitters(map, s, t, self.settings.calm);
+        self.draw_objects(map, s, area, me, t, dt, hour, &mut list);
         self.draw_furniture(s, area, t, &mut list);
         self.draw_festival(map, s, area, &mut list);
         self.draw_entities(map, s, me, t, dt, area, &mut list);
@@ -660,7 +667,7 @@ impl World {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn draw_objects(&mut self, map: &'static WorldMap, area: Rect2, me: Vector2, t: f32, dt: f32, hour: f32, list: &mut SortList) {
+    fn draw_objects(&mut self, map: &'static WorldMap, s: &ClientState, area: Rect2, me: Vector2, t: f32, dt: f32, hour: f32, list: &mut SortList) {
         // Tall sprites reach far up and somewhat sideways from their anchor.
         let (x0, y0) = (((area.position.x / PX) as i32 - 12).div_euclid(CELL), ((area.position.y / PX) as i32 - 3).div_euclid(CELL));
         let (x1, y1) = (((area.end().x / PX) as i32 + 4).div_euclid(CELL), ((area.end().y / PX) as i32 + 13).div_euclid(CELL));
@@ -676,7 +683,19 @@ impl World {
                     let (o, q) = (&map.objects[i as usize], &self.props[i as usize]);
                     if !q.present { continue; }
                     let depleted = q.state == ObjectState::Depleted;
-                    let Some(f) = (if depleted { q.empty } else { q.full }) else { continue };
+                    let what = q.def.map(|d| &d.interact);
+                    let f = match what {
+                        // Only one of the dig sites is open at a time.
+                        Some(Interact::BigDig) => {
+                            let d = &s.world.big_dig;
+                            if d.site.is_empty() || o.text.as_ref() != Some(&d.site) { continue; }
+                            self.art.frame("objects", &format!("big_dig_{}", if d.finished { 3 } else { (d.done * 3 / BIG_DIG).min(2) }))
+                        }
+                        Some(Interact::Seesaw) => self.art.frame("objects", plank::frame(plank::tilt(s, i, t, self.settings.calm))),
+                        _ if depleted => q.empty,
+                        _ => q.full,
+                    };
+                    let Some(f) = f else { continue };
                     let anchor = v2(o.x as f32 * PX, (o.y + 1) as f32 * PX);
                     let phase = hashf(o.x, o.y, 3) * 5.0;
                     let mut sp = sprite(f, anim_i(f.1, t + phase), anchor, false, WHITE);
@@ -694,11 +713,15 @@ impl World {
                     // Walk-through scenery sits a little behind its tile's front edge; gates and caves behind whoever enters.
                     let y = if solid.0 > 0 { anchor.y } else if o.kind.starts_with("door_") || o.kind == "moon_gate_open" { anchor.y - PX } else { anchor.y - 5.0 };
                     // See-through when it hides us.
-                    let covers = f.1.h > 30 && y > me.y && sp.dst.grow(-3.0).intersects(body) && !depleted;
+                    let covers = f.1.h > 30 && what != Some(&Interact::Seesaw) && y > me.y && sp.dst.grow(-3.0).intersects(body) && !depleted;
                     let a = self.fade.entry(i).or_insert(1.0);
                     *a += (if covers { 0.42 } else { 1.0 } - *a) * (1.0 - (-dt * 9.0).exp());
                     if *a > 0.995 { self.fade.remove(&i); } else { sp.color.a = *a; }
                     list.push(y, sp);
+                    if what == Some(&Interact::Seesaw) && let Some(right) = plank::barrel(s, i) && let Some(b) = self.art.frame("objects", "barrel_obj") {
+                        let at = plank::seat(o, right, plank::tilt(s, i, t, self.settings.calm));
+                        list.push(y + 0.1, sprite(b, 0, at - v2(b.1.w as f32 / 2.0, 0.0), false, WHITE));
+                    }
                     if building && lit_up > 0.0 {
                         // Not everyone goes to bed at the same time.
                         let on = ((lit_up - 0.15 - 0.35 * hashf(o.x, o.y, 17)) * 8.0).clamp(0.0, 1.0) * if late && o.kind != "great_baobab" && hashf(o.x, o.y, 18) > 0.25 { 0.0 } else { 1.0 };
@@ -779,7 +802,8 @@ impl World {
             let (pose, act) = if mine { (self.own_pose(map, s, me), self.act) } else {
                 self.tracks.get_mut(&e.id).map_or((pose_of(e), None), |k| { let p = k.sample(play); (p, k.swing(p.anim, play, actor::ACT_TIME)) })
             };
-            let pos = v2(pose.x * PX, pose.y * PX);
+            let plank = self.seated.get(&e.id).copied();
+            let pos = plank.map_or(v2(pose.x * PX, pose.y * PX), |q| q.0);
             if !area.grow(64.0).contains_point(pos) { continue; }
             let phase = (e.id % 97) as f32 * 0.37;
             // On a seat or a bed: in front of it.
@@ -862,7 +886,7 @@ impl World {
                     plates.push((pos - v2(0.0, h), if near { name.clone() } else { String::new() }, None, 0xf6dfb4, e.id, Marker::None, false));
                 }
             }
-            sub.each(|y, q| list.push(if lie { y + 20.0 } else { y }, q));
+            sub.each(|y, q| list.push(if let Some(q) = plank { q.1 } else if lie { y + 20.0 } else { y }, q));
         }
         let icon_of = |m| match m { Marker::None => None, Marker::QuestOffer => Some("marker_quest"), Marker::QuestTurnIn => Some("marker_done"), Marker::Birthday => Some("marker_birthday") };
         let lh = self.p.line_h();
@@ -920,7 +944,17 @@ impl World {
             }
         };
         let tip = |pos: Vector2, f: Facing| pos + match f { Facing::Down => v2(8.0, -14.0), Facing::Up => v2(-6.0, -26.0), Facing::Left => v2(-15.0, -20.0), Facing::Right => v2(15.0, -20.0) };
-        if let Some(c) = self.cast { line(&mut self.p, tip(me, self.facing), c, true); }
+        // On the plank a rod is held out over the end, whoever is watching.
+        for (id, (at, _)) in &self.seated {
+            let Some(e) = s.entities.get(id).filter(|e| matches!(e.kind, EntityKind::Player { .. })) else { continue };
+            let k = if e.facing == Facing::Left { -1.0 } else { 1.0 };
+            let (hand, end) = (*at + v2(5.0 * k, -9.0), *at + v2(19.0 * k, -21.0));
+            for i in 0..=14 { let q = hand.lerp(end, i as f32 / 14.0); self.p.rect(self.above, q.x.round(), q.y.round(), 1.0, if i < 6 { 2.0 } else { 1.0 }, rgba(0x75463a, 1.0)); }
+            let to = if *id == s.my_entity { self.cast } else { Some(v2(end.x + 22.0 * k, (e.y + 0.5) * PX)) };
+            if let Some(c) = to { line(&mut self.p, end, c, true); }
+        }
+        let afloat = self.seated.contains_key(&s.my_entity);
+        if let Some(c) = self.cast.filter(|_| !afloat) { line(&mut self.p, tip(me, self.facing), c, true); }
         for e in s.entities.values() {
             if e.id == s.my_entity || e.anim != Anim::Fish { continue; }
             let pos = v2(e.x * PX, e.y * PX);

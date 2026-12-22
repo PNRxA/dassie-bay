@@ -166,6 +166,12 @@ pub fn cancel(g: &mut Game, p: PlayerId) {
     if end(g, p) { g.send(p, ServerMsg::FishEnd { item: None, size: 0.0, record: false }); }
 }
 
+/// They have had enough of fishing for now, and of sitting on a plank to do it.
+pub fn reel_in(g: &mut Game, p: PlayerId) {
+    cancel(g, p);
+    crate::social::coop::seesaw::leave(g, p);
+}
+
 pub fn walked(g: &mut Game, p: PlayerId) {
     if g.players.get(&p).and_then(|pl| pl.fishing.as_ref()).is_some_and(|c| g.tick > c.since + GRACE) { cancel(g, p); }
 }

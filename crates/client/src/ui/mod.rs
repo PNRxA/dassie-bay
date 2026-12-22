@@ -11,6 +11,7 @@ mod fishing;
 mod gallery;
 mod hud;
 mod keys;
+pub use keys::any_hint as key_hint;
 mod kit;
 mod reel;
 mod rhythm;
@@ -206,6 +207,8 @@ impl Ui {
         }
         out
     }
+
+    pub fn open_pot(&mut self, idx: ObjectIdx) { self.core.nav.push(Nav::Open(Box::new(screens::BigPot::new(idx)))); }
 
     pub fn update(&mut self, s: &ClientState, dt: f64) {
         kit::advance_clock(dt);

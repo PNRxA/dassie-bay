@@ -241,7 +241,7 @@ impl World {
         // By night one still wants to see their faces.
         let night = light::darkness(light::ambient((q.set.world.time % MINUTES_PER_DAY as f64) as f32, q.set.world.weather));
         for e in q.set.entities.values() { self.lights.add(v2(e.x, e.y) * PX - v2(0.0, 12.0), 3.2, rgba(0xffe2b0, 0.65 * night)); }
-        self.camera(map, me * PX, view, dt);
+        self.camera(map, NOBODY, me * PX, view, dt);
         self.draw(map, &q.set, me * PX, view, dt);
         self.hear(map, &q.set, view, dt);
         true

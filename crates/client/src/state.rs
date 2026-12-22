@@ -24,6 +24,8 @@ pub struct ClientState {
     pub region: Option<Id>,
     /// A moment with a neighbour, while it is on.
     pub stage: Option<crate::world::OnStage>,
+    /// Pots and planks in use in this zone, and when we heard.
+    pub coop: BTreeMap<ObjectIdx, (CoopUpdate, std::time::Instant)>,
 }
 
 impl ClientState {
@@ -50,10 +52,12 @@ impl ClientState {
                 self.bay = bay.clone();
                 self.me = (**save).clone();
                 self.world = world.clone();
+                self.coop.clear();
             }
             ServerMsg::EnterZone(z) => {
                 // Whatever took us elsewhere ends it; it can be had again.
                 self.stage = None;
+                if self.zone.zone != z.zone { self.coop.clear(); }
                 self.zone = (**z).clone();
                 self.me.zone = z.zone.clone();
                 self.entities = z.entities.iter().map(|e| (e.id, e.clone())).collect();
@@ -97,6 +101,10 @@ impl ClientState {
                 WorldUpdate::RaceBoard(id, b) => { self.world.race_board.insert(id.clone(), b.clone()); }
                 WorldUpdate::BigDig(d) => self.world.big_dig = d.clone(),
                 WorldUpdate::SongBoard(id, b) => { self.world.song_board.insert(id.clone(), b.clone()); }
+            },
+            ServerMsg::Coop(u) => match u {
+                CoopUpdate::PotGone(idx) | CoopUpdate::Seesaw { idx, seats: [None, None], .. } => { self.coop.remove(idx); }
+                CoopUpdate::Pot { idx, .. } | CoopUpdate::Seesaw { idx, .. } => { self.coop.insert(*idx, (u.clone(), std::time::Instant::now())); }
             },
             ServerMsg::Chat { from, text, .. } => {
                 self.chat.push((from.clone(), text.clone()));

@@ -43,7 +43,7 @@ pub fn dispatch(g: &mut Game, p: PlayerId, m: ClientMsg) {
         M::Unwear(slot) => items::unwear(g, p, slot),
         M::SetAppearance { palette } => items::set_palette(g, p, palette),
         M::FishResult { score } => fishing::result(g, p, score),
-        M::CancelFishing => fishing::cancel(g, p),
+        M::CancelFishing => fishing::reel_in(g, p),
         M::Place { slot, x, y, rot } => placement::place(g, p, slot, x, y, rot),
         M::PickUp(id) => placement::pick_up(g, p, id),
         M::MovePlaced { id, x, y, rot } => placement::move_placed(g, p, id, x, y, rot),

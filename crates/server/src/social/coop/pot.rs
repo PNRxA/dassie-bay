@@ -8,10 +8,6 @@ use crate::systems::chat;
 use dassie_shared::*;
 use rand::seq::IndexedRandom;
 
-/// Different things that make a stew, and a rich one.
-const STEW: usize = 4;
-const RICH: usize = 5;
-const FULL: usize = 12;
 /// Ticks after the last addition until it is served, or gone cold.
 pub const SIMMER: u64 = 60 * TICK_HZ as u64;
 const ROUND: f32 = 12.0;
@@ -35,21 +31,6 @@ struct Pot {
 }
 impl Pot {
     fn cooks(&self) -> Vec<PlayerId> { let mut v = vec![]; for (p, _) in &self.inside { if !v.contains(p) { v.push(*p); } } v }
-}
-
-/// What an ingredient does for a stew. `None`: not an ingredient.
-fn flavour(c: &Content, item: &str) -> Option<BuffKind> {
-    let d = c.item(item).filter(|_| c.spendable(item))?;
-    let tag = |t: &str| d.tags.iter().any(|x| x == t);
-    if d.kind == ItemKind::Fish { Some(BuffKind::FishBite) }
-    else if item == "wild_honey" { Some(BuffKind::Friendship) }
-    // Cooked dishes and seeds have such tags too, and are neither.
-    else if !matches!(d.kind, ItemKind::Crop | ItemKind::Forage) { None }
-    else if tag("mushroom") { Some(BuffKind::Luck) }
-    else if tag("herb") { Some(BuffKind::Friendship) }
-    else if tag("vegetable") { Some(BuffKind::Harvest) }
-    else if tag("fruit") || tag("berry") { Some(BuffKind::Speed) }
-    else { None }
 }
 
 fn at(g: &Game, zone: &str, idx: ObjectIdx) -> Option<usize> { g.social.coop.pot.0.iter().position(|s| s.zone == zone && s.idx == idx) }
@@ -77,11 +58,11 @@ pub fn look(g: &mut Game, p: PlayerId) {
 pub fn add(g: &mut Game, p: PlayerId, slot: u8) {
     let Some((zone, idx)) = super::nearest(g, p, &Interact::Pot) else { return };
     let Some(item) = g.slot(p, slot).map(|s| s.item.clone()) else { return };
-    if flavour(g.c, &item).is_none() { return g.notice(p, NoticeKind::Info, "That's not going in anybody's soup. Fruit, vegetables, mushrooms, herbs, fish or honey, please!"); }
+    if g.c.flavour(&item).is_none() { return g.notice(p, NoticeKind::Info, "That's not going in anybody's soup. Fruit, vegetables, mushrooms, herbs, fish or honey, please!"); }
     let known = at(g, &zone, idx);
     if let Some(s) = known.map(|i| &g.social.coop.pot.0[i]) {
         if s.inside.iter().any(|x| x.1 == item) { return g.notice(p, NoticeKind::Info, "There's one of those in there already. Something different?"); }
-        if s.inside.len() >= FULL { return g.notice(p, NoticeKind::Info, "Full to the brim! Time to serve it."); }
+        if s.inside.len() >= FULL_POT { return g.notice(p, NoticeKind::Info, "Full to the brim! Time to serve it."); }
     }
     let Some(o) = g.zones.get(&zone).and_then(|z| z.template.objects.get(idx as usize)) else { return };
     if !g.take_slot(p, slot, 1) { return; }
@@ -124,9 +105,7 @@ fn serve(g: &mut Game, i: usize) {
     let s = g.social.coop.pot.0.swap_remove(i);
     let (here, away): (Vec<PlayerId>, Vec<PlayerId>) = s.cooks().into_iter().partition(|p| g.is_near(*p, &s.zone, s.x, s.y, ROUND));
     let n = s.inside.len();
-    // The kind most of it is; of equals, the one that went in first.
-    let kinds: Vec<BuffKind> = s.inside.iter().filter_map(|x| flavour(g.c, &x.1)).collect();
-    let kind = kinds.iter().copied().rev().max_by_key(|k| kinds.iter().filter(|x| *x == k).count()).unwrap_or(BuffKind::Friendship);
+    let kind = g.c.stew(s.inside.iter().map(|x| &x.1)).unwrap_or(BuffKind::Friendship);
     give_back(g, s.inside.into_iter().filter(|x| away.contains(&x.0)).collect(), "The stew was served without you. Here's what you put in.");
     if here.is_empty() { return; }
     let helpers = here.len() - 1 + npc::count_near(g, &s.zone, s.x, s.y, NEIGHBOURS).min(2);
@@ -141,7 +120,7 @@ fn serve(g: &mut Game, i: usize) {
     };
     for p in &here {
         if rewards::turn(g, *p, "pot") <= FULL_BOWLS {
-            buffs::add(g, *p, kind, if n >= RICH { 2 } else { 1 }, seconds);
+            buffs::add(g, *p, kind, if n >= RICH_STEW { 2 } else { 1 }, seconds);
             g.notice(*p, NoticeKind::Good, format!("A bowl of {bowl}! {good}"));
         } else {
             buffs::add(g, *p, BuffKind::Friendship, 1, 120.0);

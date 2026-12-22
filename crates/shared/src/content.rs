@@ -381,6 +381,15 @@ pub enum Goal {
     Stay { days: u32 },
 }
 /// What `Goal::Together` can ask for.
+/// Different things that make a stew in the big pot, and a rich one, and as many as fit.
+pub const STEW: usize = 4;
+pub const RICH_STEW: usize = 5;
+pub const FULL_POT: usize = 12;
+/// Spadefuls until a big dig is out, and how many of a player's count each day.
+pub const BIG_DIG: u32 = 60;
+pub const SPADES_A_DAY: u32 = 20;
+/// Ground a big dig takes up, from the object's own tile to the right and up.
+pub fn in_big_dig(o: &crate::MapObject, x: i32, y: i32) -> bool { (o.x..o.x + 4).contains(&x) && (o.y - 2..=o.y).contains(&y) }
 pub const TOGETHER: [&str; 5] = ["pot", "seesaw", "dig", "map", "visit"];
 
 /// Bay-wide restoration projects everyone contributes to.
@@ -737,6 +746,26 @@ impl Content {
     /// Would `item` be used for `what`, when something is handed over or used up? (`matches` is about what it is.)
     pub fn pays_for(&self, what: &str, item: &str) -> bool {
         if !what.is_empty() && !what.starts_with("tag:") { what == item } else { self.matches(what, item) && self.spendable(item) }
+    }
+
+    /// What an ingredient does for a stew in the big pot. `None`: it does not go in.
+    pub fn flavour(&self, item: &str) -> Option<BuffKind> {
+        let d = self.item(item).filter(|_| self.spendable(item))?;
+        let tag = |t: &str| d.tags.iter().any(|x| x == t);
+        if d.kind == ItemKind::Fish { Some(BuffKind::FishBite) }
+        else if item == "wild_honey" { Some(BuffKind::Friendship) }
+        // Cooked dishes and seeds have such tags too, and are neither.
+        else if !matches!(d.kind, ItemKind::Crop | ItemKind::Forage) { None }
+        else if tag("mushroom") { Some(BuffKind::Luck) }
+        else if tag("herb") { Some(BuffKind::Friendship) }
+        else if tag("vegetable") { Some(BuffKind::Harvest) }
+        else if tag("fruit") || tag("berry") { Some(BuffKind::Speed) }
+        else { None }
+    }
+    /// The kind most of a stew is; of equals, the one that went in first.
+    pub fn stew<'a>(&self, inside: impl IntoIterator<Item = &'a Id>) -> Option<BuffKind> {
+        let kinds: Vec<BuffKind> = inside.into_iter().filter_map(|i| self.flavour(i)).collect();
+        kinds.iter().copied().rev().max_by_key(|k| kinds.iter().filter(|x| *x == k).count())
     }
 
     pub fn wing(&self, item: &str) -> Option<MuseumWing> {

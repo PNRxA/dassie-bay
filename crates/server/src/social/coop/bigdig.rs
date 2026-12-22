@@ -5,9 +5,6 @@ use crate::systems::{clock::dawn_index, spawning, zones::OVERWORLD};
 use dassie_shared::*;
 use rand::seq::IndexedRandom;
 
-/// Spadefuls until it is out.
-pub const DEEP: u32 = 60;
-pub const A_DAY: u32 = 20;
 /// Dawns between one site opening and the next, and at least this many after it was finished.
 const EVERY: i64 = 5;
 const REST: i64 = 2;
@@ -19,11 +16,8 @@ fn sites(g: &Game) -> Vec<&'static MapObject> { g.c.map(OVERWORLD).map(|m| m.obj
 
 fn site(g: &Game) -> Option<&'static MapObject> { sites(g).into_iter().find(|o| o.text.as_ref() == Some(&g.world.big_dig.site)) }
 
-/// Roped-off ground, four tiles by three from the lower left.
-fn inside(o: &MapObject, x: i32, y: i32) -> bool { (o.x..o.x + 4).contains(&x) && (o.y - 2..=o.y).contains(&y) }
-
 /// Is this somebody's dig, now or some other week? Nothing may be put down there.
-pub fn reserved(g: &Game, zone: &str, x: i32, y: i32) -> bool { zone == OVERWORLD && sites(g).iter().any(|o| inside(o, x, y)) }
+pub fn reserved(g: &Game, zone: &str, x: i32, y: i32) -> bool { zone == OVERWORLD && sites(g).iter().any(|o| in_big_dig(o, x, y)) }
 
 fn region(g: &Game, o: &MapObject) -> Option<&'static Id> { spawning::region_of(g, g.c.map(OVERWORLD)?, o.x + 1, o.y - 1) }
 
@@ -49,34 +43,34 @@ pub fn look(g: &mut Game, p: PlayerId, idx: ObjectIdx) {
     let here = site(g).is_some_and(|o| g.save(p).is_some_and(|s| s.zone == OVERWORLD) && g.zones.get(OVERWORLD).and_then(|z| z.template.objects.get(idx as usize)).is_some_and(|x| x.text == o.text));
     if !here { return; }
     let d = &g.world.big_dig;
-    let text = if d.finished { "All dug out! What a set of bones.".into() } else { format!("Something large, about {} spadefuls down. A job for a shovel.", DEEP - d.done.min(DEEP)) };
+    let text = if d.finished { "All dug out! What a set of bones.".into() } else { format!("Something large, about {} spadefuls down. A job for a shovel.", BIG_DIG - d.done.min(BIG_DIG)) };
     g.notice(p, NoticeKind::Info, text);
 }
 
 /// A shovel meets the ground. False if this is not the dig.
 pub fn spade(g: &mut Game, p: PlayerId, zone: &str, x: i32, y: i32) -> bool {
     if zone != OVERWORLD || g.world.big_dig.finished { return false; }
-    let Some(o) = site(g).filter(|o| inside(o, x, y)) else { return false };
-    if rewards::turns(g, p, "dig") >= A_DAY {
+    let Some(o) = site(g).filter(|o| in_big_dig(o, x, y)) else { return false };
+    if rewards::turns(g, p, "dig") >= SPADES_A_DAY {
         g.notice(p, NoticeKind::Info, "The ground here is too hard until tomorrow. So are your arms.");
         return true;
     }
     let n = rewards::turn(g, p, "dig");
     let strong = g.save(p).is_some_and(|s| s.appearance.species == Species::Dinosaur);
     let d = &mut g.world.big_dig;
-    let stage = d.done * 3 / DEEP;
-    d.done = (d.done + if strong { 2 } else { 1 }).min(DEEP);
+    let stage = d.done * 3 / BIG_DIG;
+    d.done = (d.done + if strong { 2 } else { 1 }).min(BIG_DIG);
     d.helpers.insert(p);
-    let (done, new) = (d.done, d.done * 3 / DEEP > stage);
+    let (done, new) = (d.done, d.done * 3 / BIG_DIG > stage);
     g.fx(zone, Fx::Dig, x as f32 + 0.5, y as f32 + 0.5, None);
     if n == 1 { g.emit(p, GameEvent::Together { what: "dig" }); }
-    if done >= DEEP { finish(g, o); return true; }
+    if done >= BIG_DIG { finish(g, o); return true; }
     tell(g);
     if new {
         g.fx(zone, Fx::Sparkle, o.x as f32 + 2.0, o.y as f32 - 0.5, None);
-        let text = if done * 3 / DEEP == 1 { "A bone! And it's attached to another bone!" } else { "Ribs! Lots of ribs! It goes on and on!" };
+        let text = if done * 3 / BIG_DIG == 1 { "A bone! And it's attached to another bone!" } else { "Ribs! Lots of ribs! It goes on and on!" };
         for q in g.player_ids() { if g.is_near(q, zone, o.x as f32 + 2.0, o.y as f32, 12.0) { g.notice(q, NoticeKind::Good, text); } }
-    } else if n == A_DAY { g.notice(p, NoticeKind::Info, "That's plenty for one day. The rest will still be here tomorrow."); }
+    } else if n == SPADES_A_DAY { g.notice(p, NoticeKind::Info, "That's plenty for one day. The rest will still be here tomorrow."); }
     true
 }
 

@@ -100,7 +100,10 @@ impl INode for App {
         let input = live && !self.ui().captures_input();
         let mut world = self.world.take().expect("ready ran");
         world.frame(&mut self.state, dt, input, live);
-        for m in world.take_out() { self.send(m); }
+        for m in world.take_out() {
+            // The pot is a panel of our own; the server only hears about what goes in.
+            if let ClientMsg::Interact(Target::Object(i)) = m && world.is_pot(i) { self.ui().open_pot(i); } else { self.send(m); }
+        }
         if let Some(slot) = world.take_slot() { self.state.held_slot = slot; self.send(ClientMsg::Hold(slot)); }
         self.world = Some(world);
         let state = std::mem::take(&mut self.state);

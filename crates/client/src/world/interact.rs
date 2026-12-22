@@ -28,6 +28,11 @@ pub fn tool_slot(s: &ClientState, kind: ToolKind) -> Option<u8> {
     s.me.inventory.slots.iter().enumerate().filter_map(|(i, x)| tool_of(&x.as_ref()?.item).filter(|t| t.0 == kind).map(|t| (t.1, i as u8))).max().map(|t| t.1)
 }
 
+fn ours(s: &ClientState, q: &Placed) -> bool { if s.zone.zone.starts_with("home:") { s.zone.owned } else { q.owner == s.my_id } }
+
+/// Whether a friend could explain how this was made: patterns learnt with a skill, not known yet.
+fn teaches(s: &ClientState, item: &str) -> bool { content().recipes.values().any(|r| r.output == item && matches!(r.unlock, Unlock::Skill { .. }) && !s.me.recipes.contains(&r.id)) }
+
 /// Only these can be in hand. A tool deeper in the bag works all the same: the message names its slot.
 fn in_hotbar(slot: u8) -> bool { slot < 10 }
 
@@ -35,6 +40,9 @@ fn in_hotbar(slot: u8) -> bool { slot < 10 }
 const PLACE_RANGE: f32 = 5.0;
 
 impl World {
+    /// The big pot has a panel of its own, which opens without asking the server.
+    pub fn is_pot(&self, i: ObjectIdx) -> bool { self.props.get(i as usize).is_some_and(|p| p.def.is_some_and(|d| d.interact == Interact::Pot)) }
+
     pub fn begin_place(&mut self, slot: u8, s: &ClientState) {
         let Some(st) = s.me.inventory.slots.get(slot as usize).and_then(|x| x.as_ref()) else { return };
         if !matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. })) { return; }
@@ -64,7 +72,9 @@ impl World {
         else if e.is_action_pressed("use_tool") || e.is_action_pressed("use_item") { self.use_held(s, false); }
         else if e.is_action_pressed("rotate") {
             // Pick up the nearest piece of our own furniture to move it.
-            if let Some(id) = self.own_furniture(s) { self.start_move(id, s); }
+            if let Some(id) = self.furniture(s, |q| ours(s, q)) { self.start_move(id, s); }
+            // In a friend's burrow the same key asks about it; chairs and stoves are for using first.
+            else if s.zone.zone.starts_with("home:") && !s.zone.owned && let Some(id) = self.furniture(s, |q| teaches(s, &q.item)) { self.out.push(ClientMsg::Coop(CoopMsg::AskPattern(id))); }
         } else if e.is_action_pressed("cancel") && self.cast.is_some() { self.out.push(ClientMsg::CancelFishing); self.cast = None; }
     }
 
@@ -196,7 +206,19 @@ impl World {
             let turn = if dist < 0.3 { 0.0 } else { 0.7 * (1.0 - d.normalized().dot(look)) };
             out.push((dist + turn - bonus, Aim { at, label, act }));
         };
+        // Up on the plank there is one thing to do besides fishing.
+        if self.seated.contains_key(&s.my_entity) {
+            add(me, self.seated[&s.my_entity].0, 0.0, 1.0, "Hop off the plank".into(), Act::Send(ClientMsg::CancelFishing));
+            return out;
+        }
         let me_tile = (me.x.floor() as i32, me.y.floor() as i32);
+        if s.zone.zone == "overworld" && let Some(q) = &s.me.treasure && (q.x - me_tile.0).abs() <= 1 && (q.y - me_tile.1).abs() <= 1 {
+            let at = v2(me.x, me.y);
+            match tool_slot(s, ToolKind::Shovel) {
+                Some(t) => add(at, at * PX, 0.5, 1.0, "Dig where the cross is".into(), Act::Tool(t, q.x, q.y)),
+                None => add(at, at * PX, -0.5, 1.0, "This is the spot! Now for a shovel".into(), Act::Send(ClientMsg::Interact(Target::Tile(q.x, q.y)))),
+            }
+        }
         for e in s.entities.values() {
             if e.id == s.my_entity { continue; }
             let q = v2(e.x, e.y);
@@ -244,8 +266,28 @@ impl World {
                             let act = if zone == "home" || zone == "ranch" { go } else { Act::Door(ClientMsg::Interact(Target::Object(i))) };
                             add(v2(x0 + 0.5, y1 - 0.5), v2((x0 + 0.5) * PX, y1 * PX), 0.8, 1.7, label, act);
                         }
+                        Interact::BigDig => {
+                            let dig = &s.world.big_dig;
+                            if dig.site.is_empty() || o.text.as_ref() != Some(&dig.site) { continue; }
+                            // Any of the roped-off ground will do: the bit nearest our feet.
+                            let near = v2(me.x.clamp(x0 + 0.1, x0 + 3.9), me.y.clamp(y1 - 2.9, y1 - 0.1));
+                            let mark = v2(near.x.floor() * PX + 8.0, (near.y.floor() + 1.0) * PX);
+                            match tool_slot(s, ToolKind::Shovel).filter(|_| !dig.finished) {
+                                Some(t) => add(near, mark, 0.1, 1.8, format!("Dig for something large ({} of {BIG_DIG})", dig.done.min(BIG_DIG)), Act::Tool(t, near.x.floor() as i32, near.y.floor() as i32)),
+                                None => add(near, at, -0.4, 1.8, if dig.finished { "Admire the bones".into() } else { "Look at the roped-off ground".into() }, go),
+                            }
+                        }
                         other => {
                             let label = match other {
+                                Interact::Pot => if s.coop.contains_key(&i) { "Add something to the big pot".into() } else { "Cook in the big pot".into() },
+                                Interact::Seesaw => match s.coop.get(&i) {
+                                    Some((CoopUpdate::Seesaw { seats, .. }, _)) => match seats.iter().flatten().filter_map(|e| match &s.entities.get(e)?.kind { EntityKind::Player { name, .. } => Some(name.as_str()), _ => None }).collect::<Vec<_>>()[..] {
+                                        [one] => format!("Take the other end, opposite {one}"),
+                                        _ => "Look at the very long plank".into(),
+                                    },
+                                    _ => "Take a seat on the very long plank".into(),
+                                },
+                                Interact::Guestbook => if s.zone.owned { "Look through your visitors' book".into() } else { "Sign the visitors' book".into() },
                                 Interact::Shop { shop } => format!("Browse {}", c.shops.get(shop).map_or("the shop", |q| &q.name)),
                                 Interact::Craft { .. } => format!("Use {}", name.to_lowercase()),
                                 Interact::MuseumDesk => "Donate or browse the collection".into(),
@@ -270,7 +312,9 @@ impl World {
                             // Big walkable things (stage, sun rock) are reached anywhere on them.
                             let near = if d.solid == (0, 0) && let Some(f) = p.full { v2(me.x.clamp(x0, x0 + (f.1.w as f32 / PX - 1.0).max(1.0)), me.y.clamp(y1 - (f.1.h as f32 / PX).max(1.0), y1)) } else { near };
                             let near = if (near - v2(me.x.clamp(x0, x0 + 1.0), me.y.clamp(y1 - 1.0, y1))).length() > REACH { v2(me.x.clamp(x0, x0 + 1.0), me.y.clamp(y1 - 1.0, y1)) } else { near };
-                            add(near, at, 0.2, 1.8, label, go);
+                            // By the door, where "Go outside" would like a word too.
+                            let bonus = if d.interact == Interact::Guestbook && !s.zone.owned { 0.9 } else { 0.2 };
+                            add(near, at, bonus, 1.8, label, go);
                         }
                     }
                 }
@@ -297,9 +341,11 @@ impl World {
             let near = v2(me.x.clamp(x0, x0 + w as f32), me.y.clamp(y1 - h as f32, y1));
             let at = v2((x0 + w as f32 / 2.0) * PX, y1 * PX);
             let go = Act::Send(ClientMsg::Interact(Target::Placed(q.id)));
-            let ours = if s.zone.zone.starts_with("home:") { s.zone.owned } else { q.owner == s.my_id };
-            if *seat { add(near, at, 0.1, 1.7, format!("Sit on {}", name.to_lowercase()), go); }
-            else if station.is_some() { add(near, at, 0.2, 1.7, format!("Use {}", name.to_lowercase()), go); }
+            let ours = ours(s, q);
+            let ask = if s.zone.zone.starts_with("home:") && !ours && teaches(s, &q.item) { format!(" ({}: how was it made?)", crate::ui::key_hint("rotate")) } else { String::new() };
+            if *seat { add(near, at, 0.1, 1.7, format!("Sit on {}{ask}", name.to_lowercase()), go); }
+            else if station.is_some() { add(near, at, 0.2, 1.7, format!("Use {}{ask}", name.to_lowercase()), go); }
+            else if s.zone.zone.starts_with("home:") && !ours && teaches(s, &q.item) { add(near, at, -0.6, 1.6, format!("Ask how the {} was made", name.to_lowercase()), Act::Send(ClientMsg::Coop(CoopMsg::AskPattern(q.id)))); }
             else if ours { add(near, at, if *placement == Placement::Rug { -1.6 } else { -0.9 }, 1.6, format!("Move {}", name.to_lowercase()), Act::Move(q.id)); }
         }
         out
@@ -360,12 +406,12 @@ impl World {
 
     // ---- furniture ----
 
-    fn own_furniture(&self, s: &ClientState) -> Option<u32> {
+    fn furniture(&self, s: &ClientState, wanted: impl Fn(&Placed) -> bool) -> Option<u32> {
         let me = v2(self.pred.body.x, self.pred.body.y);
         let look = me + dir(self.facing) * 0.8;
         let p = if self.mouse_mode { self.mouse_world() / PX } else { look };
         let c = content();
-        s.zone.placed.iter().filter(|q| if s.zone.zone.starts_with("home:") { s.zone.owned } else { q.owner == s.my_id }).filter_map(|q| {
+        s.zone.placed.iter().filter(|q| wanted(q)).filter_map(|q| {
             let ItemKind::Furniture { placement, size, .. } = c.item(&q.item)?.kind else { return None };
             let (w, h) = if q.rot % 2 == 1 { (size.1, size.0) } else { size };
             let near = v2(p.x.clamp(q.x as f32, (q.x + w as i32) as f32), p.y.clamp((q.y + 1 - h as i32) as f32, (q.y + 1) as f32));

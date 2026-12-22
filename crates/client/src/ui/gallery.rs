@@ -97,6 +97,18 @@ impl INode for UiGallery {
     fn exit_tree(&mut self) { self.ui = None; self.world = None; crate::atlas::clear(); }
 }
 
+/// Everything that goes in the big pot, a few of each kind.
+fn larder_ids() -> Vec<Id> {
+    let c = content();
+    let of = |k| c.items.keys().filter(move |i| c.flavour(i) == Some(k)).cloned().collect::<Vec<_>>();
+    let all = [BuffKind::Harvest, BuffKind::Speed, BuffKind::Harvest, BuffKind::FishBite, BuffKind::Luck, BuffKind::Friendship].map(of);
+    let mut out = vec![];
+    for n in 0..5 { for v in &all { if let Some(i) = v.get(n) && !out.contains(i) { out.push(i.clone()); } } }
+    out
+}
+fn larder(s: &mut ClientState) { for (i, id) in larder_ids().into_iter().take(22).enumerate() { if let Some(q) = s.me.inventory.slots.get_mut(i + 8) { *q = Some(Stack { item: id, count: 1 + i as u32 % 5 }); } } }
+fn guests(n: u32) -> Vec<GuestEntry> { (0..n).map(|i| { let who = [("Maximilian", None, 2), ("Nia", None, 3), ("", Some("tilly"), 0)][i as usize % 3]; GuestEntry { from: who.2, npc: who.1.map(Into::into), name: who.0.into(), stamp: (i * 3 % 8) as u8, day: 17 - (n - 1 - i).min(17) } }).collect() }
+fn cross(_: &ClientState, spot: &str, with: Option<&str>) -> Treasure { let q = content().maps.get("overworld").and_then(|m| m.spots.get(spot)).map_or((80, 80), |q| (q.x as i32 + 3, q.y as i32 + 2)); Treasure { x: q.0, y: q.1, shared_with: with.map(Into::into) } }
 fn open(ui: &mut Ui, s: impl Screen) { ui.core.nav.push(Nav::Open(Box::new(s))); }
 fn msg(ui: &mut Ui, s: &mut ClientState, m: ServerMsg) { s.apply(&m); ui.on_msg(&m, s); }
 fn at_title(ui: &mut Ui, m: title::Mode) { ui.phase = super::Phase::Title; open(ui, title::Title::at(m)); }
@@ -156,6 +168,15 @@ const SHOTS: &[(&str, Setup)] = &[
     ("mail_write", |u, _| open(u, Compose::staged())),
     ("homes", |u, _| open(u, Homes { list: vec![home(1, "Juniper", true, true), home(2, "Maximilian", true, true), home(3, "Nia", false, true), home(4, "Bo", false, false)] })),
     ("upgrade", |u, _| open(u, Upgrade { tier: Some(2), pebbles: 5000, items: vec![("wood".into(), 60), ("stone".into(), 40), ("clay".into(), 20)] })),
+    ("pot_empty", |u, s| { s.me.inventory.slots.iter_mut().for_each(|s| *s = None); open(u, BigPot::new(3)); }),
+    ("pot_stew", |u, s| { larder(s); msg(u, s, ServerMsg::Coop(CoopUpdate::Pot { idx: 3, inside: larder_ids().into_iter().take(4).collect(), cooks: vec!["Juniper".into(), "Maximilian".into()], serve_in: 48 })); open(u, BigPot::new(3)); }),
+    ("pot_full", |u, s| { larder(s); msg(u, s, ServerMsg::Coop(CoopUpdate::Pot { idx: 3, inside: larder_ids().into_iter().take(12).collect(), cooks: vec!["Juniper".into(), "Maximilian".into(), "Nia".into()], serve_in: 12 })); open(u, BigPot::new(3)); }),
+    ("book_sign", |u, _| open(u, Guestbook::new(2, "Maximilian".into(), guests(5), true))),
+    ("book_mine", |u, _| open(u, Guestbook::new(1, "Juniper".into(), guests(18), false))),
+    ("book_empty", |u, _| open(u, Guestbook::new(1, "Juniper".into(), vec![], false))),
+    ("treasure", |u, s| { s.me.treasure = Some(cross(s, "beach_fire", None)); open(u, TreasureMap); }),
+    ("treasure_shared", |u, s| { s.me.treasure = Some(cross(s, "plaza", Some("Maximilian"))); open(u, TreasureMap); }),
+    ("map_treasure", |u, s| { s.me.treasure = Some(cross(s, "beach_fire", None)); open(u, MapScreen::default()); }),
     ("nest", |u, _| open(u, NestScreen::default())),
     ("nest_empty", |u, s| { s.me.nest = Nest::default(); open(u, NestScreen::default()); }),
     ("wardrobe", |u, _| open(u, Wardrobe)),
