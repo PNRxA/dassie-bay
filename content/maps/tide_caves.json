@@ -264,7 +264,6 @@
   {"kind": "copper_node", "x": 7, "y": 44},
   {"kind": "coral_patch", "x": 17, "y": 44},
   {"kind": "glow_shroom", "x": 29, "y": 44},
-  {"kind": "coral_patch", "x": 64, "y": 44},
   {"kind": "copper_node", "x": 65, "y": 44},
   {"kind": "small_rock", "x": 32, "y": 45},
   {"kind": "coal_node", "x": 41, "y": 45},

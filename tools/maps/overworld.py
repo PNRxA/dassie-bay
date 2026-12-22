@@ -1,4 +1,6 @@
 """The bay. x grows east, y grows south; high ground is in the north, the sea opens to the south."""
+import math
+
 import numpy as np
 
 from dressing import dress
@@ -29,6 +31,7 @@ def build():
     lagoon(m)
     skerries(m)
     sea(m)
+    mend(m)
     m.seal((163, 114))
     dress(m, level)
     while m.seal((163, 114)): pass
@@ -145,8 +148,9 @@ def heights(m, land):
 
 def water(m):
     g = m.g
+    salt = m.is_("wD")
     # The gorge: deep, fast and too wide to hop.
-    path = [(203, 4), (202, 20), (206, 36), (206, 48), (202, 64), (206, 82), (206.5, 100), (203, 116), (204, 128), (208, 142), (207, 152)]
+    path = [(206, 4), (207, 20), (206, 36), (206, 48), (202, 64), (206, 82), (206.5, 100), (203, 116), (204, 128), (208, 142), (207, 152)]
     m.fill(m.stroke(path, 8.5, .5), "w", "gmfsdjbr")
     m.fill(m.stroke(path, 6.5, .5), "D", "wgmfsdjbr")
     # Kopje stream: spring on the second terrace, pool below the first cliff, meadow, bay.
@@ -174,6 +178,7 @@ def water(m):
     m.fill(m.ellipse(55, 203, 23.5, 12.5, .22), "D", "w")
     m.fill(m.stroke([(32, 206), (22, 212), (8, 214)], 6, .8), "D", "wgfmsd")
     isle = m.ellipse(56, 203, 11, 7.4, .2)
+    m.fresh = m.is_("wD") & ~salt
     m.fill(isle, "s"); m.fill(m.ellipse(56, 202.5, 9, 5.6, .2), "f")
     m.fill(m.rect(52, 198, 60, 201), "C"); m.fill(m.rect(53, 197, 59, 197), "C")
     m.fill(m.rect(55, 200, 57, 201), "p"); g[199, 56] = "c"
@@ -209,37 +214,45 @@ def roads(m):
     r("cove", [(232, 161), (246, 153), (262, 149), (276, 143), (286, 137)], 2.6)
     r("cove_loop", [(276, 143), (287, 150), (288, 163), (276, 174), (262, 181), (249, 187)], 2.4)
     # Clover Meadow.
-    r("farm", [(68, 112), (62, 118), (63, 128), (64, 137), (59, 147), (60, 157), (60, 168), (61, 178), (62, 186)], 2.8)
+    r("farm", [(68, 112), (62, 118), (63, 128), (64, 137), (59, 147), (60, 157), (60, 168), (61, 177), (62, 183)], 2.8)
     r("orchard", [(110, 116), (112, 126), (108, 134), (112, 142), (120, 146), (130, 138)], 2.4)
     r("kopje_e", [(102, 115), (105, 104), (101, 94), (99, 88), (98, 80)], 3)
     r("kopje_w", [(30, 108), (24, 101), (27, 93), (31, 88), (31, 78)], 2.8)
     r("shore_w", [(78, 187), (92, 180), (103, 166), (112, 156), (121, 150), (131, 138)], 2.4)
     # Kopje Highlands.
-    r("k1", [(112, 75.5), (104, 76), (98, 79), (86, 71), (70, 72), (56, 69), (42, 74), (31, 77), (26, 70), (29, 62), (30, 54)], 2.8, ch="p")
-    r("k2", [(30, 54), (40, 49), (54, 47), (66, 51), (80, 46), (92, 43), (103, 42), (112, 42), (122, 41)], 2.8)
-    r("k3", [(60, 49), (61, 40), (61, 32), (61, 26)], 2.8)
-    r("k4", [(61, 26), (52, 25), (44, 24), (39, 20), (37, 16)], 2.4)
-    r("k5", [(61, 26), (74, 25), (79, 21), (78, 14), (70, 11)], 2.6)
+    r("k1", [(112, 75.5), (104, 76), (98, 79), (86, 71), (70, 72), (56, 69), (42, 74), (31, 77), (26, 70), (29, 62), (30, 54)], 2.8, ch="d")
+    r("k2", [(30, 54), (40, 49), (54, 47), (66, 51), (80, 46), (92, 43), (103, 42), (112, 42), (122, 41)], 2.8, ch="d")
+    r("k3", [(60, 49), (61, 40), (61, 32), (61, 26)], 2.8, ch="d")
+    r("k4", [(61, 26), (52, 25), (44, 24), (39, 20), (37, 16)], 2.4, ch="d")
+    r("k5", [(61, 26), (74, 25), (79, 21), (78, 14), (70, 11)], 2.6, ch="d")
     # Whisper Woods.
-    r("w1", [(160.5, 60), (152, 52), (152, 42), (158, 33), (154, 26)], 2.6)
-    r("w2", [(122, 41), (132, 37), (138, 28), (147, 25), (158, 27), (168, 32), (180, 34), (193, 37), (201, 38.5), (210, 38.5)], 2.6)
-    r("w3", [(138, 28), (133, 20), (134, 14)], 2.2)
-    r("w4", [(180, 34), (173, 24), (172, 15), (163, 12), (153, 15), (147, 25)], 2.2)
+    r("w1", [(160.5, 60), (152, 52), (152, 42), (158, 33), (154, 26)], 2.6, ch="d")
+    r("w2", [(122, 41), (132, 37), (138, 28), (147, 25), (158, 27), (168, 32), (180, 34), (193, 37), (201, 38.5), (210, 38.5)], 2.6, ch="d")
+    r("w3", [(138, 28), (133, 20), (134, 14)], 2.2, ch="d")
+    r("w4", [(180, 34), (173, 24), (172, 15), (163, 12), (153, 15), (147, 25)], 2.2, ch="d")
     # Fern Vale.
     r("v1", [(212, 100.5), (222, 99), (234, 93), (248, 98), (256, 94), (266, 90), (276, 96), (286, 102), (291, 111)], 3)
-    r("v2", [(224, 99), (226, 109), (230, 121), (244, 125), (260, 122), (274, 118), (290, 113)], 2.6)
+    r("v2", [(224, 99), (226, 109), (230, 121), (244, 125), (260, 122), (274, 118), (290, 113)], 2.6, ch="d")
     r("v3", [(252, 97), (254, 86), (253, 76), (253, 66), (255, 60)], 3)
-    r("v4", [(288, 104), (293, 94), (291, 84)], 2.4)
+    r("v4", [(288, 104), (293, 94), (291, 84)], 2.4, ch="d")
     # Emberpeak.
     r("e1", [(255, 60), (244, 61), (232, 59)], 2.6)
     r("e2", [(255, 60), (268, 62), (281, 57), (285, 50), (284, 42), (274, 40), (262, 41), (256, 38), (255, 31), (257, 25), (264, 24)], 2.8)
     r("e3", [(258, 37), (249, 37), (241, 35), (235, 31), (234, 23)], 2.4)
     # Goat track to the hidden shelf on the west cliffs.
-    r("k6", [(30, 62), (22, 55), (22, 40), (23, 26), (23, 15), (24, 10)], 2)
+    r("k6", [(30, 62), (22, 55), (22, 40), (23, 26), (23, 15), (24, 10)], 2, ch="d")
     # Moonlit Lagoon.
-    r("ring", [(62, 183), (74, 185), (86, 192), (90, 203), (85, 214), (70, 222), (54, 224), (38, 222), (28, 214), (23, 204), (27, 192), (38, 185), (50, 182), (62, 183)], 2.4)
+    r("ring", [(62, 183), (74, 185), (86, 192), (90, 203), (85, 214), (70, 222), (54, 224), (38, 222), (28, 214), (23, 204), (27, 192), (38, 185), (50, 182), (62, 183)], 2.4, ch="d")
     # Skerries.
     r("s1", [(168, 196), (168, 203), (166, 211), (160, 217), (154, 224)], 2.8, ch="n")
+
+
+def mend(m):
+    """Fills one-tile holes left where roads meet."""
+    for _ in range(2):
+        for ch in "pd":
+            n = sum((np.roll(m.g == ch, s, a)).astype(int) for s in (1, -1) for a in (0, 1))
+            m.g[(n >= 3) & m.is_("gmfjdrbs") & (m.g != ch) & m.keep] = ch
 
 
 def lamps(m, pts):
@@ -260,13 +273,13 @@ def link(m, x, y, width=1.7):
     best = None
     for ty in range(max(0, y), min(H, y + 16)):
         for tx in range(max(0, x - 14), min(W, x + 15)):
-            if m.g[ty, tx] in "pk":
+            if m.paths[ty, tx]:
                 c = abs(tx - x) + abs(ty - y) * .8
                 if best is None or c < best[0]: best = (c, tx, ty)
     if best is None: return
     _, tx, ty = best
     mid = (x + .5 + (tx - x) * .3, y + .5 + (ty - y) * .7)
-    m.road([(x + .5, y + .5), mid, (tx + .5, ty + .5)], width, over="gmfsdjrbn")
+    m.road([(x + .5, y + .5), mid, (tx + .5, ty + .5)], width, ch=m.g[ty, tx] if m.g[ty, tx] in "dn" else "p", over="gmfsdjrbn")
 
 
 def travel(m, x, y): m.put("travel_post", x, y); m.low[y:y + 4, x - 1:x + 2] = True; m.keep[y:y + 3, x - 1:x + 2] = True
@@ -298,6 +311,11 @@ def village(m):
     cottage(m, "coralie", "seal", 169, 126)
     cottage(m, "ankie", "dino", 192, 119)
     cottage(m, "stig", "dino", 119, 112)
+    for x, y in ((154, 112), (166, 112)):
+        m.fill(m.rect(x, y - 1, x + 1, y), "m", "p")
+        for a in (x, x + 1):
+            for b in (y - 1, y): m.put("flower_patch", a, b)
+    for x, y in ((158, 109), (159, 108), (160, 108), (161, 108), (162, 109)): m.put("flower_patch", x, y)
     # Market Street and the harbour.
     m.put("market_stall", 153, 120); m.put("market_stall", 165, 120); m.spot("market", 160, 122)
     m.put("crate_obj", 156, 120); m.put("barrel_obj", 152, 120); m.put("crate_obj", 168, 120)
@@ -355,7 +373,7 @@ def beach(m):
     m.spot("beach_fire", 240, 176, 2); m.put("campfire", 238, 175)
     for p in ((235, 173), (240, 172), (235, 177)): m.put("log_pile", *p)
     m.spot("beach_towels", 233, 183, 1)
-    for x, y in ((229, 178), (232, 181), (236, 185), (227, 174)): m.put("towel_obj", x, y); m.put("beach_umbrella_obj", x + 1, y - 1)
+    for x, y in ((231, 180), (234, 184), (237, 188), (229, 176)): m.put("towel_obj", x, y); m.put("beach_umbrella_obj", x + 1, y - 1)
     m.spot("surf_rock", 231, 194); m.put("big_rock", 229, 193)
     # Tide caves open where the vale's cliff meets the cove.
     x = 286
@@ -420,7 +438,7 @@ def meadow(m):
     sign(m, 61, 127, "COMMUNITY FIELD. Dig, sow, water, repeat. Helping a neighbour's turnip is good luck.")
     sign(m, 58, 152, "South: Moonlit Lagoon. Nicest after dark, when it remembers to glow.")
     # Secret clearing in the north-west corner.
-    m.put("mushroom_ring", 16, 97); m.put("stump", 20, 99)
+    m.put("mushroom_ring", 34, 97); m.put("stump", 37, 95); m.put("glow_shroom", 33, 95)
 
 
 def kopje(m):
@@ -435,7 +453,7 @@ def kopje(m):
     x = 88
     y = max(int(v) for v in np.nonzero(m.g[:, x] == "C")[0] if 24 < v < 42)
     cave_mouth(m, "ember_caves", x, y, "clear_mine", "mine_rubble")
-    m.road([(x + .5, y + 1.5), (x + .5, 44)], 3, over="grmdp")
+    m.road([(x + .5, y + 1.5), (x + .5, 44)], 3, ch="d", over="grmd")
     m.spot("kopje_mine", x + 4, y + 3); m.put("project_clear_mine", x + 4, y + 1); m.put("lamp_post", x - 3, y + 2)
     m.put("crate_obj", x - 4, y + 2); m.put("barrel_obj", x - 4, y + 3); m.put("log_pile", x + 6, y + 3)
     cottage(m, "boulder", "hyrax", 74, 41); cottage(m, "pterry", "dino", 44, 18)
@@ -454,16 +472,19 @@ def kopje(m):
 def vale(m):
     m.spot("vale_gate", 215, 100); travel(m, 219, 96)
     m.spot("vale_nest", 270, 83, 2)
-    m.road([(265, 91), (268, 87), (270, 84)], 2.4)
+    m.road([(265, 91), (268, 87), (270, 84)], 2.4, ch="d")
     for p in ((267, 80), (271, 79), (274, 83)): m.put("dino_nest_decor", *p)
     m.put("bones_decor", 264, 82)
     m.spot("vale_swamp", 246, 122, 1); m.spot("vale_falls", 290, 82, 1)
-    m.road([(246, 124), (246, 116)], 2.2)
+    m.road([(246, 124), (246, 116)], 2.2, ch="d")
     m.spot("vale_ruins", 292, 116, 2)
     # Ruins of the first bay-folk: a broken square of walls around an old shrine.
     m.fill(m.ellipse(292, 117, 7, 5, .1), "p", "jg")
-    for x, y in ((285, 113), (286, 113), (287, 113), (289, 112), (296, 113), (297, 113), (298, 114), (298, 115), (285, 118), (285, 119), (286, 121), (287, 121), (297, 121), (298, 120), (294, 122)):
-        m.put("stone_wall", x, y)
+    for i in range(64):
+        a = i / 64 * math.tau
+        x, y = round(292 + 8 * math.cos(a)), round(117 + 5.4 * math.sin(a))
+        if i % 9 not in (0, 1) and not m.paths[y, x] and not m.solid[y, x] and not (y < 115 and 290 < x < 295): m.put("stone_wall", x, y)
+    for x, y in ((288, 115), (296, 115), (296, 120)): m.put("stone_wall", x, y)
     m.put("shrine", 292, 112); m.put("statue_founders", 288, 118); m.put("bones_decor", 294, 119)
     for i, p in enumerate(((220, 99), (234, 94), (249, 98), (266, 91), (284, 101), (274, 118), (232, 121))): m.spot(f"jungle_{i + 1}", *p)
     m.put("flag_vale_run", 221, 97)
@@ -484,7 +505,7 @@ def woods(m):
     m.spot("woods_pond", 170, 27, 1); m.put("bench", 168, 24)
     m.spot("woods_shrine", 134, 14, 2); m.put("shrine", 134, 11); m.put("lamp_post", 131, 13); m.put("lamp_post", 138, 13)
     m.spot("woods_hollow", 127, 27, 2); m.fill(m.ellipse(127, 26, 5, 4, .2), "g", "f"); m.put("log_pile", 124, 24); m.put("mushroom_ring", 126, 25)
-    m.road([(136, 31), (131, 29), (128, 27)], 1.8)
+    m.road([(136, 31), (131, 29), (128, 27)], 1.8, ch="d")
     cottage(m, "clementine", "hyrax", 160, 40); travel(m, 149, 39)
     m.put("campfire", 163, 22)
     lamps(m, [(150, 30), (141, 24), (166, 34), (189, 34), (150, 48)])

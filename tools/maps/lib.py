@@ -117,6 +117,7 @@ class Map:
         self.region_key, self.objects, self.spots = {}, [], {}
         self.solid = np.zeros((h, w), bool)     # blocked by objects in any project state
         self.keep = np.zeros((h, w), bool)      # reserved: no solid objects
+        self.paths = np.zeros((h, w), bool)     # every road tile, whatever it is paved with
         self.low = np.zeros((h, w), bool)       # nothing tall: it would hide a path, a doorstep or a neighbour
         self.used = np.zeros((h, w), bool)      # has an object anchor/visual, keep others off
         self.rng, self.noise = random.Random(seed), Noise(seed, w, h)
@@ -189,8 +190,9 @@ class Map:
         if over:
             m &= self.is_(over)
         water = m & self.is_("Dw")
-        self.g[m & ~water & ~self.is_("hk")] = ch
+        self.g[m & ~water & ~self.is_("hkp" if ch == "d" else "hk")] = ch
         self.g[water] = bridge
+        self.paths |= m
         if keep:
             self.keep |= m
             for i in (1, 2): self.low[i:] |= m[:-i]
@@ -221,6 +223,9 @@ class Map:
         for a, b in t:
             self.solid[b, a] = True
         self.used[y, x] = True
+        if "flat" in SIZES.get(kind, {}).get("flags", ()):
+            (w, h), l = SIZES[kind]["sprite"], SIZES[kind]["left"]
+            self.used[max(0, y - h // 16 + 1):y + 1, max(0, x - l // 16):x + (w - l) // 16] = True
         return o
 
     def building(self, kind, x, y, zone=None, ruin=None, project=None):
