@@ -19,7 +19,8 @@
   "rainy_schedule": [
    {"hour": 6, "spot": "counter", "zone": "lighthouse", "activity": "work"},
    {"hour": 12, "spot": "entry", "zone": "lighthouse", "activity": "sit"},
-   {"hour": 16, "spot": "lamp_room", "zone": "lighthouse", "activity": "work"}
+   {"hour": 14, "spot": "counter", "zone": "lighthouse", "activity": "work"},
+   {"hour": 18, "spot": "lamp_room", "zone": "lighthouse", "activity": "work"}
   ],
   "lines": [
    {"text": "Mind the fourth stair. Bristle. I keep the light. I used to keep it better.", "intro": true},
