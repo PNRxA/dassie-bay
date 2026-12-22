@@ -589,6 +589,7 @@ fn every_spadeful_counts_for_a_quest_and_so_do_the_bones() {
     let mut c = bay();
     quest(&mut c, "below", "dig");
     c.achievements.extend(list::<AchievementDef>(json!([{"id": "bones", "name": "", "desc": "", "goal": {"type": "together", "what": "dig", "count": 10}, "reward": {}}])).into_iter().map(|a| (a.id.clone(), a)));
+    c.dailies.extend(list::<DailyDef>(json!([{"id": "spades", "text": "", "goal": {"type": "together", "what": "dig", "count": 9}, "reward": {}}])).into_iter().map(|d| (d.id.clone(), d)));
     let mut g = game_with(c);
     let (a, _ra) = join(&mut g, "Ada");
     let (b, mut rb) = join(&mut g, "Bo");
@@ -599,6 +600,7 @@ fn every_spadeful_counts_for_a_quest_and_so_do_the_bones() {
     dig(&mut g, a, 19, 19, 1);
     assert!(ready(&g, a, "below"));
     assert_eq!(g.save(a).unwrap().collection.progress["bones"], 1, "a day's digging, once");
+    assert_eq!(g.save(a).unwrap().dailies.iter().find(|t| t.id == "spades").unwrap().count, 4);
     // Somebody else had all the fun: the bones will do.
     take_on(&mut g, b, "below");
     put(&mut g, b, 19.5, 18.5);

@@ -208,4 +208,24 @@ mod tests {
         run(&mut g, 2);
         assert!(!g.zones.values().any(|z| z.entities.values().any(|e| matches!(e.kind, EntityKind::Companion { .. }))));
     }
+
+    #[test]
+    fn a_ready_nest_is_announced_on_coming_in() {
+        let mut g = game();
+        let (p, _rx) = join(&mut g, "Ann");
+        let (_o, _ro) = join(&mut g, "Bob");
+        let back = |g: &mut Game| {
+            let (out, mut rx) = Outbox::new(1000);
+            assert!(crate::systems::session::join(g, p, out));
+            drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("tapping sound")))
+        };
+        let today = g.time().day_index();
+        let nest = &mut g.save_mut(p).unwrap().nest;
+        (nest.egg, nest.laid_day) = (Some("mossy_egg".into()), today);
+        crate::systems::session::leave(&mut g, p);
+        assert!(!back(&mut g));
+        crate::systems::session::leave(&mut g, p);
+        for _ in 0..12 { g.skip_to_dawn(); }
+        assert!(back(&mut g));
+    }
 }
