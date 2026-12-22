@@ -502,7 +502,8 @@ impl World {
             }
         }
 
-        self.draw_objects(map, area, me, t, dt, &mut list);
+        let hour = s.time().minute_of_day() as f32 / 60.0;
+        self.draw_objects(map, area, me, t, dt, hour, &mut list);
         self.draw_furniture(s, area, t, &mut list);
         self.draw_entities(map, s, me, t, area, &mut list);
         self.draw_fishing(s, me, t);
@@ -513,7 +514,6 @@ impl World {
         self.fx.update(dt);
         let lights = &mut self.lights;
         self.fx.draw(&mut self.p, &mut self.art, self.above, self.glow, &mut |p, r, c| lights.add(p, r, c));
-        let hour = s.time().minute_of_day() as f32 / 60.0;
         let region = s.region.as_deref().unwrap_or("");
         if outdoors { self.ambience(map, s, area, t, hour, region); }
 
@@ -551,7 +551,8 @@ impl World {
         self.p.rs.canvas_item_add_texture_rect(self.iris.0, Rect2::new(Vector2::ZERO, view), Rid::Invalid);
     }
 
-    fn draw_objects(&mut self, map: &'static WorldMap, area: Rect2, me: Vector2, t: f32, dt: f32, list: &mut SortList) {
+    #[allow(clippy::too_many_arguments)]
+    fn draw_objects(&mut self, map: &'static WorldMap, area: Rect2, me: Vector2, t: f32, dt: f32, hour: f32, list: &mut SortList) {
         // Tall sprites reach far up and somewhat sideways from their anchor.
         let (x0, y0) = (((area.position.x / PX) as i32 - 12).div_euclid(CELL), ((area.position.y / PX) as i32 - 3).div_euclid(CELL));
         let (x1, y1) = (((area.end().x / PX) as i32 + 4).div_euclid(CELL), ((area.end().y / PX) as i32 + 13).div_euclid(CELL));
@@ -559,6 +560,7 @@ impl World {
         for f in &mut self.falling { f.t += dt; }
         self.falling.retain(|f| f.t < 1.1);
         let body = Rect2::new(me - v2(7.0, 24.0), v2(14.0, 22.0));
+        let (lit_up, late) = (self.lights.dark(), (1.0..5.0).contains(&hour));
         for cy in y0..=y1 {
             for cx in x0..=x1 {
                 let Some(ids) = self.cells.get(&(cx, cy)) else { continue };
@@ -577,7 +579,8 @@ impl World {
                         let c = light_color(&o.kind);
                         self.lights.add(anchor + v2(solid.0.max(1) as f32 * PX / 2.0, -(f.1.h as f32 * 0.55).min(40.0)), lit * (1.0 + flicker), c);
                     }
-                    if o.kind.starts_with("house_") || o.kind.starts_with("cottage_") { house_lights(&mut self.lights, &sp, solid.0 as f32, anchor); }
+                    let mut building = false;
+                    if o.kind.starts_with("house_") || o.kind.starts_with("cottage_") { building = true; }
                     if q.def.is_some_and(|d| d.flat) { self.p.tex(self.ground, sp.tex, sp.dst, sp.src, WHITE); continue; }
                     if let Some(k) = self.shaking.get(&i) { sp.rot = (k * 55.0).sin() * 0.05 * (1.0 - k / 0.35); sp.pivot = anchor + v2(solid.0.max(1) as f32 * PX / 2.0, 0.0); }
                     // Walk-through scenery sits a little behind its tile's front edge; gates and caves behind whoever enters.
@@ -588,6 +591,17 @@ impl World {
                     *a += (if covers { 0.42 } else { 1.0 } - *a) * (1.0 - (-dt * 9.0).exp());
                     if *a > 0.995 { self.fade.remove(&i); } else { sp.color.a = *a; }
                     list.push(y, sp);
+                    if building && lit_up > 0.0 {
+                        // Not everyone goes to bed at the same time.
+                        let on = ((lit_up - 0.15 - 0.35 * hashf(o.x, o.y, 17)) * 8.0).clamp(0.0, 1.0) * if late && hashf(o.x, o.y, 18) > 0.25 { 0.0 } else { 1.0 };
+                        if on > 0.0 && let Some(w) = self.art.windows(f.1) {
+                            let mut g = sp;
+                            (g.tex, g.src, g.color) = (w.rid, Rect2::new(Vector2::ZERO, sp.dst.size), Color { a: on * sp.color.a, ..WHITE });
+                            list.push(y, g);
+                            self.lights.shape(w.rid, sp.dst, on * sp.color.a);
+                            house_lights(&mut self.lights, solid.0 as f32, anchor, on);
+                        }
+                    }
                 }
             }
         }
@@ -877,13 +891,12 @@ fn light_color(kind: &str) -> Color {
     rgba(c, 0.95)
 }
 
-/// Warm spill in front of an occupied-looking house.
-fn house_lights(l: &mut Lights, sp: &Sprite, w: f32, anchor: Vector2) {
-    let mid = anchor + v2(w * PX / 2.0, -10.0);
-    let c = rgba(0xffc070, 0.62);
-    let _ = sp;
-    l.add(mid - v2(w * PX * 0.28, 0.0), 2.6, c);
-    l.add(mid + v2(w * PX * 0.28, 0.0), 2.6, c);
+/// Warm spill on the ground in front of a house with its lights on.
+fn house_lights(l: &mut Lights, w: f32, anchor: Vector2, on: f32) {
+    let mid = anchor + v2(w * PX / 2.0, -6.0);
+    let c = rgba(0xffc070, 0.38 * on);
+    l.add(mid - v2(w * PX * 0.28, 0.0), 2.8, c);
+    l.add(mid + v2(w * PX * 0.28, 0.0), 2.8, c);
 }
 
 #[cfg(test)]

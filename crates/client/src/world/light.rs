@@ -34,6 +34,8 @@ pub struct Lights {
     /// Current ambient, eased so weather changes do not pop.
     now: Option<[f32; 3]>,
     list: Vec<(Vector2, f32, Color)>,
+    /// Lit shapes: texture, world rect, strength.
+    shapes: Vec<(Rid, Rect2, f32)>,
 }
 
 impl Lights {
@@ -60,11 +62,13 @@ impl Lights {
         t.set_fill_to(v2(1.0, 0.5));
         t.set_width(128);
         t.set_height(128);
-        Lights { vp, fill, add, overlay, halo, glow: Tex::new(t.upcast()), size: Vector2i::ZERO, now: None, list: vec![] }
+        Lights { vp, fill, add, overlay, halo, glow: Tex::new(t.upcast()), size: Vector2i::ZERO, now: None, list: vec![], shapes: vec![] }
     }
 
     /// `pos` in world px, `r` in tiles, `c.a` = strength.
     pub fn add(&mut self, pos: Vector2, r: f32, c: Color) { if r > 0.0 { self.list.push((pos, r * PX, c)); } }
+    /// Something that shines by itself, exactly in the shape of a sprite.
+    pub fn shape(&mut self, tex: Rid, dst: Rect2, a: f32) { self.shapes.push((tex, dst, a)); }
     pub fn dark(&self) -> f32 { darkness(self.now.unwrap_or([1.0; 3])) }
     pub fn jump(&mut self) { self.now = None; }
 
@@ -79,6 +83,7 @@ impl Lights {
         let f = |v: f32| (v + flash).min(1.0);
         p.rect(self.fill, 0.0, 0.0, view.x + 1.0, view.y + 1.0, Color::from_rgb(f(a[0]), f(a[1]), f(a[2])));
         let dark = darkness(a);
+        for (t, r, a) in self.shapes.drain(..) { p.tex(self.add, t, Rect2::new(r.position - cam, r.size), Rect2::new(Vector2::ZERO, r.size), rgba(0xfff0d8, a)); }
         let list = std::mem::take(&mut self.list);
         if dark > 0.02 {
             for (pos, r, c) in list {

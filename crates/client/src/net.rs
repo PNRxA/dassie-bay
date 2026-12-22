@@ -183,7 +183,8 @@ fn session(mut ws: Socket, hello: &Hello, out: &Receiver<ClientMsg>, events: &Se
                     idle = false;
                     last_in = Instant::now();
                     match decode::<ServerMsg>(&b) {
-                        Ok(ServerMsg::Pong(k)) => {
+                        // Pongs that are not ours answer the interface's own pings.
+                        Ok(ServerMsg::Pong(k)) if pings.iter().any(|p| p.0 == k) => {
                             if let Some((_, t)) = pings.iter().find(|p| p.0 == k) { let _ = events.send(NetEvent::Rtt(t.elapsed().as_secs_f32())); }
                             pings.retain(|p| p.0 > k);
                         }

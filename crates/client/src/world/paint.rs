@@ -3,7 +3,7 @@
 use crate::atlas::{self, Atlas, Frame};
 use godot::classes::canvas_item_material::BlendMode;
 use godot::classes::rendering_server::CanvasItemTextureFilter;
-use godot::classes::{CanvasItemMaterial, Font, RenderingServer, ResourceLoader, Shader, ShaderMaterial, Texture2D, ThemeDb};
+use godot::classes::{CanvasItemMaterial, Font, Image, ImageTexture, RenderingServer, ResourceLoader, Shader, ShaderMaterial, Texture2D, ThemeDb};
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 use std::collections::HashMap;
@@ -39,7 +39,7 @@ impl Tex {
 
 /// Texture and atlas lookups with cached RIDs.
 #[derive(Default)]
-pub struct Art { files: HashMap<String, Option<Tex>>, atlases: HashMap<&'static str, Option<(Rc<Atlas>, Tex)>> }
+pub struct Art { files: HashMap<String, Option<Tex>>, atlases: HashMap<&'static str, Option<(Rc<Atlas>, Tex)>>, sheet: Option<Gd<Image>> }
 
 impl Art {
     /// `path` relative to `res://assets/`, without extension.
@@ -55,6 +55,49 @@ impl Art {
     pub fn frame(&mut self, name: &'static str, key: &str) -> Option<(Rid, Frame)> {
         let (a, t) = self.atlas(name)?;
         Some((t.rid, a.frame(key)?))
+    }
+}
+
+/// Window glass is always drawn with these palette colours (tools/art/palette.py `water1..4`), and nothing else of a house is.
+const GLASS: [(u32, u32); 4] = [(0x35719e, 0xe58f4a), (0x479fbf, 0xf7b75c), (0x74cbd2, 0xffd97e), (0xb9ecdf, 0xfff3c0)];
+
+impl Art {
+    /// The lit windows of a building sprite, as an overlay of the same size.
+    pub fn windows(&mut self, f: Frame) -> Option<Tex> {
+        let key = format!("windows:{},{}", f.x, f.y);
+        if let Some(t) = self.files.get(&key) { return t.clone(); }
+        let t = self.light_windows(f);
+        self.files.insert(key, t.clone());
+        t
+    }
+    fn light_windows(&mut self, f: Frame) -> Option<Tex> {
+        if self.sheet.is_none() {
+            let mut i = self.atlas("objects")?.0.texture.get_image()?;
+            if i.is_compressed() { i.decompress(); }
+            self.sheet = Some(i);
+        }
+        let from = self.sheet.as_ref()?;
+        let mut img = Image::create_empty(f.w, f.h, false, godot::classes::image::Format::RGBA8)?;
+        let glass = |x: i32, y: i32| -> Option<u32> {
+            if x < 0 || y < 0 || x >= f.w || y >= f.h { return None; }
+            let c = from.get_pixel(f.x + x, f.y + y);
+            if c.a < 0.5 { return None; }
+            let hex = ((c.r * 255.0).round() as u32) << 16 | ((c.g * 255.0).round() as u32) << 8 | (c.b * 255.0).round() as u32;
+            GLASS.iter().find(|g| g.0 == hex).map(|g| g.1)
+        };
+        let mut any = false;
+        // Glass sits in the walls, below the roof; a blue roof or a flower must not light up.
+        for y in f.h * 2 / 5..f.h {
+            for x in 0..f.w {
+                let Some(c) = glass(x, y) else { continue };
+                let around = (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy))).filter(|(dx, dy)| glass(x + dx, y + dy).is_some()).count();
+                if around < 4 { continue; }
+                img.set_pixel(x, y, rgba(c, 1.0));
+                any = true;
+            }
+        }
+        if !any { return None; }
+        ImageTexture::create_from_image(&img).map(|t| Tex::new(t.upcast()))
     }
 }
 
