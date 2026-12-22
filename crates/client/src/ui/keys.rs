@@ -126,6 +126,9 @@ pub fn defaults() -> Binds {
 }
 pub fn now() -> Binds { NOW.with_borrow(|b| b.clone()) }
 
+/// The input map keeps its own references; ours must not outlive the engine.
+pub fn forget() { ADDED.with_borrow_mut(|a| a.clear()); }
+
 /// Puts the player's changes into the engine's input map, and the menus' own keys along with them.
 pub fn apply(own: &Binds) {
     let all = laid_over(&defaults(), own);

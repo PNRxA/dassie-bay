@@ -104,9 +104,13 @@ pub fn redraw_animated() {
         for c in v { if c.is_visible_in_tree() { c.queue_redraw(); } }
     });
 }
+/// Lets go of everything of the engine's that is kept between screens. What is still held when the thread ends
+/// would be dropped after the engine has gone, and the game would end with a crash.
 pub fn forget_all() {
     QUEUE.with_borrow_mut(|v| v.clear());
     ANIMATED.with_borrow_mut(|v| v.clear());
+    UNDER.with_borrow_mut(|u| *u = None);
+    super::keys::forget();
     skin::forget();
 }
 

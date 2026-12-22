@@ -15,7 +15,7 @@ fi
 log=$(mktemp)
 code=0
 # A tenth of a second in game is a handful of frames here; software rendering needs the patience.
-"${run[@]}" --rendering-driver opengl3 --audio-driver Dummy -- --solo --save smoke-test --name Smoke --species seal \
+"${run[@]}" --verbose --rendering-driver opengl3 --audio-driver Dummy -- --solo --save smoke-test --name Smoke --species seal \
     --at plaza --hour 10 --weather sunny --after 6 --script run_left:1,run_right:1,use_tool,wait:2,state:end --shot "$shot" >"$log" 2>&1 &
 pid=$!
 for _ in $(seq 180); do
@@ -24,9 +24,13 @@ for _ in $(seq 180); do
 done
 if kill "$pid" 2>/dev/null; then echo "the game was still running after three minutes" >&2; code=124; fi
 wait "$pid" || code=$?
-cat "$log"
+# Everything that --verbose says about loading is of no interest here.
+grep -avE '^(Loading resource|Completed load)|^[[:space:]]*$' "$log" || true
 [ "$code" -eq 0 ] || die "the game ended with code $code"
 if grep -qE "$TROUBLE" "$log"; then die "the game reported errors (see above)"; fi
+# What our library still holds when the engine goes is dropped after it, and that ends an optimised build with a crash.
+# (Sounds that were playing belong to the engine, which lets go of them a moment too late.)
+if grep -a '^Leaked instance: ' "$log" | grep -qvE ': (AudioStream|Ogg)'; then die "the game held on to things of the engine's after it closed (see above)"; fi
 grep -q '^state end: Playing' "$log" || die "the script never got into the bay"
 # A blank window compresses to almost nothing; a real view of the bay is well over this.
 [ "$(wc -c <"$shot")" -gt 20000 ] || die "the picture is blank"
