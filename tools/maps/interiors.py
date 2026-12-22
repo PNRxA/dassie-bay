@@ -32,17 +32,17 @@ class Room(Map):
 
 def general_store():
     m = Room("general_store", "Nibbles' General Store", 18, 15, [(1, 3, 16, 12), (7, 13, 9, 13)], (8, 13))
-    m.many(("bookshelf_obj", 1, 3), ("bookshelf_obj", 3, 3), ("post_shelf", 5, 3), ("post_shelf", 7, 3), ("plant_pot_obj", 9, 3), ("bookshelf_obj", 12, 3), ("bookshelf_obj", 14, 3), ("lamp_obj", 16, 3))
+    m.many(("bookshelf_obj", 1, 3), ("bookshelf_obj", 3, 3), ("goods_shelf", 5, 3), ("goods_shelf", 7, 3), ("plant_pot_obj", 9, 3), ("bookshelf_obj", 12, 3), ("bookshelf_obj", 14, 3), ("lamp_obj", 16, 3))
     m.shop_counter(1, 7, 6, 5)
     # Two aisles of treasures, and the sort of clutter that is actually a display.
-    m.many(("crate_obj", 1, 9), ("crate_obj", 2, 9), ("barrel_obj", 3, 9), ("crate_obj", 1, 10), ("post_shelf", 11, 6), ("post_shelf", 13, 6), ("post_shelf", 11, 9), ("post_shelf", 13, 9),
+    m.many(("crate_obj", 1, 9), ("crate_obj", 2, 9), ("barrel_obj", 3, 9), ("crate_obj", 1, 10), ("goods_shelf", 11, 6), ("goods_shelf", 13, 6), ("goods_shelf", 11, 9), ("goods_shelf", 13, 9),
            ("barrel_obj", 16, 12), ("crate_obj", 15, 12), ("crate_obj", 14, 12), ("rug_obj", 7, 12), ("barrel_obj", 1, 12), ("plant_pot_obj", 5, 12), ("lamp_obj", 11, 12), ("crate_obj", 5, 9))
     return m
 
 
 def bakery():
     m = Room("bakery", "Rexford's Bakery", 19, 15, [(1, 3, 17, 12), (3, 13, 5, 13)], (4, 13))
-    m.many(("stove_obj", 9, 3), ("stove_obj", 11, 3), ("stove_obj", 13, 3), ("bookshelf_obj", 16, 3), ("crate_obj", 15, 3), ("lamp_obj", 1, 3), ("post_shelf", 2, 3), ("post_shelf", 4, 3), ("plant_pot_obj", 6, 3))
+    m.many(("stove_obj", 9, 3), ("stove_obj", 11, 3), ("stove_obj", 13, 3), ("bookshelf_obj", 16, 3), ("crate_obj", 15, 3), ("lamp_obj", 1, 3), ("goods_shelf", 2, 3), ("goods_shelf", 4, 3), ("plant_pot_obj", 6, 3))
     m.shop_counter(9, 16, 6, 12)
     for x, y in ((2, 7), (7, 9), (12, 9), (2, 11), (12, 12)):
         m.put("table_obj", x, y); m.put("chair_obj", x - 1, y); m.put("chair_obj", x + 2, y)
@@ -116,7 +116,7 @@ def spa():
     for cx, cy, rx, ry in ((6, 10, 3.6, 2.8), (18, 10, 3.6, 2.8)):
         m.fill(m.ellipse(cx, cy, rx + 1.2, ry + 1.1), "r", "F"); m.fill(m.ellipse(cx, cy, rx, ry), "h", "r")
     m.shop_counter(9, 14, 6, 12)
-    m.many(("plant_pot_obj", 1, 3), ("bench", 3, 3), ("bench", 6, 3), ("post_shelf", 10, 3), ("post_shelf", 13, 3), ("bench", 17, 3), ("bench", 20, 3), ("plant_pot_obj", 23, 3), ("rug_obj", 11, 12), ("towel_obj", 2, 15), ("towel_obj", 4, 15), ("towel_obj", 19, 15), ("towel_obj", 21, 15),
+    m.many(("plant_pot_obj", 1, 3), ("bench", 3, 3), ("bench", 6, 3), ("goods_shelf", 10, 3), ("goods_shelf", 13, 3), ("bench", 17, 3), ("bench", 20, 3), ("plant_pot_obj", 23, 3), ("rug_obj", 11, 12), ("towel_obj", 2, 15), ("towel_obj", 4, 15), ("towel_obj", 19, 15), ("towel_obj", 21, 15),
            ("plant_pot_obj", 1, 16), ("plant_pot_obj", 23, 16), ("lamp_obj", 9, 16), ("lamp_obj", 15, 16), ("bench", 6, 16), ("bench", 17, 16), ("steam_vent", 5, 10), ("steam_vent", 18, 9)) 
     return m
 

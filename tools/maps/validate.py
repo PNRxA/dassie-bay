@@ -104,6 +104,9 @@ class Check:
         for s in VALE | {"door_ember_caves"}:
             x, y = spots[s]
             if reach["day one"][y, x] or reach["flippers"][y, x]: self.e(s, "should wait for its project")
+        for s in SWIM - {"swim_1"}:  # the bay swim starts in the shallows
+            x, y = spots[s]
+            if reach["day one"][y, x]: self.e(s, "should need flippers")
         for i in range(1, 7):
             x, y = spots[f"slide_{i}"]
             if self.g[y, x] != "i": self.e("slide", i, "is not on ice")

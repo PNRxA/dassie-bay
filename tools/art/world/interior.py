@@ -71,6 +71,32 @@ def bookshelf(s, d):
     return finish(t, (16, 38, 15, 1.8))
 
 
+@obj("goods_shelf")
+def goods_shelf(s, d):
+    """Jars, baskets and folded cloth: stock for any shop."""
+    t = Cv(32, 40)
+
+    def fill(t, x, y, w, h, k):
+        b = y + h
+        if k == 0:
+            for i, a in enumerate(("red", "yellow", "grass", "purple", "orange")):
+                q = x + 1 + i * 5
+                t.rect(q, b - 6, 4, 6, f"{a}2"); t.rect(q, b - 6, 1, 6, f"{a}3"); t.rect(q + 3, b - 6, 1, 6, f"{a}1"); t.rect(q, b - 7, 4, 2, "sand3"); t.px(q + 1, b - 4, "white3")
+        elif k == 1:
+            for q, a in ((x, "orange"), (x + 14, "pink")):
+                t.rect(q + 1, b - 7, 10, 4, f"{a}2"); t.rect(q + 2, b - 8, 8, 1, f"{a}3")
+                for i in range(3): t.px(q + 3 + i * 3, b - 7, f"{a}3")
+                t.rect(q, b - 5, 12, 5, "brown2"); t.rect(q, b - 5, 12, 1, "brown3"); t.rect(q, b - 1, 12, 1, "brown1")
+                for i in range(q + 1, q + 12, 2): t.px(i, b - 3, "brown3")
+        else:
+            for i, a in enumerate(("teal", "white", "water")):
+                q = x + i * 9
+                for j, c in enumerate((a, "sand" if a == "white" else "white")):
+                    t.rect(q, b - 3 - j * 3, 8, 3, f"{c}3"); t.rect(q, b - 1 - j * 3, 8, 1, f"{c}2")
+    shelfcase(t, 1, 2, 30, 36, 3, fill)
+    return finish(t, (16, 38, 15, 1.8))
+
+
 @obj("post_shelf")
 def post_shelf(s, d):
     t = Cv(32, 40)

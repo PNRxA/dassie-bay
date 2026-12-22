@@ -62,9 +62,11 @@ def coast(m):
     m.icy = isles
     land = main | isles | sand
     d = distance(land, 14)
+    offshore = distance(isles, 14)
     shoal = m.noise.field(9, 2)
     m.g[(d > 0) & (d < 3.2 + shoal * 6)] = "w"
     m.g[(d > 0) & m.poly([(232, 176), (222, 178), (218, 190), (228, 204), (242, 212), (250, 214)], 1.5)] = "w"   # surfing shallows
+    m.g[(offshore > 5) & (offshore < 9) & m.is_("w")] = "D"   # the Skerries are a real swim away
     m.g[land] = "g"
     return land
 
@@ -87,6 +89,10 @@ def regions(m, land):
         for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
             s = np.roll(r, (dy, dx), (0, 1))
             r = np.where((r == O) & (s != O), s, r)
+    # Icy water ends at the shore: you are at the Skerries once you have landed.
+    r[(r == I) & ~land] = O
+    pier = m.rect(166, 192, 169, 206) | m.rect(164, 192, 171, 194)
+    r[dilate(m.icy | pier, True) & ~(land & ~m.icy)] = I
     m.region = r
     n, inland = m.noise.field(7, 2), distance(~land, 14)
     g = m.g

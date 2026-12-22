@@ -24,8 +24,8 @@
  "spots": {"counter": {"x": 12.5, "y": 5.5}, "entry": {"x": 4.5, "y": 12.5}},
  "objects": [
   {"kind": "lamp_obj", "x": 1, "y": 3},
-  {"kind": "post_shelf", "x": 2, "y": 3},
-  {"kind": "post_shelf", "x": 4, "y": 3},
+  {"kind": "goods_shelf", "x": 2, "y": 3},
+  {"kind": "goods_shelf", "x": 4, "y": 3},
   {"kind": "plant_pot_obj", "x": 6, "y": 3},
   {"kind": "stove_obj", "x": 9, "y": 3},
   {"kind": "stove_obj", "x": 11, "y": 3},

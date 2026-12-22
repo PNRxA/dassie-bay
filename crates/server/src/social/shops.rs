@@ -16,7 +16,6 @@ const MAX_BUY: u32 = 999;
 #[derive(Default)]
 pub struct State {}
 
-pub fn tick(_g: &mut Game) {}
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 pub fn on_join(_g: &mut Game, _p: PlayerId) {}
 pub fn on_leave(_g: &mut Game, _p: PlayerId) {}
@@ -250,5 +249,28 @@ mod tests {
         assert_eq!(names(&g), a);
         let days: std::collections::BTreeSet<_> = (0..8).map(|d| { g.world.time = d as f64 * 1440.0 + 600.0; names(&g) }).collect();
         assert!(days.len() > 1);
+    }
+
+    /// Every indoor counter in the real bay sells, whoever is behind it, but only during opening hours.
+    #[test]
+    fn counters_serve_without_their_keeper() {
+        let c = content();
+        for (zone, spot, shop) in COUNTERS {
+            let def = &c.shops[shop];
+            let mut g = Game::with_content(c, WorldSave { seed: 5, ..Default::default() });
+            let (p, mut rx) = join(&mut g, "Ada");
+            let (x, y) = g.spot(zone, spot).unwrap();
+            let map = c.map(zone).unwrap();
+            let (i, o) = map.objects.iter().enumerate().filter(|(_, o)| o.kind == "counter_obj")
+                .min_by(|a, b| (a.1.x as f32 - x).hypot(a.1.y as f32 - y).total_cmp(&(b.1.x as f32 - x).hypot(b.1.y as f32 - y))).unwrap();
+            for open in [true, false] {
+                g.world.time = 1440.0 + (def.hours.0 as f64 - if open { 0.0 } else { 1.0 }) * 60.0 + 1.0;
+                assert_eq!(hour_in(def.hours, g.time().hour()), open);
+                g.teleport(p, zone, o.x as f32 + 0.5, o.y as f32 + 1.5);
+                drain(&mut rx);
+                dispatch(&mut g, p, ClientMsg::Interact(Target::Object(i as u32)));
+                assert_eq!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::OpenShop { shop: s, stock } if s == shop && !stock.is_empty())), open, "{shop} at {}", g.time().hour());
+            }
+        }
     }
 }
