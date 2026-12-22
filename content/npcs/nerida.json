@@ -82,8 +82,8 @@
    {"text": "Long-term study, sample of one. Subject still asks what the squiggle is. Subject still waits for the answer. Study to continue indefinitely.", "min_days": 40, "min_level": 7},
    {"text": "Second lantern's still lit. I check it at eight. One: it doesn't need checking. Two: see one.", "after_scene": ["scene_nerida", 0]},
    {"text": "I've filed those other pages. Under \"Also\". It's become my largest file.", "after_scene": ["scene_nerida", 1]},
-   {"text": "One: excellent chair. Two: excellent tea. Three: I'm told that one doesn't take notes at these. I've been doing it on my napkin.", "tea": ""},
-   {"text": "May I? ... I've got Saltwick, on the dock. He's telling somebody how big it was. I can measure his arms from here!", "tea": "telescope"},
+   {"text": "One: excellent door. Two: excellent tea. Three: I'm told that one doesn't take notes at these. I've been doing it on my napkin.", "tea": ""},
+   {"text": "May I? ... There's the dock. Somebody's telling somebody how big it was. I can measure the arms from here!", "tea": "telescope"},
    {"text": "The third one from the left has a favourite corner. I've been here six minutes, and I've already got a theory. I'd like six more.", "tea": "aquarium_large"},
    {"text": "It's in all the spoons. Whatever that shiny thing is, there's a tiny one of it in every spoon. I've stopped stirring so as to look.", "tea": "tag:shiny"}
   ],

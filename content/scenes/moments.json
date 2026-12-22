@@ -133,7 +133,7 @@
    {"type": "walk", "who": "you", "to": [-1.5, 0.2]},
    {"type": "face", "who": "you", "facing": "Right"},
    {"type": "face", "who": "dulse", "facing": "Left"},
-   {"type": "say", "who": "dulse", "text": "I've counted them all in every night since I had the rope, love. And it came to me at dinner that I've never once heard it done."},
+   {"type": "say", "who": "dulse", "text": "I've counted them all in every night since I had the rope, love. And it came to me at dinner that I've never had one night off from it."},
    {"type": "say", "who": "dulse", "text": "So you do it. There's the shells. You move one along for everybody. I'll just sit here and be the public."},
    {"type": "pose", "who": "dulse", "anim": "Sit"},
    {"type": "face", "who": "you", "facing": "Down"},

@@ -37,7 +37,7 @@
    {"text": "World's loud. You're not. Stay for a cuppa.", "min_level": 6},
    {"text": "Made that bracket up the lighthouse. Bristle's lamp. Checked it nine times since the storm. It was sound. It was.", "until_quest": "the_night_in_the_logbook", "min_level": 8},
    {"text": "You break fewer tools than you did. Shame. Means you come in less.", "min_level": 8},
-   {"text": "Got a drawer here with your name on. It's empty. That's not the point. It's yours.", "min_level": 10},
+   {"text": "Got a drawer here with your name on. Never mind what's in it. That's not the point. It's yours.", "min_level": 10},
    {"text": "If I had a kid. Well. I'd want them to stand like you do. Bit crooked. But standing.", "min_level": 10},
    {"text": "Rust season. Everything wakes up creaking. Me included.", "season": "spring"},
    {"text": "It's cooler by the furnace than out there. That's not right, is it.", "season": "summer"},

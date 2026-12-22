@@ -100,6 +100,8 @@ fn neighbours() {
             k.that(l.tea.as_ref().is_none_or(|w| !l.intro && c.items.values().any(|d| matches!(d.kind, ItemKind::Furniture { .. }) && c.matches(w, &d.id))), at, &format!("tea {:?}", l.tea));
             k.that(l.festival.as_ref().is_none_or(|f| c.festivals.contains_key(f)), at, &format!("festival {:?}", l.festival));
         }
+        // One such piece is enough for the line, and these kinds are too mixed to say anything about: a globe is a `book`, a wreath a `plant`, a candle `cozy`.
+        for l in n.lines.iter().filter_map(|l| l.tea.as_deref()) { k.that(!l.split('|').any(|w| ["tag:book", "tag:plant", "tag:cozy"].contains(&w)), at, &format!("{l} is too wide for a line at tea")); }
         // At tea: something about whatever is there, and about things only they would notice.
         let tea: Vec<&str> = n.lines.iter().filter_map(|l| l.tea.as_deref()).collect();
         k.that(TEA_LINES.contains(&tea.len()) && tea.iter().collect::<HashSet<_>>().len() == tea.len() && (tea.is_empty() || tea.contains(&"")), at, &format!("lines for tea: {tea:?}"));

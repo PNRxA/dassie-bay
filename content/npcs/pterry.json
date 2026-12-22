@@ -88,7 +88,7 @@
    {"text": "I saw you read that letter. New regulation: after delivery, the postman may stand there and take an interest in the sky.", "after_scene": ["scene_pterry", 0]},
    {"text": "Is it still shut, that letter? Oh, good. I think about it on the long routes. It's like knowing that there's a biscuit left.", "after_scene": ["scene_pterry", 1]},
    {"text": "I knocked, I waited, and I was let IN! Do you know what I generally see of a house? The letterbox! There's a whole BACK to it!", "tea": ""},
-   {"text": "Regulation ten doesn't cover books, does it? You may read the whole thing, and even comment? What a very relaxed sort of post.", "tea": "tag:book"},
+   {"text": "Regulation ten doesn't cover books, does it? You may read the whole thing, and even comment? What a very relaxed sort of post.", "tea": "tag:bookshelf"},
    {"text": "That's my mother's route, there, with the thumb mark across it. It's the biggest blue bit they do. She said it always looked smaller.", "tea": "globe"},
    {"text": "Feathers, on strings, in a sitting room. None of them mine. I did check. It goes round very nicely. Technically, that's a holding pattern.", "tea": "quill_mobile"}
   ],

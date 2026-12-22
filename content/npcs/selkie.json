@@ -78,10 +78,10 @@
    {"text": "The heron used to fly off when you came down the path. Now she only looks up. I've known her eleven years, and I get less.", "min_days": 40, "min_level": 7},
    {"text": "Your things are still on the second hook. I haven't moved them. I say good morning to them, which I would deny.", "after_scene": ["scene_selkie", 0]},
    {"text": "Your hook's still empty, and it's still yours. It's become my favourite thing to walk past.", "after_scene": ["scene_selkie", 1]},
-   {"text": "I've had to knock on a door, and be asked in, and say \"what a nice cup\". I've been practising \"what a nice cup\" since noon.", "tea": ""},
+   {"text": "I've had to knock on a door, and be asked in, and say \"what a nice cup\". I practised \"what a nice cup\" all the way here.", "tea": ""},
    {"text": "A lantern that's stopped at home. All the others I ever knew went out over the water. Ask it, some night. It'll have reasons.", "tea": "paper_lantern"},
    {"text": "There's somebody in that mirror having tea. She looks quite settled. Don't turn round. She'll want to be mysterious about it.", "tea": "mirror"},
-   {"text": "That came a long way to stand in a corner. I know how it feels. It's a good corner. I should think that it's staying.", "tea": "tag:ocean"}
+   {"text": "That came a long way to live indoors. I know how it feels. It's a good place to have stopped. I should think that it's staying.", "tea": "tag:ocean"}
   ],
   "gift_love": ["Oh... I know this. Or it knows me. Where did you find it? No. Don't. Let me wonder.", "I have traded with half the ocean, and nobody ever handed me something and asked for nothing."],
   "gift_like": ["This has a story in it. I can hear it turning over.", "Lovely. The moon leaned in to look. Did you see?"],

@@ -75,7 +75,7 @@
       {"type": "quest", "quest": "the_dry_fountain"}
     ],
     "offer": [
-      "There's a pane that rattles, when the wind's in the west. I'd stopped hearing it. Then the boy who brings the oil asked who was knocking.",
+      "There's a pane that rattles, when the wind's in the west. I'd stopped hearing it. Then a voice at the foot of the tower asked who was knocking.",
       "Three bits of sea glass would wedge it. It's had its corners taken off already. It's good for holding things, that."
     ],
     "offer_again": [
@@ -122,7 +122,7 @@
       "Now sit down. The other bowl's yours, dear. It always was for whoever brought the mushrooms. It's in the charter. It's under the foot."
     ],
     "complete_again": [
-      "All those in favour? ... You put your hand up! We've never had TWO before. That's a landslide.",
+      "All those in favour? ... You put your hand up! So that's two of us, dear. That's a landslide.",
       "Item one, soup. Item two, is everybody all right? We do go on about item two. I believe it's the only thing a council's for."
     ],
     "reward": {"pebbles": 90, "friendship": [["bronwyn", 40]]}
@@ -251,7 +251,7 @@
     ],
     "complete_again": [
       "Mind my HANDS? Did he say that? ... Well. I've got mittens somewhere. I'll put them on. He'll never see. But I'll have them on.",
-      "So that's everybody, and that's the lamp. You get off home, love, it's late. Go on. ... That's you in, then."
+      "So that's everybody, and that's the lamp. You get off up that rope, love, and straight home. Go on. ... That's you in, then."
     ],
     "reward": {"pebbles": 60, "friendship": [["dulse", 40]]}
   },
@@ -335,11 +335,11 @@
       "I'm rather a lot to count round, so I'm stopping here. Would you go to her, and do something cheerful? Nothing with numbers in it."
     ],
     "offer_again": [
-      "The scarves are coming down again. She'd done eleven counts by lunch. I hid a bonnet from her. I don't feel good about it.",
+      "The scarves are coming down again. She's on her eleventh count. I hid a bonnet from her. I don't feel good about it.",
       "You managed it so nicely before. I asked her what you did, and she couldn't say. She said that she only remembered you coming."
     ],
     "steps": [
-      {"text": "Cheer Dulse up: use any emote beside her, by the bell rope", "goal": {"type": "emote", "near_npc": "dulse"}}
+      {"text": "Cheer Dulse up: use any emote beside her, down in the garden", "goal": {"type": "emote", "near_npc": "dulse"}}
     ],
     "complete": [
       "She's stopped. She laughed, and she said, \"Oh, go on, that's the lot of you,\" and she shut the book. Just like that.",
@@ -367,7 +367,7 @@
       "I should like to compare it with one that has been given. Bring me four. I like to work in quarters."
     ],
     "offer_again": [
-      "They are falling again. I have not counted them. I have counted the ones that you brought me. There are still four.",
+      "They are falling again. I have not counted them. I have counted the ones that you brought me. The figure has not moved.",
       "It is a perfectly good figure. I find that I would like to see it rise."
     ],
     "steps": [
@@ -399,7 +399,7 @@
       "Catch one for me, please, and have a look at the left side. I've drawings of all the left sides."
     ],
     "offer_again": [
-      "The run's started. One: it's early. Two: it's a big one. Three: I've made a flag, for Comma. It's got a comma on it.",
+      "The run's started. One: it's a fast one. Two: it's a big one. Three: I've made a flag, for Comma. It's got a comma on it.",
       "Would you catch one, and check its spots? It's a long river, and there's a great many fish. I'm only hoping. Please don't minute that."
     ],
     "steps": [
@@ -624,13 +624,13 @@
     ],
     "offer_again": [
       "The mist's back, and my coat has let it in again, like an old aunt with a stray cat. The neck's perfect. There's a draught elsewhere.",
-      "Would you ask our friend? You needn't be mysterious about it. I've rather gone off being mysterious before lunch."
+      "Would you ask our friend? You needn't be mysterious about it. I've rather gone off being mysterious before supper."
     ],
     "steps": [
       {"text": "Ask Veloria, at the tailor's, what she'd put in a grey coat", "goal": {"type": "talk", "npc": "veloria"}, "say": ["Grey coat, no name, old seams, smells of the lagoon, no idea who, darling, none. Felt! Thin felt! And a quilted bit at the neck.", "And you can tell nobody in particular that she needn't take it off. I'll pin round her. I do it for Rexford. He giggles."], "say_again": ["The coat! How's the neck? Good. It's the hem now. It drags. She walks in the shallows with it, up and down, I've seen her.", "I've had the felt cut for weeks, darling. I wasn't going to say so. One waits to be asked. It nearly KILLED me."]}
     ],
     "complete": [
-      "She said that I needn't take it off? ... People suppose that she never notices, because she never stops talking.",
+      "She'd pin round me? ... People suppose that she never notices, because she never stops talking.",
       "Felt, then. And at the neck. I'd no idea that anyone had seen where I was cold."
     ],
     "complete_again": [

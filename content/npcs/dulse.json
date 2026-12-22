@@ -41,7 +41,7 @@
    {"text": "You always look back for me when you get to the bottom. Most folk look at the garden. You look at the garden second.", "min_level": 6, "zone": "sunken_garden"},
    {"text": "I say the numbers out loud so that folk know they've been counted. It's no good being counted in somebody's head. You'd never know.", "min_level": 8},
    {"text": "I've got a number for everybody. I'm not telling you yours. It isn't a very big number. It's right at the front.", "min_level": 10},
-   {"text": "There's a lot of small ones about in spring. I do them in tens, and hope.", "season": "spring"},
+   {"text": "There's a lot of small ones about in spring. I do them in tens, and then I do them again in ones.", "season": "spring"},
    {"text": "Everybody's a diver in summer. Twelve down before dinner, and nine of those were only Flop.", "season": "summer", "zone": "sunken_garden"},
    {"text": "Autumn, and it's scarves that come down. I've had enough for a set. I've had enough for a second Marlow.", "season": "autumn"},
    {"text": "This is my weather. My lot winter under the ice, on purpose. You bite yourself a hole, and you're polite to whoever comes up it.", "season": "winter"},
@@ -67,10 +67,10 @@
    {"text": "I packed two toffees this morning without thinking. I'd put yours in the left pocket. You've got a pocket, love.", "min_days": 40, "min_level": 7},
    {"text": "Marlow says you said my name, that night, and he says that I said \"present\". I never did. Did I? ... Well. I was, love.", "after_scene": ["scene_dulse", 0]},
    {"text": "I was one over in the morning, the night you did the count. I've ruled a line under it, and I've left it. It's the nicest mistake in the book.", "after_scene": ["scene_dulse", 1]},
-   {"text": "One through the door. That's me. Then whoever's here. Then the kettle, because it's hot, and I like to know where it is.", "tea": ""},
+   {"text": "I've counted the door, love. It's only the one. I went out and came in again, to be sure.", "tea": ""},
    {"text": "Look at that. A bit of the sea, indoors, and it's not dripping on anybody. I couldn't manage that, love, and I'm trying.", "tea": "tag:ocean"},
    {"text": "Is that for SLEEPING in? Does it shut? I'd be up all night, love, going round to check it hadn't.", "tea": "clam_bed"},
-   {"text": "I sat down on something soft, and I've lost count. I'd got as far as me. I'll start again when I've had my tea.", "tea": "tag:cozy"}
+   {"text": "I sat down on something soft, and I've lost count. I'd got as far as the teaspoons. I'll start again when I've had my tea.", "tea": "tag:soft"}
   ],
   "gift_love": ["Now, that's not come down off a boat. You've carried that. All that way, in the wet. Come here. One hug. I'm counting.", "Oh, love. I've handed back so many lost things that I forgot you could just be given one."],
   "gift_like": ["That's one for the shelf. No price on it. Some things haven't got a ticket.", "Isn't that nice? I'll tell everybody on the way up."],

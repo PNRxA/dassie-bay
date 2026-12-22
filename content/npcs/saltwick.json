@@ -39,7 +39,7 @@
    {"text": "I don't put out after dark any more. Tides. Yes. It's the tides.", "until_quest": "first_light", "min_level": 6},
    {"text": "There was a lantern, once, on black water. Bobbing about like a daft little star. That's not a story. That's just... that was.", "until_quest": "saltwick_3", "min_level": 8},
    {"text": "I talk loud so as not to hear the sea, some nights. There. Never told that one. No squid in it at all.", "until_quest": "saltwick_3", "min_level": 8},
-   {"text": "I've bragged of a hundred crews. Made up ninety-nine. You're the one I'd put in the log in ink.", "min_level": 10},
+   {"text": "I've bragged of a hundred crews. Made up ninety-nine. You're the one I never had to make up.", "min_level": 10},
    {"text": "Come aboard whenever you like. No fare. No fare ever. You brought the old barge something to come home for.", "min_level": 10},
    {"text": "Spring tides! Highest I've seen since the one that put a whale in the bell tower. Lovely fella. Punctual.", "season": "spring"},
    {"text": "So hot out there today the flying fish were queueing for a bit of shade.", "season": "summer"},
@@ -72,7 +72,7 @@
    {"text": "Best thing about an old crew: you can leave the end off the story and they laugh regardless. You laughed yesterday before I'd begun.", "min_days": 40, "min_level": 7},
    {"text": "That squid's been round again about your page. I've offered him the whole of next Tuesday. He says that it's not the same.", "after_scene": ["scene_saltwick", 0]},
    {"text": "I've had your page out to show folk. It's never smudged. I hold it up, and I don't add one word. It's near enough killing me.", "after_scene": ["scene_saltwick", 1]},
-   {"text": "A chair that stays where it is! I've been leaning against the swell since I sat down! There's none! I'll have a stiff neck by supper!", "tea": ""},
+   {"text": "A FLOOR that stays where it is! I've been leaning against the swell since I came in! There's none! I'll have a stiff neck by supper!", "tea": ""},
    {"text": "Good thinking, that. You'd not want the house to drift. I knew a fella went to bed in a cottage, and woke up in Portugal.", "tea": "anchor_decor"},
    {"text": "That's never him! He owes me a pair of boots! ... No, my one had a moustache. Handsome brute, though. Pass the milk.", "tea": "trophy_fish"},
    {"text": "That gets left burning, does it, of a night? Good. Never mind why. There's folk look for a window.", "tea": "tag:light"}

@@ -140,14 +140,14 @@
     ],
     "offer": [
       "There's a hare, over by the hollow. She's very hungry, and she's very shy. If you look at her, she pretends to be snow.",
-      "Could you find four snow peas? The wild ones, from under the frost. I'll put them down, and then I'll go and talk to a tree."
+      "Could you find four snow peas? The wild ones, out in the meadow, under the frost. I'll put them down, and then I'll go and talk to a tree."
     ],
     "offer_again": [
       "She's come back. The hare. She sat right out in the open, for a whole minute. Then she remembered.",
       "Would you find four more? One's for her, and, um. There's three small ones, behind her. They pretend to be snow as well."
     ],
     "steps": [
-      {"text": "Bring Clementine four wild snow peas, from under the frost", "goal": {"type": "deliver", "npc": "clementine", "what": "snow_pea_wild", "count": 4}}
+      {"text": "Bring Clementine four wild snow peas, from the meadow or Burrow Lane", "goal": {"type": "deliver", "npc": "clementine", "what": "snow_pea_wild", "count": 4}}
     ],
     "complete": [
       "Thank you. I told the tree all about my week. It took ages. And when I turned round, there were only three left.",
@@ -215,11 +215,11 @@
     ],
     "complete": [
       "\"MIGHT be old\"? From a hostile WITNESS? But, my dear {name}, that's practically PROOF!",
-      "... He's a button short, isn't he. I did see the coat. I'm not entirely a fool. I shall send him one of mine. It's only modern."
+      "... He's a button short, isn't he. I did see the coat. I'm not entirely a fool. I shall offer him one of mine. He'll never take it. It's only modern."
     ],
     "complete_again": [
       "He looked in a BOOK? Then he concedes. Oh. Oh, how very disappointing. I'd rather been counting on another winter of it.",
-      "I'll do a new label. \"Button. Ancient, or off a coat. Both owners extremely fond of it.\" It's the most accurate one in the building."
+      "I'll do a new label. \"Button. Ancient, or off a coat. Both owners extremely fond of it.\" It's the most accurate one in the museum."
     ],
     "reward": {"pebbles": 60, "friendship": [["dassington", 40]]}
   },
@@ -269,11 +269,11 @@
     ],
     "offer": [
       "WINTER! The ice is IN! It's fresh! It's fast! It's... is it? I can't TELL any more! I LOVE it too much!",
-      "I need an INDEPENDENT BELLY! Go out to the Skerries, lie on it, and tell me the TRUTH! I can take it! I can't take it! Tell me SLOWLY!"
+      "I need an INDEPENDENT BELLY! Lie on the ice at the Skerries, and tell me the TRUTH! I can take it! I can't take it! Tell me SLOWLY!"
     ],
     "offer_again": [
       "Inspection time! The ice has been up all NIGHT! It's had a wash! It remembers you, and it's very nervous!",
-      "Out to the Skerries! One belly! Total honesty! I made you a badge, and then I sat on it, so now it's a SMALLER badge!"
+      "The ice at the Skerries! One belly! Total honesty! I made you a badge, and then I sat on it, so now it's a SMALLER badge!"
     ],
     "steps": [
       {"text": "Go out to Seal Skerries, south over the water, and test the ice", "goal": {"type": "visit", "region": "seal_skerries"}}
@@ -407,12 +407,12 @@
       {"text": "Bring Nerida five kelp. It grows in the shallows, all round the bay", "goal": {"type": "deliver", "npc": "nerida", "what": "kelp", "count": 5}}
     ],
     "complete": [
-      "Thank you. In it goes. ... Look at him, turning round and round in it, and then flopping. That's exactly what I do.",
-      "Conclusion: comfortable. I haven't an instrument for it. I got down on the floor, and looked at them from the side."
+      "Thank you. I'll put it in tonight. He'll turn round and round in it, and then flop. That's exactly what I do.",
+      "Conclusion: comfortable. I haven't an instrument for it. I'll have to get down on the floor, and look at them from the side."
     ],
     "complete_again": [
-      "He's taken the longest bit, and gone into his pot, and pulled it in after him. That's \"good night\". I'm nearly certain.",
-      "One: I've a paper due. Two: it can wait until they've all dropped off. Three: shh."
+      "Last time, he took the longest bit, and went into his pot, and pulled it in after him. That's \"good night\". I'm nearly certain.",
+      "One: I've a paper due. Two: it can wait until they've all dropped off. Three: I generally drop off first."
     ],
     "reward": {"pebbles": 75, "friendship": [["nerida", 40]]}
   },
@@ -517,26 +517,26 @@
     "name": "Behind the Jumpers",
     "kind": "favour",
     "giver": "pterry",
-    "summary": "In winter, everybody posts jumpers. Pterry is stuck behind eleven sacks of them, and nobody has heard from the farm since it snowed.",
+    "summary": "In winter, everybody posts jumpers. Pterry has eleven sacks of them to get through, and nobody has heard from the farm since it snowed.",
     "requires": [
       {"type": "season", "season": "winter"},
       {"type": "friendship", "npc": "pterry", "level": 3},
       {"type": "quest", "quest": "the_dry_fountain"}
     ],
     "offer": [
-      "It's the jumpers. Everybody posts them, the moment that it snows. I'm behind eleven sacks. I can see the door. I can't get to it.",
-      "And nobody's heard from Tilly, out at the farm, since it came down. I'm sure she's fine. Would you go and be sure in person?"
+      "It's the jumpers. Everybody posts them, the moment that it snows. Eleven sacks, and the one of me. I'm only ever between two of them.",
+      "And nobody's heard from Tilly, in at the farm, since it came down. I've been as far as the gate. She's sure to be fine. Would you go and check?"
     ],
     "offer_again": [
-      "Snow. Jumpers. Sacks. You find me where you found me. I've left myself a small window in them, this time.",
-      "I can see the farm road from it, and there's not a footprint. I've told myself that it's nothing. I'm not a very good listener."
+      "Snow. Jumpers. Sacks. You find me where you found me. Between two of them.",
+      "I've looked at the farm from the gate, and there's not a footprint. I've told myself that it's nothing. I'm not a very good listener."
     ],
     "steps": [
       {"text": "See how Tilly's getting on, out at the farm in the far west", "goal": {"type": "talk", "npc": "tilly"}, "say": ["Am I all right? It's snow. It's not wolves. I've a stove, and a barn, and four hundred turnips.", "... He sent you all this way to ask? Daft lump. Tell him I'm fine. Tell him there's soup on, for when he's dug himself out."], "say_again": ["Him again. Jumpers, is it? It's always jumpers. Tell him that I'm fine, and the path's clear. I dug it from this end. All of it.", "I do it first thing, now. Down to the road. In case there's anybody stood about somewhere, wondering, and not liking to say so."]}
     ],
     "complete": [
       "\"Four hundred turnips.\" Good. That's what I'll put down. \"Farm, in order. Turnips, ample.\"",
-      "And there's SOUP? For me? Hold this sack. No, this one. Now stand well over THERE. I'm coming THROUGH."
+      "And there's SOUP? For me? Hold this sack. No, this one. I may be some time. I may be two bowls."
     ],
     "complete_again": [
       "She dug it from THAT end? Before breakfast? ... Well. That's most irregular. I'd been meaning to dig it from this one.",
@@ -663,11 +663,11 @@
       {"text": "Bring Stig fifteen stone", "goal": {"type": "deliver", "npc": "stig", "what": "stone", "count": 15}}
     ],
     "complete": [
-      "That'll hold. Give it a stamp. ... Harder. ... Aye.",
-      "Ankie came in and didn't trip. Stood there looking worried, till I gave her a bucket to knock over."
+      "That'll hold. Stamp on it, when you come by. ... Harder than that. ... Aye.",
+      "Ankie'll come in and not trip. Stand there looking worried, till I give her a bucket to knock over."
     ],
     "complete_again": [
-      "Level. Stand on it. That's all it's for.",
+      "That'll bring it level. Stand on it. That's all it's for.",
       "Dad's step had a dip in the middle. Like a spoon. Used to think he should've seen to it. ... Leaving this one a bit low."
     ],
     "reward": {"pebbles": 60, "friendship": [["stig", 40]]}
@@ -699,7 +699,7 @@
       "And now we jump up and down and go \"BRR\"! It's the only part of the class that I've ever let people do STANDING!"
     ],
     "complete_again": [
-      "BEAUTIFUL! You had a snowflake on your nose, and you just LET it! I told Moss! He shut his eyes, and he said, \"YES\"!",
+      "BEAUTIFUL! You had the wind right up your NOSE, and you just LET it! I told Moss! He shut his eyes, and he said, \"YES\"!",
       "I love winter class! Everybody ends up on the SAME rock! I don't even have to SAY! It's just where the warm IS!"
     ],
     "reward": {"pebbles": 60, "friendship": [["sunny", 40]]}

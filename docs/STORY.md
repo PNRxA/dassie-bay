@@ -113,7 +113,11 @@ Moss does Nibbles' books. Pip and Twitch are best friends. Rexford and Stig swap
   A scene may put a few `props` on its own stage, furniture on whole tiles from the spot, when it is about that thing (Granny's wool, the third stool). It must
   make sense without them. Dinosaurs are two and a half tiles wide: leave two tiles between one and whoever it talks to, or they stand in each other.
 - **Tea** (`tea` on a line): four for a neighbour, said only at tea in somebody's burrow. One `""`, true of any room; three about a piece (`mirror`) or a kind of
-  piece (`tag:plant`) that nobody else would notice in that way. A guest never judges the room, never says who made or bought a thing, and never counts on another piece.
+  piece (`tag:potted`) that nobody else would notice in that way. A guest never judges the room, never says who made or bought a thing, and never counts on another piece.
+  One piece with the tag is enough for the line, so it must be true of every one of them. `book`, `plant` and `cozy` are too wide (a globe, a wreath, a candle):
+  use `bookshelf`, `potted` and `soft`.
+- **Wherever they are.** A neighbour says a favour's words wherever their day has taken them, indoors or out, and a returning line can come round a third time:
+  no "up here", "in this building", "by lunchtime", "the old one" or "never before".
 - **Lines with `min_days: 40`** are for people who have been here a year: about things done together, never about the calendar, and true for anybody.
 - **Encores.** From the bay's second year each festival has another description, more on the stall and a keepsake. A newcomer in year three reads
   the same words, so they never say "you remember"; they say "last year", which is true of the bay.

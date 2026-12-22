@@ -80,7 +80,7 @@
    {"text": "We've kept the MIDDLE open for you! Nobody ELSE is to hum it! I had to shush a NIGHTJAR!", "after_scene": ["scene_yowl", 1]},
    {"text": "(Mezza voce) I am using my INDOOR voice! This IS it! That was a very SMALL cup! I hardly LEANT on it!", "tea": ""},
    {"text": "There is a PIANO! And it's been in here the WHOLE TIME? Nobody TOLD me! I have been talking about the WEATHER!", "tea": "piano"},
-   {"text": "(Con sordino) These cushions EAT the sound! I said \"good afternoon\", and it never got to the DOOR! What do they DO with it all?", "tea": "tag:cozy"},
+   {"text": "(Con sordino) This room EATS the sound! It's all this SOFTNESS! I said \"good afternoon\", and it never got to the DOOR! What does it DO with it?", "tea": "tag:soft"},
    {"text": "It's rushing! ... No, I am dragging. ... NO, it is RUSHING! I'll have a quiet word. (Fortissimo) SLOW DOWN!", "tea": "wall_clock"}
   ],
   "gift_love": ["BRAVO! Encore! No, that's greedy! Yes! ENCORE!", "(Molto tenero) I have a very large voice, and just now I can't find it anywhere."],

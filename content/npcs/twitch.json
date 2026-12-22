@@ -74,7 +74,7 @@
    {"text": "I've done it on PAPER! There's our roof, and there's the beetle, and there's you, on the roof! You're bigger than the house! It's ACCURATE!", "after_scene": ["scene_twitch", 0]},
    {"text": "I did the paper one! All the paths go into you and come out again! You look like a SPIDER! It's the best I've ever drawn anybody!", "after_scene": ["scene_twitch", 1]},
    {"text": "There's a spider behind the door! She's got the BEST spot! I said hello, and I didn't touch, and I only told you!", "tea": ""},
-   {"text": "I looked under the leaves! There's a REALLY small one having its tea at the same time as US! What are the CHANCES?", "tea": "tag:plant"},
+   {"text": "I looked all round the pot! There's a REALLY small one having its tea at the same time as US! What are the CHANCES?", "tea": "tag:potted"},
    {"text": "Moths are going to LOVE this! Do you leave the window open for them? They only want to come in and go BONK!", "tea": "tag:light"},
    {"text": "It's a LEAF! I looked underneath, and there was only FLOOR! They've hidden COMPLETELY! That's the best hiding I've ever SEEN!", "tea": "leaf_rug"}
   ],

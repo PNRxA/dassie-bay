@@ -76,7 +76,7 @@
    {"text": "I ran out of crowd noise yesterday, and you did it for me. Quietly. I, er. ... The crowd goes home happy, folks. It does.", "min_days": 40, "min_level": 7},
    {"text": "You know the night you stood at the bottom and said NOTHING? Best review of my career! Flop's having the silence FRAMED!", "after_scene": ["scene_flop", 0]},
    {"text": "I went and flattened the lumpy bit on the left, for next time! Then I missed it! I've put it BACK! It's our lump!", "after_scene": ["scene_flop", 1]},
-   {"text": "And he's IN! Through the door, over the mat, straight into a CHAIR! The crowd's asking for a biscuit! The crowd is me!", "tea": ""},
+   {"text": "And he's IN! Through the door, over the mat, and down on his TUMMY! The crowd's asking for a biscuit! The crowd is me!", "tea": ""},
    {"text": "Ooh, that's a podium sort of thing, that is! I've just waved at it! And it waved BACK! ... Oh. No. That's me. Still counts!", "tea": "tag:shiny"},
    {"text": "I've had a look at that rug. If you got a run-up from the door, you could take it the whole way across. I'm just saying! I'm sitting nicely!", "tea": "round_rug"},
    {"text": "Something in here's lovely and COLD! Everybody else goes in for fireplaces! I've put my tummy on it! Only for a second! Nobody saw!", "tea": "tag:cold"}

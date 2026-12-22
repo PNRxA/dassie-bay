@@ -77,7 +77,7 @@
    {"text": "It's in the diary! \"Measure {name}.\" And the year after, and the year after that. I'm afraid I got carried away and bought a second diary.", "after_scene": ["scene_dassington", 1]},
    {"text": "I have wiped my feet, the mat, and the step beneath the mat! One doesn't bring LOOSE sediment into a settled layer!", "tea": ""},
    {"text": "A PORTRAIT! And note the brow! Strictly speaking, there's a good deal of elephant in that brow!", "tea": "painting_hyrax"},
-   {"text": "You'll forgive me, I've been reading the shelf sideways since I came in. One gets a crick. It's a scholar's crick. I'm rather proud of it.", "tea": "tag:book"},
+   {"text": "You'll forgive me, I've been reading the shelf sideways since I came in. One gets a crick. It's a scholar's crick. I'm rather proud of it.", "tea": "tag:bookshelf"},
    {"text": "GOOD HEAVENS! It's sixty million years old, and there's a TEACUP on it! ... No, no. Leave it. I dare say it's glad of the company.", "tea": "tag:ancient"}
   ],
   "gift_love": ["Is it... may I... oh, I must sit down. This is significant! YOU are significant!", "In all my years of curating I've never been given an acquisition for my own mantelpiece."],

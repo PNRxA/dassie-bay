@@ -43,7 +43,7 @@
    {"text": "A mountain is a slow way to say stay. I wrote that one about you.", "min_level": 10},
    {"text": "Nibbles is my brother. You're my other one. Doesn't matter what shape you are.", "min_level": 10},
    {"text": "Little flowers in the cracks. I dig round them.", "season": "spring"},
-   {"text": "Hot up top. Cool below. Come below.", "season": "summer"},
+   {"text": "Hot up top. Shade by the mine door. Come and stand in it.", "season": "summer"},
    {"text": "My season. Everything goes the colour of the hills.", "season": "autumn"},
    {"text": "Frost splits stone. Doesn't push. Just waits, and gets bigger.", "season": "winter"},
    {"text": "Wet rock. Shows its colours.", "weather": "rain"},
@@ -76,7 +76,7 @@
    {"text": "Tea. Chair. Quiet. That's three out of three.", "tea": ""},
    {"text": "Somebody brought a rock indoors. ... Good.", "tea": "tag:stone"},
    {"text": "Good hearth. Drawing well. I could look at that till Thursday.", "tea": "fireplace"},
-   {"text": "Books. Big ones. Any with short lines in? ... Just asking.", "tea": "tag:book"}
+   {"text": "Books. Big ones. Any with short lines in? ... Just asking.", "tea": "tag:bookshelf"}
   ],
   "gift_love": ["... ... ... Thank you. That's three thank-yous. I just only said one.", "Oh. Going to need a new page for this."],
   "gift_like": ["Good. That's good.", "Hm! Nice weight."],

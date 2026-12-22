@@ -43,7 +43,7 @@
       {"type": "quest", "quest": "the_dry_fountain"}
     ],
     "offer": [
-      "Sun's on the big rock. I'm down the mine.",
+      "Sun's on the big rock. I'm on shift.",
       "Seems a waste. Go and lie on it. A minute'll do."
     ],
     "offer_again": [
@@ -58,7 +58,7 @@
       "Rock does that, if it likes you."
     ],
     "complete_again": [
-      "Went up after work. Rock was still warm where you'd been.",
+      "Went up after work, last time. Rock was still warm where you'd been.",
       "Had my soup there. Good soup. Better rock."
     ],
     "reward": {"pebbles": 60, "friendship": [["boulder", 40]]}
@@ -75,7 +75,7 @@
       {"type": "quest", "quest": "the_dry_fountain"}
     ],
     "offer": [
-      "There's a corner of the beach that I can't see from up here. The tower's in the way. Nobody tells you that about towers.",
+      "There's a corner of the beach that I can't see from the gallery. The tower's in the way. Nobody tells you that about towers.",
       "Would you walk along it, and see what boats there are? I like to have them all in the book before dark."
     ],
     "offer_again": [
@@ -87,7 +87,7 @@
     ],
     "complete": [
       "The ferry. The little blue one. And a gentleman in a barrel. ... Right. I'll put him under \"other\".",
-      "That's the page full. It's a comfort, is a full page. Mind the fourth stair, going down."
+      "That's the page full. It's a comfort, is a full page. I'll read it over tonight."
     ],
     "complete_again": [
       "He's put a sail on it? On the barrel? Well, well. Some folk do get on.",
@@ -164,7 +164,7 @@
     "name": "As a Ruler",
     "kind": "favour",
     "giver": "coralie",
-    "summary": "Captain Saltwick says that mackerel can't swim straight. It's summer, it's quiet, and Coralie has decided to have it out with him.",
+    "summary": "Captain Saltwick says that mackerel can't swim straight. It's a long summer, and Coralie has decided to have it out with him.",
     "requires": [
       {"type": "season", "season": "summer"},
       {"type": "friendship", "npc": "coralie", "level": 3},
@@ -219,7 +219,7 @@
     ],
     "complete_again": [
       "One to each ear. ... Oh. Oh, my dear {name}, it was never me that they were shushing. They're shushing each OTHER.",
-      "I've been stood between them for an hour. It's quite the best conversation that I have ever been left out of."
+      "I could stand between them all afternoon. It's quite the best conversation that I have ever been left out of."
     ],
     "reward": {"pebbles": 85, "friendship": [["dassington", 40]]}
   },
@@ -367,7 +367,7 @@
       "I have prepared a form. You will see that there are no questions on it. It took me some time to remove them."
     ],
     "offer_again": [
-      "I have read your last report many times. It holds up. The sun has asked for a second edition.",
+      "I have read your last report many times. It holds up. The sun has asked for a new edition.",
       "A warm rock, forty-five seconds, or until you forget to count. Forget, if you can. I have never managed it."
     ],
     "steps": [
@@ -379,7 +379,7 @@
     ],
     "complete_again": [
       "\"Still warm.\" Ah. You have introduced a theme.",
-      "I laid it beside the other one, and there is a small variance. I looked at it all afternoon, and nothing in me stood up."
+      "I laid it beside the others, and there is a small variance. I looked at it all afternoon, and nothing in me stood up."
     ],
     "reward": {"pebbles": 60, "friendship": [["moss", 40]]}
   },
@@ -410,7 +410,7 @@
       "I've turned it round nine times, to see if that helps. It does help. It doesn't help with the question. I'm just a good deal calmer."
     ],
     "complete_again": [
-      "Thank you. I've lined it up with the old one. They go the same way round. One: as predicted. Two: I was still on the edge of my seat.",
+      "Thank you. I'll line it up with the last one. They go the same way round. One: as predicted. Two: I was still on the edge of my seat.",
       "I've stopped wanting to solve it. I think I'd sooner that it kept coming round."
     ],
     "reward": {"pebbles": 75, "friendship": [["nerida", 40]]}
@@ -432,7 +432,7 @@
     ],
     "offer_again": [
       "Jam's back! And I've fixed the price! I left out the hat! AND the sugar! AND the bit where I had to lie down!",
-      "Six raspberries, the good squashy ones, and it'll be on the shelf by lunchtime! I've cleared a SPACE! I've lit a CANDLE!"
+      "Six raspberries, the good squashy ones, and it'll be on the shelf before you can say \"SALE\"! I've cleared a SPACE! I've lit a CANDLE!"
     ],
     "steps": [
       {"text": "Bring Nibbles six raspberries. The meadow and the woods have them", "goal": {"type": "deliver", "npc": "nibbles", "what": "raspberry", "count": 6}}
@@ -623,7 +623,7 @@
       "Pick me a moonflower, once it's dark. They stay shut till the light goes. I'll hang it over my door, and it can tell me when to come out."
     ],
     "offer_again": [
-      "My door's been bare for a while. I've been reduced to looking at the SKY, to see if it's night.",
+      "The one on my door has dried up, and it runs rather slow. I've been reduced to looking at the SKY, to see if it's night.",
       "One moonflower. It's my favourite thing to send a person for. It can't be done in a hurry, and it can't be done by day."
     ],
     "steps": [
@@ -634,7 +634,7 @@
       "You'll be tired. It's a long way to go in the dark for somebody else's evening."
     ],
     "complete_again": [
-      "Thank you. I kept the old one, you know. It's as dry as paper, and it still has a try, at about nine o'clock.",
+      "Thank you. I kept the last one, you know. It's as dry as paper, and it still has a try, at about nine o'clock.",
       "I'll hang this one beside it. I think that it would like to be shown how."
     ],
     "reward": {"pebbles": 100, "friendship": [["selkie", 40]]}
@@ -662,7 +662,7 @@
       {"text": "Bring Stig five coal. Look for black seams on the kopje", "goal": {"type": "deliver", "npc": "stig", "what": "coal", "count": 5}}
     ],
     "complete": [
-      "That'll see me to the weekend. ... Sit in the doorway. There's a draught. Found it in June.",
+      "That'll see me to the weekend. ... Workshop doorway's yours, if you want it. There's a draught. Found it in June.",
       "You've got coal on your nose. Leave it. Looks like you've been somewhere."
     ],
     "complete_again": [
