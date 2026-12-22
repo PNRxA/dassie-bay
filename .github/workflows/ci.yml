@@ -1,0 +1,122 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces the run in progress. On main every run that started finishes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+# There is no rustfmt check: the code is deliberately denser than rustfmt would lay it out.
+jobs:
+  rust:
+    name: Clippy and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: rustup toolchain install # from rust-toolchain.toml
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+
+  platforms:
+    name: Builds on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --locked -p dassie-client -p dassie-server
+
+  generators:
+    name: Asset and map generators
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      - run: pip install -r tools/requirements.txt
+      # Each of these stops with an error when an id has no picture, or a map breaks a rule.
+      - run: python3 tools/art/items/build.py
+      - run: python3 tools/art/characters/build.py
+      - run: python3 tools/art/world/build.py
+      - run: python3 tools/maps/generate.py
+      - name: Compare with what is committed
+        run: |
+          if ! git diff --stat --exit-code; then
+            echo "::warning::Some committed assets or maps differ from what their generators make. Run the generators and commit the result."
+          fi
+
+  game:
+    name: Export and play in Godot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/tools
+            ~/.local/share/godot/export_templates
+          key: godot-${{ runner.os }}-linux-debug-${{ hashFiles('scripts/godot.sums') }}
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libgl1 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 libfontconfig1 libasound2t64
+      - name: Download Godot
+        run: test -x build/tools/godot || scripts/fetch-godot.sh
+      - run: scripts/export.sh --debug linux
+      - name: Play the project
+        run: xvfb-run -a scripts/smoke.sh build/smoke/project.png
+      - name: Play the exported game
+        run: xvfb-run -a scripts/smoke.sh build/smoke/exported.png build/linux/*/dassie-bay.x86_64
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-pictures
+          path: build/smoke
+          if-no-files-found: ignore
+          retention-days: 7
+
+  image:
+    name: Server image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: docker build -t dassie-server .
+      - name: Run it until it is healthy
+        run: |
+          docker run -d --name bay --health-interval 2s dassie-server
+          for _ in $(seq 30); do
+            state=$(docker inspect -f '{{.State.Health.Status}}' bay)
+            if [ "$state" = healthy ]; then break; fi
+            sleep 1
+          done
+          docker logs bay
+          test "$state" = healthy
+          docker stop bay
+          test "$(docker inspect -f '{{.State.ExitCode}}' bay)" = 0

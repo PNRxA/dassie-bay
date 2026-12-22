@@ -1,0 +1,6 @@
+# Only what the server is built from.
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!content
