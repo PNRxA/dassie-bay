@@ -7,7 +7,7 @@ use super::zones::OVERWORLD;
 use crate::game::*;
 use crate::social;
 use dassie_shared::*;
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 
 const OUTDOOR_MAX: usize = 80;
 const HOME_MAX: usize = 250;
@@ -46,9 +46,11 @@ fn check(g: &Game, p: PlayerId, zone: &str, f: &Placed) -> Result<(), &'static s
     let others: Vec<(Shape, Vec<(i32, i32)>)> = g.placed_in(zone).iter().filter(|o| o.id != f.id)
         .filter_map(|o| Some((shape(c, &o.item)?, tiles(c, o)))).collect();
     let on = |t: &(i32, i32), pred: &dyn Fn(&Shape) -> bool| others.iter().any(|(s, ts)| pred(s) && ts.contains(t));
-    let fixture = |t: &(i32, i32)| map.objects.iter().enumerate().any(|(i, o)| object_present(o, &|id| g.project_done(id))
-        && z.objects.get(&(i as u32)) != Some(&ObjectState::Depleted)
-        && ((o.x, o.y) == *t && c.objects.get(&o.kind).is_none_or(|d| d.interact != Interact::None) || object_tiles(c, o).any(|b| b == *t)));
+    // Even felled trees keep their ground: they grow back.
+    let fixture = |t: &(i32, i32)| z.at.get(t).is_some_and(|v| v.iter().any(|i| {
+        let o = &map.objects[*i as usize];
+        object_present(o, &|id| g.project_done(id)) && c.objects.get(&o.kind).is_none_or(|d| d.interact != Interact::None || d.solid.0 > 0)
+    }));
     let solid = matches!(s.placement, Placement::Floor | Placement::Surface);
     for t in &mine {
         let (x, y) = *t;
@@ -80,7 +82,7 @@ fn check(g: &Game, p: PlayerId, zone: &str, f: &Placed) -> Result<(), &'static s
             if fixture(t) { return Err("Something is already there."); }
             if g.players.values().any(|o| o.save.zone == zone && o.tile() == *t) { return Err("Somebody is standing there!"); }
             if z.entities.values().any(|e| matches!(e.kind, EntityKind::Npc { .. }) && (e.x.floor() as i32, e.y.floor() as i32) == *t) { return Err("Somebody is standing there!"); }
-        } else if fixture(t) && z.blocked.0.contains(t) { return Err("Something is already there."); }
+        } else if z.blocked.0.contains(t) && fixture(t) { return Err("Something is already there."); }
     }
     if solid && !keeps_ways_open(g, zone, f, &mine) { return Err("That would block the way."); }
     Ok(())
@@ -105,21 +107,28 @@ fn keeps_ways_open(g: &Game, zone: &str, f: &Placed, mine: &[(i32, i32)]) -> boo
     let mut keep: Vec<(i32, i32)> = map.spots.values().map(tile).collect();
     keep.extend(g.players.values().filter(|p| p.save.zone == zone).map(|p| p.tile()));
     // Fixtures are used from an adjacent tile.
-    let beside = |set: &HashSet<(i32, i32)>, (x, y): (i32, i32)| set.contains(&(x, y)) || [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(dx, dy)| set.contains(&(x + dx, y + dy)));
+    let beside = |set: &Reach, (x, y): (i32, i32)| set.contains(&(x, y)) || [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(dx, dy)| set.contains(&(x + dx, y + dy)));
     let fixtures = map.objects.iter().filter(|o| g.c.objects.get(&o.kind).is_some_and(|d| !matches!(d.interact, Interact::None | Interact::Node { .. } | Interact::Pick { .. })))
         .flat_map(|o| [(o.x, o.y)]);
     keep.iter().all(|t| !before.contains(t) || after.contains(t)) && fixtures.into_iter().all(|t| !beside(&before, t) || beside(&after, t))
 }
 
-fn reach(map: &WorldMap, blocked: &Blocked, caps: &MoveCaps, start: (i32, i32)) -> HashSet<(i32, i32)> {
-    let mut seen = HashSet::from([start]);
-    let mut queue = VecDeque::from([start]);
-    while let Some((x, y)) = queue.pop_front() {
-        for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
-            if passable(map, blocked, caps, n.0, n.1) && seen.insert(n) { queue.push_back(n); }
-        }
+struct Reach { width: i32, height: i32, seen: Vec<bool> }
+impl Reach {
+    fn index(&self, x: i32, y: i32) -> Option<usize> { ((0..self.width).contains(&x) && (0..self.height).contains(&y)).then(|| (y * self.width + x) as usize) }
+    fn contains(&self, t: &(i32, i32)) -> bool { self.index(t.0, t.1).is_some_and(|i| self.seen[i]) }
+}
+
+fn reach(map: &WorldMap, blocked: &Blocked, caps: &MoveCaps, start: (i32, i32)) -> Reach {
+    let mut r = Reach { width: map.width, height: map.height, seen: vec![false; map.ground.len()] };
+    let mut stack = vec![start];
+    while let Some((x, y)) = stack.pop() {
+        let Some(i) = r.index(x, y) else { continue };
+        if r.seen[i] || !passable(map, blocked, caps, x, y) { continue; }
+        r.seen[i] = true;
+        stack.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]);
     }
-    seen
+    r
 }
 
 fn near(g: &Game, p: PlayerId, x: i32, y: i32) -> bool {

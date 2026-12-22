@@ -7,12 +7,12 @@
   "bio": "Conductor, composer and noise complaint. Maestro Yowl speaks in musical directions and rehearses at midnight, because that is when the hills listen. He has not held the famous high note since the storm. He has said this is a \"stylistic choice\".",
   "birthday": ["autumn", 9],
   "loves": ["honey_toast", "choir_sheet_music", "gramophone", "golden_mask", "cicada"],
-  "likes": ["wild_honey", "rooibos_tea", "cricket", "piano", "tag:sweet", "bronze_bell"],
+  "likes": ["tag:music", "wild_honey", "rooibos_tea", "cricket", "tag:sweet", "bronze_bell"],
   "dislikes": ["headphones", "clam_chowder", "pufferfish", "kelp_noodles"],
   "schedule": [
    {"hour": 8, "spot": "home_yowl", "activity": "sleep"},
    {"hour": 11, "spot": "choir_rocks", "activity": "sing"},
-   {"hour": 13, "spot": "counter", "zone": "choir_hall", "activity": "work"},
+   {"hour": 13, "spot": "stage", "zone": "choir_hall", "activity": "sing"},
    {"hour": 16, "spot": "plaza_stage", "activity": "sing"},
    {"hour": 19, "spot": "choir_rocks", "activity": "sing"},
    {"hour": 21, "spot": "plaza_stage", "activity": "sing"},
@@ -97,7 +97,8 @@
     "items": [
      ["bow_tie", 1],
      ["wild_honey", 3]
-    ]
+    ],
+    "recipes": ["headphones"]
    },
    "5": {
     "pebbles": 400,
@@ -119,7 +120,8 @@
    "8": {
     "items": [
      ["ancient_whistle", 1]
-    ]
+    ],
+    "recipes": ["piano"]
    },
    "9": {
     "pebbles": 1000,

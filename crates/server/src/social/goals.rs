@@ -1,0 +1,96 @@
+//! Progress towards a `Goal`, shared by quests, daily tasks and achievements.
+use super::npc;
+use crate::game::*;
+use dassie_shared::*;
+
+/// Progress count at which a goal is met.
+pub fn target(goal: &Goal) -> u32 {
+    use Goal as G;
+    match goal {
+        G::Have { count, .. } | G::Deliver { count, .. } | G::Catch { count, .. } | G::Gather { count, .. } | G::Harvest { count, .. }
+        | G::Plant { count, .. } | G::Water { count } | G::Craft { count, .. } | G::Donate { count } | G::Gift { count, .. }
+        | G::Place { count } | G::Chop { count } | G::Mine { count } | G::Dig { count } | G::Contribute { count, .. }
+        | G::Race { count, .. } | G::Hatch { count } | G::Eat { count } | G::HelpWater { count } => *count,
+        G::Sell { pebbles } => *pebbles,
+        G::Sing { min_score, .. } => *min_score,
+        G::Sunbathe { seconds } => *seconds,
+        G::Friendship { level, .. } => *level,
+        G::Talk { .. } | G::Visit { .. } | G::Emote { .. } => 1,
+    }.max(1)
+}
+
+fn any(want: &str, got: &str) -> bool { want.is_empty() || want == got }
+
+/// New progress after something happened. Never goes down.
+pub fn advance(g: &Game, p: PlayerId, goal: &Goal, had: u32, e: &GameEvent) -> u32 {
+    use GameEvent as E;
+    use Goal as G;
+    let m = |what: &str, item: &str| g.c.matches(what, item);
+    let add = match (goal, e) {
+        (G::Talk { npc }, E::Talked { npc: n }) => any(npc, n) as u32,
+        (G::Visit { region }, E::Visited { region: r }) => any(region, r) as u32,
+        (G::Catch { what, .. }, E::Caught { item, .. }) => m(what, item) as u32,
+        (G::Gather { what, .. }, E::Gathered { item, count }) if m(what, item) => *count,
+        // "Gather" is generous: digging things up, catching and picking crops count when asked for by name.
+        (G::Gather { what, .. }, E::Dug { item }) if !what.is_empty() && m(what, item) => 1,
+        (G::Gather { what, .. }, E::Caught { item, .. }) if !what.is_empty() && m(what, item) => 1,
+        (G::Gather { what, .. }, E::Harvested { item, count }) if !what.is_empty() && m(what, item) => *count,
+        (G::Harvest { what, .. }, E::Harvested { item, count }) if m(what, item) || g.c.crops.get(what).is_some_and(|c| c.produce == *item) => *count,
+        // Fruit shaken from trees is a harvest too, when asked for by name.
+        (G::Harvest { what, .. }, E::Gathered { item, count })
+            if !what.is_empty() && m(what, item) && g.c.item(item).is_some_and(|d| d.kind == ItemKind::Crop) => *count,
+        (G::Plant { what, .. }, E::Planted { crop }) => {
+            let def = g.c.crops.get(crop);
+            (any(what, crop) || def.is_some_and(|d| m(what, &d.seed) || m(what, &d.produce))) as u32
+        }
+        (G::Water { .. }, E::Watered { .. }) => 1,
+        (G::HelpWater { .. }, E::Watered { helped: true }) => 1,
+        (G::Craft { what, .. }, E::Crafted { item, count, .. }) if m(what, item) => *count,
+        (G::Donate { .. }, E::Donated { .. }) => 1,
+        (G::Gift { npc, .. }, E::Gifted { npc: n, .. }) => any(npc, n) as u32,
+        (G::Place { .. }, E::Placed { .. }) => 1,
+        (G::Chop { .. }, E::Chopped) => 1,
+        (G::Mine { .. }, E::Mined) => 1,
+        (G::Dig { .. }, E::Dug { .. }) => 1,
+        (G::Sell { .. }, E::Sold { pebbles }) => *pebbles,
+        (G::Contribute { project, .. }, E::Contributed { project: x, value }) if any(project, x) => *value,
+        (G::Race { course, .. }, E::Raced { course: x, .. }) => any(course, x) as u32,
+        (G::Sing { song, .. }, E::Sang { song: x, score }) if any(song, x) => return had.max(*score as u32),
+        (G::Hatch { .. }, E::Hatched { .. }) => 1,
+        (G::Sunbathe { .. }, E::Sunbathed { seconds }) => *seconds,
+        (G::Eat { .. }, E::Ate { .. }) => 1,
+        (G::Friendship { npc, .. }, E::FriendLevel { npc: n, level }) if any(npc, n) => return had.max(*level),
+        (G::Emote { near_npc }, E::Emoted { .. }) => (near_npc.is_empty() || npc::near(g, p, near_npc, 5.0)) as u32,
+        _ => 0,
+    };
+    had.saturating_add(add)
+}
+
+/// Things in the bag, worn or permanently owned.
+pub fn held(g: &Game, p: PlayerId, what: &str) -> u32 {
+    let Some(s) = g.save(p) else { return 0 };
+    let other = s.gear.iter().chain(s.appearance.wearing.values()).filter(|i| g.c.matches(what, i)).count() as u32;
+    g.count_item(p, what).saturating_add(other)
+}
+
+/// Progress that follows from how things stand rather than from an event: what you hold, where
+/// you are, whom you know. Also lets goals the bay has already used up count as met.
+pub fn standing(g: &Game, p: PlayerId, goal: &Goal) -> u32 {
+    use Goal as G;
+    let Some(pl) = g.players.get(&p) else { return 0 };
+    match goal {
+        G::Have { what, .. } => held(g, p, what),
+        G::Friendship { npc, .. } if npc.is_empty() => pl.save.friends.values().map(|f| f.level()).max().unwrap_or(0),
+        G::Friendship { npc, .. } => pl.save.friends.get(npc).map_or(0, |f| f.level()),
+        G::Visit { region } => (pl.region.as_ref() == Some(region) || pl.save.zone == *region) as u32,
+        G::Contribute { project, count } => {
+            let over = if project.is_empty() { g.c.projects.keys().all(|id| g.project_done(id)) } else { g.project_done(project) };
+            if over { *count } else { 0 }
+        }
+        G::Donate { count } => {
+            let left = g.c.items.keys().any(|i| g.c.wing(i).is_some() && !g.world.museum.contains_key(i));
+            if left { 0 } else { *count }
+        }
+        _ => 0,
+    }
+}

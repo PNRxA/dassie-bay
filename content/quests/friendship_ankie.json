@@ -1,0 +1,139 @@
+[
+ {
+  "id": "ankie_1",
+  "name": "The World's Best-Mended Fence",
+  "kind": "friendship",
+  "giver": "ankie",
+  "summary": "Tilly's fence has fallen down again. Ankie is on the case. Ankie may also be the case.",
+  "requires": [
+   {"type": "friendship", "npc": "ankie", "level": 2},
+   {"type": "quest", "quest": "sticks_and_stones"}
+  ],
+  "offer": [
+   "It's Tilly's fence! It's come down AGAIN! It's so odd! It only happens when I'm walking past, and turning round, to see if she's looking!",
+   "If I had a few lengths of fencing, I could put it back up before she notices. Or, um, just slowly enough that she DOES notice."
+  ],
+  "steps": [
+   {
+    "text": "Craft five lengths of wooden fence",
+    "goal": {"type": "craft", "what": "wooden_fence", "count": 5}
+   },
+   {
+    "text": "Bring them to Ankie",
+    "goal": {"type": "deliver", "npc": "ankie", "what": "wooden_fence", "count": 5},
+    "say": ["These are GREAT! I'll put them in one at a time! That's five days of... of maintenance!"]
+   }
+  ],
+  "complete": [
+   "She came out! She said, \"You again.\" But in a GOOD way! And then I said, \"Good mud.\" And she said, \"Aye.\" And then I walked into the barn.",
+   "I didn't knock it down on purpose. I want you to know that. The first time."
+  ],
+  "reward": {
+   "pebbles": 350,
+   "items": [
+    ["hardwood", 5],
+    ["wooden_bench", 1]
+   ],
+   "friendship": [
+    ["ankie", 60]
+   ],
+   "xp": [
+    ["crafting", 30]
+   ]
+  }
+ },
+ {
+  "id": "ankie_2",
+  "name": "The Shelf",
+  "kind": "friendship",
+  "giver": "ankie",
+  "summary": "Ankie carries a spirit level everywhere. She would like to explain why, and then she would like to talk about anything else.",
+  "requires": [
+   {"type": "friendship", "npc": "ankie", "level": 5},
+   {"type": "quest", "quest": "ankie_1"},
+   {"type": "quest", "quest": "the_sun_pearl"}
+  ],
+  "offer": [
+   "You know I said there was a job I got wrong? It was the first big one I ever had.",
+   "I was so proud. It was a shelf in the baobab's hollow. For the Pearls.",
+   "It had a wobble. Only a tiny one. I said I'd do it Thursday. The storm was Wednesday.",
+   "I've made four hundred and six shelves since then. They're all level.",
+   "I go round and check them, at night. Could you... would you help me make one more?"
+  ],
+  "steps": [
+   {
+    "text": "Make a wooden shelf at a workbench",
+    "goal": {"type": "craft", "what": "wooden_shelf", "count": 1}
+   },
+   {
+    "text": "Bring the shelf to Ankie",
+    "goal": {"type": "deliver", "npc": "ankie", "what": "wooden_shelf", "count": 1},
+    "say": ["I'm putting the level on it. I don't want to look. You look. Is it in the middle? Is the bubble in the MIDDLE?"]
+   }
+  ],
+  "complete": [
+   "It's a hair off. ... And you put a teapot on it anyway. And it's just sitting there. The teapot's fine. The teapot doesn't mind.",
+   "I've been thinking a wobble was the worst thing that could happen to a shelf. I think I might leave this one. I think I might leave it just like that."
+  ],
+  "reward": {
+   "pebbles": 700,
+   "items": [
+    ["rock_table", 1],
+    ["acorn", 3]
+   ],
+   "friendship": [
+    ["ankie", 80]
+   ],
+   "xp": [
+    ["crafting", 40]
+   ]
+  }
+ },
+ {
+  "id": "ankie_3",
+  "name": "Tea for Two",
+  "kind": "friendship",
+  "giver": "ankie",
+  "summary": "Ankie has built a table for two. She has put it in the north corner of Tilly's farm. She has not told Tilly, because she has not told anyone.",
+  "requires": [
+   {"type": "friendship", "npc": "ankie", "level": 8},
+   {"type": "quest", "quest": "ankie_2"},
+   {"type": "quest", "quest": "tilly_2"}
+  ],
+  "offer": [
+   "I've done something. I made a table. A little one. It's got two seats. I was just making a table, and it came out with TWO SEATS.",
+   "I'm going to ask her to tea. I've been rehearsing. \"Hello, Tilly.\" That's it so far.",
+   "Could you help? I need a tea set, or, well, just tea. And something nice."
+  ],
+  "steps": [
+   {
+    "text": "Bring Ankie something sweet to go with the tea",
+    "goal": {"type": "deliver", "npc": "ankie", "what": "tag:sweet", "count": 2},
+    "say": ["Oh, these are perfect! I'll put them on the plate! I've made a plate! I'm holding it with BOTH hands!"]
+   },
+   {
+    "text": "Bring Ankie a flower for the table",
+    "goal": {"type": "deliver", "npc": "ankie", "what": "tag:flower", "count": 1},
+    "say": ["It matches her EYES. No, it doesn't, it's a flower. I'm so nervous I'm just saying nouns.", "Will you go and tell her? Just say, \"table\". She'll know. Will she know?"]
+   }
+  ],
+  "complete": [
+   "\"Table,\" is it? Is that what she told you to say? ... Aye. I saw her building it. I've been watching her not tell me for a week.",
+   "That fence. I loosened the end post myself, round about March. She's not the only one who can do carpentry.",
+   "Hold my hoe. How's my hat? Never mind. Good mud. Right. In I go."
+  ],
+  "reward": {
+   "pebbles": 1500,
+   "sunstones": 3,
+   "items": [
+    ["picnic_table", 1],
+    ["sunflower_vase", 1]
+   ],
+   "friendship": [
+    ["ankie", 100],
+    ["tilly", 80]
+   ]
+  },
+  "turn_in": "tilly"
+ }
+]

@@ -11,17 +11,17 @@
   "dislikes": ["dino_nuggets", "seaweed", "tag:relic"],
   "schedule": [
    {"hour": 5, "spot": "counter", "zone": "bakery", "activity": "work"},
-   {"hour": 13, "spot": "plaza_bench", "activity": "sit"},
+   {"hour": 13, "spot": "entry", "zone": "bakery", "activity": "sit"},
    {"hour": 14, "spot": "counter", "zone": "bakery", "activity": "work"},
    {"hour": 18, "spot": "plaza_stage", "activity": "idle"},
-   {"hour": 20, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 20, "spot": "plaza_bench", "activity": "sit"},
    {"hour": 22, "spot": "home_rexford", "activity": "sleep"}
   ],
   "rainy_schedule": [
    {"hour": 5, "spot": "counter", "zone": "bakery", "activity": "work"},
    {"hour": 13, "spot": "entry", "zone": "bakery", "activity": "sit"},
    {"hour": 14, "spot": "counter", "zone": "bakery", "activity": "work"},
-   {"hour": 19, "spot": "entry", "zone": "general_store", "activity": "idle"},
+   {"hour": 18, "spot": "entry", "zone": "bakery", "activity": "sit"},
    {"hour": 21, "spot": "home_rexford", "activity": "sleep"}
   ],
   "lines": [
@@ -81,13 +81,14 @@
     "pebbles": 200,
     "items": [
      ["wheat", 5]
-    ]
+    ],
+    "recipes": ["dino_nuggets"]
    },
    "3": {
     "items": [
      ["strawberry", 5]
     ],
-    "recipes": ["strawberry_cake"]
+    "recipes": ["strawberry_cake", "egg_shaped_cookie"]
    },
    "4": {
     "items": [
@@ -98,7 +99,8 @@
     "pebbles": 400,
     "items": [
      ["cherry_tart", 3]
-    ]
+    ],
+    "recipes": ["pumpkin_pie"]
    },
    "6": {
     "items": [

@@ -7,21 +7,23 @@
   "bio": "Talks at the speed of a sewing machine and thinks slightly faster. Veloria dresses the whole bay and has firm views on your cuffs. Every spool in the shop wears a little name tag, and nobody has thought to ask why.",
   "birthday": ["spring", 5],
   "loves": ["blue_morpho", "sunflower", "star_sapphire", "lace_ruff", "butterfly_wings"],
-  "likes": ["fabric", "wool_tuft", "tag:wearable", "tag:shell", "amethyst"],
+  "likes": ["tag:fancy", "fabric", "wool_tuft", "tag:wearable", "tag:shell", "amethyst"],
   "dislikes": ["clay", "glow_mushroom", "coal"],
   "schedule": [
    {"hour": 7, "spot": "baobab", "activity": "wander"},
    {"hour": 9, "spot": "counter", "zone": "tailor", "activity": "work"},
-   {"hour": 17, "spot": "market", "activity": "wander"},
+   {"hour": 13, "spot": "entry", "zone": "tailor", "activity": "work"},
+   {"hour": 14, "spot": "counter", "zone": "tailor", "activity": "work"},
    {"hour": 19, "spot": "plaza_stage", "activity": "idle"},
-   {"hour": 21, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 21, "spot": "fountain", "activity": "sit"},
    {"hour": 23, "spot": "home_veloria", "activity": "sleep"}
   ],
   "rainy_schedule": [
    {"hour": 9, "spot": "counter", "zone": "tailor", "activity": "work"},
-   {"hour": 17, "spot": "entry", "zone": "general_store", "activity": "idle"},
-   {"hour": 19, "spot": "entry", "zone": "tailor", "activity": "work"},
-   {"hour": 23, "spot": "home_veloria", "activity": "sleep"}
+   {"hour": 13, "spot": "entry", "zone": "tailor", "activity": "work"},
+   {"hour": 14, "spot": "counter", "zone": "tailor", "activity": "work"},
+   {"hour": 19, "spot": "entry", "zone": "town_hall", "activity": "idle"},
+   {"hour": 22, "spot": "home_veloria", "activity": "sleep"}
   ],
   "lines": [
    {"text": "New face! Good bones, tragic hem, we can fix that. Veloria. Turn round. Again. Other way. Yes. No. Yes! Welcome!", "intro": true},
@@ -89,7 +91,8 @@
     "items": [
      ["wool_tuft", 8],
      ["bow_tie", 1]
-    ]
+    ],
+    "recipes": ["painting_dino"]
    },
    "5": {
     "items": [

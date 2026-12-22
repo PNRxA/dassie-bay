@@ -19,7 +19,7 @@
    {"hour": 21, "spot": "home_granny", "activity": "sleep"}
   ],
   "rainy_schedule": [
-   {"hour": 8, "spot": "entry", "zone": "museum", "activity": "wander"},
+   {"hour": 8, "spot": "wing_bugs", "zone": "museum", "activity": "wander"},
    {"hour": 12, "spot": "entry", "zone": "general_store", "activity": "wander"},
    {"hour": 15, "spot": "entry", "zone": "workshop", "activity": "wander"},
    {"hour": 18, "spot": "entry", "zone": "bakery", "activity": "sit"},
@@ -121,7 +121,8 @@
    "9": {
     "items": [
      ["star_projector", 1]
-    ]
+    ],
+    "recipes": ["star_projector"]
    },
    "10": {
     "title": "Ping",

@@ -1,4 +1,5 @@
 //! Paying out a `Reward`.
+use super::{achievements, dialogue};
 use crate::game::*;
 use dassie_shared::*;
 
@@ -7,7 +8,81 @@ pub struct State {}
 
 pub fn tick(_g: &mut Game) {}
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
-pub fn on_join(_g: &mut Game, _p: PlayerId) {}
+/// Content grows between versions: catch up on every recipe already earned.
+pub fn on_join(g: &mut Game, p: PlayerId) { learn_earned(g, p); }
 pub fn on_leave(_g: &mut Game, _p: PlayerId) {}
 pub fn on_new_day(_g: &mut Game) {}
-pub fn grant(_g: &mut Game, _p: PlayerId, _r: &Reward) {}
+
+pub fn grant(g: &mut Game, p: PlayerId, r: &Reward) {
+    for (item, n) in &r.items { g.give_or_mail(p, item, *n); }
+    if r.pebbles > 0 || r.sunstones > 0 { g.earn(p, r.pebbles, r.sunstones); }
+    for id in &r.recipes { g.learn(p, id); }
+    for (npc, points) in &r.friendship { dialogue::befriend(g, p, npc, *points); }
+    for (skill, xp) in &r.xp { achievements::add_xp(g, p, *skill, *xp); }
+    if let Some(t) = &r.title { achievements::add_title(g, p, t); }
+}
+
+/// For someone who may be away: money and knowledge go straight to their save, things by post.
+pub fn grant_by_post(g: &mut Game, p: PlayerId, r: &Reward, from: &str, subject: &str, body: &str) {
+    let c = g.c;
+    let mut attached: Vec<Stack> = vec![];
+    for (item, n) in &r.items {
+        let gear = c.item(item).is_some_and(|d| d.kind == ItemKind::Gear);
+        attached.extend(super::bag::stacks(c, item, if gear { 1 } else { *n }));
+    }
+    if g.players.contains_key(&p) {
+        let rest = Reward { items: vec![], ..r.clone() };
+        grant(g, p, &rest);
+    } else if let Some(s) = g.any_save_mut(p) {
+        s.pebbles = s.pebbles.saturating_add(r.pebbles);
+        s.sunstones = s.sunstones.saturating_add(r.sunstones);
+        s.recipes.extend(r.recipes.iter().cloned());
+        // Levels gained this way pay out at the next visit (`on_join`).
+        for (npc, n) in &r.friendship { let f = s.friends.entry(npc.clone()).or_default(); f.points = (f.points + n).min(1000); }
+        for (skill, xp) in &r.xp { let x = s.skills.entry(*skill).or_default(); *x = x.saturating_add(*xp); }
+        if let Some(t) = &r.title && !s.collection.titles.contains(t) { s.collection.titles.push(t.clone()); }
+    }
+    g.mail(p, from, subject, body, attached);
+}
+
+/// Has the player earned this recipe by now?
+fn earned(g: &Game, p: PlayerId, u: &Unlock) -> bool {
+    let Some(s) = g.save(p) else { return false };
+    match u {
+        Unlock::Start => true,
+        Unlock::Skill { skill, level } => g.skill_level(p, *skill) >= *level,
+        Unlock::Friendship { npc, level } => s.friends.get(npc).is_some_and(|f| f.level() >= *level),
+        Unlock::Quest { quest } => s.quests.done.contains(quest),
+        Unlock::Card => false,
+    }
+}
+
+/// Teaches everything earned but not yet known. Returns the new recipe ids.
+pub fn learn_earned(g: &mut Game, p: PlayerId) -> Vec<Id> {
+    let Some(s) = g.save(p) else { return vec![] };
+    let new: Vec<Id> = g.c.recipes.values().filter(|r| !s.recipes.contains(&r.id) && earned(g, p, &r.unlock)).map(|r| r.id.clone()).collect();
+    if new.is_empty() { return new; }
+    if let Some(s) = g.save_mut(p) { s.recipes.extend(new.iter().cloned()); }
+    if let Some(s) = g.save(p) { g.send(p, ServerMsg::Me(SelfUpdate::Recipes(s.recipes.clone()))); }
+    new
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit::*;
+
+    #[test]
+    fn posted_rewards_reach_someone_away() {
+        let mut g = game();
+        let (a, _ra) = join(&mut g, "Ada");
+        crate::systems::session::leave(&mut g, a);
+        let r = Reward { items: vec![("wood".into(), 250)], pebbles: 70, sunstones: 2, xp: vec![(Skill::Mining, 100)], title: Some("Helper".into()), ..Default::default() };
+        grant_by_post(&mut g, a, &r, "B", "S", "T");
+        let s = &g.offline[&a];
+        assert_eq!((s.pebbles, s.sunstones, s.skills[&Skill::Mining]), (570, 2, 100));
+        assert_eq!(s.collection.titles, ["Helper"]);
+        let l = s.mail.last().unwrap();
+        assert_eq!(l.attached.iter().map(|s| s.count).collect::<Vec<_>>(), [99, 99, 52]);
+    }
+}

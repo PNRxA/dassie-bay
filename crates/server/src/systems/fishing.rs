@@ -2,6 +2,7 @@
 use crate::game::*;
 use dassie_shared::*;
 use rand::{Rng, seq::IndexedRandom};
+use std::collections::{HashSet, VecDeque};
 
 pub const CAST_RANGE: f32 = 7.5;
 /// Reeling faster than this isn't the minigame.
@@ -119,8 +120,30 @@ pub fn walked(g: &mut Game, p: PlayerId) {
     if g.players.get(&p).and_then(|pl| pl.fishing.as_ref()).is_some_and(|c| g.tick > c.since + GRACE) { cancel(g, p); }
 }
 
-/// Habitat name for a water tile; the rules live next to the maps.
-pub fn water_kind(map: &WorldMap, x: i32, y: i32) -> &'static str { map.fish_habitat(x, y).unwrap_or("shore") }
+/// Habitat name for a water tile. Sea near open water is `shore`; other water
+/// is a `river` if it is large or runs to the sea, else a `pond`.
+pub fn water_kind(map: &WorldMap, x: i32, y: i32) -> &'static str {
+    match map.terrain(x, y) {
+        Terrain::HotSpring => return "hot_spring",
+        _ if map.dark || map.id.contains("cave") || map.id == "crystal_grotto" => return "cave",
+        Terrain::Deep => return "deep",
+        _ => {}
+    }
+    if (-10..=10).any(|dy| (-10..=10).any(|dx| map.terrain(x + dx, y + dy) == Terrain::Deep)) { return "shore"; }
+    let mut seen = HashSet::from([(x, y)]);
+    let mut queue = VecDeque::from([(x, y)]);
+    while let Some((x, y)) = queue.pop_front() {
+        if seen.len() > 220 { return "river"; }
+        for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+            match map.terrain(n.0, n.1) {
+                Terrain::Deep => return "river",
+                Terrain::Water if seen.insert(n) => queue.push_back(n),
+                _ => {}
+            }
+        }
+    }
+    "pond"
+}
 
 #[cfg(test)]
 mod tests {

@@ -1,0 +1,159 @@
+[
+ {
+  "id": "sunny_1",
+  "name": "Intermediate Lying Down",
+  "kind": "friendship",
+  "giver": "sunny",
+  "summary": "You have passed Beginners' Lying Down by accident. Sunny is VERY excited about your prospects.",
+  "requires": [
+   {"type": "friendship", "npc": "sunny", "level": 2},
+   {"type": "quest", "quest": "room_in_the_roots"}
+  ],
+  "offer": ["I've been watching you stand around, and I've got to say: WOW! There's potential there!", "You're ready for INTERMEDIATE! There's a towel! There's a SNACK COMPONENT!"],
+  "steps": [
+   {
+    "text": "Lie on a sun rock until you are properly toasty",
+    "goal": {"type": "sunbathe", "seconds": 60}
+   },
+   {
+    "text": "Bring Sunny two pieces of fruit for the class",
+    "goal": {"type": "deliver", "npc": "sunny", "what": "tag:fruit", "count": 2},
+    "say": ["HYDRATION you can CHEW! Beautiful! Slice it, share it, and wear the peel if you're bold!"]
+   },
+   {
+    "text": "Recruit someone: persuade Dassington to leave his book at home",
+    "goal": {"type": "talk", "npc": "dassington"},
+    "say": ["Leave my BOOK? She said that I may bring ONE pamphlet. Very well. I'll come.", "But I shall be thinking about the pamphlet I didn't bring, and I shall do it LYING DOWN, under protest."]
+   }
+  ],
+  "complete": [
+   "Look at that! Six people, one rock, no talking! That's the DREAM! Did you hear Dassington snoring? I'm putting it on the certificate!",
+   "I stayed up and kept an eye on everyone! Somebody has to! No, no, I don't nap in class! I'm on DUTY! I'm fine! Look how fine I am!"
+  ],
+  "reward": {
+   "pebbles": 350,
+   "items": [
+    ["beach_towel", 1],
+    ["mango_smoothie", 2]
+   ],
+   "friendship": [
+    ["sunny", 60]
+   ]
+  }
+ },
+ {
+  "id": "sunny_2",
+  "name": "Still Here",
+  "kind": "friendship",
+  "giver": "sunny",
+  "summary": "Sunny has taught the entire bay to nap. It has come to Moss's attention that nobody has ever seen Sunny do it.",
+  "requires": [
+   {"type": "friendship", "npc": "sunny", "level": 5},
+   {"type": "quest", "quest": "sunny_1"},
+   {"type": "quest", "quest": "still_water"}
+  ],
+  "offer": [
+   "Okay! So! Moss says that I've got to tell somebody, and I picked you! It's not a big thing!",
+   "I don't sleep! Ha ha! I haven't, really, since I was little! Isn't that FUNNY?",
+   "It rained all the time, where I grew up. And there was a flood. We were on the roof.",
+   "And my dad said, \"You just keep watching for the sun, Sunny, and I'll do the rest.\" So I watched. I never really... stopped.",
+   "And he was FINE! Everyone was fine! He sells boats now! It's just that if I shut my eyes, there's this bit of me that goes, \"Who's WATCHING?\""
+  ],
+  "steps": [
+   {
+    "text": "Ask Moss what to do about it",
+    "goal": {"type": "talk", "npc": "moss"},
+    "say": ["Ah. She has given everyone a pillow and kept none. Tell her that we will take turns.", "A watch is only a watch if somebody relieves you. Bring her warm things. Do not bring advice."]
+   },
+   {
+    "text": "Bring Sunny something warm to eat or drink",
+    "goal": {"type": "deliver", "npc": "sunny", "what": "tag:food", "count": 1},
+    "say": ["Oh! It's hot all the way DOWN! That's like... that's like swallowing a really small sunrise."]
+   },
+   {
+    "text": "Bring Sunny three tufts of wool for a blanket",
+    "goal": {"type": "deliver", "npc": "sunny", "what": "wool_tuft", "count": 3},
+    "say": ["It's so SOFT! What's it for? Oh. It's for me. I, um. I usually do the handing out."]
+   },
+   {
+    "text": "Take a turn on watch. Use any emote beside Sunny",
+    "goal": {"type": "emote", "near_npc": "sunny"}
+   }
+  ],
+  "complete": [
+   "An hour. A whole HOUR! I put my head down, and I thought, \"Who's watching?\" and then I thought, \"Oh. They are.\"",
+   "And that was IT! That was the last thing I thought!",
+   "I drooled on the rock! I'm so PROUD! I've been coaching this for YEARS, and nobody told me how nice it IS!"
+  ],
+  "reward": {
+   "pebbles": 1000,
+   "items": [
+    ["sun_lounger", 1],
+    ["hammock", 1]
+   ],
+   "friendship": [
+    ["sunny", 80],
+    ["moss", 40]
+   ]
+  }
+ },
+ {
+  "id": "sunny_3",
+  "name": "The Rainy Day Class",
+  "kind": "friendship",
+  "giver": "sunny",
+  "summary": "Sunny is going to hold a basking class in the rain. She has cancelled it twice, on the grounds that it might rain.",
+  "requires": [
+   {"type": "friendship", "npc": "sunny", "level": 8},
+   {"type": "quest", "quest": "sunny_2"},
+   {"type": "quest", "quest": "the_night_in_the_logbook"}
+  ],
+  "offer": [
+   "I'm going to do a class. In the RAIN. On PURPOSE. Because I've been thinking.",
+   "You all sat out that big storm in the tree, and what kept you warm wasn't the SUN, was it? It was a PILE!",
+   "And I was THERE! I was IN the pile! I've only just remembered it! I was squashed between Stig and a goose!",
+   "It's the only time I ever slept through rain! I thought it was a DREAM!"
+  ],
+  "steps": [
+   {
+    "text": "Ask Stig if he remembers the pile",
+    "goal": {"type": "talk", "npc": "stig"},
+    "say": ["Aye. I remember now. Somebody's feet were in my ear, and they were freezing. That was her, was it?", "... I didn't move, all night. Didn't want to wake her. Tell her I'd do it again."]
+   },
+   {
+    "text": "Bring Sunny two paper lanterns: \"tiny suns, doing their best\"",
+    "goal": {"type": "deliver", "npc": "sunny", "what": "paper_lantern", "count": 2},
+    "say": ["They're PERFECT! We'll hang them up, and they can shine, and it can rain, and they don't have to FIGHT about it!"]
+   },
+   {
+    "text": "Bring a dish to share",
+    "goal": {"type": "deliver", "npc": "sunny", "what": "tag:food", "count": 2},
+    "say": ["Snacks for the heap! That's the most important muscle group!"]
+   },
+   {
+    "text": "Get warm: bask for a good long time",
+    "goal": {"type": "sunbathe", "seconds": 90}
+   }
+  ],
+  "complete": [
+   "It poured. It absolutely THREW it down. And thirty people came, and they lay there in the wet, in a great big steaming HEAP!",
+   "Rexford was the base! He was BORN for it!",
+   "And I listened to it. \"Still here, still here.\"",
+   "I'd always thought that it was talking about the FLOOD, {name}. I think it might've been talking about US.",
+   "I've changed the sign. It used to say, \"Sunny's Basking Class\". Now it says \"Sunny's Basking Class, All Weathers\".",
+   "I might even be a bit cloudy, some days. I've put that on there, too. In small."
+  ],
+  "reward": {
+   "pebbles": 2200,
+   "sunstones": 4,
+   "items": [
+    ["golden_hyrax", 1],
+    ["surfboard", 1]
+   ],
+   "friendship": [
+    ["sunny", 100],
+    ["stig", 30]
+   ]
+  }
+ }
+]

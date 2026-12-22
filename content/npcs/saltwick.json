@@ -7,21 +7,22 @@
   "bio": "Has sailed the seven seas, or by his count, eleven. Captain Saltwick runs the ferry and a trade in stories so tall they need rigging. Ask him about the giant squid. Do not ask him about the storm.",
   "birthday": ["summer", 4],
   "loves": ["lobster_roll", "sunken_crown", "captain_hat", "old_compass", "swordfish"],
-  "likes": ["tag:fish", "tag:shell", "driftwood", "clam_chowder", "message_bottle"],
+  "likes": ["tag:fish", "tag:shell", "tag:treasure", "driftwood", "clam_chowder", "message_bottle"],
   "dislikes": ["garden_salad", "kelp_noodles", "tag:bug"],
   "schedule": [
    {"hour": 6, "spot": "dock", "activity": "work"},
-   {"hour": 9, "spot": "dock_end", "activity": "work"},
-   {"hour": 17, "spot": "dock_end", "activity": "work"},
+   {"hour": 7, "spot": "dock_end", "activity": "work"},
+   {"hour": 12, "spot": "dock_end", "activity": "sit"},
+   {"hour": 13, "spot": "dock_end", "activity": "work"},
    {"hour": 19, "spot": "beach_fire", "activity": "sit"},
    {"hour": 23, "spot": "home_saltwick", "activity": "sleep"}
   ],
   "rainy_schedule": [
    {"hour": 7, "spot": "dock_end", "activity": "work"},
-   {"hour": 13, "spot": "entry", "zone": "general_store", "activity": "idle"},
-   {"hour": 15, "spot": "dock_end", "activity": "work"},
-   {"hour": 20, "spot": "entry", "zone": "bakery", "activity": "sit"},
-   {"hour": 23, "spot": "home_saltwick", "activity": "sleep"}
+   {"hour": 12, "spot": "dock_end", "activity": "idle"},
+   {"hour": 13, "spot": "dock_end", "activity": "work"},
+   {"hour": 19, "spot": "entry", "zone": "town_hall", "activity": "sit"},
+   {"hour": 22, "spot": "home_saltwick", "activity": "sleep"}
   ],
   "lines": [
    {"text": "Ahoy! We've met, I brought you in! You were green as a kelp cake! Captain Saltwick, of the good ship... well, of the ship!", "intro": true},
@@ -96,7 +97,8 @@
    "5": {
     "items": [
      ["coral_egg", 1]
-    ]
+    ],
+    "recipes": ["clam_bed"]
    },
    "6": {
     "pebbles": 800,

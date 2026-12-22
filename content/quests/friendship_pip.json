@@ -1,0 +1,150 @@
+[
+ {
+  "id": "pip_1",
+  "name": "Teddy Overboard",
+  "kind": "friendship",
+  "giver": "pip",
+  "summary": "Pip's teddy has gone missing. The investigation has so far questioned a crab, two gulls and a bucket.",
+  "requires": [
+   {"type": "friendship", "npc": "pip", "level": 2},
+   {"type": "quest", "quest": "small_wonders"}
+  ],
+  "offer": [
+   "Teddy's GONE! I only put him down to look at a rock! He's got one ear and he's scared of gulls! What if he's cold? What if he's having a BETTER time?",
+   "I've asked everyone who lives on the beach, but they've mostly got shells on. Can you look? You're taller than a crab!"
+  ],
+  "steps": [
+   {
+    "text": "Search Sunrise Beach",
+    "goal": {"type": "visit", "region": "sunrise_beach"}
+   },
+   {
+    "text": "Dig in two sparkling spots, in case he is buried",
+    "goal": {"type": "dig", "count": 2}
+   },
+   {
+    "text": "Ask Coralie if anyone has handed in a bear",
+    "goal": {"type": "talk", "npc": "coralie"},
+    "say": ["One-eared? Damp? Smells of rope? He was in my net this morning.", "I've had him drying by the stove. I may have sewn the ear. Don't make it a thing. Here, take him."]
+   },
+   {
+    "text": "Tell Pip the good news, with any emote",
+    "goal": {"type": "emote", "near_npc": "pip"}
+   }
+  ],
+  "complete": [
+   "TEDDY! He's got TWO EARS! He went on an adventure and he grew an EAR! That's how it works for bears, isn't it?",
+   "Coralie does very small stitches when she thinks I'm asleep. I know, because they're always a bit fishy. Don't tell her I know!"
+  ],
+  "reward": {
+   "pebbles": 300,
+   "items": [
+    ["lost_teddy", 1],
+    ["egg_shaped_cookie", 2]
+   ],
+   "friendship": [
+    ["pip", 60],
+    ["coralie", 40]
+   ]
+  }
+ },
+ {
+  "id": "pip_2",
+  "name": "One Hundred Questions",
+  "kind": "friendship",
+  "giver": "pip",
+  "summary": "Pip has reached question ninety-seven. The last three need an expert, a poet and somebody brave.",
+  "requires": [
+   {"type": "friendship", "npc": "pip", "level": 5},
+   {"type": "quest", "quest": "pip_1"},
+   {"type": "quest", "quest": "the_sleeping_tree"}
+  ],
+  "offer": [
+   "I've nearly done one hundred questions! I've got three left! But I've asked everyone here so much that they go \"hmm\" before I've even started!",
+   "Can you ask them for me? They won't expect it from YOU! Number ninety-eight is for Dr. Nerida: does the sea get lonely?"
+  ],
+  "steps": [
+   {
+    "text": "Ask Nerida: does the sea get lonely?",
+    "goal": {"type": "talk", "npc": "nerida"},
+    "say": ["Does it... hm. One: it's in contact with every shore there is. Two: it keeps coming back. So I'd say it isn't lonely. I'd say it's fond. Write \"fond\"."]
+   },
+   {
+    "text": "Ask Boulder: what do rocks want?",
+    "goal": {"type": "talk", "npc": "boulder"},
+    "say": ["... ... To be leaned on."]
+   },
+   {
+    "text": "Ask Bronwyn: what if you forget someone who loves you?",
+    "goal": {"type": "talk", "npc": "bronwyn"},
+    "say": ["Oh, Pip. Then they come and sit beside you, dear, and love you from the start again. It isn't lost. It's only being kept at somebody else's house."]
+   }
+  ],
+  "complete": [
+   "Fond. Leaned on. Somebody else's house. ... Those are really good. Those are some of the best ones I've got.",
+   "I've got number one hundred now. I don't want to ask it yet. It's for Coralie. I'm going to fold it up very small and keep it in Teddy."
+  ],
+  "reward": {
+   "pebbles": 600,
+   "items": [
+    ["snow_globe", 1]
+   ],
+   "friendship": [
+    ["pip", 80],
+    ["nerida", 20],
+    ["boulder", 20],
+    ["bronwyn", 20]
+   ]
+  }
+ },
+ {
+  "id": "pip_3",
+  "name": "Question One Hundred",
+  "kind": "friendship",
+  "giver": "pip",
+  "summary": "Pip has unfolded question one hundred. It is a small piece of paper, and it has been folded a great many times.",
+  "requires": [
+   {"type": "friendship", "npc": "pip", "level": 8},
+   {"type": "quest", "quest": "pip_2"},
+   {"type": "quest", "quest": "coralie_2"},
+   {"type": "quest", "quest": "the_night_in_the_logbook"}
+  ],
+  "offer": [
+   "I know about the storm now. I was the pup. On the boat. I was the \"very small, laughing\".",
+   "I had a label on, and it didn't have a name. It just said \"Fragile\".",
+   "So here it is. Number one hundred. \"Did you pick me, or did I just get left with you?\" I can't ask it. My voice goes silly. Will you give it to her?",
+   "I drew a shell on it, so she'd know it's not a cross question. Can you find a really nice one to go with it?"
+  ],
+  "steps": [
+   {
+    "text": "Find a lovely shell to go with the question",
+    "goal": {"type": "have", "what": "tag:shell", "count": 1}
+   },
+   {
+    "text": "Give Coralie the question and the shell",
+    "goal": {"type": "deliver", "npc": "coralie", "what": "tag:shell", "count": 1},
+    "say": ["\"Did you pick me...\" ... Give me a minute. No. Don't go. Stand there and block the wind."]
+   }
+  ],
+  "complete": [
+   "Morning after the storm, I'd gone down for the ropes. And there's this pup, in a net, soaked to the skin, laughing at a crab.",
+   "And I thought, well, that's that, then. That's me done for.",
+   "Someone was coming from the mainland, to take the pup to a home.",
+   "I told them there'd been a mistake. I said, \"This one's got a home.\" I'd known Pip for an hour.",
+   "Pip! I know you're behind the barrel. Come here. I picked you. I'd have picked you out of all the pups in the sea. ... Now somebody pass me that form."
+  ],
+  "reward": {
+   "pebbles": 1500,
+   "sunstones": 3,
+   "items": [
+    ["plush_seal", 1],
+    ["rainbow_abalone", 1]
+   ],
+   "friendship": [
+    ["pip", 100],
+    ["coralie", 100]
+   ]
+  },
+  "turn_in": "coralie"
+ }
+]

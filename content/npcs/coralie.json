@@ -10,16 +10,17 @@
   "likes": ["tag:fish", "seaweed_wrap", "sea_glass", "kelp", "message_bottle"],
   "dislikes": ["strawberry_cake", "party_hat", "wooden_shelf", "bow_red"],
   "schedule": [
-   {"hour": 5, "spot": "tidepools", "activity": "wander"},
-   {"hour": 8, "spot": "dock", "activity": "work"},
-   {"hour": 18, "spot": "dock", "activity": "sit"},
+   {"hour": 5, "spot": "dock", "activity": "work"},
+   {"hour": 12, "spot": "dock", "activity": "sit"},
+   {"hour": 13, "spot": "dock", "activity": "work"},
    {"hour": 19, "spot": "beach_fire", "activity": "sit"},
    {"hour": 21, "spot": "home_coralie", "activity": "sleep"}
   ],
   "rainy_schedule": [
-   {"hour": 6, "spot": "dock", "activity": "work"},
-   {"hour": 18, "spot": "home_coralie", "activity": "idle"},
-   {"hour": 20, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 5, "spot": "dock", "activity": "work"},
+   {"hour": 12, "spot": "dock", "activity": "idle"},
+   {"hour": 13, "spot": "dock", "activity": "work"},
+   {"hour": 19, "spot": "entry", "zone": "general_store", "activity": "idle"},
    {"hour": 21, "spot": "home_coralie", "activity": "sleep"}
   ],
   "lines": [
@@ -81,12 +82,15 @@
    },
    "2": {
     "pebbles": 200,
-    "recipes": ["fish_skewer"]
+    "items": [
+     ["fish_skewer", 2]
+    ]
    },
    "3": {
     "items": [
      ["fishing_rod_2", 1]
-    ]
+    ],
+    "recipes": ["sushi_roll"]
    },
    "4": {
     "items": [
@@ -96,8 +100,7 @@
    "5": {
     "items": [
      ["sushi_roll", 2]
-    ],
-    "recipes": ["sushi_roll"]
+    ]
    },
    "6": {
     "pebbles": 400,

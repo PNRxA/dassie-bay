@@ -1,0 +1,146 @@
+[
+ {
+  "id": "flop_1",
+  "name": "Training Montage",
+  "kind": "friendship",
+  "giver": "flop",
+  "summary": "Flop needs a training partner. The training is mostly snacks, but the snacks are taken very seriously.",
+  "requires": [
+   {"type": "friendship", "npc": "flop", "level": 2},
+   {"type": "quest", "quest": "something_fishy"}
+  ],
+  "offer": [
+   "It's TRAINING SEASON! It's always training season! Every champion needs a coach, a rival and somebody to hold the snow cone! You can be all three!",
+   "First, legs! Then fuel! Then more legs! I haven't got legs! You'll have to do the legs for BOTH of us!"
+  ],
+  "steps": [
+   {
+    "text": "Run the Village Dash from the flag in the plaza",
+    "goal": {"type": "race", "course": "village_dash", "count": 1}
+   },
+   {
+    "text": "Eat two things. This is called \"carb loading\"",
+    "goal": {"type": "eat", "count": 2}
+   },
+   {
+    "text": "Bring Flop something sweet. This is called \"coaching\"",
+    "goal": {"type": "deliver", "npc": "flop", "what": "tag:sweet", "count": 1},
+    "say": ["Mmmf! Mm! He's eating! He's not even chewing! What TECHNIQUE! What a COACH!"]
+   }
+  ],
+  "complete": [
+   "What a session! What a team! You ran, I shouted, we BOTH got crumbs on us!",
+   "It's funny. I've written \"training partner\" on the timetable every day for years. I just used to put a bucket there. The bucket was fine."
+  ],
+  "reward": {
+   "pebbles": 400,
+   "items": [
+    ["snow_cone", 2],
+    ["popcorn", 2]
+   ],
+   "friendship": [
+    ["flop", 60]
+   ]
+  }
+ },
+ {
+  "id": "flop_2",
+  "name": "Field of One",
+  "kind": "friendship",
+  "giver": "flop",
+  "summary": "The first-ever Belly Slide Cup had a winner, a podium and a medal. Flop would like to tell you about the other racers.",
+  "requires": [
+   {"type": "friendship", "npc": "flop", "level": 5},
+   {"type": "quest", "quest": "flop_1"},
+   {"type": "quest", "quest": "the_frost_pearl"}
+  ],
+  "offer": [
+   "Hey. Can I do this without the voice? ... It feels weird. Okay. You know there weren't any other racers.",
+   "That first Cup. I told you about the pearl. I didn't tell you about the medal.",
+   "I MADE the medal. It's a jar lid. I hammered \"CHAMPION\" on it, and I spelt it wrong, so I said it was in Old Seal.",
+   "And I've been champion ever since, because how do you stop?",
+   "I was thirteen, and there'd been a storm, and everyone was sad.",
+   "I thought, someone ought to be winning something. I threw it in a snowdrift last night. And now I want it back."
+  ],
+  "steps": [
+   {
+    "text": "Go out to the snowdrifts at Seal Skerries",
+    "goal": {"type": "visit", "region": "seal_skerries"}
+   },
+   {
+    "text": "Dig in two sparkling spots",
+    "goal": {"type": "dig", "count": 2}
+   },
+   {
+    "text": "Ask Boulder what makes a champion",
+    "goal": {"type": "talk", "npc": "boulder"},
+    "say": ["Hm. The one still up there practising when there's nobody to see it. ... I saw it."]
+   }
+  ],
+  "complete": [
+   "You found it! \"CHAMPOIN.\" Ha. Look at it. ... Boulder said WHAT? Boulder said a whole SENTENCE?",
+   "I'm going to change the poster. \"One of our champions.\" There were loads of us, that week.",
+   "Rexford was doing soup. You should've seen Tilly with that roof. I'll need a bigger podium."
+  ],
+  "reward": {
+   "pebbles": 900,
+   "items": [
+    ["flop_medal", 1],
+    ["ice_table", 1]
+   ],
+   "friendship": [
+    ["flop", 80],
+    ["boulder", 20]
+   ]
+  }
+ },
+ {
+  "id": "flop_3",
+  "name": "Second Place",
+  "kind": "friendship",
+  "giver": "flop",
+  "summary": "Flop wants a real race. One where he might lose. He has been sick in a bucket about it already, and feels great.",
+  "requires": [
+   {"type": "friendship", "npc": "flop", "level": 8},
+   {"type": "quest", "quest": "flop_2"}
+  ],
+  "offer": [
+   "I want to race you. PROPERLY. Not a show. I've never had anyone next to me at corner four.",
+   "I don't know what happens to me if I lose. I'd like to find out with you.",
+   "No going easy! If you go easy, I'll know! The tummy knows!"
+  ],
+  "steps": [
+   {
+    "text": "Practise: ride the belly slide twice",
+    "goal": {"type": "race", "course": "belly_slide", "count": 2}
+   },
+   {
+    "text": "Bring Flop a snack for the start line. His flippers are shaking",
+    "goal": {"type": "deliver", "npc": "flop", "what": "tag:food", "count": 1},
+    "say": ["I can't eat! I'm too nervous! I've eaten it! Okay! Okay, okay! On your marks! Is this what it's LIKE? Having somebody NEXT to you? It's so LOUD!"]
+   },
+   {
+    "text": "Go again. This one is the real thing",
+    "goal": {"type": "race", "course": "belly_slide", "count": 1}
+   }
+  ],
+  "complete": [
+   "And it's... and the winner is... it's YOU! By a whisker! By HALF a whisker! And Flop is SECOND! Flop has come SECOND, ladies and gentlemen!",
+   "I went wide at corner four, and you were laughing, and I thought, oh, I don't mind.",
+   "I DON'T MIND! I had a whole speech for if I won. I haven't got one for this.",
+   "Come here. Bring it in. You're supposed to have somebody to hug at the bottom.",
+   "That's what I got wrong, all those times. I built the slide and I forgot the bottom."
+  ],
+  "reward": {
+   "pebbles": 1800,
+   "sunstones": 4,
+   "items": [
+    ["golden_seal", 1],
+    ["red_scarf", 1]
+   ],
+   "friendship": [
+    ["flop", 100]
+   ]
+  }
+ }
+]

@@ -117,10 +117,11 @@ class Map:
         self.region_key, self.objects, self.spots = {}, [], {}
         self.solid = np.zeros((h, w), bool)     # blocked by objects in any project state
         self.keep = np.zeros((h, w), bool)      # reserved: no solid objects
+        self.paths = np.zeros((h, w), bool)     # every road tile, whatever it is paved with
         self.low = np.zeros((h, w), bool)       # nothing tall: it would hide a path, a doorstep or a neighbour
         self.used = np.zeros((h, w), bool)      # has an object anchor/visual, keep others off
         self.rng, self.noise = random.Random(seed), Noise(seed, w, h)
-        self.solids = load_solids()
+        self.solids, self.dressing = load_solids(), False
         self.yy, self.xx = np.mgrid[0:h, 0:w]
 
     # --- shapes -------------------------------------------------------------
@@ -189,8 +190,9 @@ class Map:
         if over:
             m &= self.is_(over)
         water = m & self.is_("Dw")
-        self.g[m & ~water & ~self.is_("hk")] = ch
+        self.g[m & ~water & ~self.is_("hkp" if ch == "d" else "hk")] = ch
         self.g[water] = bridge
+        self.paths |= m
         if keep:
             self.keep |= m
             for i in (1, 2): self.low[i:] |= m[:-i]
@@ -221,6 +223,11 @@ class Map:
         for a, b in t:
             self.solid[b, a] = True
         self.used[y, x] = True
+        if not self.dressing and kind in SIZES and "tree" not in kind:  # keep hand-placed things in view
+            self.low[y + 1:y + 4, max(0, x - 1):x + max(1, self.size(kind)[0]) + 1] = True
+        if "flat" in SIZES.get(kind, {}).get("flags", ()):
+            (w, h), l = SIZES[kind]["sprite"], SIZES[kind]["left"]
+            self.used[max(0, y - h // 16 + 1):y + 1, max(0, x - l // 16):x + (w - l) // 16] = True
         return o
 
     def building(self, kind, x, y, zone=None, ruin=None, project=None):
@@ -264,7 +271,10 @@ class Map:
             if not (1 <= a < self.w - 1 and 1 <= b < self.h - 1): return False
             if self.solid[b, a] or self.used[b, a] or self.g[b, a] not in on: return False
             if w and self.keep[b, a]: return False
-        if w == 0: return not self.keep[y, x]
+        if w == 0:
+            W, H = SIZES[kind]["sprite"] if "flat" in SIZES[kind]["flags"] else (16, 16)
+            under = self.g[y - H // 16 + 1:y + 1, x:x + W // 16]
+            return not self.keep[y, x] and bool(np.isin(under, list(on)).all())
         if margin and self.solid[max(0, y - h + 1 - margin):y + margin + 1, max(0, x - margin):x + w + margin].any():
             return False
         # Open tiles around the footprint must stay connected to each other.

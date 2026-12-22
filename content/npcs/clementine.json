@@ -7,8 +7,8 @@
   "bio": "Looks after the Whisper Woods and speaks at the volume of moss. Clementine knows every plant by name, first and last. Is related to the loudest hyrax in the bay, and has never quite recovered.",
   "birthday": ["spring", 6],
   "loves": ["moonflower", "orchid_mantis", "fern_quiche", "bluebell", "bonsai"],
-  "likes": ["tag:flower", "tag:seed", "fern_frond", "moss", "pinecone", "honeybee", "leaf_insect"],
-  "dislikes": ["drum_kit", "bronze_bell", "wood", "hardwood"],
+  "likes": ["tag:flower", "tag:plant", "tag:seed", "fern_frond", "moss", "pinecone", "honeybee", "leaf_insect"],
+  "dislikes": ["tag:loud", "drum_kit", "bronze_bell", "wood", "hardwood"],
   "schedule": [
    {"hour": 6, "spot": "woods_glade", "activity": "work"},
    {"hour": 11, "spot": "vale_gate", "activity": "work"},
@@ -84,13 +84,13 @@
    "2": {
     "items": [
      ["fern_pot", 1]
-    ]
+    ],
+    "recipes": ["fern_quiche"]
    },
    "3": {
     "items": [
      ["fern_quiche", 2]
-    ],
-    "recipes": ["fern_quiche"]
+    ]
    },
    "4": {
     "items": [
@@ -106,7 +106,8 @@
    "6": {
     "items": [
      ["bonsai", 1]
-    ]
+    ],
+    "recipes": ["bonsai"]
    },
    "7": {
     "items": [

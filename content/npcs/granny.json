@@ -82,13 +82,13 @@
    "2": {
     "items": [
      ["striped_scarf", 1]
-    ]
+    ],
+    "recipes": ["rooibos_tea"]
    },
    "3": {
     "items": [
      ["honey_toast", 3]
-    ],
-    "recipes": ["honey_toast"]
+    ]
    },
    "4": {
     "items": [
@@ -99,7 +99,8 @@
     "pebbles": 300,
     "items": [
      ["beanie", 1]
-    ]
+    ],
+    "recipes": ["rainbow_scarf"]
    },
    "6": {
     "items": [

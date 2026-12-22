@@ -1,15 +1,538 @@
-//! NPC schedules, walking and per-player markers.
+//! The neighbours: daily schedules, walking about the bay, and per-player markers.
+//!
+//! Every neighbour always has a place, whether or not anybody is there to see it. Out of sight they
+//! simply turn up where they should be; in sight they walk there, through doors and all.
+use super::{dialogue, festivals, quests};
 use crate::game::*;
+use crate::systems::zones;
 use dassie_shared::*;
+use rand::Rng;
+use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
+
+const OVERWORLD: &str = "overworld";
+const STROLL: f32 = 2.4;
+const HURRY: f32 = 3.6;
+/// Tiles left on a path above which neighbours pick up the pace.
+const FAR: usize = 18;
+/// A little beyond the view radius, so nobody pops in or out at the edge.
+const SIGHT: f32 = VIEW_RADIUS + 4.0;
+/// Neighbours manage any terrain a player can with all the gear.
+const CAPS: MoveCaps = MoveCaps { speed: 1.0, swim: 1.0, deep: true, climb: true };
+const MAX_VISITS: usize = 60_000;
+const HALF_SECOND: u64 = TICK_HZ as u64 / 2;
+
+type Tile = (i32, i32);
 
 #[derive(Default)]
-pub struct State {}
+pub struct State {
+    actors: BTreeMap<Id, Actor>,
+    /// What each player was last told about each neighbour they can see.
+    markers: HashMap<(PlayerId, EntityId), Marker>,
+}
 
-pub fn tick(_g: &mut Game) {}
+struct Actor {
+    zone: Id,
+    x: f32,
+    y: f32,
+    facing: Facing,
+    anim: Anim,
+    entity: Option<EntityId>,
+    /// Waypoints still to walk, next one last.
+    path: Vec<(f32, f32)>,
+    /// Where they are meant to be, and what they do there.
+    plan: Plan,
+    /// Reached the planned spot.
+    arrived: bool,
+    /// In conversation until this tick.
+    busy: Option<(PlayerId, u64)>,
+    /// Earliest tick to think again (next stroll, or retry after finding no way).
+    think_at: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Plan { zone: Id, spot: Id, x: f32, y: f32, activity: NpcActivity, /** Festival guests look at this. */ look: Option<(f32, f32)> }
+
+impl Actor {
+    fn hidden(&self) -> bool { self.arrived && self.plan.activity == NpcActivity::Sleep }
+    fn tile(&self) -> Tile { tile(self.x, self.y) }
+    fn resting_face(&self) -> Facing { self.plan.look.map_or(Facing::Down, |(x, y)| towards(x - self.x, y - self.y)) }
+}
+
+fn tile(x: f32, y: f32) -> Tile { (x.floor() as i32, y.floor() as i32) }
+fn centre(t: Tile) -> (f32, f32) { (t.0 as f32 + 0.5, t.1 as f32 + 0.5) }
+
+// ---- what other modules ask ----
+
+/// Zone, entity and position of a neighbour who is out and about in a loaded zone.
+pub fn whereabouts(g: &Game, npc: &str) -> Option<(Id, EntityId, f32, f32)> {
+    let a = g.social.npc.actors.get(npc)?;
+    Some((a.zone.clone(), a.entity?, a.x, a.y))
+}
+
+pub fn near(g: &Game, p: PlayerId, npc: &str, dist: f32) -> bool {
+    whereabouts(g, npc).is_some_and(|(zone, _, x, y)| g.is_near(p, &zone, x, y, dist))
+}
+
+/// Neighbours up and about within `dist` tiles of a point.
+pub fn count_near(g: &Game, zone: &str, x: f32, y: f32, dist: f32) -> usize {
+    g.social.npc.actors.values().filter(|a| a.zone == zone && a.entity.is_some() && (a.x - x).hypot(a.y - y) <= dist).count()
+}
+
+/// Stop, turn to the player and listen for a while (or until they walk off).
+pub fn attend(g: &mut Game, npc: &str, p: PlayerId, seconds: f32) {
+    let until = g.tick + (seconds * TICK_HZ as f32) as u64;
+    if let Some(a) = g.social.npc.actors.get_mut(npc) { a.busy = Some((p, until)); }
+}
+
+pub fn marker(g: &Game, p: PlayerId, npc: &str) -> Marker {
+    let m = quests::marker(g, p, npc);
+    if m == Marker::None && g.c.npcs.get(npc).is_some_and(|n| dialogue::is_birthday(g, n)) && !dialogue::gifted_today(g, p, npc) { return Marker::Birthday; }
+    m
+}
+
+/// A zone was just loaded (it may have been unloaded before): NPCs inside need new entities.
+pub fn on_zone_loaded(g: &mut Game, zone: &str) {
+    cast(g);
+    for id in g.c.npcs.keys() {
+        let Some(a) = g.social.npc.actors.get(id) else { continue };
+        if a.zone != zone { continue; }
+        let (x, y) = zones::safe_pos(g, zone, &CAPS, a.x, a.y);
+        if let Some(a) = g.social.npc.actors.get_mut(id) { (a.x, a.y, a.entity) = (x, y, None); }
+        show(g, id);
+    }
+}
+
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 pub fn on_join(_g: &mut Game, _p: PlayerId) {}
-pub fn on_leave(_g: &mut Game, _p: PlayerId) {}
+pub fn on_leave(g: &mut Game, p: PlayerId) { g.social.npc.markers.retain(|(q, _), _| *q != p); }
 pub fn on_new_day(_g: &mut Game) {}
-pub fn marker(_g: &Game, _p: PlayerId, _npc: &str) -> Marker { Marker::None }
-/// A zone was just loaded (it may have been unloaded before): NPCs inside need new entities.
-pub fn on_zone_loaded(_g: &mut Game, _zone: &str) {}
+
+// ---- schedules ----
+
+/// The schedule entry in force at an hour: the last one that has started, or yesterday's last.
+fn entry(s: &[ScheduleDef], hour: u32) -> Option<&ScheduleDef> { s.iter().rev().find(|e| e.hour <= hour).or(s.last()) }
+
+fn plan(g: &Game, id: &str) -> Option<Plan> {
+    let n = g.c.npcs.get(id)?;
+    if let Some(f) = festivals::current(g).and_then(|f| g.c.festivals.get(&f)) && let Some((x, y)) = g.spot(OVERWORLD, &f.spot) {
+        // A ring round the spot, in a fixed order, everyone facing in.
+        let i = g.c.npcs.keys().position(|k| k == id)?;
+        let r = 3.0 + (i % 3) as f32 * 1.6;
+        let turn = i as f32 * 2.399_963;
+        return Some(Plan {
+            zone: OVERWORLD.into(), spot: format!("festival:{}", f.id), x: x + r * turn.cos(), y: y + 0.7 * r * turn.sin(),
+            activity: NpcActivity::Idle, look: Some((x, y)),
+        });
+    }
+    let wet = matches!(g.world.weather, Weather::Rain | Weather::Storm | Weather::Snow);
+    let s = if wet && !n.rainy_schedule.is_empty() { &n.rainy_schedule } else { &n.schedule };
+    let e = entry(s, g.time().hour())?;
+    let (x, y) = g.spot(&e.zone, &e.spot)?;
+    Some(Plan { zone: e.zone.clone(), spot: e.spot.clone(), x, y, activity: e.activity, look: None })
+}
+
+/// Creates everyone at their scheduled place, the first time it matters.
+fn cast(g: &mut Game) {
+    if g.social.npc.actors.len() == g.c.npcs.len() { return; }
+    for id in g.c.npcs.keys() {
+        if g.social.npc.actors.contains_key(id) { continue; }
+        let plan = plan(g, id).or_else(|| g.spot(OVERWORLD, "plaza").or_else(|| g.spot(OVERWORLD, "spawn"))
+            .map(|(x, y)| Plan { zone: OVERWORLD.into(), x, y, activity: NpcActivity::Wander, ..Default::default() })).unwrap_or_default();
+        let plan = settle_in(g, id, plan);
+        let mut a = Actor {
+            zone: plan.zone.clone(), x: plan.x, y: plan.y, facing: Facing::Down, anim: Anim::Idle, entity: None, path: vec![],
+            plan, arrived: true, busy: None, think_at: 0,
+        };
+        a.facing = a.resting_face();
+        g.social.npc.actors.insert(id.clone(), a);
+    }
+}
+
+/// A free tile for the plan: not solid, and not where another neighbour is heading.
+fn settle_in(g: &Game, id: &str, mut plan: Plan) -> Plan {
+    if g.zones.contains_key(&plan.zone) { (plan.x, plan.y) = zones::safe_pos(g, &plan.zone, &CAPS, plan.x, plan.y); }
+    if plan.activity == NpcActivity::Sleep { return plan; }
+    let taken: HashSet<Tile> = g.social.npc.actors.iter().filter(|(k, a)| k.as_str() != id && a.plan.zone == plan.zone && a.plan.activity != NpcActivity::Sleep)
+        .map(|(_, a)| tile(a.plan.x, a.plan.y)).collect();
+    let (tx, ty) = tile(plan.x, plan.y);
+    if !taken.contains(&(tx, ty)) { return plan; }
+    let free = |t: Tile| !taken.contains(&t) && (!g.zones.contains_key(&plan.zone) || zones::walkable(g, &plan.zone, &CAPS, t.0, t.1));
+    let near = (-4..=4i32).flat_map(|dx| (-4..=4i32).map(move |dy| (dx * dx + dy * dy, (tx + dx, ty + dy)))).filter(|(_, t)| free(*t)).min();
+    if let Some((_, t)) = near { (plan.x, plan.y) = centre(t); }
+    plan
+}
+
+// ---- every tick ----
+
+pub fn tick(g: &mut Game) {
+    cast(g);
+    let eyes: Vec<(Id, f32, f32)> = g.players.values().map(|p| (p.save.zone.clone(), p.body.x, p.body.y)).collect();
+    let seen = |zone: &str, x: f32, y: f32| eyes.iter().any(|(z, ex, ey)| z == zone && (x - ex).abs().max((y - ey).abs()) <= SIGHT);
+    // At most one search per tick keeps the frame time flat however many set off at once.
+    let mut searches = 1;
+    for (i, id) in g.c.npcs.keys().enumerate() {
+        // Plans are looked at twice a second, everyone at a different moment.
+        if (g.tick + i as u64).is_multiple_of(HALF_SECOND) { replan(g, id); }
+        travel(g, id, &seen, &mut searches);
+        show(g, id);
+    }
+    if g.tick.is_multiple_of(HALF_SECOND) { refresh_markers(g); }
+}
+
+fn replan(g: &mut Game, id: &str) {
+    let Some(new) = plan(g, id) else { return };
+    let Some(a) = g.social.npc.actors.get(id) else { return };
+    if (&a.plan.zone, &a.plan.spot, a.plan.activity) == (&new.zone, &new.spot, new.activity) { return; }
+    let same_place = (&a.plan.zone, &a.plan.spot) == (&new.zone, &new.spot);
+    let new = settle_in(g, id, new);
+    let Some(a) = g.social.npc.actors.get_mut(id) else { return };
+    // Getting up: they step out of their own front door.
+    if a.hidden() { a.anim = Anim::Idle; a.facing = Facing::Down; }
+    a.plan = new;
+    a.arrived = a.arrived && same_place;
+    a.path.clear();
+    a.think_at = 0;
+}
+
+fn travel(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, searches: &mut u32) {
+    let now = g.tick;
+    let Some(a) = g.social.npc.actors.get(id) else { return };
+    if a.hidden() { return; }
+    if let Some((p, until)) = a.busy {
+        let here = g.players.get(&p).filter(|pl| pl.save.zone == a.zone && (pl.body.x - a.x).hypot(pl.body.y - a.y) <= REACH + 2.5);
+        let at = here.map(|pl| (pl.body.x, pl.body.y));
+        let Some(a) = g.social.npc.actors.get_mut(id) else { return };
+        match at {
+            Some((x, y)) if now < until => {
+                a.facing = towards(x - a.x, y - a.y);
+                a.anim = if a.arrived && a.plan.activity == NpcActivity::Sit { Anim::Sit } else { Anim::Idle };
+                return;
+            }
+            _ => { a.busy = None; a.facing = a.resting_face(); }
+        }
+    }
+    let Some(a) = g.social.npc.actors.get(id) else { return };
+    if !a.path.is_empty() { return walk(g, id); }
+    if a.arrived { return potter(g, id, seen, searches); }
+    if now < a.think_at { return; }
+
+    let plan = a.plan.clone();
+    let (from, zone) = (a.tile(), a.zone.clone());
+    let unseen = !seen(&zone, a.x, a.y);
+    if unseen && !seen(&plan.zone, plan.x, plan.y) { return arrive(g, id, &plan.zone, plan.x, plan.y, true); }
+    // The next place to walk to in this zone: the spot itself, or the door on the way there.
+    let through = if zone == plan.zone { None }
+        else if zone == OVERWORLD { Some((format!("door_{}", plan.zone), plan.zone.clone(), "entry".to_string())) }
+        else { Some(("entry".to_string(), OVERWORLD.to_string(), format!("door_{zone}"))) };
+    let next = match &through { None => Some((plan.x, plan.y)), Some((door, _, _)) => g.spot(&zone, door) };
+    let Some((x, y)) = next else { return arrive(g, id, &plan.zone, plan.x, plan.y, true) };
+    let there = (a.x - x).hypot(a.y - y) < 0.8;
+    match &through {
+        None if there => return arrive(g, id, &zone, plan.x, plan.y, true),
+        Some((_, to, spot)) if there || unseen && !seen(&zone, x, y) => {
+            let (x, y) = g.spot(to, spot).unwrap_or((plan.x, plan.y));
+            return arrive(g, id, to, x, y, false);
+        }
+        _ => {}
+    }
+    if *searches == 0 { return; }
+    *searches -= 1;
+    let (x, y) = zones::safe_pos(g, &zone, &CAPS, x, y);
+    let path = find_path(g, &zone, from, tile(x, y), MAX_VISITS);
+    let lost = path.is_none();
+    let Some(a) = g.social.npc.actors.get_mut(id) else { return };
+    match path {
+        Some(p) if !p.is_empty() => a.path = p,
+        // Already on the tile: the last half step.
+        Some(_) => a.path = vec![(x, y)],
+        None => a.think_at = now + 10 * TICK_HZ as u64,
+    }
+    // No way through on foot: slip across while nobody looks at this end.
+    if lost && unseen { arrive(g, id, &plan.zone, plan.x, plan.y, true); }
+}
+
+/// Puts a neighbour somewhere directly: through a door, or at the end of the way.
+fn arrive(g: &mut Game, id: &str, zone: &str, x: f32, y: f32, at_spot: bool) {
+    let (x, y) = if g.zones.contains_key(zone) { zones::safe_pos(g, zone, &CAPS, x, y) } else { (x, y) };
+    let Some(a) = g.social.npc.actors.get_mut(id) else { return };
+    let gone = if a.zone != zone { a.entity.take() } else { None };
+    let from = std::mem::replace(&mut a.zone, zone.into());
+    (a.x, a.y) = (x, y);
+    a.path.clear();
+    a.arrived = at_spot;
+    a.think_at = 0;
+    a.anim = Anim::Idle;
+    if at_spot { a.facing = a.resting_face(); }
+    if let Some(e) = gone { g.despawn(&from, e); }
+}
+
+fn walk(g: &mut Game, id: &str) {
+    let Some(a) = g.social.npc.actors.get(id) else { return };
+    let Some(&(nx, ny)) = a.path.last() else { return };
+    let (tx, ty) = tile(nx, ny);
+    // Somebody put a sofa in the way: find another.
+    let blocked = a.tile() != (tx, ty) && !zones::walkable(g, &a.zone, &CAPS, tx, ty);
+    let here = g.zones.get(&a.zone).map_or(Terrain::Void, |z| z.template.terrain(a.tile().0, a.tile().1));
+    let Some(a) = g.social.npc.actors.get_mut(id) else { return };
+    if blocked { a.path.clear(); return; }
+    let hurry = a.path.len() > FAR;
+    let mut left = TICK_DT * if here == Terrain::Vines { 1.8 } else if here.is_swim() { 2.6 } else if hurry { HURRY } else { STROLL };
+    let (x0, y0) = (a.x, a.y);
+    while left > 0.0 && let Some(&(nx, ny)) = a.path.last() {
+        let (dx, dy) = (nx - a.x, ny - a.y);
+        let d = dx.hypot(dy);
+        if d <= left { (a.x, a.y) = (nx, ny); left -= d; a.path.pop(); } else { a.x += dx / d * left; a.y += dy / d * left; left = 0.0; }
+    }
+    if (a.x, a.y) != (x0, y0) { a.facing = towards(a.x - x0, a.y - y0); }
+    a.anim = if here.is_swim() { Anim::Swim } else if here == Terrain::Vines { Anim::Climb } else if hurry { Anim::Run } else { Anim::Walk };
+    if a.path.is_empty() {
+        a.anim = Anim::Idle;
+        if !a.arrived && a.zone == a.plan.zone && (a.x - a.plan.x).hypot(a.y - a.plan.y) < 0.8 { a.arrived = true; a.facing = a.resting_face(); }
+    }
+}
+
+/// What they do once they are where they want to be.
+fn potter(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, searches: &mut u32) {
+    let now = g.tick;
+    let Some(a) = g.social.npc.actors.get(id) else { return };
+    if !seen(&a.zone, a.x, a.y) { return; }
+    match a.plan.activity {
+        NpcActivity::Wander => {
+            if now < a.think_at || *searches == 0 { return; }
+            *searches -= 1;
+            let goal = tile(a.plan.x + g.rng.random_range(-4.0..4.0), a.plan.y + g.rng.random_range(-3.0..3.0));
+            let (zone, from) = (a.zone.clone(), a.tile());
+            let dry = g.zones.get(&zone).is_some_and(|z| !z.template.terrain(goal.0, goal.1).is_swim());
+            // Never far out of their way, whatever the paths look like.
+            let path = if dry { find_path(g, &zone, from, goal, 300).filter(|p| p.len() <= 12) } else { None };
+            let wait = if path.is_some() { g.rng.random_range(4 * TICK_HZ as u64..11 * TICK_HZ as u64) } else { TICK_HZ as u64 };
+            let Some(a) = g.social.npc.actors.get_mut(id) else { return };
+            a.anim = Anim::Idle;
+            a.think_at = now + wait;
+            a.path = path.unwrap_or_default();
+        }
+        NpcActivity::Idle => {
+            if a.plan.look.is_some() || !now.is_multiple_of(8) { return; }
+            // A glance at whoever comes close.
+            let look = g.players.values().filter(|p| p.save.zone == a.zone).map(|p| (p.body.x - a.x, p.body.y - a.y))
+                .filter(|(x, y)| x.hypot(*y) < 2.8).min_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)));
+            let Some(a) = g.social.npc.actors.get_mut(id) else { return };
+            a.anim = Anim::Idle;
+            if let Some((x, y)) = look { a.facing = towards(x, y); }
+        }
+        activity => {
+            let Some(a) = g.social.npc.actors.get_mut(id) else { return };
+            a.anim = match activity {
+                NpcActivity::Sit => Anim::Sit,
+                NpcActivity::Sing => Anim::Sing,
+                // Bursts of work with a breather in between.
+                NpcActivity::Work if now / TICK_HZ as u64 % 7 < 3 => Anim::Act,
+                _ => Anim::Idle,
+            };
+        }
+    }
+}
+
+fn towards(dx: f32, dy: f32) -> Facing {
+    if dx.abs() > dy.abs() { if dx > 0.0 { Facing::Right } else { Facing::Left } } else if dy < 0.0 { Facing::Up } else { Facing::Down }
+}
+
+/// Makes the entity in the zone match the actor.
+fn show(g: &mut Game, id: &str) {
+    let Some(a) = g.social.npc.actors.get(id) else { return };
+    let (x, y, facing, anim, hidden) = (a.x, a.y, a.facing, a.anim, a.hidden());
+    let zone = a.zone.clone();
+    let live = a.entity.filter(|e| g.entity(&zone, *e).is_some());
+    let entity = match live {
+        Some(e) if hidden => { g.despawn(&zone, e); None }
+        None if !hidden => g.spawn(&zone, EntityKind::Npc { id: id.into(), marker: Marker::None }, x, y),
+        live => live,
+    };
+    if let Some(e) = entity.and_then(|e| g.entity_mut(&zone, e)) && (e.x, e.y, e.facing, e.anim) != (x, y, facing, anim) {
+        (e.x, e.y, e.facing, e.anim, e.dirty) = (x, y, facing, anim, true);
+    }
+    if let Some(a) = g.social.npc.actors.get_mut(id) { a.entity = entity; }
+}
+
+/// Tell each player about markers that changed for them since they were last told.
+fn refresh_markers(g: &mut Game) {
+    let told = std::mem::take(&mut g.social.npc.markers);
+    let mut now = HashMap::new();
+    for (id, a) in &g.social.npc.actors {
+        let Some(e) = a.entity else { continue };
+        for (p, pl) in &g.players {
+            if !pl.visible.contains_key(&e) { continue; }
+            let m = marker(g, *p, id);
+            // Entering clients got the marker with the entity itself; saying it twice does no harm.
+            if told.get(&(*p, e)) != Some(&m) { g.entity_changed_for(*p, e); }
+            now.insert((*p, e), m);
+        }
+    }
+    g.social.npc.markers = now;
+}
+
+// ---- finding the way ----
+
+fn cost(t: Terrain) -> u32 {
+    match t {
+        Terrain::Path | Terrain::Plank | Terrain::Floor => 10,
+        Terrain::Water | Terrain::HotSpring => 50,
+        Terrain::Deep => 90,
+        Terrain::Vines => 60,
+        _ => 14,
+    }
+}
+
+/// A* over tiles, liking paths and dry feet. Waypoints are returned last first, without the start tile.
+fn find_path(g: &Game, zone: &str, from: Tile, to: Tile, max: usize) -> Option<Vec<(f32, f32)>> {
+    let z = g.zones.get(zone)?;
+    let (w, h) = (z.template.width, z.template.height);
+    let inside = |t: Tile| t.0 >= 0 && t.1 >= 0 && t.0 < w && t.1 < h;
+    let open = |t: Tile| inside(t) && passable(z.template, &z.blocked, &CAPS, t.0, t.1);
+    if !inside(from) || from != to && !open(to) { return None; }
+    let at = |t: Tile| (t.1 * w + t.0) as usize;
+    let guess = |t: Tile| {
+        let (dx, dy) = ((t.0 - to.0).unsigned_abs(), (t.1 - to.1).unsigned_abs());
+        10 * dx.max(dy) + 4 * dx.min(dy)
+    };
+    let mut best = vec![u32::MAX; (w * h) as usize];
+    let mut came = vec![u32::MAX; (w * h) as usize];
+    let mut heap = BinaryHeap::new();
+    best[at(from)] = 0;
+    heap.push((std::cmp::Reverse(guess(from)), from));
+    let mut visits = 0;
+    while let Some((std::cmp::Reverse(f), t)) = heap.pop() {
+        let so_far = best[at(t)];
+        if f > so_far + guess(t) { continue; }
+        if t == to {
+            let mut out = vec![];
+            let mut i = at(to);
+            while i != at(from) { out.push(centre((i as i32 % w, i as i32 / w))); i = came[i] as usize; }
+            return Some(out);
+        }
+        visits += 1;
+        if visits > max { return None; }
+        for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+            let n = (t.0 + dx, t.1 + dy);
+            if !open(n) || (dx != 0 && dy != 0 && !(open((t.0 + dx, t.1)) && open((t.0, t.1 + dy)))) { continue; }
+            let c = cost(z.template.terrain(n.0, n.1));
+            let total = so_far + if dx != 0 && dy != 0 { c * 7 / 5 } else { c };
+            if total < best[at(n)] {
+                best[at(n)] = total;
+                came[at(n)] = at(t) as u32;
+                heap.push((std::cmp::Reverse(total + guess(n)), n));
+            }
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+    use crate::testkit::*;
+    use serde_json::json;
+
+    /// Two neighbours: `tilly` (plaza, museum, home) and `stig`, who never moves.
+    pub fn bay() -> Content {
+        let base = |id: &str, name: &str, schedule: serde_json::Value| json!({
+            "id": id, "name": name, "species": "dinosaur", "title": "", "bio": "", "birthday": ["spring", 2],
+            "loves": ["plush_seal"], "likes": ["tag:crop"], "dislikes": ["turnip", "tag:bug"], "schedule": schedule,
+            "lines": [
+                {"text": "Hello, {name} the {species} of {bay}.", "intro": true}, {"text": "plain a"}, {"text": "plain b"},
+                {"text": "sunny", "weather": "sunny"}, {"text": "old friends", "min_level": 5},
+            ],
+            "gift_love": ["love"], "gift_like": ["like"], "gift_neutral": ["ok"], "gift_dislike": ["oh"],
+            "rewards": {"1": {"items": [["quartz", 1]]}, "2": {"pebbles": 100}},
+        });
+        let mut c = fixture();
+        c.npcs = list::<NpcDef>(json!([
+            base("tilly", "Tilly", json!([
+                {"hour": 6, "spot": "plaza"}, {"hour": 10, "spot": "counter", "zone": "museum", "activity": "work"},
+                {"hour": 14, "spot": "plaza", "activity": "wander"}, {"hour": 21, "spot": "baobab", "activity": "sleep"},
+            ])),
+            base("stig", "Stig", json!([{"hour": 0, "spot": "spawn"}])),
+        ])).into_iter().map(|n| (n.id.clone(), n)).collect();
+        c
+    }
+    fn at(g: &mut Game, hour: f64) { g.world.time = hour * 60.0; g.world.weather = Weather::Sunny; }
+    fn npc_entity(g: &Game, zone: &str, id: &str) -> Option<Entity> {
+        g.zones.get(zone)?.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id: i, .. } if i == id)).cloned()
+    }
+
+    #[test]
+    fn walks_to_work_in_view_and_through_the_door() {
+        let mut g = game_with(bay());
+        at(&mut g, 9.95);
+        let (p, _rx) = join(&mut g, "Ada");
+        run(&mut g, 30);
+        let e = npc_entity(&g, "overworld", "tilly").expect("at the plaza");
+        assert_eq!((e.x, e.y), (10.5, 9.5));
+        let mut last = (e.x, e.y);
+        let mut walked = 0.0;
+        for _ in 0..30 * 40 {
+            run(&mut g, 1);
+            let Some(e) = npc_entity(&g, "overworld", "tilly") else { break };
+            let d = (e.x - last.0).hypot(e.y - last.1);
+            assert!(d <= HURRY * TICK_DT * 1.01, "jumped {d}");
+            assert!(!g.zones["overworld"].blocked.0.contains(&tile(e.x, e.y)));
+            walked += d;
+            last = (e.x, e.y);
+        }
+        assert!(walked > 6.0);
+        assert!((last.0 - 5.5).hypot(last.1 - 3.5) < 0.9, "left by the door, at {last:?}");
+        assert_eq!(g.social.npc.actors["tilly"].zone, "museum");
+        assert!(g.teleport_spot(p, "museum", "entry"));
+        run(&mut g, 2);
+        assert!(npc_entity(&g, "museum", "tilly").is_some());
+    }
+
+    #[test]
+    fn out_of_sight_they_just_turn_up() {
+        let mut g = game_with(bay());
+        at(&mut g, 8.0);
+        let (p, _rx) = join(&mut g, "Ada");
+        g.teleport_spot(p, "home:1", "entry");
+        at(&mut g, 11.0);
+        run(&mut g, 40);
+        let a = &g.social.npc.actors["tilly"];
+        assert!(a.arrived && a.zone == "museum");
+        at(&mut g, 22.0);
+        run(&mut g, 40);
+        assert!(g.social.npc.actors["tilly"].hidden());
+        g.teleport_spot(p, "overworld", "baobab");
+        run(&mut g, 2);
+        assert!(npc_entity(&g, "overworld", "tilly").is_none());
+        assert!(npc_entity(&g, "overworld", "stig").is_some());
+    }
+
+    #[test]
+    fn stands_still_and_faces_you_while_talking() {
+        let mut g = game_with(bay());
+        at(&mut g, 9.98);
+        let (p, _rx) = join(&mut g, "Ada");
+        put(&mut g, p, 9.0, 9.5);
+        run(&mut g, 2);
+        let e = npc_entity(&g, "overworld", "tilly").unwrap();
+        dispatch(&mut g, p, ClientMsg::Interact(Target::Entity(e.id)));
+        run(&mut g, 200);
+        let e = npc_entity(&g, "overworld", "tilly").unwrap();
+        assert_eq!((e.x, e.y, e.facing), (10.5, 9.5, Facing::Left));
+        put(&mut g, p, 20.0, 20.0);
+        run(&mut g, 120);
+        assert_ne!(npc_entity(&g, "overworld", "tilly").map(|e| (e.x, e.y)), Some((10.5, 9.5)));
+    }
+
+    #[test]
+    fn nobody_shares_a_tile() {
+        let mut c = bay();
+        let mut twin = c.npcs["stig"].clone();
+        twin.id = "stig2".into();
+        c.npcs.insert(twin.id.clone(), twin);
+        let mut g = game_with(c);
+        let _p = join(&mut g, "Ada");
+        run(&mut g, 60);
+        let [a, b] = ["stig", "stig2"].map(|i| g.social.npc.actors[i].tile());
+        assert_ne!(a, b);
+    }
+}

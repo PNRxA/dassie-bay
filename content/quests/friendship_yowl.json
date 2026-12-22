@@ -1,0 +1,146 @@
+[
+ {
+  "id": "yowl_1",
+  "name": "Echo Practice",
+  "kind": "friendship",
+  "giver": "yowl",
+  "summary": "Maestro Yowl is testing the bay for echoes. He says it is a survey. The neighbours say it is 1 a.m.",
+  "requires": [
+   {"type": "friendship", "npc": "yowl", "level": 2},
+   {"type": "quest", "quest": "the_dark_lighthouse"}
+  ],
+  "offer": ["(Con brio!) An echo is an audience that AGREES with you! I am mapping them!", "You will go to the high places and be LOUD! I shall be here, and I shall be LOUDER!"],
+  "steps": [
+   {
+    "text": "Go up to the Kopje Highlands",
+    "goal": {"type": "visit", "region": "kopje_highlands"}
+   },
+   {
+    "text": "Sing any song on a choir stage, scoring 25 or more",
+    "goal": {"type": "sing", "song": "", "min_score": 25}
+   },
+   {
+    "text": "Bring Yowl some honey for his throat",
+    "goal": {"type": "deliver", "npc": "yowl", "what": "wild_honey", "count": 1},
+    "say": ["(Dolce) Ahhh. That's the stuff. It goes down like a SLUR. ... A slur is a musical term! It is a GOOD thing!"]
+   }
+  ],
+  "complete": [
+   "SUPERB! I heard you from HERE! It bounced off the lighthouse, twice round the farm, and it woke up FLOP!",
+   "He sent his regards! It wasn't a WORD, as such!",
+   "There used to be a second echo, you know. Off the woods. A small one. It came back a little higher than I'd sent it. (Rest.) One misses these things."
+  ],
+  "reward": {
+   "pebbles": 400,
+   "items": [
+    ["honey_toast", 2],
+    ["bronze_bell", 1]
+   ],
+   "friendship": [
+    ["yowl", 60]
+   ]
+  }
+ },
+ {
+  "id": "yowl_2",
+  "name": "The Top Note",
+  "kind": "friendship",
+  "giver": "yowl",
+  "summary": "There is a note at the top of \"Sunrise Yowl\" that is always followed by a cough. Yowl has asked you not to mention the cough.",
+  "requires": [
+   {"type": "friendship", "npc": "yowl", "level": 5},
+   {"type": "quest", "quest": "yowl_1"},
+   {"type": "quest", "quest": "sing_to_the_sea"}
+  ],
+  "offer": [
+   "You have noticed the cough. EVERYONE has noticed the cough. Very WELL. There is a note there.",
+   "And I do not sing it. I am going to tell you why, and I am going to do it (sotto voce).",
+   "It was my first concert. The night of the Blow. We were all in the dark, and they were frightened, and I thought, I can do something about THAT.",
+   "So I sang. I went up for the top one. And I GOT it.",
+   "And the light went out of the tree. As if I had snuffed it. I have gone round it ever since, {name}.",
+   "Like a hole in the stage. What does it SOUND like, to somebody who isn't afraid of it?"
+  ],
+  "steps": [
+   {
+    "text": "Sing \"Sunrise Yowl\" yourself, top note and all, scoring 55",
+    "goal": {"type": "sing", "song": "sunrise_yowl", "min_score": 55}
+   },
+   {
+    "text": "Bring Yowl an echo: any shell, to listen to",
+    "goal": {"type": "deliver", "npc": "yowl", "what": "tag:shell", "count": 1},
+    "say": ["(He listens.) ... It's only the sea in here. It's holding a note. It's been holding it since before there were ears. And nothing's gone dark."]
+   },
+   {
+    "text": "Ask Bristle, who was there, what he remembers of the singing",
+    "goal": {"type": "talk", "npc": "bristle"},
+    "say": ["The singing? Aye. That I do remember. It's the only thing I've got, of that night.", "I was cold right through, and somebody sang, and I thought, oh, I'm all right, then."]
+   }
+  ],
+  "complete": [
+   "He said THAT? He thought, \"I'm all right, then\"? (Long rest.) I had one job in all the world, that night.",
+   "And I DID it. And I've been apologising for it for seven YEARS!",
+   "Stand back. Further. Cover the SOUP. I'm going to do it. I'm going to do it in the BATH first! For SAFETY!"
+  ],
+  "reward": {
+   "pebbles": 1000,
+   "items": [
+    ["gramophone", 1]
+   ],
+   "friendship": [
+    ["yowl", 80],
+    ["bristle", 30]
+   ]
+  }
+ },
+ {
+  "id": "yowl_3",
+  "name": "The Quiet Rehearsal",
+  "kind": "friendship",
+  "giver": "yowl",
+  "summary": "Yowl has written a new piece. The first instruction on the page is \"softly\". There is no second instruction.",
+  "requires": [
+   {"type": "friendship", "npc": "yowl", "level": 8},
+   {"type": "quest", "quest": "clementine_3"}
+  ],
+  "offer": [
+   "I've composed something! It's an ACHIEVEMENT! It has no loud bit! I kept WAITING for the loud bit! It never CAME! I had to lie down!",
+   "It's for the pups. They don't sleep, some of them. Sunny doesn't. Twitch doesn't.",
+   "I've been singing at midnight for thirty years, and it struck me lately that I might have been part of the PROBLEM."
+  ],
+  "steps": [
+   {
+    "text": "Sing \"Kelp Lullaby\" on a choir stage, scoring 50 or more",
+    "goal": {"type": "sing", "song": "kelp_lullaby", "min_score": 50}
+   },
+   {
+    "text": "Ask Sunny to come and try it out",
+    "goal": {"type": "talk", "npc": "sunny"},
+    "say": ["A lullaby? From YOWL? Is that SAFE? Okay! I'm in! I'll bring the blankets!", "I probably won't drop off, I never do, but I'll do some really GREAT lying there!"]
+   },
+   {
+    "text": "Bring Yowl two candles for the hall",
+    "goal": {"type": "deliver", "npc": "yowl", "what": "candle", "count": 2},
+    "say": ["(Pianissimo) One here. One there. Now it's a room that's whispering BACK."]
+   }
+  ],
+  "complete": [
+   "They all came. In their PYJAMAS. And I sang it, and I kept it so small that I could hear them breathing.",
+   "And then there was only breathing. Every last one of them, {name}. Even SUNNY.",
+   "Seven years ago I sang, and everyone fell asleep, and I thought it was the worst thing I'd ever done. And tonight I did it on PURPOSE.",
+   "(Morendo.) Shh. Mind Flop's tail. We'll go out by the side."
+  ],
+  "reward": {
+   "title": "Pianissimo",
+   "pebbles": 2200,
+   "sunstones": 4,
+   "items": [
+    ["piano", 1]
+   ],
+   "friendship": [
+    ["yowl", 100],
+    ["sunny", 50],
+    ["clementine", 30]
+   ]
+  }
+ }
+]

@@ -10,6 +10,9 @@
 use crate::game::*;
 use dassie_shared::*;
 
+mod bag;
+mod goals;
+mod letters;
 pub mod npc;
 pub mod dialogue;
 pub mod quests;
@@ -87,9 +90,20 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
 
 /// A map object only the social side understands.
 pub fn interact(g: &mut Game, p: PlayerId, i: &Interact, idx: ObjectIdx) {
-    let _ = (&g, p, idx);
     match i {
+        // A counter that names no shop belongs to whoever works in the building.
+        Interact::Shop { shop } if shop.is_empty() => shops::ring(g, p),
+        Interact::Shop { shop } => shops::open(g, p, shop),
         Interact::Craft { station } => crafting::open(g, p, *station),
+        Interact::MuseumDesk => g.send(p, ServerMsg::OpenMuseum),
+        Interact::ProjectBoard { project } => g.send(p, ServerMsg::OpenProject(project.clone())),
+        Interact::DailyBoard => g.send(p, ServerMsg::OpenDailies),
+        Interact::Mailbox => g.send(p, ServerMsg::OpenMail),
+        Interact::Nest => g.send(p, ServerMsg::OpenNest),
+        Interact::SunRock => buffs::bask(g, p),
+        Interact::ChoirStage => songs::step_up(g, p, idx),
+        Interact::RaceFlag { course } => races::ring(g, p, course),
+        Interact::TravelPost => travel::touch(g, p, idx),
         Interact::Bed => sleep::lie_down(g, p),
         _ => {}
     }

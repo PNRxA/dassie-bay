@@ -1,0 +1,282 @@
+[
+ {
+  "id": "blossom_picnic",
+  "name": "Blossom Picnic",
+  "desc": "The orchard is all over petals, and nobody is allowed to do anything useful until sundown. Bring a dish to share, find a blanket, and sit next to somebody you do not usually sit next to.",
+  "season": "spring",
+  "day": 4,
+  "hours": [9, 18],
+  "spot": "orchard",
+  "activity": {"type": "potluck", "count": 6},
+  "shop": [
+   {"item": "picnic_basket", "price": 900},
+   {"item": "picnic_rug", "price": 180},
+   {"item": "flower_crown", "price": 320},
+   {"item": "fruit_salad", "price": 100},
+   {"item": "strawberry_cake", "price": 630},
+   {"item": "potted_flower", "price": 90},
+   {"item": "recipe_strawberry_cake", "price": 1200},
+   {"item": "flower_lei", "price": 6, "currency": "sunstones"}
+  ],
+  "reward": {
+   "pebbles": 300,
+   "sunstones": 5,
+   "items": [
+    ["flower_bouquet", 1],
+    ["strawberry_cake", 1]
+   ],
+   "xp": [
+    ["cooking", 30],
+    ["friendship", 30]
+   ]
+  }
+ },
+ {
+  "id": "egg_hunt",
+  "name": "The Great Egg Hunt",
+  "desc": "Granny Kopje has been up since four, hiding painted biscuit eggs all over the farm. She says that she remembers where all of them are. She has said this every year.",
+  "season": "spring",
+  "day": 8,
+  "hours": [9, 17],
+  "spot": "farm_field",
+  "activity": {"type": "hunt", "item": "egg_shaped_cookie", "count": 8},
+  "shop": [
+   {"item": "egg_shaped_cookie", "price": 180},
+   {"item": "egg_chair", "price": 2200},
+   {"item": "speckled_egg", "price": 8, "currency": "sunstones"},
+   {"item": "dino_hood", "price": 900},
+   {"item": "plush_dino", "price": 650},
+   {"item": "leaf_rug", "price": 150},
+   {"item": "carrot_cake", "price": 460},
+   {"item": "balloon", "price": 200}
+  ],
+  "reward": {
+   "pebbles": 300,
+   "sunstones": 5,
+   "items": [
+    ["speckled_egg", 1]
+   ],
+   "xp": [
+    ["foraging", 40]
+   ]
+  }
+ },
+ {
+  "id": "belly_slide_cup",
+  "name": "The Belly Slide Cup",
+  "desc": "The fastest tummies in the bay gather on the Skerries ice! Slide for glory, for snacks, or because Flop asked you with those eyes. You can watch from the snowbank, if you bring a cocoa.",
+  "season": "summer",
+  "day": 3,
+  "hours": [10, 18],
+  "spot": "skerries_ice",
+  "activity": {"type": "race", "course": "belly_slide"},
+  "shop": [
+   {"item": "snow_cone", "price": 90},
+   {"item": "seal_sundae", "price": 270},
+   {"item": "red_scarf", "price": 260},
+   {"item": "igloo_tent", "price": 2600},
+   {"item": "plush_seal", "price": 650},
+   {"item": "frosty_egg", "price": 8, "currency": "sunstones"},
+   {"item": "recipe_seal_sundae", "price": 1000},
+   {"item": "recipe_starfruit_sorbet", "price": 1200}
+  ],
+  "reward": {
+   "pebbles": 400,
+   "sunstones": 6,
+   "items": [
+    ["snow_cone", 3],
+    ["red_scarf", 1]
+   ],
+   "xp": [
+    ["friendship", 40]
+   ]
+  }
+ },
+ {
+  "id": "lantern_night",
+  "name": "Lantern Night",
+  "desc": "One light for everybody you are thinking of. The lanterns go out on the tide at dusk, and the whole bay goes quiet to watch them. Old Bristle's Marta began it, with a single lantern.",
+  "season": "summer",
+  "day": 8,
+  "hours": [18, 24],
+  "spot": "dock",
+  "activity": {"type": "lanterns"},
+  "shop": [
+   {"item": "paper_lantern", "price": 90},
+   {"item": "candle", "price": 30},
+   {"item": "stone_lantern", "price": 600},
+   {"item": "star_pendant", "price": 1400},
+   {"item": "mango_smoothie", "price": 150},
+   {"item": "moonlight_tea", "price": 290},
+   {"item": "recipe_moonlight_tea", "price": 1400},
+   {"item": "recipe_star_cloak", "price": 14, "currency": "sunstones"}
+  ],
+  "reward": {
+   "pebbles": 300,
+   "sunstones": 6,
+   "items": [
+    ["paper_lantern", 2],
+    ["moonlight_tea", 1]
+   ],
+   "xp": [
+    ["friendship", 50]
+   ]
+  }
+ },
+ {
+  "id": "harvest_potluck",
+  "name": "The Harvest Potluck",
+  "desc": "One table, as long as the plaza, and everything that came out of the ground this year is on it. Bring a dish. Rexford will want to say a few words. Then he will want to say a few more.",
+  "season": "autumn",
+  "day": 4,
+  "hours": [11, 20],
+  "spot": "plaza",
+  "activity": {"type": "potluck", "count": 8},
+  "shop": [
+   {"item": "pumpkin_pie", "price": 880},
+   {"item": "apple_pie", "price": 300},
+   {"item": "festival_dumplings", "price": 480},
+   {"item": "fruit_bowl", "price": 260},
+   {"item": "cake_stand", "price": 700},
+   {"item": "sunflower_vase", "price": 420},
+   {"item": "recipe_pumpkin_pie", "price": 1300},
+   {"item": "recipe_festival_dumplings", "price": 1100},
+   {"item": "straw_hat", "price": 220}
+  ],
+  "reward": {
+   "pebbles": 400,
+   "sunstones": 6,
+   "items": [
+    ["pumpkin_pie", 2]
+   ],
+   "xp": [
+    ["cooking", 50],
+    ["farming", 30]
+   ]
+  }
+ },
+ {
+  "id": "spooky_kopje",
+  "name": "Spooky Kopje",
+  "desc": "The kopje after dark, with candles hidden among the rocks. Find them before the ghosts do. The ghosts are Stig. Everybody will pretend to be terribly frightened, and Rexford will not be pretending.",
+  "season": "autumn",
+  "day": 8,
+  "hours": [17, 24],
+  "spot": "kopje_top",
+  "activity": {"type": "hunt", "item": "candle", "count": 8},
+  "shop": [
+   {"item": "popcorn", "price": 160},
+   {"item": "roasted_chestnuts", "price": 80},
+   {"item": "pumpkin_soup", "price": 730},
+   {"item": "pumpkin_hat", "price": 700},
+   {"item": "wizard_hat", "price": 950},
+   {"item": "pumpkin_lantern", "price": 650},
+   {"item": "recipe_pumpkin_lantern", "price": 1300},
+   {"item": "recipe_pumpkin_hat", "price": 1000},
+   {"item": "viking_helm", "price": 8, "currency": "sunstones"}
+  ],
+  "reward": {
+   "pebbles": 350,
+   "sunstones": 6,
+   "items": [
+    ["pumpkin_lantern", 1],
+    ["popcorn", 3]
+   ],
+   "xp": [
+    ["foraging", 40]
+   ]
+  }
+ },
+ {
+  "id": "fish_derby",
+  "name": "The Winter Fish Derby",
+  "desc": "Coralie judges, Nerida weighs, and Bristle writes it down in ink. Catch as many as you can before the lamp is lit. Every fish goes home afterwards with an apology.",
+  "season": "winter",
+  "day": 3,
+  "hours": [8, 18],
+  "spot": "dock",
+  "activity": {"type": "fish_derby"},
+  "shop": [
+   {"item": "hot_cocoa", "price": 130},
+   {"item": "fish_and_chips", "price": 210},
+   {"item": "clam_chowder", "price": 210},
+   {"item": "bobble_hat", "price": 380},
+   {"item": "trophy_fish", "price": 1500},
+   {"item": "aquarium_small", "price": 1100},
+   {"item": "captain_hat", "price": 8, "currency": "sunstones"},
+   {"item": "recipe_clam_bed", "price": 1600}
+  ],
+  "reward": {
+   "pebbles": 450,
+   "sunstones": 6,
+   "items": [
+    ["fish_and_chips", 2]
+   ],
+   "xp": [
+    ["fishing", 60]
+   ]
+  }
+ },
+ {
+  "id": "long_night_choir",
+  "name": "The Long Night Choir",
+  "desc": "On the longest night of the year, everyone sings until it is over. You do not have to be good at it. You only have to be there, and be a bit cold, and know roughly how it goes.",
+  "season": "winter",
+  "day": 8,
+  "hours": [18, 24],
+  "spot": "plaza_stage",
+  "activity": {"type": "choir", "song": "long_night_carol"},
+  "shop": [
+   {"item": "hot_cocoa", "price": 130},
+   {"item": "beanie", "price": 260},
+   {"item": "striped_scarf", "price": 280},
+   {"item": "wreath", "price": 240},
+   {"item": "snow_lantern", "price": 200},
+   {"item": "snow_globe", "price": 750},
+   {"item": "music_box", "price": 1600},
+   {"item": "recipe_piano", "price": 12, "currency": "sunstones"}
+  ],
+  "reward": {
+   "pebbles": 450,
+   "sunstones": 7,
+   "items": [
+    ["hot_cocoa", 2],
+    ["snow_lantern", 1]
+   ],
+   "xp": [
+    ["friendship", 60]
+   ]
+  }
+ },
+ {
+  "id": "new_tide",
+  "name": "New Tide",
+  "desc": "The last night of the year. The old tide goes out, the new one comes in, and Saltwick lets off fireworks he swears are perfectly legal. Bring somebody to stand next to.",
+  "season": "winter",
+  "day": 10,
+  "hours": [18, 24],
+  "spot": "beach_fire",
+  "activity": {"type": "fireworks"},
+  "shop": [
+   {"item": "party_hat", "price": 180},
+   {"item": "festival_dumplings", "price": 480},
+   {"item": "string_lights", "price": 320},
+   {"item": "star_tiara", "price": 10, "currency": "sunstones"},
+   {"item": "recipe_star_tiara", "price": 1800},
+   {"item": "recipe_star_projector", "price": 1800},
+   {"item": "starry_egg", "price": 12, "currency": "sunstones"},
+   {"item": "balloon", "price": 200}
+  ],
+  "reward": {
+   "pebbles": 500,
+   "sunstones": 10,
+   "items": [
+    ["festival_dumplings", 2],
+    ["party_hat", 1]
+   ],
+   "xp": [
+    ["friendship", 60]
+   ]
+  }
+ }
+]

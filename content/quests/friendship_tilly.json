@@ -1,0 +1,150 @@
+[
+ {
+  "id": "tilly_1",
+  "name": "Good Mud",
+  "kind": "friendship",
+  "giver": "tilly",
+  "summary": "Tilly says you cannot call yourself a farmer until you have carried something heavy that smells.",
+  "requires": [
+   {"type": "friendship", "npc": "tilly", "level": 2},
+   {"type": "quest", "quest": "soil_and_sunshine"}
+  ],
+  "offer": ["Those rows of yours. They'll do. They want feeding, though.", "Clay to hold the water, moss to keep it cool. My mum's mix. Don't ask what the third thing is."],
+  "steps": [
+   {
+    "text": "Bring Tilly four lumps of clay",
+    "goal": {"type": "deliver", "npc": "tilly", "what": "clay", "count": 4},
+    "say": ["Good and sticky. Now go and see to your own patch while I mix. Don't watch. It's a family recipe, and also it's horrible."]
+   },
+   {
+    "text": "Water crops six times",
+    "goal": {"type": "water", "count": 6}
+   },
+   {
+    "text": "Bring Tilly four handfuls of moss",
+    "goal": {"type": "deliver", "npc": "tilly", "what": "moss", "count": 4},
+    "say": ["That's it. That's the smell. Breathe in. No? Suit yourself."]
+   }
+  ],
+  "complete": [
+   "Best mud in the bay, that. Mum'd come in black to the elbows, looking like she'd won something.",
+   "She used to say it's the only thing you can't hurry or fake.",
+   "Here. It's a proper bit of kit. Second best shovel's got her initials on. That one's mine. Don't ask."
+  ],
+  "reward": {
+   "pebbles": 300,
+   "items": [
+    ["honey_toast", 2],
+    ["yam", 3]
+   ],
+   "friendship": [
+    ["tilly", 60]
+   ],
+   "xp": [
+    ["farming", 30]
+   ]
+  }
+ },
+ {
+  "id": "tilly_2",
+  "name": "The North Corner",
+  "kind": "friendship",
+  "giver": "tilly",
+  "summary": "There is a corner of the farm that Tilly does not plant, does not mention, and mows round very carefully.",
+  "requires": [
+   {"type": "friendship", "npc": "tilly", "level": 5},
+   {"type": "quest", "quest": "tilly_1"},
+   {"type": "quest", "quest": "the_dry_fountain"}
+  ],
+  "offer": [
+   "You've seen it, then. The north corner. Everyone has. They're good about not saying. ... It was Mum's apple tree. It came down in the Blow.",
+   "I got the stump out. Never had the heart for the rest. Ankie asked to help once, and I bit her head off. I'm not proud of it.",
+   "I reckon I could stand to have it cleared. If it wasn't just me. Would you ask Ankie? You're better at asking."
+  ],
+  "steps": [
+   {
+    "text": "Tell Ankie that Tilly would like her help",
+    "goal": {"type": "talk", "npc": "ankie"},
+    "say": [
+     "She... she wants my help? With the CORNER? {name}, I've had a spade ready for four years. It's a really good spade. I'm going to go and polish it."
+    ]
+   },
+   {
+    "text": "Clear the ground by digging anywhere it sparkles",
+    "goal": {"type": "dig", "count": 2}
+   },
+   {
+    "text": "Chop down three old trees for new stakes",
+    "goal": {"type": "chop", "count": 3}
+   }
+  ],
+  "complete": [
+   "Found this when we turned it over. Mum's trowel. Been missing since I was nine. She'd told me I'd lost it. SHE'D lost it.",
+   "Ankie didn't say a word all day. She only handed me things just before I needed them. I'd not known she could do that."
+  ],
+  "reward": {
+   "pebbles": 500,
+   "items": [
+    ["apple", 5],
+    ["clay_pot", 1]
+   ],
+   "friendship": [
+    ["tilly", 80],
+    ["ankie", 60]
+   ],
+   "xp": [
+    ["farming", 30]
+   ]
+  }
+ },
+ {
+  "id": "tilly_3",
+  "name": "Something That Takes Its Time",
+  "kind": "friendship",
+  "giver": "tilly",
+  "summary": "The north corner is ready. Tilly wants to plant something there, and she would rather not do it alone.",
+  "requires": [
+   {"type": "friendship", "npc": "tilly", "level": 8},
+   {"type": "quest", "quest": "tilly_2"}
+  ],
+  "offer": [
+   "Been stood here an hour with a seed in my hand. It's daft. I've planted ten thousand of the things. It's only that this one'll be here after me.",
+   "Plant some of yours, would you? Just near. So I'm not the only one bent over. And bring us some apples, after. Tradition."
+  ],
+  "steps": [
+   {
+    "text": "Plant five seeds of any kind",
+    "goal": {"type": "plant", "what": "", "count": 5}
+   },
+   {
+    "text": "Harvest five of any crop",
+    "goal": {"type": "harvest", "what": "", "count": 5}
+   },
+   {
+    "text": "Bring Tilly three apples",
+    "goal": {"type": "deliver", "npc": "tilly", "what": "apple", "count": 3},
+    "say": ["One for you, one for me, one for the ground. She'd have laughed at that.", "\"Waste of an apple,\" she'd have said. Then she'd have done it when nobody was looking."]
+   }
+  ],
+  "complete": [
+   "There. It's in. It'll be eight years before it gives us so much as a pip, and I'll be old and cross. Crosser.",
+   "Mum planted that first one the day I was born. Never told me. Trent did, in a letter, this week.",
+   "... You'll come and sit under it with me. That's not a question."
+  ],
+  "reward": {
+   "pebbles": 1200,
+   "sunstones": 3,
+   "items": [
+    ["apple_pie", 3],
+    ["garden_arch", 1]
+   ],
+   "friendship": [
+    ["tilly", 100],
+    ["ankie", 30]
+   ],
+   "xp": [
+    ["farming", 60]
+   ]
+  }
+ }
+]
