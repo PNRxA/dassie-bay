@@ -117,6 +117,7 @@ class Map:
         self.region_key, self.objects, self.spots = {}, [], {}
         self.solid = np.zeros((h, w), bool)     # blocked by objects in any project state
         self.keep = np.zeros((h, w), bool)      # reserved: no solid objects
+        self.low = np.zeros((h, w), bool)       # nothing tall: it would hide a path, a doorstep or a neighbour
         self.used = np.zeros((h, w), bool)      # has an object anchor/visual, keep others off
         self.rng, self.noise = random.Random(seed), Noise(seed, w, h)
         self.solids = load_solids()
@@ -188,10 +189,11 @@ class Map:
         if over:
             m &= self.is_(over)
         water = m & self.is_("Dw")
-        self.g[m & ~water & ~self.is_("h")] = ch
+        self.g[m & ~water & ~self.is_("hk")] = ch
         self.g[water] = bridge
         if keep:
             self.keep |= m
+            for i in (1, 2): self.low[i:] |= m[:-i]
         return m
 
     # --- objects ------------------------------------------------------------
@@ -242,6 +244,7 @@ class Map:
         w, h = SIZES[kind]["sprite"]
         left = SIZES[kind]["left"]
         self.used[max(0, y - math.ceil(h / 16) + 2):y + 1, max(0, x - left // 16):x + math.ceil((w - left) / 16)] = True
+        self.low[y + 1:y + 5, max(0, x - 1 - left // 16):x + math.ceil((w - left) / 16) + 1] = True
 
     def fence(self, x0, y0, x1, y1, gates=()):
         """Wooden fence around an inclusive rectangle, open at `gates`."""
@@ -255,6 +258,7 @@ class Map:
     def can(self, kind, x, y, on=LAND, margin=0):
         """May decoration go here without covering anything or closing a gap?"""
         w, h = self.size(kind)
+        if self.low[y, x] and SIZES[kind]["sprite"][1] >= 44: return False
         cells = self.tiles(kind, x, y) or [(x, y)]
         for a, b in cells:
             if not (1 <= a < self.w - 1 and 1 <= b < self.h - 1): return False
@@ -288,6 +292,7 @@ class Map:
     def spot(self, name, x, y, clear=1):
         self.spots[name] = (x, y)
         self.keep[max(0, y - clear):y + clear + 1, max(0, x - clear):x + clear + 1] = True
+        self.low[y:y + 4, max(0, x - 1):x + 2] = True
 
     def scatter(self, mask, table, density, spacing=2, on=LAND, tries=None, margin=0):
         """Poisson-ish scatter. `table`: {kind: weight}; `density`: 0..1 array or number."""

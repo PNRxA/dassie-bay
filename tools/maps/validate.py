@@ -17,7 +17,7 @@ woods_shrine woods_hollow skerries_dock skerries_ice skerries_igloo skerries_flo
 lighthouse_point""".split() + [f"door_{z}" for z in ZONES] + [f"home_{n}" for n in NPCS] + [
     f"{c}_{i}" for c, n in (("slide", 6), ("dash", 7), ("swim", 6), ("climb", 6), ("jungle", 7)) for i in range(1, n + 1)]
 # What each place may ask of a player. Everything not listed must be reachable on day one with bare paws.
-VALE = {"vale_gate", "vale_nest", "vale_swamp", "vale_ruins", "vale_falls", "ember_foot", "ember_springs", "ember_rim", "ember_forge", "home_moss", "door_spa"} | {f"jungle_{i}" for i in range(1, 8)}
+VALE = {"vale_gate", "vale_nest", "vale_swamp", "vale_ruins", "vale_falls", "ember_foot", "ember_springs", "ember_rim", "ember_forge", "ember_secret", "home_moss", "door_spa"} | {f"jungle_{i}" for i in range(1, 8)}
 SWIM = {"lagoon_isle", "skerries_dock", "skerries_ice", "skerries_igloo", "skerries_floe", "home_flop"} | {f"slide_{i}" for i in range(1, 7)} | {f"swim_{i}" for i in range(1, 7)}
 GATES = {**{s: ({"repair_bridge"}, set()) for s in VALE}, **{s: (set(), {"flippers"}) for s in SWIM},
          "door_ember_caves": ({"clear_mine"}, set()), "door_crystal_grotto": ({"moon_gate"}, {"flippers"}), "door_choir_hall": (set(), set())}
@@ -112,6 +112,7 @@ class Check:
         # Interactables must have somewhere to stand.
         final = reach["all"]
         for o in self.d["objects"]:
+            if self.g[o["y"], o["x"]] == "C" and o["y"] < 8 and "tree" in o["kind"]: continue  # mountain treeline
             t = self.tiles(o) or [(o["x"], o["y"])]
             near = [(a + i, b + j) for a, b in t for i, j in ((0, 1), (1, 0), (-1, 0), (0, -1), (0, 0))]
             if not any(0 <= a < final.shape[1] and 0 <= b < final.shape[0] and final[b, a] for a, b in near): self.e(o["kind"], "cannot be reached at", o["x"], o["y"])

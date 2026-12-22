@@ -3,8 +3,6 @@ import numpy as np
 
 from lib import distance
 
-TREES = {"P": {"oak_tree": 5, "birch_tree": 3, "apple_tree": 1}, "B": {"acacia_tree": 5, "oak_tree": 2, "marula_tree": 1, "baobab_small": .6}}
-
 
 def dress(m, level):
     n1, n2, n3 = m.noise.field(11, 2), m.noise.field(6, 2), m.noise.field(4)
@@ -13,13 +11,12 @@ def dress(m, level):
     road = distance(m.is_("pk"), 8)
     calm = np.where(road < 2, 0, 1)
     shore = distance(m.is_("wD"), 10)
-    foot = np.zeros_like(calm)
     s = lambda mask, table, density, spacing=2, **kw: m.scatter(mask, table, density, spacing, **kw)
 
     # Pebble Village and Burrow Lane: garden trees, hedges of flowers.
     s(R("P"), {"oak_tree": 5, "birch_tree": 3, "cherry_tree": .7, "apple_tree": .7}, grove * .5 * calm, 3, on="gm")
     s(R("B"), {"acacia_tree": 5, "oak_tree": 2, "marula_tree": .8, "baobab_small": .7, "fig_tree": .5}, grove * .5 * calm, 3, on="gm")
-    s(R("P") | R("B"), {"flower_patch": 6, "tall_grass": 2}, (n2 > .56) * .55, 1, on="gm")
+    s(R("P") | R("B"), {"flower_patch": 5, "tall_grass": 3}, (n2 > .62) * .38, 1, on="gm")
     s(R("P") | R("B"), {"berry_bush": 2, "blueberry_wild": 1, "small_rock": 1, "stump": .4, "gooseberry_bush": 1}, .02, 3, on="gm")
     s((R("P")) & (road < 8), {"palm_tree": 3, "coconut_palm": 1}, .05, 4, on="s")
 
@@ -32,7 +29,7 @@ def dress(m, level):
 
     # Clover Meadow: open, with copses, hay and banks of flowers.
     s(R("M"), {"oak_tree": 6, "birch_tree": 3, "acacia_tree": 2, "marula_tree": .7, "apple_tree": .5}, np.clip((n1 - .6) * 6, 0, .6) * calm, 3, on="gm")
-    s(R("M"), {"flower_patch": 6, "tall_grass": 4}, (n2 > .55) * .5, 1, on="gm")
+    s(R("M"), {"flower_patch": 5, "tall_grass": 5}, (n2 > .6) * .36, 1, on="gm")
     s(R("M"), {"berry_bush": 2, "raspberry_bush": 2, "blueberry_wild": 1, "gooseberry_bush": 1, "small_rock": 1.4, "hay_bale": .5, "clay_mound": .5}, .017, 3, on="gm")
 
     # Kopje Highlands: bare warm rock, aloes and thorn trees; ore gets better with height.

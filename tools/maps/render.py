@@ -16,6 +16,7 @@ from palette import c  # noqa: E402
 ASSETS = ROOT / "game/assets"
 NAMES = dict(zip(" DwhsdgmjfrbnipkCvFWcL", "void deep water hot_spring sand dirt grass meadow jungle forest rock basalt snow ice path plank cliff vines floor wall cave_floor lava".split()))
 ORDER = "deep water hot_spring lava sand dirt rock basalt cave_floor ice snow grass meadow forest jungle path floor plank".split()
+LIQUID = {"deep", "water", "hot_spring", "lava"}
 SEASONAL = {"grass", "meadow", "forest", "jungle"}
 COLOUR = {" ": c("ink", 0), "D": c("water", 1), "w": c("water", 3), "h": c("teal", 3), "s": c("sand", 2), "d": c("brown", 3), "g": c("grass", 2),
           "m": c("grass", 3), "j": c("jungle", 2), "f": c("forest", 1), "r": c("stone", 2), "b": c("basalt", 1), "n": c("ice", 3), "i": c("ice", 2),
@@ -59,7 +60,7 @@ def sheet(name, season):
 
 
 def have_art():
-    return (ASSETS / "tiles/deep.png").exists() and (ASSETS / "atlas/objects.json").exists()
+    return (ASSETS / "tiles/deep.png").exists()
 
 
 @functools.lru_cache(None)
@@ -79,58 +80,54 @@ def true(id, box=None, season="summer", done=(), wallpaper="wall_plain", floorin
             if 0 <= a < d["width"] and 0 <= b < d["height"]: G[y, x] = g[b, a]
     im = Image.new("RGBA", (G.shape[1] * 16, G.shape[0] * 16), c("ink", 0))
     name = np.vectorize(NAMES.get)(G)
-    # A layer also lies under every later dry layer, so only its own upper edge shows.
-    rank = {n: i for i, n in enumerate(ORDER)}
-    r = np.vectorize(lambda n: rank.get(n, -1))(name)
-    # Cliffs and vines stand on whatever ground is beside them.
-    under = r.copy()
-    for _ in range(6):
-        todo = (under < 0) & np.isin(G, list("Cv"))
-        if not todo.any(): break
-        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-            s = np.roll(under, (dy, dx), (0, 1))
-            fillin = todo & (under < 0) & (s >= 4)
-            under[fillin] = s[fillin]
-    wet = {"deep", "water", "hot_spring", "lava"}
-    dual = lambda m, sh, big=False: _dual(im, m, sh)
+    wet = np.isin(G, list("DwhL"))
+    rock = np.isin(G, ["C", "v"])
+    rank = np.vectorize(lambda n: ORDER.index(n) if n in ORDER else -1)(name)
     for i, n in enumerate(ORDER):
-        if not (under == i).any(): continue
+        here = rank == i
+        if not here.any(): continue
         if n == "floor":
             f = Image.open(ASSETS / f"tiles/flooring/{flooring}.png").convert("RGBA")
-            for y, x in zip(*np.nonzero(under == i)): im.paste(f.crop(((x % 2) * 16, (y % 2) * 16, (x % 2) * 16 + 16, (y % 2) * 16 + 16)), (x * 16, y * 16))
+            for y, x in zip(*np.nonzero(here)): im.paste(f.crop(((x % 2) * 16, (y % 2) * 16, (x % 2) * 16 + 16, (y % 2) * 16 + 16)), (int(x) * 16, int(y) * 16))
             continue
-        later = under > i if n not in wet else np.isin(under, [rank[k] for k in ("water", "deep", "hot_spring")]) if n == "deep" else (under >= 4) if n == "water" else np.zeros_like(under, bool)
-        dual((under == i) | later, sheet(n, season))
+        # Later dry terrains and cliffs count as inside, so only a layer's own upper edge shows.
+        _dual(im, here | rock | ((rank > i) & ((~wet) | (n in LIQUID))), sheet(n, season), here)
+        if n == ("water" if (G == "w").any() else "deep"):
+            _dual(im, ~wet, sheet("foam", season), np.isin(G, ["D", "w"]))
         p = ASSETS / f"tiles/{n}_deco_{season}.png" if n in SEASONAL else ASSETS / f"tiles/{n}_deco.png"
         if p.exists():
             strip = Image.open(p).convert("RGBA")
-            for y in range(1, G.shape[0] - 1):
-                for x in range(1, G.shape[1] - 1):
-                    if under[y, x] != i or not (under[y - 1:y + 2, x - 1:x + 2] == i).all() or G[y, x] in "Cv": continue
-                    h = ((x + x0) * 73856093 ^ (y + y0) * 19349663) & 0x7FFFFFFF
-                    if h % 5 == 0:
-                        v = h // 5 % 8
-                        t = strip.crop((v * 16, 0, v * 16 + 16, 16))
-                        im.alpha_composite(t, (x * 16, y * 16))
-    cl = G == "C"
-    if cl.any() or (G == "v").any():
-        face = Image.open(ASSETS / "tiles/cliff_face.png").convert("RGBA")
-        allc = np.isin(G, ["C", "v"])
-        dual(allc, sheet("cliff", season))
-        for y in range(1, G.shape[0] - 1):
-            for x in range(1, G.shape[1] - 1):
-                if allc[y, x] and not allc[y + 1, x]:
-                    l, rr = allc[y, x - 1] and not allc[y + 1, x - 1], allc[y, x + 1] and not allc[y + 1, x + 1]
-                    k = 1 if l and rr or not l and not rr else 0 if rr else 2
-                    im.alpha_composite(face.crop((k * 16, 0, k * 16 + 16, 32)), (x * 16, y * 16 - 16))
-        v = Image.open(ASSETS / "tiles/vines.png").convert("RGBA")
-        for y, x in zip(*np.nonzero(G == "v")): im.alpha_composite(v, (x * 16, y * 16))
+            inside = here.copy()
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1): inside &= np.roll(here, (dy, dx), (0, 1))
+            for y, x in zip(*np.nonzero(inside)):
+                h = hash2(int(x) + x0, int(y) + y0)
+                if h % 5 == 0: im.alpha_composite(strip.crop((h // 5 % 8 * 16, 0, h // 5 % 8 * 16 + 16, 16)), (int(x) * 16, int(y) * 16))
+    if rock.any():
+        _dual(im, rock, sheet("cliff", season), rock)
+        face, v = Image.open(ASSETS / "tiles/cliff_face.png").convert("RGBA"), Image.open(ASSETS / "tiles/vines.png").convert("RGBA")
+        for y, x in zip(*np.nonzero(rock[1:-2, 1:-1])):
+            x, y = int(x) + 1, int(y) + 1
+            low = G[y, x] == "C" and not rock[y + 1, x]
+            high = G[y, x] == "C" and G[y + 1, x] == "C" and not rock[y + 2, x]
+            if low or high:
+                k = 0 if not rock[y, x - 1] else 2 if not rock[y, x + 1] else 1
+                im.alpha_composite(face.crop((k * 16, 16 * low, k * 16 + 16, 16 * low + 16)), (x * 16, y * 16))
+            if G[y, x] == "v":
+                im.alpha_composite(face.crop((16, 0, 32, 16)), (x * 16, y * 16)); im.alpha_composite(v, (x * 16, y * 16))
     if (G == "W").any():
         w = Image.open(ASSETS / f"tiles/wallpaper/{wallpaper}.png").convert("RGBA")
         for y, x in zip(*np.nonzero(G == "W")):
             low = y + 1 < G.shape[0] and G[y + 1, x] != "W"
             im.paste(w.crop(((x % 2) * 16, 16 * low, (x % 2) * 16 + 16, 16 * low + 16)), (x * 16, y * 16))
-    tex, frames = atlas()
+    tex, frames = atlas() if (ASSETS / "atlas/objects.json").exists() else (None, {})
+    if not frames:  # stand-ins until the atlas exists
+        dr = ImageDraw.Draw(im)
+        for o in d["objects"]:
+            if o["kind"] not in SIZES: continue
+            (w, h), l = SIZES[o["kind"]]["sprite"], SIZES[o["kind"]]["left"]
+            px, py = (o["x"] - x0 + pad) * 16 - l, (o["y"] - y0 + pad + 1) * 16
+            dr.rectangle([px, py - h, px + w, py], outline=c("ink", 1), fill=c("red", 1) if w > 60 and h > 60 else c("jungle", 1) if "tree" in o["kind"] else c("pink", 2))
     obs = [o for o in d["objects"] if ("if_project" not in o or o["if_project"] in done) and not ("unless_project" in o and o["unless_project"] in done)]
     flat = lambda o: "flat" in SIZES.get(o["kind"], {}).get("flags", ())
     for o in sorted(obs, key=lambda o: (not flat(o), o["y"], o["x"])):
@@ -146,11 +143,17 @@ def true(id, box=None, season="summer", done=(), wallpaper="wall_plain", floorin
     return im.crop((pad * 16, pad * 16, (pad + W) * 16, (pad + H) * 16)).convert("RGB")
 
 
-def _dual(im, m, sh):
-    m = m.astype(int)
-    idx = m[:-1, :-1] + 2 * m[:-1, 1:] + 4 * m[1:, :-1] + 8 * m[1:, 1:]
+def hash2(x, y):
+    h = (x * 374761393 + y * 668265263) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return h ^ (h >> 16)
+
+
+def _dual(im, m, sh, need):
+    corners = lambda a: a[:-1, :-1] + 2 * a[:-1, 1:] + 4 * a[1:, :-1] + 8 * a[1:, 1:]
+    idx, want = corners(m.astype(int)), corners(need.astype(int))
     tiles = [sh.crop((i % 4 * 16, i // 4 * 16, i % 4 * 16 + 16, i // 4 * 16 + 16)) for i in range(16)]
-    for y, x in zip(*np.nonzero(idx)): im.alpha_composite(tiles[idx[y, x]], (int(x) * 16 + 8, int(y) * 16 + 8))
+    for y, x in zip(*np.nonzero(want)): im.alpha_composite(tiles[idx[y, x]], (int(x) * 16 + 8, int(y) * 16 + 8))
 
 
 if __name__ == "__main__":

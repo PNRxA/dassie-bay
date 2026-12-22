@@ -32,6 +32,13 @@ def build():
     m.seal((163, 114))
     dress(m, level)
     while m.seal((163, 114)): pass
+    # A treeline on the mountains that close off the north.
+    top = m.is_("C") & (m.level > 4)
+    for x in range(2, W - 2):
+        ys = np.nonzero(top[:12, x])[0]
+        k = "pine_tree" if 116 < x < 206 or m.rng.random() < .3 else "acacia_tree" if x < 116 else "pine_tree"
+        if len(ys) and m.rng.random() < (.4 if x < 206 else .12) * (m.noise.field(9)[0, x] * 1.6) and not any(o["y"] < 6 and abs(o["x"] - x) < 2 for o in m.objects[-3:]):
+            m.put(k, x, int(m.rng.randint(1, max(1, ys.max() - 1))))
     return m
 
 
@@ -60,6 +67,7 @@ def coast(m):
 
 def regions(m, land):
     r = np.full((H, W), O)
+    east = land & (m.xx > 206)
     warp = lambda pts, w=2.0: m.poly(pts, w, 7)
     r[land] = V
     r[land & warp([(-9, -9), (118, -9), (116, 50), (114, 70), (114, 88), (90, 90), (60, 90), (30, 90), (-9, 90)], 1)] = K
@@ -67,9 +75,9 @@ def regions(m, land):
     r[land & warp([(-9, 167), (30, 167), (60, 165), (90, 167), (110, 172), (110, 250), (-9, 250)])] = L
     r[land & warp([(115, 49), (150, 48), (206, 48), (206, 92), (180, 94), (150, 94), (117, 92)], .8)] = B
     r[land & warp([(116, -9), (206, -9), (206, 50), (180, 50), (150, 50), (116, 50)], 1)] = F
-    r[land & warp([(207, 131), (330, 129), (330, 230), (230, 230), (207, 152)], .8)] = S
-    r[land & warp([(207, 68), (330, 68), (330, 132), (208, 132)], .8)] = J
-    r[land & warp([(207, -9), (330, -9), (330, 71), (207, 71)], .8)] = E
+    r[east & warp([(200, 131), (330, 129), (330, 230), (230, 230), (200, 152)], .8)] = S
+    r[east & warp([(200, 68), (330, 68), (330, 132), (200, 132)], .8)] = J
+    r[east & warp([(200, -9), (330, -9), (330, 71), (200, 71)], .8)] = E
     r[m.icy] = I
     for _ in range(9):  # shallows belong to the shore beside them
         for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
@@ -94,13 +102,13 @@ def regions(m, land):
     g[P(K) & (m.yy < 34) & (n < .42)] = "g"
     # Beaches: broad and golden in the east, narrow round the harbour, shingle below the kopjes.
     wide = np.full((H, W), 2.0)
-    wide[r == S] = 7
-    wide[(r == S) & (m.xx > 272)] = 6
+    wide[r == S] = 10
     wide[(r == M) | (r == L)] = 3
     wide[r == V] = 3
     edge = land & (inland <= wide + n * 3 - 1.5) & ~np.isin(r, [K, J, E, I, F, B])
     g[edge] = "s"
     g[P(K) & (inland <= 3)] = "r"
+    g[P(S) & (n > .5) & (m.yy > 142)] = "s"
 
 
 def heights(m, land):
@@ -113,14 +121,14 @@ def heights(m, land):
 
     lv = np.zeros((H, W), int)
     lv += lift([(16, -30), (17, 40), (17, 84), (30, 87), (44, 84), (58, 86), (76, 83), (96, 87), (108, 83), (112, 74), (113, 50), (114, 40), (114, -30)])
-    lv += lift([(20, -30), (21, 58), (34, 62), (50, 57), (66, 60), (84, 57), (100, 60), (107, 52), (108, 30), (108, -30)])
-    lv += lift([(24, -30), (23, 30), (36, 36), (54, 32), (72, 35), (92, 33), (101, 25), (102, -30)])
+    lv += lift([(27, -30), (26, 40), (24, 58), (34, 62), (50, 57), (66, 60), (84, 57), (100, 60), (107, 52), (108, 30), (108, -30)])
+    lv += lift([(34, -30), (32, 30), (40, 36), (54, 32), (72, 35), (92, 33), (101, 25), (102, -30)])
     lv += lift([(50, -30), (51, 14), (62, 19), (80, 18), (88, 12), (89, -30)], 1)
     lv += lift([(118, -30), (118, 47), (130, 50), (144, 47), (147, 60), (152, 66), (168, 66), (173, 60), (176, 48), (192, 50), (201, 46), (202, -30)], 1)
     lv += lift([(211, -30), (211, 60), (211, 118), (216, 130), (232, 133), (250, 129), (268, 134), (284, 132), (298, 134), (303, 122), (301, 90), (304, 60), (302, -30)])
-    lv += lift([(222, -30), (221, 66), (230, 71), (244, 68), (262, 72), (282, 68), (297, 71), (297, -30)])
-    lv += lift([(230, -30), (229, 43), (244, 50), (262, 46), (280, 50), (293, 46), (293, -30)])
-    lv += lift([(243, -30), (241, 26), (250, 32), (264, 34), (278, 32), (287, 26), (285, -30)], 1)
+    lv += lift([(238, -30), (232, 6), (227, 34), (221, 56), (221, 66), (230, 71), (244, 68), (262, 72), (282, 68), (297, 71), (296, 54), (291, 30), (288, 4), (284, -30)])
+    lv += lift([(244, -30), (238, 6), (233, 22), (229, 40), (244, 50), (262, 46), (280, 50), (292, 46), (289, 34), (285, 18), (282, 4), (278, -30)])
+    lv += lift([(250, -30), (246, 8), (241, 25), (250, 32), (264, 34), (276, 32), (283, 26), (279, 8), (272, -30)], 1)
     n = m.noise.field(6, 2)
     ridge = land & (m.yy < 3 + n * 4) & ~m.rect(243, 0, 285, 9)
     ridge |= land & m.rect(243, 0, 285, 3)
@@ -131,19 +139,20 @@ def heights(m, land):
     m.level = lv
     m.terraces(lv)
     m.g[lv > 4] = "C"
+    m.g[m.icy & m.is_("C") & ((m.yy < 211) | (m.xx > 201))] = "n"
     return lv
 
 
 def water(m):
     g = m.g
     # The gorge: deep, fast and too wide to hop.
-    path = [(206, 6), (205, 26), (207, 50), (205, 78), (207, 100), (205, 122), (207, 140), (206, 152)]
+    path = [(203, 4), (202, 20), (206, 36), (206, 48), (202, 64), (206, 82), (206.5, 100), (203, 116), (204, 128), (208, 142), (207, 152)]
     m.fill(m.stroke(path, 8.5, .5), "w", "gmfsdjbr")
     m.fill(m.stroke(path, 6.5, .5), "D", "wgmfsdjbr")
     # Kopje stream: spring on the second terrace, pool below the first cliff, meadow, bay.
     m.fill(m.ellipse(90, 93, 5.5, 3.2, .3), "w", "gmrs")
     m.fill(m.stroke([(90, 94), (87, 104), (92, 116), (90, 128), (98, 140), (106, 150), (118, 164), (124, 170)], 4, .8), "w", "gmsrd")
-    m.fill(m.ellipse(92, 78, 4, 2.6, .3), "w", "gmr")
+    m.fill(m.ellipse(90, 79.5, 3.6, 2.2, .3), "w", "gmr")
     # Meadow pond, woods pond.
     m.fill(m.ellipse(70, 146, 9, 5.5, .4), "w", "gm")
     m.fill(m.ellipse(180, 22, 10, 6.5, .45), "w", "gf")
@@ -209,7 +218,7 @@ def roads(m):
     r("k1", [(112, 75.5), (104, 76), (98, 79), (86, 71), (70, 72), (56, 69), (42, 74), (31, 77), (26, 70), (29, 62), (30, 54)], 2.8, ch="p")
     r("k2", [(30, 54), (40, 49), (54, 47), (66, 51), (80, 46), (92, 43), (103, 42), (112, 42), (122, 41)], 2.8)
     r("k3", [(60, 49), (61, 40), (61, 32), (61, 26)], 2.8)
-    r("k4", [(61, 26), (48, 25), (36, 22), (30, 17)], 2.4)
+    r("k4", [(61, 26), (52, 25), (44, 24), (39, 20), (37, 16)], 2.4)
     r("k5", [(61, 26), (74, 25), (79, 21), (78, 14), (70, 11)], 2.6)
     # Whisper Woods.
     r("w1", [(160.5, 60), (152, 52), (152, 42), (158, 33), (154, 26)], 2.6)
@@ -224,6 +233,9 @@ def roads(m):
     # Emberpeak.
     r("e1", [(255, 60), (244, 61), (232, 59)], 2.6)
     r("e2", [(255, 60), (268, 62), (281, 57), (285, 50), (284, 42), (274, 40), (262, 41), (256, 38), (255, 31), (257, 25), (264, 24)], 2.8)
+    r("e3", [(258, 37), (249, 37), (241, 35), (235, 31), (234, 23)], 2.4)
+    # Goat track to the hidden shelf on the west cliffs.
+    r("k6", [(30, 62), (22, 55), (22, 40), (23, 26), (23, 15), (24, 10)], 2)
     # Moonlit Lagoon.
     r("ring", [(62, 183), (74, 185), (86, 192), (90, 203), (85, 214), (70, 222), (54, 224), (38, 222), (28, 214), (23, 204), (27, 192), (38, 185), (50, 182), (62, 183)], 2.4)
     # Skerries.
@@ -257,10 +269,10 @@ def link(m, x, y, width=1.7):
     m.road([(x + .5, y + .5), mid, (tx + .5, ty + .5)], width, over="gmfsdjrbn")
 
 
-def travel(m, x, y): m.put("travel_post", x, y); m.keep[y:y + 3, x - 1:x + 2] = True
+def travel(m, x, y): m.put("travel_post", x, y); m.low[y:y + 4, x - 1:x + 2] = True; m.keep[y:y + 3, x - 1:x + 2] = True
 
 
-def sign(m, x, y, text): m.put("signpost", x, y, text=text); m.keep[y + 1, x] = True
+def sign(m, x, y, text): m.put("signpost", x, y, text=text); m.keep[y + 1, x] = True; m.low[y:y + 4, x] = True
 
 
 # --- places -------------------------------------------------------------------
@@ -415,7 +427,7 @@ def kopje(m):
     sun = lambda x, y, s: (m.put("sun_rock", x, y), m.used.__setitem__((slice(y - 1, y + 1), slice(x, x + 3)), True), m.spot(s, x + 1, y))
     sun(48, 66, "kopje_sunrock"); sun(72, 44, "kopje_sunrock2")
     m.spot("kopje_top", 69, 13, 2); m.put("shrine", 66, 9); m.put("bench", 71, 9); m.put("sun_rock", 60, 12)
-    m.spot("kopje_lookout", 29, 16, 2); m.put("bench", 27, 13); travel(m, 64, 28)
+    m.spot("kopje_lookout", 37, 15, 2); m.put("bench", 36, 11); travel(m, 64, 28)
     # Natural amphitheatre above the choir hall.
     m.fill(m.ellipse(103, 68, 6, 4, .15), "r", "gm")
     m.put("choir_stage", 101, 69); m.spot("choir_rocks", 103, 67, 2)
@@ -426,15 +438,16 @@ def kopje(m):
     m.road([(x + .5, y + 1.5), (x + .5, 44)], 3, over="grmdp")
     m.spot("kopje_mine", x + 4, y + 3); m.put("project_clear_mine", x + 4, y + 1); m.put("lamp_post", x - 3, y + 2)
     m.put("crate_obj", x - 4, y + 2); m.put("barrel_obj", x - 4, y + 3); m.put("log_pile", x + 6, y + 3)
-    cottage(m, "boulder", "hyrax", 74, 41); cottage(m, "pterry", "dino", 40, 20)
+    cottage(m, "boulder", "hyrax", 74, 41); cottage(m, "pterry", "dino", 44, 18)
     m.put("campfire", 52, 27)
+    m.spot("kopje_secret", 24, 9, 1); m.put("shrine", 23, 7); m.put("sun_rock", 20, 10)
     for i, p in enumerate(((98, 82), (85, 71), (56, 69), (30, 58), (54, 47), (61, 29))): m.spot(f"climb_{i + 1}", *p)
     m.put("flag_kopje_scramble", 96, 81)
     travel(m, 34, 74)
     lamps(m, [(101, 90), (94, 74), (34, 81), (64, 48), (106, 44), (58, 30)])
     sign(m, 104, 97, "KOPJE HIGHLANDS. Sunbathing in progress. Do not disturb the pile.")
     sign(m, 92, 40, "OLD MINE. Closed due to rocks. Boulder says it was not him, and he is a hyrax.")
-    sign(m, 33, 20, "LOOKOUT. On a clear day you can see the Skerries. On a foggy day you can see the fog.")
+    sign(m, 40, 16, "LOOKOUT. On a clear day you can see the Skerries. On a foggy day you can see the fog.")
     sign(m, 57, 50, "Up: more kopje. Up again: suspiciously even more kopje.")
 
 
@@ -491,7 +504,7 @@ def ember(m):
     m.put("bench", 251, 58); m.put("bench", 233, 63)
     m.spot("ember_forge", 283, 43); m.put("furnace_obj", 286, 41); m.put("workbench_obj", 289, 42); m.put("log_pile", 287, 45); m.put("barrel_obj", 290, 44)
     m.spot("ember_rim", 263, 25, 2); m.put("bench", 266, 23); travel(m, 281, 39)
-    m.put("shrine", 276, 24)
+    m.put("shrine", 276, 24); m.spot("ember_secret", 234, 21, 1); m.put("shrine", 233, 18)
     for p in ((242, 55), (236, 62), (250, 66), (257, 35), (272, 36), (250, 23), (275, 21), (245, 44), (225, 62), (290, 60), (233, 42)): m.put("steam_vent", *p)
     lamps(m, [(256, 67), (250, 74), (258, 57), (280, 53), (288, 48), (252, 34)])
     sign(m, 257, 63, "WEST: Hot Springs. EAST: the Forge. DOWN THE MIDDLE: lava. We advise west or east.")
