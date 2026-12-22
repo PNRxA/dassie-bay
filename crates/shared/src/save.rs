@@ -49,7 +49,13 @@ pub struct QuestProgress {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Quests { pub active: BTreeMap<Id, QuestProgress>, pub done: BTreeSet<Id>, pub tracked: Option<Id> }
+pub struct Quests {
+    pub active: BTreeMap<Id, QuestProgress>,
+    pub done: BTreeSet<Id>,
+    pub tracked: Option<Id>,
+    /// Per neighbour: finished quests they still want to bring up, and how many more times.
+    pub news: BTreeMap<Id, BTreeMap<Id, u32>>,
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

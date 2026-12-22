@@ -17,8 +17,6 @@ pub struct State {
     partner: HashMap<PlayerId, Id>,
     /// Lines each player has heard from each neighbour, the latest last.
     recent: HashMap<(PlayerId, Id), VecDeque<usize>>,
-    /// Quests finished since the player arrived, and how often each neighbour has brought them up.
-    news: HashMap<(PlayerId, Id), HashMap<Id, u32>>,
 }
 
 pub fn partner(g: &Game, p: PlayerId) -> Option<&Id> { g.social.dialogue.partner.get(&p) }
@@ -82,10 +80,15 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     g.send(p, ServerMsg::Dialogue(Dialogue { npc: id, entity: at.map(|a| a.1), pages, mood, offers: vec![], shop: None, can_gift: false }));
 }
 
-pub fn tick(_g: &mut Game) {}
 
 /// `p` has just finished a quest: whoever has something to say about it will want to.
-pub fn heard_news(g: &mut Game, p: PlayerId, quest: &str) { g.social.dialogue.news.insert((p, quest.into()), HashMap::new()); }
+pub fn heard_news(g: &mut Game, p: PlayerId, quest: &str) {
+    let c = g.c;
+    let Some(s) = g.save_mut(p) else { return };
+    for n in c.npcs.values().filter(|n| n.lines.iter().any(|l| l.after_quest.as_deref() == Some(quest))) {
+        s.quests.news.entry(n.id.clone()).or_default().insert(quest.into(), NEWS);
+    }
+}
 
 pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) {
     if matches!(e, GameEvent::DayStarted | GameEvent::Joined) {
@@ -103,7 +106,6 @@ pub fn on_join(g: &mut Game, p: PlayerId) {
 pub fn on_leave(g: &mut Game, p: PlayerId) {
     g.social.dialogue.partner.remove(&p);
     g.social.dialogue.recent.retain(|(q, _), _| *q != p);
-    g.social.dialogue.news.retain(|(q, _), _| *q != p);
 }
 pub fn on_new_day(_g: &mut Game) {}
 
@@ -203,8 +205,7 @@ fn weigh(g: &Game, s: &PlayerSave, npc: &str, level: u32, l: &LineDef) -> Option
     let mut weight = 1 + conditions.iter().flatten().count() as u32;
     // Friends say what friends of their standing say, more than what they said as strangers.
     if l.min_level > 0 { weight += 1 + 3u32.saturating_sub(level - l.min_level); }
-    let news = l.after_quest.as_ref().and_then(|q| g.social.dialogue.news.get(&(s.id, q.clone())));
-    if news.is_some_and(|told| told.get(npc).is_none_or(|n| *n < NEWS)) { weight += NEWS_WEIGHT; }
+    if l.after_quest.as_ref().is_some_and(|q| s.quests.news.get(npc).is_some_and(|n| n.contains_key(q))) { weight += NEWS_WEIGHT; }
     Some(weight)
 }
 
@@ -227,7 +228,11 @@ fn line(g: &mut Game, p: PlayerId, n: &NpcDef) -> Option<String> {
     let r = g.social.dialogue.recent.entry(key).or_default();
     r.retain(|x| *x != i);
     r.push_back(i);
-    if let Some(q) = &n.lines[i].after_quest && let Some(told) = g.social.dialogue.news.get_mut(&(p, q.clone())) { *told.entry(n.id.clone()).or_default() += 1; }
+    if let Some(q) = &n.lines[i].after_quest && let Some(s) = g.save_mut(p) && let Some(news) = s.quests.news.get_mut(&n.id) {
+        if let Some(left) = news.get_mut(q) { *left = left.saturating_sub(1); }
+        news.retain(|_, left| *left > 0);
+        if news.is_empty() { s.quests.news.remove(&n.id); }
+    }
     Some(n.lines[i].text.clone())
 }
 
@@ -278,6 +283,13 @@ mod tests {
             g.rng = rand::SeedableRng::seed_from_u64(seed);
             g.save_mut(p).unwrap().quests.done.insert("big_one".into());
             heard_news(&mut g, p, "big_one");
+            // It keeps until the player is back from a night's rest, and through the save file.
+            crate::systems::session::leave(&mut g, p);
+            let saved = serde_json::to_string(&g.offline[&p]).unwrap();
+            g.offline.insert(p, serde_json::from_str(&saved).unwrap());
+            let (out, _rx) = Outbox::new(1000);
+            assert!(crate::systems::session::join(&mut g, p, out));
+            assert_eq!(g.save(p).unwrap().quests.news[&n.id]["big_one"], NEWS);
             let heard: Vec<String> = (0..60).map(|_| line(&mut g, p, n).unwrap()).collect();
             early += heard[..2].iter().any(|h| h == "news") as u64;
             late += heard[20..].iter().filter(|h| *h == "news").count() as u64;
