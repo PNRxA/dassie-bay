@@ -3,7 +3,7 @@
 They are animals, not neighbours: small heads, dot eyes, no clothes. Frames are 24x24 with the feet at (12, 21), as for companions:
 column 0 stands, 0-3 walk (the client also shows column 1 now and then while they stand).
 """
-from kit import Canvas, lines, ramp
+from kit import INK, WHITE, Canvas, lines, mix, ramp
 
 DIRS = ("down", "up", "side")
 KINDS = ("tuftback", "quillhen", "dapplebill")
@@ -19,7 +19,8 @@ FUR = {
     "dusk": ("ink:0 purple:0.3 purple:1 purple:1.8 purple:2.8", "pink:2 pink:3", "purple:0 ink:0.6", "ink:1 ink:2"),
 }
 
-# Letters: 1-4 fur dark to highlight; m n pale parts light and shade; w horn; a b markings dark and light; o p skin light and dark; k eye.
+# Letters: 1-4 fur dark to highlight; m n pale parts light and shade; w horn; a b markings dark and light; o p skin light and dark; k eye (side) and nose;
+# e big front eyes, whose top left pixel shines; 0 the line round a head in front of its body.
 # Each entry: body drawing, its top left corner, then the feet as (x, which) pairs; `which` 0 and 1 step in turn.
 ART = {
     ("tuftback", "side"): ("""
@@ -44,15 +45,15 @@ ART = {
 ..44333
 .433334
 .334343
-4334334
-3343434
-3334343
-323434w
-32343mw
-2323mkm
-2332nmm
-.232.nn
-.12.2..
+4343434
+3344343
+334ee33
+333eemm
+23meemm
+23mmmmk
+233mmnk
+.2322nn
+.12.2nn
 .1..1..
 """, (5, 5), ((7, 0), (15, 1))),
     ("tuftback", "up"): ("""
@@ -89,19 +90,19 @@ b.34343434...bb.b...
 """, (2, 5), ((11, 0), (14, 1))),
     ("quillhen", "down"): ("""
 ....b...b
-..b.4.b.4
-..4.3.4.3
-b.33333bb
-433333144
-.3b331433
-..33213k3
-.b.32133o
-..332133o
-...243333
-...33333m
-...2333mm
-...22333m
-.....2222
+.b..4.b.4
+.4b.3.4.3
+b.3b3b3b3
+4b3b00000
+.43044433
+b30433333
+b303ee333
+.303eemmo
+.203eemoo
+..0mmmmop
+..200mmmo
+...230000
+....23mmm
 """, (4, 4), ((10, 0), (14, 1))),
     ("quillhen", "up"): ("""
 .......bb
@@ -136,16 +137,16 @@ b.3.3.4.4
 """, (2, 5), ((7, 0), (9, 1), (13, 1), (15, 0))),
     ("dapplebill", "down"): ("""
 ...3444
-..34333
-..33333
-..3k333
-..33ooo
-..ooooo
-.43oooo
-4333ppp
-3bb333m
-3bb33mm
-3333bmm
+..34433
+.343333
+.3ee333
+.3eemoo
+.3eemoo
+.mmoooo
+.0mpppp
+4300000
+3bb3mmm
+333bmmm
 2333nmm
 .223nnn
 """, (5, 5), ((7, 0), (15, 1))),
@@ -177,15 +178,16 @@ ART |= {
 ..12.2..nnn.
 """, (6, 10), ((8, 0), (13, 1))),
     ("tuftback", "down", "baby"): ("""
-...4.
-..433
-.4334
-.3434
-43434
-3343m
-233mk
-.22nm
-""", (7, 10), ((9, 0), (14, 1))),
+..4.4
+.4344
+.3334
+43433
+3ee33
+3eemm
+3eemk
+3mmmm
+.2mnn
+""", (7, 9), ((9, 0), (14, 1))),
     ("tuftback", "up", "baby"): ("""
 ...4.
 ..433
@@ -207,25 +209,29 @@ ART |= {
 ...22nm..
 """, (7, 10), ((10, 0), (12, 1))),
     ("quillhen", "down", "baby"): ("""
-...b
-..34
-..33
-..k3
-.433
-.33m
-.23m
-..22
-""", (8, 10), ((10, 0), (13, 1))),
+....b.
+..b.44
+..4443
+.44333
+.3ee33
+.3eemm
+33eemo
+.3mmoo
+333mmp
+..2mmm
+""", (7, 8), ((10, 0), (14, 1))),
     ("quillhen", "up", "baby"): ("""
-...b
-..34
-..33
-..33
-.434
-.334
-.233
-..22
-""", (8, 10), ((10, 0), (13, 1))),
+....b.
+..b.44
+..4443
+.44333
+.33333
+.33333
+333323
+.33244
+333b4b
+..2222
+""", (7, 8), ((10, 0), (14, 1))),
     ("dapplebill", "side", "baby"): ("""
 ......344..
 ......34k3.
@@ -238,14 +244,15 @@ ART |= {
 """, (6, 10), ((9, 0), (12, 1))),
     ("dapplebill", "down", "baby"): ("""
 ..344
-..333
-..k33
-..3oo
-.43oo
-.3333
-.333m
-..2nm
-""", (7, 10), ((9, 0), (14, 1))),
+.3443
+33333
+3ee33
+3eemo
+3eemo
+mmooo
+3mppp
+.2bmm
+""", (7, 9), ((9, 0), (14, 1))),
     ("dapplebill", "up", "baby"): ("""
 ..344
 ..333
@@ -276,7 +283,7 @@ def frame(kind, coat, d, baby, f):
     r = ramp(fur)
     own = {"m": pale, "n": pale, "a": mark, "b": mark, "o": skin, "p": skin}
     cmap = {**{str(i): r[i] for i in range(1, 5)}, "n": pale.split()[0], "m": pale.split()[1], "a": mark.split()[0], "b": mark.split()[1],
-            "p": skin.split()[0], "o": skin.split()[1], "k": "ink:0", "w": "white:3"}
+            "p": skin.split()[0], "o": skin.split()[1], "k": "ink:0", "w": "white:3", "e": INK, "0": mix(r[0], r[1], .3)}
     bob = -(f % 2)
     cv = Canvas(24)
     lo, hi = skin.split()
@@ -293,12 +300,13 @@ def frame(kind, coat, d, baby, f):
         if kind == "quillhen":
             for i in ((0, 1) if d == "side" else (0,) if baby else (-1, 0, 1)):
                 cv.px[x + step + i, toe], cv.own[x + step + i, toe] = sk[3], sk
-    for j, row in enumerate(whole(kind, art, d)):
+    rows = whole(kind, art, d)
+    for j, row in enumerate(rows):
         for i, ch in enumerate(row):
             if ch in " .":
                 continue
             p = (x0 + i, y0 + j + bob)
-            v = cmap[ch]
+            v = WHITE if ch == "e" and row[i - 1] != "e" and rows[j - 1][i] != "e" else cmap[ch]
             cv.flat({p}, v)
             cv.own[p] = r
     return cv.finish().image()
