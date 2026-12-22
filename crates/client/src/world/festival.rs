@@ -42,6 +42,18 @@ fn pieces(f: &FestivalDef) -> &'static [(&'static str, &'static str, f32, f32)] 
     }
 }
 
+/// From the second year on there is more to look at: the keepsake and what is new on the stall, set out around the middle.
+/// Furniture, whether it lies flat, and the offset in px.
+fn encore(f: &FestivalDef, year: u32) -> Vec<(&str, bool, f32, f32)> {
+    let Some(e) = f.encore.as_ref().filter(|_| year >= 2) else { return vec![] };
+    let shown = std::iter::once(&e.keepsake).chain(e.stall.iter().map(|q| &q.item)).filter_map(|i| match content().item(i)?.kind {
+        ItemKind::Furniture { placement: Placement::Wall, .. } => None,
+        ItemKind::Furniture { placement, .. } => Some((i.as_str(), placement == Placement::Rug)),
+        _ => None,
+    });
+    shown.zip([(-68.0, 14.0), (44.0, 14.0), (-60.0, 46.0), (38.0, 46.0)]).map(|((i, flat), (x, y))| (i, flat, x, y)).collect()
+}
+
 impl World {
     pub(super) fn festival_aim(&self, map: &WorldMap, s: &ClientState) -> Option<(f32, Aim)> {
         let (f, q) = here(map, s)?;
@@ -61,6 +73,13 @@ impl World {
             let at = mid + v2(*x, *y);
             list.push(at.y, sprite(fr, 0, at, false, WHITE));
             if *name == "paper_lantern_0" { self.lights.add(at + v2(8.0, -16.0), 2.2, light_color("paper_lantern")); }
+        }
+        for (item, flat, x, y) in encore(f, s.time().year()) {
+            let Some(fr) = self.furniture_frame(item, 0) else { continue };
+            let at = mid + v2(x, y);
+            let sp = sprite(fr, 0, at, false, WHITE);
+            if flat { self.p.tex(self.ground, sp.tex, sp.dst, sp.src, WHITE); } else { list.push(at.y, sp); }
+            if let Some(ItemKind::Furniture { light, .. }) = content().item(item).map(|d| &d.kind) && *light > 0.0 { self.lights.add(at + v2(8.0, -14.0), *light, light_color(item)); }
         }
         if !matches!(f.activity, FestivalActivity::Potluck { .. }) { return; }
         let foods = f.shop.iter().map(|x| x.item.as_str()).filter(|i| content().item(i).is_some_and(|d| matches!(d.kind, ItemKind::Food { .. })));
@@ -90,6 +109,14 @@ mod tests {
                 FestivalActivity::Choir { .. } => assert!(food.is_none() && c.maps["overworld"].objects.iter().any(|o| o.kind == "choir_stage")),
                 _ => assert!(food.is_some_and(|x| x.1.is_none())),
             }
+        }
+    }
+
+    #[test]
+    fn a_second_year_looks_different_and_the_first_does_not() {
+        for f in content().festivals.values() {
+            assert!(encore(f, 1).is_empty());
+            if f.encore.is_some() { assert!(!encore(f, 2).is_empty() && encore(f, 2) == encore(f, 7), "{}: nothing new to see", f.id); }
         }
     }
 }

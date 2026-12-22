@@ -5,6 +5,8 @@
 //! cargo test --release -p dassie-server --test performance -- --ignored --nocapture
 //! ```
 //!
+//! The second measurement puts all sixteen into the Sunken Garden for a morning, netting whatever drifts by.
+//!
 //! Times are CPU time of the game's own thread, so a busy machine hardly disturbs them. A tick has
 //! 33 ms; the budget is p99 under 10 ms and never more than 25 ms.
 #![cfg(target_os = "linux")]
@@ -144,4 +146,46 @@ fn a_day_with_sixteen_players() {
     assert!(walked / BOTS as f32 > 1000.0, "the bots got about");
     if cfg!(debug_assertions) { return; }
     assert!(at(all, 0.99) < 10.0 && at(all, 1.0) < 25.0, "over budget");
+}
+
+#[test]
+#[ignore = "a measurement; needs --release"]
+fn a_morning_in_a_crowded_garden() {
+    const GARDEN: &str = "sunken_garden";
+    let c = content();
+    let mut world = WorldSave { seed: 21, bay_name: "Busy Bay".into(), time: 9.0 * 60.0, ..Default::default() };
+    for id in c.projects.keys() { world.projects.insert(id.clone(), ProjectState { done: true, ..Default::default() }); }
+    let mut g = Game::new(world);
+    let mut rng = SmallRng::seed_from_u64(4);
+    let spots: Vec<&Id> = c.maps[GARDEN].spots.keys().collect();
+    let mut bots: Vec<(PlayerId, Receiver<ServerMsg>, f32)> = (0..BOTS).map(|i| {
+        let (p, rx) = join(&mut g, &format!("Bot {i}"));
+        g.teleport_spot(p, GARDEN, spots[i % spots.len()]);
+        (p, rx, rng.random_range(0.0..std::f32::consts::TAU))
+    }).collect();
+    let net = |g: &Game, p: PlayerId| g.save(p).unwrap().inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item == "net_1")).unwrap() as u8;
+    let (mut ticks, mut swum) = (Vec::with_capacity(9000), 0.0);
+    for t in 0..9000u32 {
+        let start = cpu();
+        for (p, _, way) in &mut bots {
+            let (p, body) = (*p, g.players[p].body);
+            // On until something is in the way.
+            if body.vx.hypot(body.vy) < 0.5 && t % 10 == 0 { *way = rng.random_range(0.0..std::f32::consts::TAU); }
+            dispatch(&mut g, p, ClientMsg::Input(MoveInput { seq: t + 1, dx: (way.cos() * 127.0) as i8, dy: (way.sin() * 127.0) as i8, run: t % 200 < 40 }));
+            if rng.random_range(0..40) == 0 {
+                let near = g.zones[GARDEN].entities.values().filter(|e| matches!(e.kind, EntityKind::Bug { .. })).find(|e| (e.x - body.x).hypot(e.y - body.y) < 2.0).map(|e| (e.x as i32, e.y as i32));
+                if let Some((x, y)) = near { let slot = net(&g, p); dispatch(&mut g, p, ClientMsg::UseTool { slot, x, y }); }
+            }
+        }
+        systems::tick(&mut g);
+        ticks.push(cpu() - start);
+        for (p, rx, _) in &mut bots { let v = g.players[p].body; swum += v.vx.hypot(v.vy) * TICK_DT; assert_eq!(g.players[p].save.zone, GARDEN); drain(rx); }
+        assert!(g.zones[GARDEN].entities.len() < 700, "the garden fills up without end");
+    }
+    let caught: u32 = bots.iter().map(|b| g.save(b.0).unwrap().collection.found.iter().filter(|(i, _)| c.dives.iter().any(|r| r.item == **i)).map(|f| f.1.0).sum::<u32>()).sum();
+    ticks.sort();
+    println!("{} tiles swum per bot, {caught} fish netted, {} entities; ms per tick: p50 {:.3}, p99 {:.3}, max {:.3}", swum as usize / BOTS, g.zones[GARDEN].entities.len(), at(&ticks, 0.5), at(&ticks, 0.99), at(&ticks, 1.0));
+    assert!(swum / BOTS as f32 > 300.0 && caught > 10, "they got about, and caught something");
+    if cfg!(debug_assertions) { return; }
+    assert!(at(&ticks, 0.99) < 10.0 && at(&ticks, 1.0) < 25.0, "over budget");
 }

@@ -583,6 +583,30 @@ pub mod tests {
     }
 
     #[test]
+    fn under_water_everybody_swims_along() {
+        let mut c = bay();
+        c.maps.get_mut("overworld").unwrap().underwater = true;
+        c.companions.get_mut("baby_raptor").unwrap().flies = false;
+        let mut g = game_with(c);
+        at(&mut g, 9.95);
+        let (p, _rx) = join(&mut g, "Ada");
+        g.save_mut(p).unwrap().nest.companions.insert("baby_raptor".into(), "Zip".into());
+        dispatch(&mut g, p, ClientMsg::Follow(Some("baby_raptor".into())));
+        let (mut swum, mut last, mut pets, mut dry, mut still) = (0.0f32, None, 0, 0, 0);
+        for seq in 1..=600 {
+            dispatch(&mut g, p, ClientMsg::Input(MoveInput { seq, dx: if seq % 80 < 40 { 127 } else { -127 }, dy: 0, run: false }));
+            run(&mut g, 1);
+            if let Some(e) = npc_entity(&g, "overworld", "tilly") {
+                assert!(!matches!(e.anim, Anim::Walk | Anim::Run), "nobody walks on the seabed");
+                if let Some((x, y)) = last.replace((e.x, e.y)) { swum += (e.x - x).hypot(e.y - y); still += ((e.x, e.y) != (x, y) && e.anim != Anim::Swim) as u32; }
+            }
+            for e in g.zones["overworld"].entities.values().filter(|e| matches!(e.kind, EntityKind::Companion { .. })) { pets += (e.anim == Anim::Swim) as u32; dry += (e.anim != Anim::Swim) as u32; }
+        }
+        // On its first step a pet still stands, and the step on which she arrives already shows her at rest.
+        assert!(swum > 1.0 && pets > 100 && still <= 1 && dry <= 1, "{swum} tiles, {pets}, {dry}, {still}");
+    }
+
+    #[test]
     fn stops_for_someone_with_business() {
         for wanted in [true, false] {
             let mut c = bay();
