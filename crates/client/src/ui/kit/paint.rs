@@ -92,7 +92,9 @@ impl Painter {
         self.title(x, y, s, c);
     }
     /// Text cut with an ellipsis at `w` pixels.
-    pub fn text_fit(&mut self, x: f32, y: f32, w: f32, s: &str, c: Color) { let all = s; let s = text::ellipsize(s, w, &width); if s != all { super::spill(|| format!("cut short: {all} -> {s}")); } self.text(x, y, &s, c); }
+    pub fn text_fit(&mut self, x: f32, y: f32, w: f32, s: &str, c: Color) { let s = super::fitted(s, w, &width); self.text(x, y, &s, c); }
+    /// The same in a list where the chosen row's whole text stands beside it.
+    pub fn text_brief(&mut self, x: f32, y: f32, w: f32, s: &str, c: Color) { self.text(x, y, &text::ellipsize(s, w, &width), c); }
 
     pub fn tex(&mut self, t: &Gd<Texture2D>, to: Rect2, from: Rect2, tint: Color) { self.c.draw_texture_rect_region_ex(t, to, from).modulate(tint).done(); }
 

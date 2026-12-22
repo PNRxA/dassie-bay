@@ -85,9 +85,10 @@ impl INode for UiGallery {
         ui.update(&self.state, dt);
         ui.take_actions();
         // By now everything has slid into place.
-        if self.frame == 15 { super::kit::spilt(); }
+        // What is painted once was painted long ago: everything once more, to hear what does not fit.
+        if self.frame == 15 { super::kit::spilt(); ui.repaint(); }
         // A window that was built again this very moment, as a clock in it ticked, has no size yet.
-        if self.frame >= 16 && (self.frame == 24 || ui.crowded().is_empty()) {
+        if self.frame >= 18 && (self.frame == 26 || ui.crowded().is_empty()) {
             godot_print!("gallery: {name}");
             for s in super::kit::spilt() { godot_print!("  {name}: {s}"); }
             for s in ui.crowded() { godot_print!("  {name}: {s}"); }

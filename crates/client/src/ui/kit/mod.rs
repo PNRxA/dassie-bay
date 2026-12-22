@@ -89,6 +89,12 @@ pub fn comfort(s: &Settings) { BIG.set(s.text_size > 0); CALM.set(s.calm); skin(
 
 /// From here on, remember text that runs out of its place; returns what did so far.
 pub fn spilt() -> Vec<String> { SPILT.with_borrow_mut(|s| s.replace(Default::default())).into_iter().flatten().collect() }
+/// Cut with an ellipsis if it must be, which the gallery does not let pass.
+pub fn fitted(all: &str, w: f32, width: &dyn Fn(&str) -> f32) -> String {
+    let s = super::text::ellipsize(all, w, width);
+    if s != all { spill(|| format!("cut short: {all} -> {s}")); }
+    s
+}
 fn spill(what: impl FnOnce() -> String) { SPILT.with_borrow_mut(|s| if let Some(s) = s { s.insert(what()); }); }
 
 pub fn animate(c: &Gd<Control>) { ANIMATED.with_borrow_mut(|v| v.push(c.clone())); }

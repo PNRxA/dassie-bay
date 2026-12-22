@@ -608,12 +608,12 @@ fn fanfare(p: &mut Painter, w: f32, f: &Fanfare, age: f64) {
     let sub = if f.sub.is_empty() { vec![] } else { text::wrap(&f.sub, wide(190.0), &width) };
     let rewards: Vec<_> = f.rewards.iter().take(6).collect();
     let icon_w = if f.portrait { 52.0 } else { 40.0 };
-    let title = text::ellipsize(&f.title, wide(230.0), &title_width);
+    let title = fitted(&f.title, wide(230.0), &title_width);
     // rewards run in rows of at most 230 px
     let mut rows: Vec<Vec<(&String, String, f32)>> = vec![vec![]];
     let mut rw = 0.0;
     for (icon, s) in rewards {
-        let s = text::ellipsize(s, wide(130.0), &width);
+        let s = fitted(s, wide(130.0), &width);
         let iw = 18.0 + width(&s) + 6.0;
         if rw + iw > wide(220.0) && !rows.last().expect("one row").is_empty() { rows.push(vec![]); rw = 0.0; }
         rw += iw;

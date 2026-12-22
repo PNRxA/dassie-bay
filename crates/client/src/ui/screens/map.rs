@@ -197,7 +197,7 @@ impl Screen for MapScreen {
         let quest = q.tracked.as_ref().and_then(|t_| Some((content().quests.get(t_)?, q.active.get(t_)?)));
         let mut note = "Follow a quest and its neighbour shows up here.".to_string();
         if let Some((d, p)) = quest {
-            note = format!("{}: {}", d.name, text::quest_step(d, p, &s.world.big_dig).0);
+            note = text::quest_step(d, p, &s.world.big_dig).0;
             if let Some(n) = text::quest_npc(d, p) && let Some((x, y)) = npc_spot(&n, s) { pins.push(Pin { x, y, what: What::Quest(text::npc_name(&n)) }); }
             let digs = !p.ready && matches!(d.steps.get(p.step).map(|t_| &t_.goal), Some(Goal::Together { what, .. }) if what == "dig");
             if digs && let Some(at) = content().maps.get("overworld").and_then(|m| m.spots.get(&s.world.big_dig.site)) { pins.push(Pin { x: at.x, y: at.y, what: What::Quest("the roped-off dig".into()) }); }
@@ -213,10 +213,21 @@ impl Screen for MapScreen {
         let (mw, mh) = content().maps.get("overworld").map_or((256.0, 192.0), |m| (m.width as f32, m.height as f32));
         let middle = self.look.or(me).unwrap_or((mw / 2.0, mh / 2.0));
         self.look = Some(middle);
-        let view = chart_view(cx, w, h, if self.zoom { 3.0 } else { 1.0 }, middle, pins, None);
+        let (closer, walk, look) = (if self.zoom { "Whole bay" } else { "Closer" }, keys::walk_hint(), if big() { "look" } else { "look around" });
         let mut foot: Kids = vec![];
-        if s.me.treasure.is_some() { foot.push(button("Treasure map", |_: &mut MapScreen, cx| cx.over(TreasureMap)).key("treasure")); }
-        foot.extend(vec![button(if self.zoom { "Whole bay" } else { "Closer" }, |s: &mut MapScreen, _| s.zoom = !s.zoom).key("zoom"), cut(&note, col::SOFT).mid(), hints(&[(&keys::walk_hint(), if big() { "look" } else { "look around" })])]);
+        let mut room = w - width(closer) - 20.0 - width(&walk) - width(look) - 24.0;
+        if s.me.treasure.is_some() {
+            room -= width("Treasure map") + 20.0;
+            foot.push(button("Treasure map", |_: &mut MapScreen, cx| cx.over(TreasureMap)).mid().key("treasure"));
+        }
+        foot.push(button(closer, |s: &mut MapScreen, _| s.zoom = !s.zoom).mid().key("zoom"));
+        // Where to go comes last in the sentence, so all of it has to be there. The chart gives up what it needs.
+        let lines = text::wrap(&note, room, &width);
+        let h = h - (lines.len() as f32 * line_h() - 22.0).max(0.0);
+        let words = tc(&lines.join("\n"), col::SOFT);
+        let look = hints(&[(&walk, look)]);
+        foot.extend([words.mid().grow(), look]);
+        let view = chart_view(cx, w, h, if self.zoom { 3.0 } else { 1.0 }, middle, pins, None);
         let foot = row_of(6, foot);
         let seen = s.me.regions_seen.len();
         page_window::<MapScreen>(Page::Map, &if s.bay.is_empty() { "The bay".to_string() } else { s.bay.clone() }, vec![dim(&format!("{seen} {} found ", if seen == 1 { "place" } else { "places" }))], col_of(4, vec![view, foot]))

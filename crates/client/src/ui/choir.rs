@@ -127,7 +127,7 @@ fn draw(p: &mut Painter, vw: &View) {
     p.nine("panel_dark", r(x, y, bw, bh));
     p.title(x + 12.0, y + 11.0, &vw.name, col::GOLD);
     let score = vw.chart.score();
-    let note = |p: &mut Painter, y: f32, s: &str, c: Color| { let s = text::ellipsize(s, bw - 40.0 - title_width(&vw.name), &read_width); p.read(x + bw - 11.0 - read_width(&s), y - if big() { 1.0 } else { 0.0 }, &s, c) };
+    let note = |p: &mut Painter, y: f32, s: &str, c: Color| { let s = fitted(s, bw - 40.0 - title_width(&vw.name), &read_width); p.read(x + bw - 11.0 - read_width(&s), y - if big() { 1.0 } else { 0.0 }, &s, c) };
     let bar = bw - if big() { 110.0 } else { 86.0 };
     note(p, y + 9.0, &format!("{} singing", text::list(&vw.singers, "and")), hex(0xcbaee0));
     if vw.chart.streak >= 5 { note(p, y + 9.0 + line_h(), &format!("{} in a row", vw.chart.streak), col::GOLD); }

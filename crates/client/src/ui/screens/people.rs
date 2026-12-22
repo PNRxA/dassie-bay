@@ -91,7 +91,10 @@ impl Screen for Players {
                 p.text_fit(38.0, 6.0, w - 40.0, &if mine { format!("{name} (you)") } else { name.clone() }, col::INK);
                 // Where they are matters more than what they are called.
                 let both = format!("{title} · {place}");
-                p.text_fit(38.0, 19.0, w - 40.0, if title.is_empty() || width(&both) > w - 40.0 { &place } else { &both }, col::SOFT);
+                // The Bay Museum is of Nearly Everything, but only where there is room.
+                let short = place.split(" of ").next().unwrap_or(&place);
+                let where_ = if !title.is_empty() && width(&both) <= w - 40.0 { &both } else if width(&place) <= w - 40.0 { &place } else { short };
+                p.text_fit(38.0, 19.0, w - 40.0, where_, col::SOFT);
             }).grow();
             animate(&info);
             let mut row = vec![info];

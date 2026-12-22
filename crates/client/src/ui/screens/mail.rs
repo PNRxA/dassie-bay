@@ -16,8 +16,8 @@ impl Screen for MailBox {
                 let w = p.size.x;
                 match &npc { Some(n) => p.head(n, 2.0, 1.0, 24.0, 23.0), None => { p.ui("icon_mail", 5.0, 4.0); } }
                 if !read { p.disc(5.0, 5.0, 2.5, col::CORAL); }
-                p.text_fit(29.0, 4.0, w - if gift { 50.0 } else { 34.0 }, &subject, if read { col::SOFT } else { col::INK });
-                p.text_fit(29.0, 14.0, w - if gift { 50.0 } else { 34.0 }, &from, col::FAINT.darkened(0.12));
+                p.text_brief(29.0, 4.0, w - if gift { 50.0 } else { 34.0 }, &subject, if read { col::SOFT } else { col::INK });
+                p.text_brief(29.0, 14.0, w - if gift { 50.0 } else { 34.0 }, &from, col::FAINT.darkened(0.12));
                 if gift { p.ui("icon_bag", w - 19.0, 5.0); }
             }, None, move |s: &mut MailBox, cx| { s.sel = Some(id); s.sure = false; if !read { cx.send(ClientMsg::ReadMail(id)); } }).key(&format!("m{id}"))
         }).collect();

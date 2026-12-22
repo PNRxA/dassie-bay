@@ -85,7 +85,7 @@ impl DialogueBox {
         match &self.stage {
             Stage::Choosing => {
                 for o in self.offers().cloned().collect::<Vec<_>>() {
-                    let name = text::ellipsize(&text::quest_name(&o), 150.0, &width);
+                    let name = fitted(&text::quest_name(&o), 150.0, &width);
                     v.push(choice("marker_quest", &name, move |s: &mut DialogueBox, cx| {
                         let pages = content().quests.get(&o).map(|q| q.offer_pages(|x| cx.s.project_done(x)).to_vec()).unwrap_or_default();
                         s.say(&pages);

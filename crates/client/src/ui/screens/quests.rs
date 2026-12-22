@@ -46,8 +46,8 @@ impl Screen for QuestLog {
                 let w = p.size.x;
                 let key = if done { "check_on" } else if ready { "marker_done" } else if main { "star" } else { "marker_quest" };
                 p.ui_c(key, 13.0, 12.0);
-                p.text_fit(25.0, 4.0, w - 45.0, &name, col::INK);
-                p.text_fit(25.0, 14.0, w - 45.0, &text::npc_name(&giver), col::FAINT.darkened(0.12));
+                p.text_brief(25.0, 4.0, w - 45.0, &name, col::INK);
+                p.text_brief(25.0, 14.0, w - 45.0, &text::npc_name(&giver), col::FAINT.darkened(0.12));
                 if tracked { p.ui("icon_travel", w - 20.0, 4.0); }
             }, Some(looks(|s: &mut QuestLog| &mut s.sel, id)),
                move |s: &mut QuestLog, cx| { s.sel.press(id2.clone()); if !s.finished && !mouse_mode() { track(&id2, cx); } }).key(&format!("q {}", d.id))
@@ -168,7 +168,7 @@ impl Screen for ProjectBoard {
             para(&d.desc, wide(366.0), col::INK),
             row_of(6, vec![progress(part, wide(300.0), 10.0, col::LEAF), tc(&format!("{}%", (part * 100.0).floor() as u32), col::GREEN)]),
             scroll("needs", col_of(2, rows)),
-            dim(&text::ellipsize(&thanks, wide(366.0), &width)),
+            dim(&fitted(&thanks, wide(366.0), &width)),
             row_of(4, vec![ui_icon("star"), para(&d.effect, wide(340.0), col::PURPLE)]),
             foot,
         ]);

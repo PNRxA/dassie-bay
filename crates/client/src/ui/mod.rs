@@ -206,7 +206,10 @@ impl Ui {
     /// The stack, lowest first.
     fn windows(&self) -> Vec<Window> { self.stack.iter().map(|o| o.screen.window()).collect() }
 
-    /// For the gallery: windows that reach past the screen, and lists squeezed until nothing shows.
+    #[cfg(debug_assertions)]
+    pub fn repaint(&mut self) { self.core.dirty = true; walk(&self.root, &mut |c| c.clone().queue_redraw()); }
+
+    /// For the gallery: windows that reach past the screen, lists squeezed until nothing shows, and words that end in dots.
     #[cfg(debug_assertions)]
     pub fn crowded(&self) -> Vec<String> {
         let (view, mut out) = (Rect2::new(Vector2::ZERO, self.root.get_size()), vec![]);
@@ -217,6 +220,11 @@ impl Ui {
             let scroller = c.is_class("ScrollContainer");
             if c.is_class("PanelContainer") && !view.grow(0.5).encloses(q) { out.push(format!("reaches past the screen: {:?} {:?}", q.position, q.size)); }
             if scroller && q.size.y < 34.0 { out.push(format!("a list only {} high", q.size.y)); }
+            if let Ok(l) = c.clone().try_cast::<godot::classes::Label>() && l.is_clipping_text() {
+                let all = l.get_text().to_string();
+                let room = l.get_theme_font("font").map_or(0.0, |f| f.get_string_size_ex(&all).font_size(l.get_theme_font_size("font_size")).done().x) - q.size.x;
+                if room > 0.5 { out.push(format!("cut short: {all} ({room:.0} too long)")); }
+            }
             // What is in a list may be out of sight.
             if !scroller { todo.extend(c.get_children().iter_shared().filter_map(|k| k.try_cast::<Control>().ok())); }
         }
