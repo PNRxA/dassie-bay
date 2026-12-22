@@ -120,10 +120,15 @@ impl Screen for ProjectBoard {
     fn window(&self) -> Window { Window::Project }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let Some(d) = content().projects.get(&self.id) else { return centred(window::<ProjectBoard>(260.0, 120.0, "icon_home", &text::project_name(&self.id), vec![], nothing("The plans are still being drawn.", 200.0))) };
-        let st = cx.s.world.projects.get(&self.id).cloned().unwrap_or_default();
+        let mut st = cx.s.world.projects.get(&self.id).cloned().unwrap_or_default();
+        // Finished is finished, even if a newer version of the game asks for more.
+        if st.done { st.pebbles = d.pebbles; st.items = d.items.iter().cloned().collect(); }
         let total: f32 = 1.0 + d.items.len() as f32;
         let part = (if d.pebbles == 0 { 1.0 } else { st.pebbles.min(d.pebbles) as f32 / d.pebbles as f32 }
             + d.items.iter().map(|(i, n)| st.items.get(i).copied().unwrap_or(0).min(*n) as f32 / (*n).max(1) as f32).sum::<f32>()) / total;
+        let locked: Vec<String> = if st.done { vec![] } else { d.requires.iter().filter(|q| !met(q, cx.s)).map(text::requirement).collect() };
+        // Nothing to choose while nothing is taken.
+        let open = locked.is_empty();
         let mut rows: Kids = vec![];
         let row = |icon: Gd<Control>, name: &str, have: u32, want: u32, step: Option<Gd<Control>>| -> Gd<Control> {
             let mut v = vec![icon, cut(name, col::INK).mid(), progress(have as f32 / want.max(1) as f32, 54.0, 7.0, if have >= want { col::LEAF } else { col::AMBER }), { let c = tc(&format!("{}/{}", text::commas(have), text::commas(want)), if have >= want { col::GREEN } else { col::SOFT }); c.min(wide(58.0) + if big() { 6.0 } else { 0.0 }, 0.0).mid() }];
@@ -134,7 +139,7 @@ impl Screen for ProjectBoard {
         let max = left.min(cx.s.me.pebbles);
         if d.pebbles > 0 {
             self.pebbles = self.pebbles.min(max);
-            let step = (max > 0).then(|| stepper_by(self.pebbles, max, 100, |s: &mut ProjectBoard, n| s.pebbles = n, "peb"));
+            let step = (open && max > 0).then(|| stepper_by(self.pebbles, max, 100, |s: &mut ProjectBoard, n| s.pebbles = n, "peb"));
             rows.push(row(ui_icon("icon_pebble"), "Pebbles", st.pebbles.min(d.pebbles), d.pebbles, step));
         }
         for (i, n) in &d.items {
@@ -143,16 +148,15 @@ impl Screen for ProjectBoard {
             let mine = self.give.get(i).copied().unwrap_or(0).min(max);
             self.give.insert(i.clone(), mine);
             let id = i.clone();
-            let step = (max > 0).then(|| stepper_by(mine, max, 1, move |s: &mut ProjectBoard, n| { s.give.insert(id.clone(), n); }, i));
+            let step = (open && max > 0).then(|| stepper_by(mine, max, 1, move |s: &mut ProjectBoard, n| { s.give.insert(id.clone(), n); }, i));
             rows.push(row(item_icon(i), &text::item_name(i), have, *n, step));
         }
         let any = self.pebbles > 0 || self.give.values().any(|n| *n > 0);
         let who: Vec<String> = cx.s.world.players.iter().filter(|p| st.contributors.contains(&p.id)).map(|p| p.name.clone()).collect();
         let others = st.contributors.len().saturating_sub(who.len());
-        let thanks = match (who.len(), others) { (0, 0) => "Be the first to pitch in!".into(), (0, n) => format!("{n} helping so far"), (_, 0) => format!("Helped by {}", text::list(&who, "and")), (_, n) => format!("Helped by {} and {n} more", who.join(", ")) };
-        let locked: Vec<String> = d.requires.iter().filter(|q| !met(q, cx.s)).map(text::requirement).collect();
+        let thanks = match (who.len(), others) { (0, 0) => if st.done { "Built by the whole bay." } else { "Be the first to pitch in!" }.into(), (0, n) => if st.done { format!("Helped by {n}") } else { format!("{n} helping so far") }, (_, 0) => format!("Helped by {}", text::list(&who, "and")), (_, n) => format!("Helped by {} and {n} more", who.join(", ")) };
         let foot = if st.done { row_of(4, vec![ui_icon("check_on"), tc("Finished, together. Go and look!", col::GREEN)]).center() }
-            else if !locked.is_empty() { row_of(4, vec![ui_icon("icon_lock"), para(&format!("First: {}", text::list(&locked, "and")), wide(330.0), col::RED)]).center() }
+            else if !open { row_of(4, vec![ui_icon("icon_lock"), para(&format!("First: {}", text::list(&locked, "and")), wide(330.0), col::RED)]).center() }
             else { row_of(4, vec![
                 button("Fill in what I have", move |s: &mut ProjectBoard, cx| {
                     s.pebbles = max;

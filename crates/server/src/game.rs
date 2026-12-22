@@ -249,6 +249,8 @@ impl Game {
     pub fn notice(&self, p: PlayerId, kind: NoticeKind, text: impl Into<String>) {
         self.send(p, ServerMsg::Notice { kind, text: text.into(), icon: None });
     }
+    /// Would they see a notice? Not while their character waits for a lost connection.
+    pub fn present(&self, p: PlayerId) -> bool { self.players.get(&p).is_some_and(|p| p.lingering.is_none() && !p.out.is_dead()) }
     pub fn save(&self, p: PlayerId) -> Option<&PlayerSave> { self.players.get(&p).map(|p| &p.save) }
     /// Anyone's save, online or not.
     pub fn any_save(&self, p: PlayerId) -> Option<&PlayerSave> { self.save(p).or_else(|| self.offline.get(&p)) }

@@ -427,6 +427,27 @@ fn one_stamp_a_day_and_not_behind_a_closed_door() {
     assert_eq!((s.home.guestbook.len(), s.pebbles - had, s.mail.iter().filter(|l| l.body.contains("Ada came round")).count()), (2, 10, 1));
 }
 
+/// A character waits half a minute for its connection. Nobody reads notices on that screen, so a letter it is.
+#[test]
+fn a_host_who_has_just_dropped_out_hears_of_a_visit() {
+    let mut g = setup();
+    let (a, _ra) = join(&mut g, "Ada");
+    let (b, mut rb) = join(&mut g, "Bo");
+    let letters = |g: &Game| g.any_save(b).unwrap().mail.iter().filter(|l| l.body.contains("Ada came round")).count();
+    visit(&mut g, a, b);
+    drain(&mut rb);
+    session::dropped(&mut g, b);
+    stamp(&mut g, a, 2);
+    assert!(g.players.contains_key(&b), "still waiting");
+    assert_eq!((g.save(b).unwrap().home.guestbook.len(), letters(&g)), (1, 1));
+    let (out, _rx) = Outbox::new(100_000);
+    assert!(session::join(&mut g, b, out));
+    g.skip_to_dawn();
+    visit(&mut g, a, b);
+    stamp(&mut g, a, 2);
+    assert_eq!((g.save(b).unwrap().home.guestbook.len(), letters(&g)), (2, 1), "back again: a notice will do");
+}
+
 #[test]
 fn the_book_keeps_thirty_and_pays_for_three() {
     let mut g = setup();

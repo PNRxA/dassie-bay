@@ -81,9 +81,12 @@ impl Shed {
     /// The card is about this one now, whatever it was showing before.
     fn about(&mut self, id: u32) { self.sel.press(id); (self.naming, self.leaving) = (None, None); }
 
+    /// Nothing here happens at one press, so after a goodbye the card may be about somebody else.
+    fn settle(&mut self, herd: &[HerdAnimal]) { self.sel.always(|i| herd.iter().any(|a| a.id == *i), herd.first().map(|a| a.id)); }
+
     fn herd(&mut self, cx: &mut Cx) -> Gd<Control> {
         let (r, today) = (&cx.s.me.ranch, cx.s.today());
-        self.sel.settle(|i| r.herd.iter().any(|a| a.id == *i), r.herd.first().map(|a| a.id));
+        self.settle(&r.herd);
         if r.herd.is_empty() { return nothing("Nobody lives here yet. An egg in the nursery would change that.", 220.0).tall(); }
         // While a name is being written or a goodbye considered, the card stays with that one.
         let busy = self.naming.is_some() || self.leaving.is_some();
@@ -340,5 +343,18 @@ mod tests {
         (s.naming, s.leaving) = (Some((2, "Pip".into())), Some(2));
         s.about(5);
         assert!(s.sel.get() == Some(&5) && s.naming.is_none() && s.leaving.is_none(), "a question about one is not put to another");
+    }
+
+    #[test]
+    fn somebody_is_on_the_card_after_a_goodbye() {
+        let mut herd: Vec<HerdAnimal> = (1..4).map(|id| HerdAnimal { id, ..Default::default() }).collect();
+        let mut s = Shed::new(None, 0, vec![]);
+        s.settle(&herd);
+        s.about(2);
+        herd.remove(1);
+        s.settle(&herd);
+        assert_eq!(s.sel.get(), Some(&1));
+        s.settle(&[]);
+        assert_eq!(s.sel.get(), None);
     }
 }

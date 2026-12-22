@@ -67,13 +67,13 @@ pub fn sign(g: &mut Game, p: PlayerId, stamp: u8) {
     let paid = rewards::turn(g, owner, "guests") <= PAID_GUESTS;
     if g.players.contains_key(&owner) {
         if paid { g.earn(owner, rewards::TOKEN, 0); }
-        if chat::allowed(g, p, 1.0) { g.notice(owner, NoticeKind::Social, format!("{guest} signed your visitors' book!")); }
         g.emit(owner, VISIT);
     } else {
         if paid && let Some(s) = g.any_save_mut(owner) { s.pebbles = s.pebbles.saturating_add(rewards::TOKEN); }
         owe(g, owner);
-        tell_later(g, owner, &guest);
     }
+    if !g.present(owner) { tell_later(g, owner, &guest); }
+    else if chat::allowed(g, p, 1.0) { g.notice(owner, NoticeKind::Social, format!("{guest} signed your visitors' book!")); }
     open(g, p);
 }
 
@@ -137,12 +137,7 @@ pub fn on_new_day(g: &mut Game) {
         let name = g.c.npcs[&npc].name.clone();
         let stamp = g.rng.random_range(0..STAMPS);
         if let Some(s) = g.any_save_mut(p) { write(s, GuestEntry { from: 0, npc: Some(npc), name: name.clone(), stamp, day: yesterday }); }
-        if g.players.contains_key(&p) {
-            g.notice(p, NoticeKind::Social, format!("{name} called while you were out, and left a stamp in your visitors' book."));
-            g.emit(p, VISIT);
-        } else {
-            owe(g, p);
-            tell_later(g, p, &name);
-        }
+        if g.players.contains_key(&p) { g.emit(p, VISIT); } else { owe(g, p); }
+        if g.present(p) { g.notice(p, NoticeKind::Social, format!("{name} called while you were out, and left a stamp in your visitors' book.")); } else { tell_later(g, p, &name); }
     }
 }
