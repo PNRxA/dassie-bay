@@ -11,7 +11,7 @@ use godot::prelude::*;
 /// (minute, r, g, b)
 const DAY: [(f32, [f32; 3]); 12] = [
     (0.0, [0.33, 0.39, 0.66]), (270.0, [0.34, 0.39, 0.66]), (330.0, [0.60, 0.54, 0.74]), (385.0, [1.0, 0.80, 0.80]), (450.0, [1.0, 0.95, 0.88]),
-    (510.0, [1.0, 1.0, 1.0]), (930.0, [1.0, 1.0, 1.0]), (1050.0, [1.0, 0.91, 0.74]), (1140.0, [1.0, 0.74, 0.60]), (1200.0, [0.70, 0.55, 0.72]),
+    (510.0, [1.0, 1.0, 1.0]), (930.0, [1.0, 1.0, 1.0]), (1050.0, [1.0, 0.94, 0.80]), (1140.0, [1.0, 0.80, 0.67]), (1200.0, [0.70, 0.55, 0.72]),
     (1290.0, [0.42, 0.45, 0.72]), (1440.0, [0.33, 0.39, 0.66]),
 ];
 
@@ -87,7 +87,7 @@ impl Lights {
                 let src = Rect2::new(Vector2::ZERO, v2(self.glow.w, self.glow.h));
                 let dst = |k: f32| Rect2::new(at - v2(r * k, r * k), v2(r * 2.0 * k, r * 2.0 * k));
                 p.tex(self.add, self.glow.rid, dst(1.0), src, Color::from_rgba(c.r, c.g, c.b, c.a * dark));
-                p.tex(self.halo, self.glow.rid, dst(0.55), src, Color::from_rgba(c.r, c.g, c.b, c.a * 0.16 * dark));
+                if c.a > 0.4 { p.tex(self.halo, self.glow.rid, dst(0.55), src, Color::from_rgba(c.r, c.g, c.b, c.a * 0.16 * dark)); }
             }
         }
         if let Some(t) = self.vp.get_texture() { p.tex(self.overlay, t.get_rid(), Rect2::new(Vector2::ZERO, v2(size.x as f32, size.y as f32)), Rect2::new(Vector2::ZERO, v2(size.x as f32, size.y as f32)), WHITE); }

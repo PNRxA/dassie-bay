@@ -41,12 +41,13 @@ pub fn hidden(corners: [Terrain; 4], layer: Terrain) -> bool {
 const WATER_SHADER: &str = "shader_type canvas_item; render_mode unshaded;
 void fragment() { COLOR = texture(TEXTURE, UV + vec2(0.0, floor(mod(TIME * 3.0, 4.0)) * 0.25)); }";
 
-struct Chunk { water: Layer, land: Layer }
+/// One canvas item per depth; neighbours overlap by half a tile, so depths must not mix across chunks.
+struct Chunk([Layer; 4]);
 
-pub struct Terrains { chunks: HashMap<(i32, i32), Chunk>, parent: Rid, water_mat: Option<godot::obj::Gd<godot::classes::ShaderMaterial>>, key: (String, Season, String, String) }
+pub struct Terrains { chunks: HashMap<(i32, i32), Chunk>, parents: [Layer; 4], water_mat: Option<godot::obj::Gd<godot::classes::ShaderMaterial>>, key: (String, Season, String, String) }
 
 impl Terrains {
-    pub fn new(parent: Rid) -> Terrains { Terrains { chunks: HashMap::new(), parent, water_mat: None, key: (String::new(), Season::Spring, String::new(), String::new()) } }
+    pub fn new(p: &mut Painter, parent: Rid) -> Terrains { Terrains { chunks: HashMap::new(), parents: [0, 1, 2, 3].map(|i| p.layer(parent, i)), water_mat: None, key: (String::new(), Season::Spring, String::new(), String::new()) } }
 
     /// Keep chunks around the view ready. `all` builds everything now (behind a
     /// fade); otherwise one chunk per frame, starting a chunk ahead of the view.
@@ -55,14 +56,14 @@ impl Terrains {
         let key = (map.id.clone(), season, style.0.to_string(), style.1.to_string());
         let fresh = key != self.key;
         if fresh {
-            for (_, c) in self.chunks.drain() { p.free_layer(c.water); p.free_layer(c.land); }
+            for (_, c) in self.chunks.drain() { for l in c.0 { p.free_layer(l); } }
             self.key = key;
         }
         let size = CHUNK as f32 * PX;
         let (x0, y0) = ((view.position.x / size).floor() as i32, (view.position.y / size).floor() as i32);
         let (x1, y1) = ((view.end().x / size).floor() as i32, (view.end().y / size).floor() as i32);
         let gone: Vec<_> = self.chunks.keys().copied().filter(|(x, y)| *x < x0 - 2 || *x > x1 + 2 || *y < y0 - 2 || *y > y1 + 2).collect();
-        for k in gone { if let Some(c) = self.chunks.remove(&k) { p.free_layer(c.water); p.free_layer(c.land); } }
+        for k in gone { if let Some(c) = self.chunks.remove(&k) { for l in c.0 { p.free_layer(l); } } }
         let mut budget = 1;
         for ring in [0, 1] {
             for cy in y0 - ring..=y1 + ring {
@@ -79,10 +80,9 @@ impl Terrains {
 
     #[allow(clippy::too_many_arguments)]
     fn build(&mut self, p: &mut Painter, art: &mut Art, map: &WorldMap, season: Season, (wallpaper, flooring): (&str, &str), cx: i32, cy: i32) -> Chunk {
-        let (water, land) = (p.layer(self.parent, 0), p.layer(self.parent, 1));
-        match &self.water_mat {
-            Some(m) => p.rs.canvas_item_set_material(water.0, m.get_rid()),
-            None => self.water_mat = Some(p.shader(water, WATER_SHADER)),
+        let [water, surf, land, detail] = self.parents.map(|q| p.layer(q.0, 0));
+        for l in [water, surf] {
+            match &self.water_mat { Some(m) => p.rs.canvas_item_set_material(l.0, m.get_rid()), None => self.water_mat = Some(p.shader(l, WATER_SHADER)) }
         }
         let outside = map.id == "overworld";
         // The sea goes on forever.
@@ -117,7 +117,7 @@ impl Terrains {
                     if m == 0 || m == 15 { continue; }
                     let (mut dst, src) = tile(x, y, m);
                     dst.position -= v2(PX / 2.0, PX / 2.0);
-                    p.tex(water, foam.rid, dst, src, WHITE);
+                    p.tex(surf, foam.rid, dst, src, WHITE);
                 }
             }
             let Some(deco) = file(art, &format!("{}_deco", t.name()), seasonal(t)) else { continue };
@@ -128,10 +128,10 @@ impl Terrains {
                 let mut v = h / 5 % 8;
                 if v >= 5 && h / 40 % 3 != 0 { v -= 5; }
                 let dst = Rect2::new(v2(x as f32 * PX, y as f32 * PX), v2(PX, PX));
-                p.tex(layer, deco.rid, dst, Rect2::new(v2(v as f32 * PX, 0.0), v2(PX, PX)), WHITE);
+                p.tex(if animated(t) { surf } else { detail }, deco.rid, dst, Rect2::new(v2(v as f32 * PX, 0.0), v2(PX, PX)), WHITE);
             }
         }
-        if !outside { self.room(p, art, map, land, wallpaper, flooring, cells()); }
+        if !outside && !map.dark { self.room(p, art, map, land, wallpaper, flooring, cells()); }
         // Cliffs: grassy top edge, then faces, then vines on them.
         let (top, face, vines) = (file(art, "cliff", false), file(art, "cliff_face", false), file(art, "vines", false));
         for (x, y) in cells() {
@@ -152,22 +152,24 @@ impl Terrains {
                 let (left, right) = (cliffy(at(x - 1, y)), cliffy(at(x + 1, y)));
                 let col = match (left, right) { (false, true) => 0.0, (true, false) => 2.0, _ => 1.0 };
                 let dst = Rect2::new(v2(x as f32 * PX, y as f32 * PX), v2(PX, PX));
-                p.tex(land, tex.rid, dst, Rect2::new(v2(col * PX, row as f32 * PX), v2(PX, PX)), WHITE);
+                p.tex(detail, tex.rid, dst, Rect2::new(v2(col * PX, row as f32 * PX), v2(PX, PX)), WHITE);
             }
             if at(x, y) == Terrain::Vines {
                 let dst = Rect2::new(v2(x as f32 * PX, y as f32 * PX), v2(PX, PX));
-                match &vines { Some(t) => p.tex(land, t.rid, dst, Rect2::new(v2(0.0, 0.0), v2(PX, PX)), WHITE), None => p.rect(land, dst.position.x, dst.position.y, PX, PX, fallback(Terrain::Vines)) }
+                match &vines { Some(t) => p.tex(detail, t.rid, dst, Rect2::new(v2(0.0, 0.0), v2(PX, PX)), WHITE), None => p.rect(detail, dst.position.x, dst.position.y, PX, PX, fallback(Terrain::Vines)) }
             }
         }
-        Chunk { water, land }
+        Chunk([water, surf, land, detail])
     }
 
     #[allow(clippy::too_many_arguments)]
     fn room(&mut self, p: &mut Painter, art: &mut Art, map: &WorldMap, l: Layer, wallpaper: &str, flooring: &str, cells: impl Iterator<Item = (i32, i32)>) {
-        let (wall, floor) = (art.file(&format!("wallpaper/{wallpaper}")), art.file(&format!("flooring/{flooring}")));
+        let (wall, floor) = (art.file(&format!("tiles/wallpaper/{wallpaper}")), art.file(&format!("tiles/flooring/{flooring}")));
         let at = |x, y| map.terrain(x, y);
         let solid = |t| matches!(t, Terrain::Wall | Terrain::Void);
         let papered = |x: i32, y: i32| at(x, y) == Terrain::Wall && (!solid(at(x, y + 1)) || at(x, y + 1) == Terrain::Wall && !solid(at(x, y + 2)));
+        // Side and front walls are not on the map; every edge of the floor gets a cut-away one.
+        let edge = |x: i32, y: i32| at(x, y) == Terrain::Void && (-1..=1).any(|dy| (-1..=1).any(|dx| at(x + dx, y + dy) != Terrain::Void));
         for (x, y) in cells {
             let (px, py) = (x as f32 * PX, y as f32 * PX);
             let dst = Rect2::new(v2(px, py), v2(PX, PX));
@@ -184,7 +186,7 @@ impl Terrains {
                     match &wall { Some(t) => p.tex(l, t.rid, dst, quarter(x, row), WHITE), None => p.rect(l, px, py, PX, PX, fallback(Terrain::Wall)) }
                     if row == 1 { p.rect(l, px, py + PX - 3.0, PX, 3.0, rgba(0x6b4a3a, 1.0)); p.rect(l, px, py + PX - 3.0, PX, 1.0, rgba(0x8f6a4e, 1.0)); }
                 }
-                Terrain::Wall => {
+                Terrain::Wall | Terrain::Void if at(x, y) == Terrain::Wall || edge(x, y) => {
                     // Cut-away top of the walls with a light trim on the room side.
                     p.rect(l, px, py, PX, PX, rgba(0x3d2f45, 1.0));
                     let open = |dx: i32, dy: i32| !solid(at(x + dx, y + dy)) || papered(x + dx, y + dy);

@@ -121,6 +121,7 @@ impl World {
         let top = root.get_canvas_item();
         let cam_a = p.layer(top, 0);
         let terrain_parent = p.layer(cam_a.0, 0);
+        let terrain = Terrains::new(&mut p, terrain_parent.0);
         let (ground, sorted, above) = (p.layer(cam_a.0, 1), p.layer(cam_a.0, 2), p.layer(cam_a.0, 3));
         let sky = Sky::new(&mut p, top, 1);
         let lights = Lights::new(&mut p, &mut root, &mut art, 4);
@@ -131,7 +132,7 @@ impl World {
         let iris_m = p.shader(iris, IRIS);
         let audio = Audio::new(&mut root, settings);
         World {
-            root, p, art, actors: Actors::default(), terrain: Terrains::new(terrain_parent.0), ground, sorted, above, glow, over, iris, cams: [cam_a, cam_b],
+            root, p, art, actors: Actors::default(), terrain, ground, sorted, above, glow, over, iris, cams: [cam_a, cam_b],
             iris_m, lights, sky, audio, fx: Effects::new(), map: None, zone: String::new(), props: vec![], cells: HashMap::new(), season: None,
             blocked: Blocked::default(), tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, acc: 0.0,
             facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
@@ -531,7 +532,7 @@ impl World {
         let lantern = s.me.gear.contains("lantern");
         if !self.attract {
             let r = if lantern { 6.5 + (t * 5.0).sin() * 0.12 } else { 2.8 };
-            let strong = if map.dark { 1.0 } else if lantern { 0.75 } else { 0.0 };
+            let strong = if map.dark { 1.0 } else if lantern { 0.75 } else if outdoors { 0.34 } else { 0.0 };
             self.lights.add(me - v2(0.0, 9.0), r, rgba(0xffe2b0, strong * if lantern { 1.0 } else { 0.55 }));
         }
         self.lights.render(&mut self.p, cam, view, target, self.sky.flash, dt);
