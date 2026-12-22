@@ -18,6 +18,8 @@ pub struct Drive {
     play: bool,
     held: Vec<&'static str>,
     trace: Option<std::io::BufWriter<std::fs::File>>,
+    /// What each frame took: the clock of the bay, milliseconds since the last one, and milliseconds the main thread worked.
+    frames: Option<(std::io::BufWriter<std::fs::File>, std::time::Instant, f64)>,
     mouse: Vector2,
     walking: bool,
     /// Buttons to let go of next frame.
@@ -36,6 +38,11 @@ impl Drive {
     }
 }
 
+/// Milliseconds this thread has had a processor: the same on a busy computer as on a quiet one.
+fn worked() -> f64 {
+    std::fs::read_to_string("/proc/thread-self/schedstat").ok().and_then(|s| s.split(' ').next()?.parse::<f64>().ok()).unwrap_or(0.0) / 1e6
+}
+
 fn send(e: Gd<impl Inherits<godot::classes::InputEvent>>) { Input::singleton().parse_input_event(&e.upcast()); }
 
 impl App {
@@ -52,6 +59,11 @@ impl App {
             }
         }
         if let (Some(t), Some(w)) = (&mut self.script.drive.trace, &mut self.world) { let _ = writeln!(t, "{}", w.trace(&self.state)); }
+        if let Some((f, last, before)) = &mut self.script.drive.frames {
+            let now = worked();
+            let _ = writeln!(f, "{:.1} {:.1} {:.1}", self.state.world.time, last.elapsed().as_secs_f64() * 1000.0, now - *before);
+            (*last, *before) = (std::time::Instant::now(), now);
+        }
         let walking = self.world.as_ref().is_some_and(|w| w.walking());
         if self.script.drive.walking && !walking { godot_print!("arrived {:.2},{:.2}", self.state.pos.0, self.state.pos.1); }
         self.script.drive.walking = walking;
@@ -118,6 +130,7 @@ impl App {
             "log" => self.script.drive.log = arg == "on",
             "play" => self.script.drive.play = arg == "on",
             "trace" => self.script.drive.trace = std::fs::File::create(arg).ok().map(std::io::BufWriter::new),
+            "frames" => self.script.drive.frames = std::fs::File::create(arg).ok().map(|f| (std::io::BufWriter::new(f), std::time::Instant::now(), worked())),
             "echo" => godot_print!("echo {arg}"),
             "between" => if self.world.as_ref().is_some_and(|w| w.between()) { self.script.steps.push_front("between".into()); },
             "ui" => { for (w, p) in self.ui().words() { godot_print!("ui {:.0},{:.0} {w}", p.x, p.y); } if let Some(f) = self.base().get_viewport().and_then(|v| v.gui_get_focus_owner()) {

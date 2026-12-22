@@ -179,7 +179,7 @@ impl App {
                     self.ui().on_msg(&m, &state);
                     self.state = state;
                 }
-                NetEvent::Reconnecting(n) => { self.state.connected = false; self.set_phase(Phase::Reconnecting(n)); }
+                NetEvent::Reconnecting(n) => { self.state.connected = false; if let Some(w) = &mut self.world { w.song(None); } self.set_phase(Phase::Reconnecting(n)); }
                 NetEvent::Failed(reason) => { self.leave_and_tell(); self.set_phase(Phase::Failed(reason)); }
                 NetEvent::Met(bay) => self.visit.bay = Some(bay),
                 NetEvent::Doubt(bay, d) => {
