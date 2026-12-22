@@ -73,7 +73,11 @@
    {"text": "I saw you tell somebody where the string is! You know where my string is! I don't know where my string is! You're practically STAFF!", "min_days": 40, "min_level": 5},
    {"text": "I priced up the whole shop once, to see what it came to. Then I tried to do all our chats. I gave up! There's no TICKET for that!", "min_days": 40, "min_level": 7},
    {"text": "I did a whole orange last night, and I had a bit! ME! I've still got sticky ELBOWS! I'm not even sorry! It's a lifestyle!", "after_scene": ["scene_nibbles", 0]},
-   {"text": "That bit of orange we left out? GONE by morning! And somebody'd left a button! It's a TERRIBLE price! I'm having it framed!", "after_scene": ["scene_nibbles", 1]}
+   {"text": "That bit of orange we left out? GONE by morning! And somebody'd left a button! It's a TERRIBLE price! I'm having it framed!", "after_scene": ["scene_nibbles", 1]},
+   {"text": "I'm not working! I've left the patter at home! Lovely spoon! Is it, um. Is it anybody's? No! I'm not ASKING! It's just a SPOON!", "tea": ""},
+   {"text": "Is that the REAL one? Just sitting OUT? Not even a ROPE round it? I've gone all hot! I'm going to look at the wall!", "tea": "tag:treasure"},
+   {"text": "Somebody MADE that? With their HANDS? There's no shelf for that! There's no TICKET for that! I'll have to just LIKE it!", "tea": "tag:handmade"},
+   {"text": "You can FIND things in here! You just look, and there they ARE! What's it called? \"Putting it away\"? Does it catch on?", "tea": "bookcase"}
   ],
   "gift_love": ["You're GIVING it to me? What's the catch? There's no... oh. Oh, there's no catch.", "I've sold about nine thousand things, and I've never known what it felt like from this side of it!"],
   "gift_like": ["Ooh, quality! I'd put that in the window! I won't. It's mine!", "Top shelf! That's a top shelf gift, that is!"],

@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 const PAGE: usize = 150;
 /// What each neighbour has to say when they come to tea, at least.
-const TEA_LINES: std::ops::RangeFrom<usize> = 0..;
+const TEA_LINES: std::ops::RangeFrom<usize> = 4..;
 
 struct Check<'a> { c: &'a Content, bad: Vec<String>, seen: HashMap<String, String> }
 

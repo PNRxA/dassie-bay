@@ -74,7 +74,11 @@
    {"text": "You and I have been in a great deal of hot water together. In my old profession that would have meant something else.", "min_days": 40, "min_level": 5},
    {"text": "I tried to work out what you owe the spring, and what the spring owes you. The columns would not stay apart. I closed the book.", "min_days": 40, "min_level": 7},
    {"text": "The word for that morning has not come out from behind its rock. I go past the page now and then. It is in perfect order.", "after_scene": ["scene_moss", 0]},
-   {"text": "You gave me the pencil back, that morning. I have not sharpened it since. This is either wisdom or a very hard pencil.", "after_scene": ["scene_moss", 1]}
+   {"text": "You gave me the pencil back, that morning. I have not sharpened it since. This is either wisdom or a very hard pencil.", "after_scene": ["scene_moss", 1]},
+   {"text": "I came without a purpose. Then somebody gave me a biscuit. Now I have a biscuit, which is better.", "tea": ""},
+   {"text": "The clock counts. I hear it. I do not join in. ... That is four minutes past. I did not join in very much.", "tea": "wall_clock"},
+   {"text": "A small spring, with edges. You may let the water go whenever you like. That is more than most of us manage.", "tea": "bathtub"},
+   {"text": "It grows in the corner, and asks for nothing. I tried that. People kept bringing me soup.", "tea": "tag:plant"}
   ],
   "gift_love": ["I had let go of wanting things. And now look. My hands have closed round it. How lovely to be wrong.", "This is... Forgive me. I need to go and be calm over there for a moment."],
   "gift_like": ["A kind thing, kindly given. The books balance.", "I shall sit beside this. I think we'll get on."],

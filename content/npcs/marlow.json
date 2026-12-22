@@ -68,7 +68,11 @@
    {"text": "You know which stone wobbles, and you step over it without looking. I put that stone in. I'd never told anybody. You just learned it.", "min_days": 40, "min_level": 5},
    {"text": "I cut the kelp back for you, the first time. Now it moves over by itself. It took one look at you and thought, oh, only them.", "min_days": 40, "min_level": 7},
    {"text": "I rang one extra, last night. It's for you. It's the one after the last one. Dulse says it's cheating.", "after_scene": ["scene_marlow", 0]},
-   {"text": "You said that you liked it quiet in between. So I've made the quiet a bit longer. Dulse thinks that I've forgotten what comes next.", "after_scene": ["scene_marlow", 1]}
+   {"text": "You said that you liked it quiet in between. So I've made the quiet a bit longer. Dulse thinks that I've forgotten what comes next.", "after_scene": ["scene_marlow", 1]},
+   {"text": "I've come in as far as I go. The rest of me is outside, being no trouble. Do tell me if it's in front of anybody.", "tea": ""},
+   {"text": "It lives in a POT. How sensible. Mine wander off, rather. I've a sponge that I haven't seen since the spring.", "tea": "tag:plant"},
+   {"text": "Oh, that's from down my way. It's come up in the world. I don't think that it knows me. We'll neither of us say anything.", "tea": "tag:ocean"},
+   {"text": "What a beautiful round lawn. Does it want raking? I've been stepping round it. I didn't like to, in case it was only just sown.", "tea": "round_rug"}
   ],
   "gift_love": ["Oh, my. For the garden? For ME? I'll need to sit down. Stand back a bit. It takes a while, and it takes some room.", "I've had things drift down to me before. I've never had anything brought."],
   "gift_like": ["That'll take. I know just the corner. It gets the green light until four.", "How kind. I shall put it where I can see it from most of me."],

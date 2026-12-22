@@ -73,7 +73,11 @@
    {"text": "There's a worn bit on that bollard the shape of you. I could sand it out. I've not got round to it.", "min_days": 40, "min_level": 5},
    {"text": "Set three mugs out this morning. Nobody'd said you were coming. ... You came, though. So I wasn't wrong. I was early.", "min_days": 40, "min_level": 7},
    {"text": "Sent that clerk a fish. No note. ... I stuck the stamp on the fish. Pterry had a lot to say about it.", "after_scene": ["scene_coralie", 0]},
-   {"text": "Got that old form out again. Read it. Put it back. Then Pip came in, so now it's behind the squid.", "after_scene": ["scene_coralie", 1]}
+   {"text": "Got that old form out again. Read it. Put it back. Then Pip came in, so now it's behind the squid.", "after_scene": ["scene_coralie", 1]},
+   {"text": "I don't do visits. I've brought a fish. If anyone asks, I was delivering a fish.", "tea": ""},
+   {"text": "Bit bright. ... No, leave it. I can see the biscuits.", "tea": "tag:light"},
+   {"text": "I know that fish. He was that long when he came out of the water, and he's been growing on that board ever since.", "tea": "trophy_fish"},
+   {"text": "They come up to the glass and stare. No small talk. I'd live in this room.", "tea": "aquarium_large"}
   ],
   "gift_love": ["... You'd better come round this side of the counter. I'm not doing this face in front of customers.", "Well, that's inconvenient. I'll have to be nice all week now."],
   "gift_like": ["That's decent. You're decent. That's the end of the speech.", "Good. I like it. You can stop looking nervous."],

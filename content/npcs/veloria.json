@@ -72,7 +72,11 @@
    {"text": "People ask who does your clothes, and I say, that isn't clothes, darling, that's how they stand, I only follow it round.", "min_days": 40, "min_level": 5},
    {"text": "I've talked at you for miles, darling, and do you know what you did? You remembered it. You said it back. Nobody ever plays me back.", "min_days": 40, "min_level": 7},
    {"text": "Somebody told Nibbles I was heard talking SLOWLY, darling, it was you, I denied it, I sat down, I denied it for an hour, it was lovely.", "after_scene": ["scene_veloria", 0]},
-   {"text": "Nobody keeps still like you, darling, the dummy doesn't keep still like you, I've told the dummy, sleeve's done, come whenever, come now.", "after_scene": ["scene_veloria", 1]}
+   {"text": "Nobody keeps still like you, darling, the dummy doesn't keep still like you, I've told the dummy, sleeve's done, come whenever, come now.", "after_scene": ["scene_veloria", 1]},
+   {"text": "I've not touched a cushion, darling, I've been here four whole minutes, I've turned one, only one, it was crying out.", "tea": ""},
+   {"text": "Lovely mirror, wrong height, everybody's got a chin and no hat, no, leave it, leave it, I'll simply wear my hat lower.", "tea": "mirror"},
+   {"text": "A LOOM, in the house, where you could just get out of BED to it! I'm fine, I'm calm, does it have a gentle treadle? It does, doesn't it?", "tea": "loom"},
+   {"text": "Feel that! No, properly, back of the hand, that's how you find out. That's a Sunday. Somebody's made furniture out of a Sunday.", "tea": "tag:cozy"}
   ],
   "gift_love": ["Stop. Stop! Let me feel that. Oh, that's delicious. Oh, you KNOW me.", "I'm speechless. That's a lie. But for a whole second there, I was."],
   "gift_like": ["Ooh, texture! Yes! I can already see it with a trim!", "You've got taste, darling. I always said so. I said so to the dummy this morning."],

@@ -72,7 +72,11 @@
    {"text": "You know how ants have a special path and always go the same way? That's you, coming here! You're SUCH an ant! It's the best thing to be!", "min_days": 40, "min_level": 5},
    {"text": "There's only two people Kevin'll walk on without doing his stompy legs! I'm one! Guess the other one! GUESS! It's YOU!", "min_days": 40, "min_level": 7},
    {"text": "I've done it on PAPER! There's our roof, and there's the beetle, and there's you, on the roof! You're bigger than the house! It's ACCURATE!", "after_scene": ["scene_twitch", 0]},
-   {"text": "I did the paper one! All the paths go into you and come out again! You look like a SPIDER! It's the best I've ever drawn anybody!", "after_scene": ["scene_twitch", 1]}
+   {"text": "I did the paper one! All the paths go into you and come out again! You look like a SPIDER! It's the best I've ever drawn anybody!", "after_scene": ["scene_twitch", 1]},
+   {"text": "There's a spider behind the door! She's got the BEST spot! I said hello, and I didn't touch, and I only told you!", "tea": ""},
+   {"text": "I looked under the leaves! There's a REALLY small one having its tea at the same time as US! What are the CHANCES?", "tea": "tag:plant"},
+   {"text": "Moths are going to LOVE this! Do you leave the window open for them? They only want to come in and go BONK!", "tea": "tag:light"},
+   {"text": "It's a LEAF! I looked underneath, and there was only FLOOR! They've hidden COMPLETELY! That's the best hiding I've ever SEEN!", "tea": "leaf_rug"}
   ],
   "gift_love": ["NO WAY. NO WAY! Look at its FACE! Look at its little KNEES! I'm going to EXPLODE!", "This is the best thing anyone's given me that didn't crawl out of my own hat!"],
   "gift_like": ["Whoa, cool! I'm going to look at it REALLY close!", "Yesss! Thank you! Can I eat it, or does it live in a jar?"],

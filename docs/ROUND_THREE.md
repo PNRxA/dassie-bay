@@ -180,6 +180,7 @@ and it stops before anybody explains it. Each scene has one choice of two kind a
 - The format did get one thing: optional `props`, furniture that stands on the stage while a scene plays and nowhere else (no message, no save). Five scenes use it: the third stool and its
   table, the jar, the shells, the wool, the log. The other keepsakes are given in the scene or stay out of sight, as Stig's drawer does.
 - Rexford and you sit on the floor by the table: chairs are solid, and nobody can be put on one. You stand below Parker's stage, not on it.
+- Tea lines name 48 different pieces and kinds of piece. There is none about an empty wall: a line can look for a piece, not for a missing one.
 - Pterry flies round the back of the lighthouse. Over the water would need a walk that crosses it; you hear about the Skerries when he lands.
 
 ---

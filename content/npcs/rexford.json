@@ -69,7 +69,11 @@
    {"text": "I used to count the house every night, through the curtain. Do you know, I've stopped? You come in, and it's full.", "min_days": 40, "min_level": 5},
    {"text": "You've seen me at five in the morning, in the wrong apron, weeping at yeast. My own understudy never saw so much. Stay for the second act.", "min_days": 40, "min_level": 7},
    {"text": "\"Is there any more toast?\" I have had it iced above the oven! FIVE ACTS I wrote, and not one LINE to touch it!", "after_scene": ["scene_rexford", 0]},
-   {"text": "I sat down to breakfast again today. The jam asked after you. I did the voice. I am an ACTOR, I'm not made of stone.", "after_scene": ["scene_rexford", 1]}
+   {"text": "I sat down to breakfast again today. The jam asked after you. I did the voice. I am an ACTOR, I'm not made of stone.", "after_scene": ["scene_rexford", 1]},
+   {"text": "I have arrived! I have been given a chair! I've no lines! I believe that I simply sit here, and am told things! It's DARING!", "tea": ""},
+   {"text": "A stove! Hush. It's muttering. It says that it's been used for soup, and it was happy. We may speak freely in front of it.", "tea": "kitchen_stove"},
+   {"text": "Who IS that? What bearing! What TEETH! One can tell that he has just heard somebody say, \"Ooh, buns!\"", "tea": "painting_dino"},
+   {"text": "It has TIERS! It's a theatre! The scones are up in the gallery! I'd know that look anywhere! They can't see a THING!", "tea": "cake_stand"}
   ],
   "gift_love": ["For ME? No. Yes! No, let me hold it. I shall need both arms and possibly yours.", "I am undone! I am entirely undone! Somebody hold my whisk!"],
   "gift_like": ["Exquisite taste! I'd kiss both your cheeks if I could do it without alarm.", "Ah, delightful! This shall have its own little plate."],

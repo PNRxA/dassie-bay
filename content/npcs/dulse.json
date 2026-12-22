@@ -66,7 +66,11 @@
    {"text": "You've got your own mark on the rope, from always holding on in the same place. I could sand it off. I've put varnish on it.", "min_days": 40, "min_level": 5, "zone": "sunken_garden"},
    {"text": "I packed two toffees this morning without thinking. I'd put yours in the left pocket. You've got a pocket, love.", "min_days": 40, "min_level": 7},
    {"text": "Marlow says you said my name, that night, and he says that I said \"present\". I never did. Did I? ... Well. I was, love.", "after_scene": ["scene_dulse", 0]},
-   {"text": "I was one over in the morning, the night you did the count. I've ruled a line under it, and I've left it. It's the nicest mistake in the book.", "after_scene": ["scene_dulse", 1]}
+   {"text": "I was one over in the morning, the night you did the count. I've ruled a line under it, and I've left it. It's the nicest mistake in the book.", "after_scene": ["scene_dulse", 1]},
+   {"text": "One through the door. That's me. Then whoever's here. Then the kettle, because it's hot, and I like to know where it is.", "tea": ""},
+   {"text": "Look at that. A bit of the sea, indoors, and it's not dripping on anybody. I couldn't manage that, love, and I'm trying.", "tea": "tag:ocean"},
+   {"text": "Is that for SLEEPING in? Does it shut? I'd be up all night, love, going round to check it hadn't.", "tea": "clam_bed"},
+   {"text": "I sat down on something soft, and I've lost count. I'd got as far as me. I'll start again when I've had my tea.", "tea": "tag:cozy"}
   ],
   "gift_love": ["Now, that's not come down off a boat. You've carried that. All that way, in the wet. Come here. One hug. I'm counting.", "Oh, love. I've handed back so many lost things that I forgot you could just be given one."],
   "gift_like": ["That's one for the shelf. No price on it. Some things haven't got a ticket.", "Isn't that nice? I'll tell everybody on the way up."],

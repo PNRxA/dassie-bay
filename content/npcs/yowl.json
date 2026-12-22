@@ -77,7 +77,11 @@
    {"text": "You clapped in the RIGHT PLACE yesterday! NOT in the pause! Do you know how long that takes? I've got RELATIVES who can't do it!", "min_days": 40, "min_level": 5},
    {"text": "(Cantabile) One learns a voice. I'd know yours from the far end of the lane, in a gale, with a bucket on. Don't ask about the bucket.", "min_days": 40, "min_level": 7},
    {"text": "I've told EVERYONE! \"I could hear both of you!\" It's going on the POSTER! It's going at the TOP of the poster!", "after_scene": ["scene_yowl", 0]},
-   {"text": "We've kept the MIDDLE open for you! Nobody ELSE is to hum it! I had to shush a NIGHTJAR!", "after_scene": ["scene_yowl", 1]}
+   {"text": "We've kept the MIDDLE open for you! Nobody ELSE is to hum it! I had to shush a NIGHTJAR!", "after_scene": ["scene_yowl", 1]},
+   {"text": "(Mezza voce) I am using my INDOOR voice! This IS it! That was a very SMALL cup! I hardly LEANT on it!", "tea": ""},
+   {"text": "There is a PIANO! And it's been in here the WHOLE TIME? Nobody TOLD me! I have been talking about the WEATHER!", "tea": "piano"},
+   {"text": "(Con sordino) These cushions EAT the sound! I said \"good afternoon\", and it never got to the DOOR! What do they DO with it all?", "tea": "tag:cozy"},
+   {"text": "It's rushing! ... No, I am dragging. ... NO, it is RUSHING! I'll have a quiet word. (Fortissimo) SLOW DOWN!", "tea": "wall_clock"}
   ],
   "gift_love": ["BRAVO! Encore! No, that's greedy! Yes! ENCORE!", "(Molto tenero) I have a very large voice, and just now I can't find it anywhere."],
   "gift_like": ["A charming little overture! I am moved! I've moved over THERE!", "Splendid! It has RHYTHM! I don't know how, but it has!"],
