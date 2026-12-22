@@ -11,6 +11,7 @@ from sequencer import play, tilt_curve
 from voices import sing
 
 CONTENT = Path(__file__).resolve().parents[2] / "content"
+PLANNED = Path(__file__).resolve().parent / "planned"   # songs that have a chart and a score but are not in content/ yet; content wins
 TAIL = 2.5  # seconds of ring after the last note
 GM = {36: "kick", 38: "brush", 39: "clap", 42: "shaker", 54: "tamb"}
 # lead singers (one per phrase in turn), instrument doubling the tune softly, harmony, bass, reverb, percussion swaps
@@ -20,14 +21,17 @@ ARRANGE = {
     "kelp_lullaby": (["seal"], "celesta", "epiano", "bass", "hall", {36: "drum_lo", 42: "swish"}),
     "tiny_arms_blues": (["dino"], "clarinet", "guitar", "bass", "room", {42: "hat"}),
     "long_night_carol": (["seal", "hyrax", "dino"], "celesta", "felt", "bass", "hall", {}),
+    "low_tide_round": (["hyrax"], "celesta", "ukulele", "bass", "hall", {36: "drum_lo", 42: "swish"}),
     "stampede_stomp": (["dino", "hyrax", "seal"], "reed", "ukulele", "bass", "room", {36: "drum_lo"}),
 }
+# Rounds: the same tune again, `lag` beats behind, from beat a to beat b, by another singer standing elsewhere: (lag, a, b, singer, pan, gain)
+ROUND = {"low_tide_round": [(8, 40, 104, "seal", -.5, .8), (16, 72, 104, "dino", .5, .75)]}
 VOICE_LEAD = 2.0  # dB
 VOICE_PAN = {"hyrax": .12, "seal": -.14, "dino": 0.0}
 
 
 def load():
-    return {s["id"]: s for f in sorted((CONTENT / "songs").glob("*.json")) for s in json.loads(f.read_text())}
+    return {s["id"]: s for at in (PLANNED, CONTENT) for f in sorted((at / "songs").glob("*.json")) for s in json.loads(f.read_text())}
 
 
 def names():
@@ -35,7 +39,8 @@ def names():
 
 
 def score(name):
-    return json.loads((CONTENT / f"song_scores/{name}.json").read_text())
+    at = CONTENT if (CONTENT / f"song_scores/{name}.json").exists() else PLANNED
+    return json.loads((at / f"song_scores/{name}.json").read_text())
 
 
 def length(name):
@@ -79,11 +84,15 @@ def render(name):
             y = sing(who, m, max(.12, d * spb * .96 - .02), .8, rng, slide)
             put(y, b, VOICE_PAN[who], .95, .22, bus="voices")
             # In the last third the others join in, a little behind and to the sides.
-            if k >= len(phrases(lead)) * 2 / 3:
+            if name not in ROUND and k >= len(phrases(lead)) * 2 / 3:
                 for j, other in enumerate(s for s in ("hyrax", "seal", "dino") if s != who):
                     put(sing(other, m, max(.12, d * spb * .94 - .03), .8, rng, slide), b, (-.55, .55)[j], .36, .35, .012 + .01 * j, "voices")
             prev = (b, m, d)
             put(play(double, m, d * spb, .55, int(rng.integers(3))), b, .3, .30 * I.CHANNEL[double][0], .3)
+    for lag, a, z, who, pan, gain in ROUND.get(name, []):
+        for b, m, d in lead:
+            if a <= b + lag < z and b >= lag:
+                put(sing(who, m, max(.12, d * spb * .95 - .02), .8, rng), b + lag, pan, gain, .32, bus="voices")
     for b, m, d in parts.get("harmony", []):
         ring = d * spb * (1.6 if d <= .5 and harmony != "ukulele" else 1)
         put(play(harmony, m, ring, .5 + .08 * (b % 2 == 0), int(rng.integers(3))), b, float(np.clip(I.CHANNEL[harmony][1] + (m - 64) * .012, -.7, .7)),

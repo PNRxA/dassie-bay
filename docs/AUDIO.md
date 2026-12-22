@@ -12,7 +12,8 @@ Needs Python 3 with numpy (Pillow for `check.py sheet`) and ffmpeg with libvorbi
 ## Where sounds come from
 **Composed and synthesised here** (`tracks.py`, `sequencer.py`, `instruments.py`, `songs.py`, `sfx.py`): all music, the choir songs'
 accompaniment, all interface sounds, jingles, choir lane notes, coin, hearts, sparkle, lantern, poof, note, teleport, pickup, place,
-countdown, race_go, firework, mail, and the cricket ambience.
+countdown, race_go, firework, mail, pot_plop, pot_serve, plank_creak, bell_deep, brush, stamp, the three herd voices
+(`herd_tuftback`, `herd_quillhen`, `herd_dapplebill`), and the `crickets` and `underwater` ambiences.
 
 **From recordings generated with the ElevenLabs sound-effects model**, then trimmed, gated, filtered, shaped and level-matched here
 (some have synthesised layers added). The raw takes are in `tools/audio/samples/` and `manifest.json` lists prompt, model, length and credits:
@@ -27,7 +28,11 @@ countdown, race_go, firework, mail, and the cricket ambience.
 ## The music
 One tune, the bay theme (`THEME` in `tracks.py`), runs through the whole score. The village and the title sing it outright; each region
 has its own music and then finds the theme in its own key, metre and instruments. Every region has a day and a night arrangement.
+The Sunken Garden (`garden`, `garden_night`) and the ranch (`ranch`, `ranch_night`) do the same; their day version has no suffix, so a map can name it directly.
 Notes, reverb, echo and chorus are all rendered circularly, so a loop's tail is already under its beginning.
+
+`low_tide_round` is a round: in `songs.py` the `ROUND` table lets other singers follow the lead at a distance. Its chart and score are in `tools/audio/planned/`,
+written by `low_tide_round.py` there, until the quest that needs the song lands; then move both JSON files to `content/songs/` and `content/song_scores/`, which win.
 
 ## Levels
 Integrated loudness: music -18 LUFS (interiors -19 to -21), choir songs -17, ambience -26 to -31. Effects are set by their loudest 100 ms: jingles

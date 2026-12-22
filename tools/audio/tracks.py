@@ -337,6 +337,53 @@ add("spa", "E", 60, {
     "C": sec("4maj9 | 3m7 | 4maj9 | 57s", {**_spa, "glass": mel("5':2 3':2 | 2':4 | 1':2 3':2 | 2':4", .5), "guitar": arp("0 1 2 3 2 1 r:1", .5, 52, 69, 4, .36, 3)}),
 }, ["A", "T", "C"], reverb="hall", human=.014, lufs=-20, tilt=-1.5)
 
+# --- The Sunken Garden: glass and slow bells; one shore asks, the other answers --------------------------------------------------------
+_gar = {"pad": pad(50, 69, 3, .5), "kalimba": arp("0 1 2 3 r 3 r 2 | 0 2 1 3 r 2 r r", .5, 58, 77, 4, .38, 2.5), "bass": bass("R:3 5", hold=1, vel=.55)}
+_gar_ch = "1maj9 | 2/1 | 1maj9 | 3m7 | 6m9 | 2/#4 | 4maj9 | 57s"
+_gar_a = ("5:1.5 7:.5 3':2 | 2':1.5 #4':.5 6:2 | 5:1.5 7:.5 5':2 | 3':3 r | 1':1.5 7:.5 5 3 | #4:1.5 6:.5 2':2 | 3':1.5 1':.5 6:2 | 5:3 r")
+_gar_bch = "4maj9 | 4maj9 | 3m7 | 3m7 | 2m9 | 2m9 | 57s | 57s"
+_gar_call = "6 1':3 | r:4 | 5 7:3 | r:4 | 4 6:3 | r:4 | 5 2':3 | r:4"
+_gar_answer = "r:4 | 3' 1':3 | r:4 | 2' 7:3 | r:4 | 1' 6:3 | r:4 | 5' 2':3"
+add("garden", "Gb", 74, {
+    "A": sec(_gar_ch, {**_gar, "vibes": mel(_gar_a, .62)}),
+    "B": sec(_gar_bch, {"pad": pad(50, 69, 3, .55), "bell_tone": mel(_gar_call, .5), "vibes": mel(_gar_answer, .42), "bass": bass("R:4", hold=1, vel=.55),
+                        "guitar": arp("0 1 2 3 2 1 r:1", .5, 50, 69, 4, .4, 3), "chimes": drum("x... | .... | .... | ....", .35)}),
+    "T": sec(THEME_CH, {**_gar, "lowflute": mel(THEME_SOFT, .6), "oohs": mel(THEME_TENOR, .42, -1), "bell_tone": mel(
+        "r:4 | r:3 5' | r:4 | r:3 2' | r:4 | r:4 | r:4 | r 5 1':2", .34)}),
+    "A2": sec(_gar_ch, {**_gar, "vibes": mel(_gar_a, .6, harm=[-2]), "lowflute": mel("r:4 | r:2 6 #4 | r:4 | r:2 5 7 | r:4 | r:2 6 #4 | r:4 | r 5 6 7", .42)}),
+}, ["A", "B", "T", "A2"], reverb="hall", human=.012, tilt=-1.5)
+
+add("garden_night", "Gb", 58, {
+    "B": sec(_gar_bch, {"pad": pad(49, 67, 3, .5), "bell_tone": mel(_gar_call, .48), "glass": mel(_gar_answer, .42), "bass": bass("R:4", hold=1, vel=.5),
+                        "felt": arp("0 1 2 3 r:2", .5, 49, 67, 4, .36, 3)}),
+    "T": sec(THEME_CH, {"pad": pad(49, 67, 3, .5), "felt": mel(THEME_SOFT, .52), "bass": bass("R:4", hold=1, vel=.5), "oohs": pad(52, 68, 3, .34),
+                        "bell_tone": mel("r:4 | r:3 3' | r:4 | r:4 | r:4 | r:3 2' | r:4 | r 5 1':2", .3)}),
+    "A": sec(_gar_ch, {"pad": pad(49, 67, 3, .5), "musicbox": mel(_gar_a, .42), "bass": bass("R:4", hold=1, vel=.5), "guitar": arp("0 2 1 3 r:2", .5, 49, 68, 4, .36, 3)}),
+}, ["B", "T", "A"], reverb="hall", human=.014, tilt=-2.5)
+
+# --- The ranch: something shaggy walking in no hurry -----------------------------------------------------------------------------------
+_ran = {"ukulele": comp("r x r x:.5 o:.5", 1, 60, 76, 4, .46, .012, .5), "bass": bass("R 5 R 5 | R 5 8 a", vel=.68), "block": drum("x..x..x. | x..x.x..", .34),
+        "shaker": drum("x-o-x-o-", .4), "drum_lo": drum("x.......", .4)}
+_ran_ch = "1 | 6m7 | 1/3 | 57 | 4 | 1/5 | 2m7 57 | 1"
+_ran_a = ("3 5 5:.5 6:.5 5 | 3 1 3 r | 3 5 5:.5 6:.5 1' | 2':2 5 r | 1' 1':.5 7:.5 6 4 | 5:.5 6:.5 5:.5 3:.5 1:2 | 2 4 5:.5 4:.5 2 | 1:2 r:2")
+_ran_bch = "4maj7 | 1/3 | 2m7 | 6m7 | 4maj7 | 27/#4 | 57s | 57"
+_ran_b = "6 1':.5 6:.5 5 6 | 5 3:3 | 4 6:.5 4:.5 1 4 | 3:3 r | 6 1':.5 6:.5 3':2 | 2':1.5 1':.5 #4 6 | 5:4 | r 5 6 7"
+add("ranch", "C", 108, {
+    "A": sec(_ran_ch, {**_ran, "clarinet": mel(_ran_a, .78)}),
+    "A2": sec(_ran_ch, {**_ran, "clarinet": mel(_ran_a, .74, harm=[-2]), "pizz": arp("0 1 2 1 3 1 2 1", .5, 55, 72, 4, .36, .5)}),
+    "B": sec(_ran_bch, {**_ran, "whistle": mel(_ran_b, .74, 1), "guitar": arp("0 1 2 3 1 2 3 2", .5, 52, 71, 4, .42), "strings": pad(55, 72, 3, .36)}),
+    "T": sec(THEME_CH, {**_ran, "ocarina": mel(THEME, .76, 1), "clarinet": mel(THEME_TENOR, .5, 0), "marimba": arp("r 0 r 1 r 2 r 1", .5, 57, 74, 3, .36)}),
+}, ["A", "A2", "B", "T"], swing=.55, reverb="room")
+
+add("ranch_night", "C", 68, {
+    "A": sec(_ran_ch, {"lowflute": mel(_ran_a, .54, 0), "guitar": arp("0 1 2 3 2:2 r:2", .5, 50, 69, 4, .42, 2.5), "pad": pad(50, 68, 3, .45),
+                       "bass": bass("R:4", hold=1, vel=.52)}),
+    "T": sec(THEME_CH, {"felt": mel(THEME_SOFT, .55), "guitar": arp("0 2 1 3 r:2", .5, 50, 69, 4, .4, 3), "pad": pad(50, 68, 3, .48), "bass": bass("R:3 5", hold=1, vel=.52),
+                        "musicbox": mel("r:4 | r:3 5':.5 3':.5 | r:4 | r:3 2':.5 7:.5 | r:4 | r:4 | r:4 | r 5:.5 1':.5 3':2", .34)}),
+    "B": sec(_ran_bch, {"clarinet": mel("6 1':3 | 5 3:3 | 4 6:3 | 3:4 | 6 1' 3':2 | 2':2 #4 6 | 5:4 | r:4", .5), "guitar": arp("0 1 2 3 2:2 r:2", .5, 50, 69, 4, .4, 2.5),
+                        "pad": pad(50, 68, 3, .48), "bass": bass("R:4", hold=1, vel=.52)}),
+}, ["A", "B", "T"], human=.012, tilt=-2, swing=.4)
+
 # --- Title and festival --------------------------------------------------------------------------------------------------------------
 _tit = {"guitar": arp("0 1 2 3 2 1 3 2", .5, 52, 71, 4, .5), "bass": bass("R:1.5 5:.5 R 5 | R:1.5 5:.5 8 a"), "brush": drum("..x...x.", .42),
         "shaker": drum("x-o-x-o-", .42), "kick": drum("x.....o.", .4), "strings": pad(55, 74, 4, .5)}

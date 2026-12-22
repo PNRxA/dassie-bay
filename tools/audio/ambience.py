@@ -80,8 +80,37 @@ def crickets():
     return out + dsp.reverb(out, "warm", True) * .5
 
 
+def underwater():
+    """The bay heard from below: a slow deep surge, water moving past the ears, strings of bubbles, and now and then something far away."""
+    n = 28 * SR
+    rng = rng_for("underwater")
+    t = np.arange(n) / n
+    out = np.zeros((2, n))
+    for f, q, g, k in ((95, 1.2, 1.0, 3), (210, 1.0, .5, 4), (430, .9, .16, 5), (900, .8, .035, 7)):       # each band swells a whole number of times
+        for ch in (0, 1):
+            swell = .62 + .38 * np.sin(TAU * (k * t + ch * .13 + f * .37))
+            out[ch] += noise(n, rng, bandpass(f, q), True) * g * swell
+    out /= np.sqrt((out ** 2).mean())
+    for _ in range(15):                                                                                 # bubbles come in rising strings
+        at, f, p, g = rng.uniform(0, 28), rng.uniform(320, 720), rng.uniform(-.8, .8), rng.uniform(.25, 1)
+        for i in range(int(rng.integers(3, 9))):
+            d = rng.uniform(.03, .07)
+            u = np.arange(int(d * SR)) / SR
+            y = np.sin(TAU * np.cumsum(f * (1 + .10 * i) * (1 + 6 * u)) / SR) * np.sin(np.pi * u / d) ** 1.4
+            add_at(out, dsp.pan(y * g * .8 * rng.uniform(.5, 1), p), int((at + i * rng.uniform(.06, .12)) * SR), True)
+    for at, f0, f1, p in ((5.0, 196, 165, -.5), (19.0, 147, 175, .5)):                                    # a call too far off to place
+        d = 3.2
+        u = np.arange(int(d * SR)) / SR
+        hz = f0 * (f1 / f0) ** (u / d) * (1 + .006 * np.sin(TAU * 4.6 * u))
+        ph = TAU * np.cumsum(hz) / SR
+        y = (np.sin(ph) + .25 * np.sin(2 * ph) + .08 * np.sin(3 * ph)) * np.sin(np.pi * u / d) ** 2
+        add_at(out, dsp.pan(y * .5, p), int(at * SR), True)
+    out = shape(out, chain(highpass(55, 2), lowpass(1900, 1)), True)
+    return out + dsp.reverb(out, "hall", True) * .5
+
+
 AMBIENCE = {"waves": (waves, -26), "birds": (birds, -29), "crickets": (crickets, -31), "rain": (rain, -26), "wind": (wind, -29), "cave": (cave, -30),
-            "jungle": (jungle, -28)}
+            "jungle": (jungle, -28), "underwater": (underwater, -28)}
 
 
 def render(name):

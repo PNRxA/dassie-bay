@@ -350,6 +350,129 @@ for _i, _m in enumerate((62, 66, 69, 74)):
     sfx(-21, f"note_{_i}")(_lane)
 
 
+# --- Together, the garden and the ranch: synthesised throughout ---------------------------------------------------------------------
+
+def drop(f0, f1, dur, at=0.0):
+    """A bubble closing: a sine that slides up as it dies."""
+    y, t = sweep(f0, f1, dur, 1.4)
+    return fade_edges(y * env(t, .002, dur * .8), .001, .01)
+
+
+@sfx(-20)
+def pot_plop():
+    down, t = sweep(420, 130, .11, .7)
+    return hall(mix(.6, (0, fade_edges(down * env(t, .002, .12), .001, .01), 1), (.07, drop(210, 520, .09), .8), (.17, drop(330, 700, .06), .35),
+                    (.25, drop(260, 590, .07), .25), (.03, grains(.4, 14, 700, 1900, "pot plop", .035), .3)), .12)
+
+
+@sfx(-19)
+def pot_serve():
+    rng = rng_for("pot serve")
+    pour = np.zeros(int(.62 * SR))
+    for i in range(26):
+        add_at(pour, drop(rng.uniform(300, 620) * (1 + i * .018), rng.uniform(700, 1200), rng.uniform(.03, .06)) * rng.uniform(.3, 1), int(rng.uniform(0, .5) * SR))
+    return hall(mix(1.5, (0, tone("block", 74, .1), .45), (.015, tone("glass", 86, .25, .5), .25), (.10, pour, .55), (.66, tone("block", 69, .1), .35),
+                    (.76, tone("marimba", 69, .3), .6), (.86, tone("marimba", 74, .3), .6), (.96, tone("marimba", 78, .5), .65), (.96, tone("kalimba", 81, .5), .3)), .2)
+
+
+@sfx(-23)
+def plank_creak():
+    """Wood that sticks and slips: a pulse train of wandering rate through the plank's own resonances."""
+    n = int(.75 * SR)
+    t = np.arange(n) / SR
+    rng = rng_for("plank")
+    rate = 58 + 46 * np.sin(np.pi * t / .75) ** 1.5 + 9 * np.sin(TAU * 5.3 * t)
+    ph = np.cumsum(rate) / SR
+    hits = np.nonzero(np.diff(np.floor(ph)))[0]
+    x = np.zeros(n)
+    for h in hits:
+        x[h] = rng.uniform(.45, 1)
+    y = sum(shape(x, bandpass(f, b)) * g for f, b, g in ((340, .22, 1), (610, .18, .9), (1130, .16, .6), (1980, .2, .3)))
+    y = y / np.abs(y).max() * (np.sin(np.pi * t / .75) ** .7) * (.55 + .45 * np.sin(TAU * 3.1 * t + .6) ** 2)
+    return mix(.95, (0, fade_edges(y, .005, .05), 1), (.62, thud(150, .12), .3), (.63, tone("block", 57, .1), .12))
+
+
+@sfx(-18)
+def bell_deep():
+    """The founders' bell, from the side that hears it through water. D, with a minor third in it as real bells have."""
+    t = np.arange(int(6.0 * SR)) / SR
+    f = 146.83
+    y = np.zeros(len(t))
+    for ratio, g, t60 in ((.5, .8, 6.5), (1, .9, 5.0), (1.189, .55, 3.6), (1.5, .30, 2.6), (2, .75, 3.0), (2.52, .22, 1.6), (3.01, .24, 1.3), (4.05, .14, .8), (5.43, .07, .45)):
+        for det in (-.35, .35):
+            y += g * .5 * np.sin(TAU * (f * ratio + det * ratio ** .5) * t) * np.exp(-6.908 * t / t60)
+    strike = noise(len(t), rng_for("bell strike"), bandpass(700, 1.4)) * np.exp(-6.908 * t / .09)
+    y = y * (1 - np.exp(-t / .004)) + strike / np.abs(strike).max() * .5
+    return hall(shape(fade_edges(y, .001, .8), lowpass(3200, 1)), .35, "hall")
+
+
+def throat(f, formants, breath=.03, name="", rough=0.0, buzz=.72):
+    """An animal voice: a glottal pulse at f (Hz per sample) through a few formants (hz, width in octaves, gain)."""
+    rng = rng_for("throat", name)
+    n = len(f)
+    f = f * (1 + rough * shape(rng.standard_normal(n), lowpass(35, 1)) * 12)
+    ph = np.cumsum(f) / SR % 1
+    src = np.where(ph < buzz, np.sin(np.pi * ph / buzz) ** 2, 0)
+    src = np.diff(src, prepend=0) * 40 + rng.standard_normal(n) * breath
+    y = sum(shape(src, bandpass(h, b)) * g for h, b, g in formants)
+    return y / np.abs(y).max()
+
+
+def glide(points, dur):
+    t = np.arange(int(dur * SR)) / SR
+    return np.exp(np.interp(t / dur, [p[0] for p in points], [np.log(p[1]) for p in points])), t
+
+
+@sfx(-23)
+def herd_tuftback():
+    """Mrrrm: a low hum with its mouth shut, asking nothing in particular."""
+    f, t = glide([(0, 118), (.25, 150), (.6, 158), (1, 112)], .62)
+    y = throat(f, ((260, .7, 1), (640, .6, .35), (1500, .7, .07)), .02, "tuftback", .012)
+    y *= np.sin(np.pi * np.clip(t / .62, 0, 1)) ** .6 * (.72 + .28 * np.sin(TAU * 21 * t))
+    return hall(fade_edges(y, .02, .08), .06)
+
+
+@sfx(-23)
+def herd_quillhen():
+    """Bup, bup, burrr-up."""
+    def bup(f0, f1, dur, name, trill=0):
+        f, t = glide([(0, f0), (.35, f1), (1, f0 * .8)], dur)
+        y = throat(f, ((820, .5, 1), (1650, .5, .5), (2900, .6, .16)), .03, name, .008)
+        return fade_edges(y * np.sin(np.pi * t / dur) ** .8 * (1 - trill * .5 * (1 + np.sin(TAU * 27 * t))), .004, .02)
+    return hall(mix(.72, (0, bup(330, 420, .085, "q1"), .7), (.14, bup(330, 430, .085, "q2"), .75), (.28, bup(340, 610, .30, "q3", .7), 1)), .06)
+
+
+@sfx(-23)
+def herd_dapplebill():
+    """A soft honk through a wide bill."""
+    def honk(f0, f1, dur, name):
+        f, t = glide([(0, f0 * .9), (.2, f0), (.7, f1), (1, f1 * .9)], dur)
+        y = throat(f, ((520, .4, 1), (1080, .35, .75), (2300, .5, .14)), .02, name, .01, .5)
+        return fade_edges(y * np.sin(np.pi * np.clip(t / dur, 0, 1)) ** .5, .012, .05)
+    return hall(mix(.62, (0, honk(205, 185, .17, "d1"), .7), (.21, honk(232, 176, .33, "d2"), 1)), .06)
+
+
+@sfx(-23)
+def brush():
+    """Three strokes through thick fleece."""
+    out = np.zeros(int(1.0 * SR))
+    for i, (at, dur, g) in enumerate(((0, .22, .85), (.30, .24, 1), (.61, .27, .8))):
+        y = whoosh(dur, 1500, 3400, f"brush {i}", 1.8)
+        y = y / np.abs(y).max()
+        t = np.arange(len(y)) / SR
+        add_at(out, y * (.62 + .38 * np.sin(TAU * (95 - 60 * t) * t)) * g, int(at * SR))          # bristles, one after another
+        add_at(out, grains(dur + .05, 16, 1800, 4200, f"bristle {i}", .012) * .25 * g, int(at * SR))
+    return out
+
+
+@sfx(-20)
+def stamp():
+    pad_ = noise(int(.05 * SR), rng_for("stamp"), bandpass(1100, 1.6))
+    t = np.arange(len(pad_)) / SR
+    return mix(.4, (0, thud(125, .11, .7), 1), (0, fade_edges(pad_ / np.abs(pad_).max() * env(t, .001, .04), .0005, .01), .45), (.003, tone("block", 60, .1), .3),
+               (.15, fade_edges(whoosh(.09, 900, 1800, "stamp lift"), .005, .02), .12), (.2, tone("kalimba", 81, .15, .5), .14))
+
+
 # --- Voices -----------------------------------------------------------------------------------------------------------------------
 # One syllable each: played per few letters, pitch varied by the client.
 
