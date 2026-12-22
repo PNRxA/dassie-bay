@@ -239,7 +239,7 @@ impl World {
                 EntityKind::Companion { id, name, .. } => add(q, at, -0.9, 1.5, format!("Pet {}", if name.is_empty() { c.companions.get(id).map_or(id.as_str(), |d| &d.name) } else { name }), talk),
                 EntityKind::Player { name, .. } => add(q, at, -1.4, 1.6, format!("Say hello to {name}"), talk),
                 EntityKind::Critter { .. } => {}
-                EntityKind::Herd { kind, name, .. } => if let Some((verb, treat, bonus)) = super::herd::offer(&s.me, s.held().map(|h| h.item.as_str()), &e.kind, s.today()) {
+                EntityKind::Herd { kind, name, .. } => if let Some((verb, treat, bonus)) = super::herd::offer(&s.me, s.held().map(|h| h.item.as_str()), &e.kind) {
                     let act = if treat { Act::Send(ClientMsg::Ranch(RanchMsg::Treat { animal: e.id, slot: s.held_slot })) } else { talk };
                     add(q, at, bonus, 1.9, format!("{verb} {}", super::herd::name_of(kind, name)), act);
                 },

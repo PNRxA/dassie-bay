@@ -346,6 +346,8 @@ pub enum EntityKind {
         ready: u8,
         /// Had its brush today.
         brushed: bool,
+        /// Had its treat today.
+        treated: bool,
         glowing: bool,
     },
 }

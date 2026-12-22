@@ -7,6 +7,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub type PlayerId = u32;
 
+/// Layout of the save file. An older game would silently drop the fields it doesn't know, so it refuses files with a
+/// higher number. Raise it whenever anything here gets a field (`tests/saves.rs` notices), with an entry in the server's `MIGRATIONS`.
+pub const SAVE_VERSION: usize = 3;
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Appearance {
@@ -236,6 +240,8 @@ pub struct PlayerSave {
     pub keepsakes: BTreeSet<Id>,
     /// Day of arrival. `None` only in saves from before this was kept; worked out from `play_seconds` on joining.
     pub arrived_day: Option<u32>,
+    /// Stamps put in their visitors' book while they were away, which count as visits when they come in.
+    pub visits_due: u32,
 }
 impl Default for PlayerSave {
     fn default() -> Self {
@@ -247,7 +253,7 @@ impl Default for PlayerSave {
             home: Default::default(), nest: Default::default(), travel: Default::default(),
             regions_seen: Default::default(), contributed: Default::default(), project_rewards: Default::default(),
             festival_done: Default::default(), gear: Default::default(), play_seconds: 0.0, donated: Default::default(),
-            ranch: Default::default(), treasure: None, scenes: Default::default(), keepsakes: Default::default(), arrived_day: None,
+            ranch: Default::default(), treasure: None, scenes: Default::default(), keepsakes: Default::default(), arrived_day: None, visits_due: 0,
         }
     }
 }
@@ -309,4 +315,6 @@ pub struct WorldSave {
     pub tallies: BTreeMap<PlayerId, BTreeMap<Id, u32>>,
     pub tallies_day: i64,
     pub big_dig: BigDig,
+    /// What is in the big pots right now, and whose it is. After a restart it goes back to them.
+    pub in_pots: Vec<(PlayerId, Id)>,
 }

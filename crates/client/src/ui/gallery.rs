@@ -244,7 +244,7 @@ fn play_date(s: &mut ClientState) {
     if let Some(e) = s.entities.get_mut(&2) { (e.x, e.y) = (at.0 - 3.5, at.1 + 0.5); }
     for (i, (kind, coat, name, dx, dy, facing, baby)) in [("tuftback", 2, "Gravel", 1.6, 0.4, Facing::Left, false), ("tuftback", 5, "Dusty", -1.5, 0.9, Facing::Right, false), ("quillhen", 0, "Pip", 0.4, 1.8, Facing::Up, false), ("dapplebill", 1, "Waddles", -0.6, -1.6, Facing::Down, false), ("quillhen", 5, "", 2.6, 2.1, Facing::Left, true)].into_iter().enumerate() {
         let id = 100 + i as u32;
-        let kind = EntityKind::Herd { id: i as u32 + 1, owner: 2, kind: kind.into(), coat, name: name.into(), baby, ready: [2, 0, 1, 3, 0][i], brushed: i % 2 == 0, glowing: i == 0 };
+        let kind = EntityKind::Herd { id: i as u32 + 1, owner: 2, kind: kind.into(), coat, name: name.into(), baby, ready: [2, 0, 1, 3, 0][i], brushed: i % 2 == 0, treated: false, glowing: i == 0 };
         s.entities.insert(id, EntityInfo { id, kind, x: at.0 + dx, y: at.1 + dy, facing, anim: Anim::Idle });
     }
     s.zone.entities = s.entities.values().cloned().collect();

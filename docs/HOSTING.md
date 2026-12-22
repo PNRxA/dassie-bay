@@ -132,3 +132,9 @@ comes in on the computer that the bay runs on, as you do in your own bay. Everyb
 ## Updating
 Stop the server, back up, replace the program or image, start it. Players need the same version of the game: one with another network
 protocol or with other maps and items is turned away with a word about which side to update.
+
+**There is no way back with the same save file.** A save carries the version of its layout. When a newer server or game opens an older
+file, it first puts a copy beside it, named after the old version (`dassie-bay.db.v2.bak`), and then raises the version. From then on
+older programs refuse the file with "this bay was saved by a newer version of the game" and leave it alone, because they would lose what
+they don't know about: ranches, for instance. To go back, stop the server and put the copy in the place of the save file, without the
+newer `-wal` and `-shm` files if there are any. What happened since the update is not in it. Copies are never deleted for you.

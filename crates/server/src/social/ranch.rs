@@ -24,6 +24,8 @@ const AMBLE: f32 = 1.1;
 const SCAMPER: f32 = 3.4;
 /// How far from a player the herd gathers.
 const RING: f32 = 1.7;
+/// Ticks between telling people about new names, however fast somebody types.
+const NAMING: u64 = 10;
 
 #[derive(Default)]
 pub struct State { paddocks: BTreeMap<Id, Paddock> }
@@ -36,6 +38,8 @@ struct Paddock {
     walkers: Vec<Walker>,
     /// Who has been greeted.
     guests: BTreeSet<PlayerId>,
+    /// An animal has another name that nobody has been told yet.
+    renamed: bool,
 }
 
 struct Walker {
@@ -216,7 +220,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: RanchMsg) {
             if host(g, p) != Some(p) || name.is_empty() { return; }
             let Some(a) = beast_mut(g, p, id) else { return };
             a.name = name;
-            changed(g, p);
+            if let Some(k) = g.social.ranch.paddocks.get_mut(&zones::ranch_zone(p)) { k.renamed = true; }
         }
         RanchMsg::Rehome(id) => rehome(g, p, id),
         RanchMsg::Upgrade => upgrade(g, p),
@@ -333,6 +337,7 @@ fn upgrade(g: &mut Game, p: PlayerId) {
     zones::reload(g, &zones::ranch_zone(p), "door_ranch");
     g.fx_on(p, Fx::Firework);
     g.notice(p, NoticeKind::Good, "More meadow! Ankie measured it in tuftbacks.");
+    tapping(g, p);
     g.save_now = true;
 }
 
@@ -344,7 +349,7 @@ pub fn on_zone_loaded(g: &mut Game, zone: &str) {
     let Some(z) = g.zones.get(zone) else { return };
     let from = z.template.spots.get("entry").map_or((z.template.width / 2, z.template.height / 2), |s| (s.x.floor() as i32, s.y.floor() as i32));
     let ground = reachable(z, from);
-    g.social.ranch.paddocks.insert(zone.into(), Paddock { owner, ground, walkers: vec![], guests: BTreeSet::new() });
+    g.social.ranch.paddocks.insert(zone.into(), Paddock { owner, ground, walkers: vec![], guests: BTreeSet::new(), renamed: false });
     refresh(g, owner);
 }
 
@@ -368,7 +373,7 @@ fn refresh(g: &mut Game, owner: PlayerId) {
         let d = c.herd.get(&a.kind)?;
         Some((a.id, EntityKind::Herd {
             id: a.id, owner, kind: a.kind.clone(), coat: a.coat.min(HERD_COATS - 1), name: a.name.clone(), baby: !a.grown(today),
-            ready: a.ready(d, today) as u8, brushed: a.brushed == Some(today), glowing: a.mood(today) == Mood::Glowing,
+            ready: a.ready(d, today) as u8, brushed: a.brushed == Some(today), treated: a.treated == Some(today), glowing: a.mood(today) == Mood::Glowing,
         }))
     }).collect();
     k.walkers.retain(|w| {
@@ -431,7 +436,9 @@ pub fn tick(g: &mut Game) {
         if here.is_empty() { continue; }
         for w in &mut k.walkers { step(g, zone, &k.ground, w, night); }
     }
+    let renamed: Vec<PlayerId> = if g.tick.is_multiple_of(NAMING) { paddocks.values_mut().filter_map(|k| std::mem::take(&mut k.renamed).then_some(k.owner)).collect() } else { vec![] };
     g.social.ranch.paddocks = paddocks;
+    for p in renamed { changed(g, p); }
 }
 
 /// One animal, one tick.
@@ -470,18 +477,21 @@ pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) {
     stake_out(g, p);
     if *e == GameEvent::Tended { achievements::add_xp(g, p, Skill::Farming, TEND_XP); }
 }
-pub fn on_join(g: &mut Game, p: PlayerId) { stake_out(g, p); }
+pub fn on_join(g: &mut Game, p: PlayerId) { stake_out(g, p); tapping(g, p); }
 pub fn on_leave(_g: &mut Game, _p: PlayerId) {}
 pub fn on_new_day(g: &mut Game) {
-    let (c, today) = (g.c, clock::today(g));
     let owners: Vec<PlayerId> = g.social.ranch.paddocks.values().map(|k| k.owner).collect();
     for p in owners { refresh(g, p); }
-    for p in g.player_ids() {
-        let Some(r) = g.save(p).map(|s| &s.ranch) else { continue };
-        if let Some(e) = &r.clutch && clutch_days(c, e, r.tier).is_some_and(|d| e.laid.saturating_add(d) == today) {
-            g.notice(p, NoticeKind::Good, "Somebody is tapping in your nursery. There's an egg ready to hatch!");
-        }
-    }
+    for p in g.player_ids() { tapping(g, p); }
+}
+
+/// Every dawn, on coming in, and when a better nursery makes it so: until somebody looks.
+fn tapping(g: &Game, p: PlayerId) {
+    let Some(r) = g.save(p).map(|s| &s.ranch) else { return };
+    let Some(due) = r.clutch.as_ref().and_then(|e| Some(e.laid.saturating_add(clutch_days(g.c, e, r.tier)?))) else { return };
+    let today = clock::today(g);
+    // An egg that waits for room is not news every morning.
+    if today == due || today > due && !r.full(g.c) { g.notice(p, NoticeKind::Good, "Somebody is tapping in your nursery. There's an egg ready to hatch!"); }
 }
 
 #[cfg(test)]

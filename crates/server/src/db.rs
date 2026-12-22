@@ -8,12 +8,12 @@ use rusqlite::ErrorCode;
 use dassie_shared::*;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread::JoinHandle;
 
 /// Each entry upgrades the layout by one version (`PRAGMA user_version`).
-const MIGRATIONS: [&str; 2] = ["
+const MIGRATIONS: [&str; SAVE_VERSION] = ["
     CREATE TABLE world (id INTEGER PRIMARY KEY CHECK (id = 1), save TEXT NOT NULL, taken TEXT NOT NULL);
     CREATE TABLE players (
         id INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, save TEXT NOT NULL,
@@ -23,9 +23,26 @@ const MIGRATIONS: [&str; 2] = ["
     -- What the map object indexes inside the saves stood for, and which maps they were made on.
     CREATE TABLE object_refs (map TEXT NOT NULL, idx INTEGER NOT NULL, kind TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, PRIMARY KEY (map, idx));
     CREATE TABLE map_hashes (map TEXT PRIMARY KEY, hash TEXT NOT NULL);
+", "
+    -- The tables stay as they are. New in the saves: ranches, treasure maps, scenes, keepsakes, visitors' books, the big dig, pots.
 "];
 
 pub struct Db { conn: Connection }
+
+/// A copy of the save as it is, recent changes included, beside it: `bay.db.v2.bak`, or `bay.db.v2-2.bak` if there is one already.
+fn back_up(conn: &Connection, path: &Path, version: usize) -> Result<PathBuf> {
+    let beside = |end: String| { let mut n = path.file_name().unwrap_or_default().to_os_string(); n.push(end); path.with_file_name(n) };
+    let part = beside(".bak.part".into());
+    if part.exists() { std::fs::remove_file(&part)?; }
+    let copy = || -> Result<()> {
+        conn.execute("VACUUM INTO ?1", [part.to_str().context("the path is not valid text")?]).map_err(explain)?;
+        Ok(std::fs::OpenOptions::new().write(true).open(&part)?.sync_all()?)
+    };
+    if let Err(e) = copy() { let _ = std::fs::remove_file(&part); return Err(e); }
+    let to = (1..).map(|n| beside(if n == 1 { format!(".v{version}.bak") } else { format!(".v{version}-{n}.bak") })).find(|p| !p.exists()).context("no name left")?;
+    std::fs::rename(&part, &to)?;
+    Ok(to)
+}
 
 /// Why a save file won't open, for those who want to say it their own way. In the error chain of `start`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,11 +92,11 @@ impl Db {
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
         }
-        Self::init(Connection::open(path).with_context(|| format!("opening {}", path.display()))?)
+        Self::init(Connection::open(path).with_context(|| format!("opening {}", path.display()))?, path)
             .with_context(|| format!("opening {}", path.display()))
     }
 
-    fn init(mut conn: Connection) -> Result<Db> {
+    fn init(mut conn: Connection, path: &Path) -> Result<Db> {
         // One server per bay: the lock is held for as long as the file is open.
         let settings = |conn: &Connection| {
             conn.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
@@ -89,13 +106,21 @@ impl Db {
         };
         let v = settings(&conn).map_err(explain)? as usize;
         if v > MIGRATIONS.len() { bail!(OpenError::TooNew); }
+        if v == MIGRATIONS.len() { return Ok(Db { conn }); }
+        // There is no way back from here, except this. A new file has nothing to keep.
+        let kept = if v > 0 { Some(back_up(&conn, path, v).context("backing up the save before upgrading it")?) } else { None };
         let migrate = |conn: &mut Connection| {
             let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
             for sql in &MIGRATIONS[v..] { tx.execute_batch(sql)?; }
             tx.pragma_update(None, "user_version", MIGRATIONS.len() as u32)?;
             tx.commit()
         };
-        migrate(&mut conn).map_err(explain)?;
+        if let Err(e) = migrate(&mut conn) {
+            // Nothing has changed, and the next attempt makes its own.
+            if let Some(k) = kept { let _ = std::fs::remove_file(k); }
+            return Err(explain(e));
+        }
+        if let Some(k) = kept { tracing::info!("the save is now in layout {}; the file as it was is kept as {}", MIGRATIONS.len(), k.display()); }
         Ok(Db { conn })
     }
 
@@ -172,6 +197,7 @@ pub fn remove_resident(path: &Path, who: &str) -> Result<String> {
         w.placed.retain(|f| f.owner != gone.id);
         w.soil.retain(|s| s.owner != gone.id);
         w.dropped.retain(|d| d.owner != gone.id);
+        w.in_pots.retain(|x| x.0 != gone.id);
         // Their number is never given to anyone else.
         w.last_player = w.last_player.max(gone.id);
     }
@@ -303,5 +329,35 @@ mod tests {
         let path = dir.path().join("bay.db");
         Connection::open(&path).unwrap().pragma_update(None, "user_version", 99).unwrap();
         assert_eq!(why(&path), Some(OpenError::TooNew));
+    }
+
+    #[test]
+    fn an_older_layout_is_copied_before_it_is_raised() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bay.db");
+        let files = || { let mut v: Vec<String> = std::fs::read_dir(dir.path()).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect(); v.sort(); v };
+        let version = |p: &Path| Connection::open(p).unwrap().pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0)).unwrap() as usize;
+        let old = |pebbles: u32| {
+            let _ = std::fs::remove_file(&path);
+            let db = Connection::open(&path).unwrap();
+            for sql in &MIGRATIONS[..2] { db.execute_batch(sql).unwrap(); }
+            db.pragma_update(None, "user_version", 2).unwrap();
+            db.execute("INSERT INTO players (id, token_hash, name, save) VALUES (1, 'h', 'Ann', ?1)", [format!("{{\"pebbles\": {pebbles}}}")]).unwrap();
+        };
+        old(5);
+        assert_eq!(Db::open(&path).unwrap().load().unwrap().players[0].1.pebbles, 5);
+        assert_eq!(files(), ["bay.db", "bay.db.v2.bak"]);
+        // Older games go by this number, and refuse.
+        assert_eq!((version(&path), version(&dir.path().join("bay.db.v2.bak"))), (SAVE_VERSION, 2));
+        drop(Db::open(&path).unwrap());
+        assert_eq!(files().len(), 2, "once");
+        // Back to the old game with its copy, and forward again: neither copy is lost.
+        old(6);
+        drop(Db::open(&path).unwrap());
+        assert_eq!(files(), ["bay.db", "bay.db.v2-2.bak", "bay.db.v2.bak"]);
+        assert_eq!(Db::open(&dir.path().join("bay.db.v2.bak")).unwrap().load().unwrap().players[0].1.pebbles, 5);
+        // A new bay has nothing to copy.
+        drop(Db::open(&dir.path().join("new.db")).unwrap());
+        assert!(files().iter().all(|f| !f.starts_with("new.db.")), "{:?}", files());
     }
 }

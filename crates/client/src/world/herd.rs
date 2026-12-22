@@ -14,14 +14,12 @@ pub fn name_of<'a>(kind: &'a str, name: &'a str) -> &'a str {
 }
 
 /// What a press of the interact key does, in the server's order: brush, collect, cuddle. A treat in hand comes first.
-pub fn offer(me: &PlayerSave, held: Option<&str>, kind: &EntityKind, today: u32) -> Option<(&'static str, bool, f32)> {
-    let EntityKind::Herd { id, owner, kind, ready, brushed, .. } = kind else { return None };
+pub fn offer(me: &PlayerSave, held: Option<&str>, kind: &EntityKind) -> Option<(&'static str, bool, f32)> {
+    let EntityKind::Herd { owner, kind, ready, brushed, treated, .. } = kind else { return None };
     let c = content();
     let mine = *owner == me.id;
-    // Somebody else's: whether it has had one today shows when it is offered.
-    let fed = mine && me.ranch.herd.iter().any(|a| a.id == *id && a.treated == Some(today));
     let treat = held.is_some_and(|i| c.herd.get(kind).is_some_and(|d| d.treats.iter().any(|t| c.pays_for(t, i))));
-    Some(if treat && !fed { ("Give a treat to", true, 0.7) } else if !brushed { ("Brush", false, 0.6) } else if mine && *ready > 0 { ("Collect from", false, 0.8) } else { ("Pet", false, -0.6) })
+    Some(if treat && !treated { ("Give a treat to", true, 0.7) } else if !brushed { ("Brush", false, 0.6) } else if mine && *ready > 0 { ("Collect from", false, 0.8) } else { ("Pet", false, -0.6) })
 }
 
 /// Draws one; returns how high its name goes, px.
@@ -55,10 +53,17 @@ mod tests {
     #[test]
     fn the_prompt_says_what_will_happen() {
         let me = PlayerSave { id: 1, ..Default::default() };
-        let e = |owner, ready, brushed| EntityKind::Herd { id: 1, owner, kind: "nobody_knows".into(), coat: 0, name: String::new(), baby: false, ready, brushed, glowing: false };
-        let verb = |k: EntityKind| offer(&me, Some("apple"), &k, 3).unwrap().0;
+        let e = |owner, ready, brushed| EntityKind::Herd { id: 1, owner, kind: "nobody_knows".into(), coat: 0, name: String::new(), baby: false, ready, brushed, treated: false, glowing: false };
+        let verb = |k: EntityKind| offer(&me, Some("apple"), &k).unwrap().0;
         assert_eq!((verb(e(1, 2, false)), verb(e(1, 2, true)), verb(e(1, 0, true))), ("Brush", "Collect from", "Pet"));
         assert_eq!((verb(e(2, 2, false)), verb(e(2, 2, true))), ("Brush", "Pet"), "a visitor takes nothing");
+        // One treat a day, whoever gave it; after that the brush.
+        let (id, def) = content().herd.iter().next().unwrap();
+        let food = content().items.keys().find(|i| def.treats.iter().any(|t| content().pays_for(t, i))).unwrap();
+        for owner in [1, 2] {
+            let e = |treated| EntityKind::Herd { id: 1, owner, kind: id.clone(), coat: 0, name: String::new(), baby: false, ready: 0, brushed: false, treated, glowing: false };
+            assert_eq!([false, true].map(|t| offer(&me, Some(food), &e(t)).unwrap().0), ["Give a treat to", "Brush"]);
+        }
         assert_eq!(name_of("nobody_knows", ""), "little one");
     }
 }

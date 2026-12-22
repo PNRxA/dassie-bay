@@ -29,7 +29,10 @@ To work in the Godot editor, run `scripts/play.sh` once, then open `game/`. The 
 turn each other away.
 
 **Changing saves.** New fields need `#[serde(default)]` on their struct, which the tests check on a save from the first version
-(`crates/server/tests/fixtures/bay_v1.sql`). Never change that file.
+(`crates/server/tests/fixtures/bay_v1.sql`). Never change that file. Older games would drop what they don't know, so every new field also
+needs a new layout version, which they refuse: raise `SAVE_VERSION` in `crates/shared/src/save.rs`, add an entry to `MIGRATIONS` in
+`crates/server/src/db.rs` (a comment will do if the tables stay as they are), run `BLESS=1 cargo test -p dassie-shared --test saves` and
+commit the new `saves.txt`. The server copies a save before raising its version.
 
 The code is not formatted with rustfmt, so please don't run it over files you touch.
 

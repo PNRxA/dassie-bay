@@ -16,17 +16,19 @@ luck and warmth, not in pebbles. No new skill, station or buff kind. The six act
 
 ---
 
-## 0. Contract (landed: protocol 5)
+## 0. Contract (landed: protocol 6)
 
 The code is the reference: `crates/shared/src/{save,protocol,content,map}.rs`. This section says why it is so.
 
 ### Versions and saves
-- `PROTOCOL_VERSION` is **5**. Every type on the wire is recorded in `crates/shared/tests/wire.txt`; the test fails if one changes without a new version. The message
+- `PROTOCOL_VERSION` is **6**. Every type on the wire is recorded in `crates/shared/tests/wire.txt`; the test fails if one changes without a new version. The message
   types of the whole round went in at once, so that the parts could be built side by side.
 - The handshake compares a fingerprint of `content/`, so both sides always have the same maps and items. Object indexes on the wire are safe, in saves they are not.
 - `Welcome` carries the whole `PlayerSave` in postcard, so every new save field is a wire change.
 - Saves are JSON and their containers have `#[serde(default)]`: old saves load with no migration. `tests/old_save.rs` takes every single field away and loads the rest.
-- Downgrading is not supported: an older server drops unknown fields. Say so in the release notes.
+- Downgrading is not supported: an older server would drop unknown fields. So saves have a layout version (`SAVE_VERSION`, **3** for the
+  expansion) that older programs refuse, and the file is copied before it is raised. `crates/shared/tests/saves.txt` records what a save
+  consists of and fails if that changes without a new version. Say so in the release notes; HOSTING.md has the way back.
 - No new save refers to a map object by index (`restore.rs` would have to follow it). Use ids and spot names.
 - Days in the new structs are `clock::today(g)` (counts 05:00s, like crops, never negative); in the client `ClientState::today()`. Not `day_index`, which turns at midnight.
 - `arrived_day` is set for new players and, for old saves, on joining: today less the days played. `Game::days_here(p)` and `ClientState::days_here()` read it.
