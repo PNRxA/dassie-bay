@@ -24,6 +24,7 @@ pub fn till(g: &mut Game, p: PlayerId, zone: &str, x: i32, y: i32) {
         && !z.at.get(&(x, y)).is_some_and(|v| v.iter().any(|i| object_present(&z.template.objects[*i as usize], &|id| g.project_done(id))))
         && !super::placement::covered(g, zone, x, y)
         && !z.entities.values().any(|e| matches!(e.kind, EntityKind::Pickup { .. } | EntityKind::DigSpot) && (e.x.floor() as i32, e.y.floor() as i32) == (x, y));
+    if farmable && crate::social::coop::bigdig::reserved(g, zone, x, y) { return g.notice(p, NoticeKind::Info, "Something large sleeps under here. Not a place for carrots."); }
     if !farmable || !clear {
         if !farmable && clear { g.notice(p, NoticeKind::Info, "The soil here isn't for farming. Try Clover Meadow."); }
         return g.fx(zone, Fx::Swing, cx, cy, None);

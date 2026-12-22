@@ -92,7 +92,7 @@ impl Shed {
                     p.text_fit(33.0, 5.0, w - 38.0, &if known { called(&a) } else { "Somebody new to you".into() }, col::INK);
                     p.text_fit(33.0, 17.0, w - 38.0, &doing(&a, today), if a.mood(today) != Mood::Settled { col::GREEN } else { col::SOFT });
                 }
-            }, Some(call(move |s: &mut Shed, cx| if !s.sel.look(id) { cx.keep(); })), move |s: &mut Shed, _| s.sel.press(id)).key(&format!("a{id}"));
+            }, Some(call(move |s: &mut Shed, cx| if !s.sel.look(id) { cx.keep(); })), move |s: &mut Shed, cx| { s.sel.press(id); cx.on_to("rename"); }).key(&format!("a{id}"));
             animate(&row);
             row
         }).collect();
@@ -158,7 +158,7 @@ impl Shed {
             }, col::INK).mid()]),
             if big() { plain().tall() } else { col_of(0, vec![gap(0.0, 3.0), para(&d.desc, 224.0, col::SOFT)]).tall() },
             row_of(4, vec![
-                button(if nick.is_empty() { "Name" } else { "Rename" }, move |s: &mut Shed, cx| { s.naming = Some((id, nick.clone())); cx.on_to("name"); }).grow().key("rename"),
+                button(if nick.is_empty() { "Name" } else { "Rename" }, move |s: &mut Shed, cx| { s.naming = Some((id, nick.clone())); cx.write_in("name"); }).grow().key("rename"),
                 button("A new home…", move |s: &mut Shed, _| s.leaving = Some(id)).grow().key("leave"),
             ]),
         ])
@@ -191,7 +191,7 @@ impl Shed {
         let Some(tier) = *tier else {
             return col_of(0, vec![row_of(8, vec![portrait("ankie", 1, 1.0), para("That's the lot. Any bigger and you'd be farming the Vale!", 300.0, col::INK).mid()]), plain().tall()]);
         };
-        let words = if tier == 2 { "Room for six, a trough out of the rain, a pot for company and a warmer nursery: eggs take a night less." } else { "Room for eight, and enough meadow that they need to call to each other. Worth every nail." };
+        let words = if tier == 2 { "Room for six, more meadow to run in, a second trough by the shelter and a warmer nursery: eggs take a night less." } else { "Room for eight, and enough meadow that they need to call to each other. Worth every nail." };
         let ok = cx.s.me.pebbles >= *pebbles && items.iter().all(|(i, n)| cx.s.count(i) >= *n);
         let mut rows: Kids = vec![row_of(3, vec![money(*pebbles, false, if cx.s.me.pebbles >= *pebbles { col::GREEN } else { col::RED }), dim("pebbles")])];
         rows.extend(items.iter().map(|(i, n)| need(i, cx.s.count(i), *n, 400.0)));
@@ -247,12 +247,16 @@ impl Nursery {
 
     /// A row of animals to choose from.
     fn choose(&self, name: &str, list: &[HerdAnimal], today: u32, on: Option<u32>, fits: impl Fn(&HerdAnimal) -> bool, set: fn(&mut Nursery, u32)) -> Gd<Control> {
-        if list.is_empty() { return nothing("Nobody near.", 200.0); }
+        if list.is_empty() { return nothing(if name == "m" { "Nobody yet." } else { "Nobody near." }, 200.0); }
         let cells: Kids = list.iter().map(|a| {
             let (id, a) = (a.id, a.clone());
             let ok = a.grown(today) && fits(&a);
             let tip = if a.grown(today) { format!("{}, {}", called(&a), coat_name(&a.kind, a.coat).to_lowercase()) } else { format!("{}, still little", called(&a)) };
-            let b = line(34.0, on == Some(id), move |p| stand(p, &a, today, 17.0, 31.0, 1.0, if ok { Color::WHITE } else { Color::from_rgba(1.0, 1.0, 1.0, 0.35) }), None, move |s: &mut Nursery, _| set(s, id));
+            let last = name == "t";
+            let b = line(34.0, on == Some(id), move |p| stand(p, &a, today, 17.0, 31.0, 1.0, if ok { Color::WHITE } else { Color::from_rgba(1.0, 1.0, 1.0, 0.35) }), None, move |s: &mut Nursery, cx| {
+                set(s, id);
+                if last { cx.on_to("pair"); }
+            });
             animate(&b);
             b.min(34.0, 34.0).center().off(!ok).tip(&tip).key(&format!("{name}{id}"))
         }).collect();

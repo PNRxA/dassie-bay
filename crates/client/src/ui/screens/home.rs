@@ -102,7 +102,7 @@ impl Screen for NestScreen {
             animate(&info);
             let (a, b, nick) = (id.clone(), id.clone(), nick.clone());
             tinted_card(if on { col::CREAM } else { hex(0xf6e4b8) }, if on { col::ORANGE } else { hex(0xe2c796) }, row_of(4, vec![info,
-                button("Name", move |s: &mut NestScreen, _| s.naming = Some((a.clone(), nick.clone()))).mid().key(&format!("nm {id}")),
+                button("Name", move |s: &mut NestScreen, cx| { s.naming = Some((a.clone(), nick.clone())); cx.write_in("name"); }).mid().key(&format!("nm {id}")),
                 if on { button("Rest", |_: &mut NestScreen, cx| cx.send(ClientMsg::Follow(None))) } else { primary("Come", move |_: &mut NestScreen, cx| cx.send(ClientMsg::Follow(Some(b.clone())))) }.mid().key(&format!("fl {id}"))]))
         }).collect();
         let right = if let Some((id, n)) = &self.naming {

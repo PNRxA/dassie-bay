@@ -81,8 +81,7 @@ pub fn whereabouts(g: &Game, npc: &str) -> Option<(Id, EntityId, f32, f32)> {
     Some((a.zone.clone(), a.entity?, a.x, a.y))
 }
 
-/// Zone and position, loaded or not.
-#[cfg(test)]
+/// Zone and position, loaded or not. For tests and the lab.
 pub fn place(g: &Game, npc: &str) -> Option<(Id, f32, f32)> { g.social.npc.actors.get(npc).filter(|a| !a.hidden()).map(|a| (a.zone.clone(), a.x, a.y)) }
 
 pub fn near(g: &Game, p: PlayerId, npc: &str, dist: f32) -> bool {

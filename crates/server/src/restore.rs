@@ -6,6 +6,7 @@
 //! position; where a map did change, players, furniture and fields that ended
 //! up inside something are moved, mailed back or cleared.
 use crate::game::*;
+use crate::social::coop::bigdig;
 use crate::systems::{placement, zones};
 use dassie_shared::*;
 use sha2::{Digest, Sha256};
@@ -119,14 +120,20 @@ fn outdoors(g: &mut Game) {
     let Some(m) = c.map(zones::OVERWORLD) else { return };
     let blocked = solid(g, m);
     let clear = |x: i32, y: i32| passable(m, &blocked, &MoveCaps::default(), x, y) && !m.terrain(x, y).is_swim();
-    let (stay, out): (Vec<_>, Vec<_>) = std::mem::take(&mut g.world.placed).into_iter()
-        .partition(|f| placement::tiles(c, f).iter().all(|t| clear(t.0, t.1)));
+    let digs = |x: i32, y: i32| bigdig::reserved(g, zones::OVERWORLD, x, y);
+    // Where nothing solid may be put today: on things people use, and round every named spot, doors above all.
+    let mut kept: BTreeSet<(i32, i32)> = m.objects.iter().filter(|o| c.objects.get(&o.kind).is_some_and(|d| d.interact != Interact::None)).map(|o| (o.x, o.y)).collect();
+    for s in m.spots.values() { for dy in -1..=1 { for dx in -1..=1 { kept.insert((s.x.floor() as i32 + dx, s.y.floor() as i32 + dy)); } } }
+    let (stay, out): (Vec<_>, Vec<_>) = g.world.placed.clone().into_iter().partition(|f| {
+        let solid = placement::is_solid(c, f);
+        placement::tiles(c, f).iter().all(|t| clear(t.0, t.1) && !digs(t.0, t.1) && !(solid && kept.contains(t)))
+    });
+    let (field, lost): (Vec<_>, Vec<_>) = g.world.soil.clone().into_iter().partition(|s| clear(s.x, s.y) && m.terrain(s.x, s.y).is_tillable() && !digs(s.x, s.y));
     g.world.placed = stay;
     placement::send_back(g, out, "The bay shifted a little in the night, as bays do, and these were in the way. All dusted off for you.");
-    let (stay, out): (Vec<_>, Vec<_>) = std::mem::take(&mut g.world.soil).into_iter().partition(|s| clear(s.x, s.y) && m.terrain(s.x, s.y).is_tillable());
-    g.world.soil = stay;
+    g.world.soil = field;
     let mut seeds: BTreeMap<(PlayerId, Id), u32> = BTreeMap::new();
-    for s in out { if let Some(d) = s.crop.and_then(|id| c.crops.get(&id)) { *seeds.entry((s.owner, d.seed.clone())).or_default() += 1; } }
+    for s in lost { if let Some(d) = s.crop.and_then(|id| c.crops.get(&id)) { *seeds.entry((s.owner, d.seed.clone())).or_default() += 1; } }
     for ((p, item), count) in seeds {
         g.mail(p, "Tilly", "Your seeds", "Your patch got moved about, so I dug these up and saved them for you. Good soil's never far!", vec![Stack { item, count }]);
     }
@@ -209,6 +216,27 @@ mod tests {
         let again = load(&db, c);
         assert_eq!((&again.world, &again.offline), (&g.world, &g.offline));
         assert!(!again.save_now && again.offline_dirty.is_empty());
+    }
+
+    /// A bay from before there were big digs and a ranch: nobody's chair stays in a pit or before a new gate.
+    #[test]
+    fn things_make_room_for_what_the_bay_got_since() {
+        let mut c = fixture();
+        c.objects.insert("big_dig".into(), serde_json::from_value(serde_json::json!({"id": "big_dig", "name": "Dig", "interact": {"type": "big_dig"}})).unwrap());
+        let m = c.maps.get_mut("overworld").unwrap();
+        m.objects.push(MapObject { kind: "big_dig".into(), x: 14, y: 12, text: Some("dig_meadow".into()), if_project: None, unless_project: None });
+        m.spots.insert("door_new".into(), Spot { x: 20.5, y: 14.5 });
+        let mut g = game_with(c);
+        let put = |id, item: &str, x, y| Placed { id, item: item.into(), x, y, rot: 0, owner: 1 };
+        g.world.placed = vec![put(1, "wooden_chair", 15, 11), put(2, "wooden_chair", 21, 14), put(3, "wooden_chair", 23, 14)];
+        g.world.soil = [(16, 12), (18, 12)].map(|(x, y)| Soil { x, y, watered: false, crop: Some("turnip".into()), age: 0, harvested: false, owner: 1 }).into();
+        g.offline.insert(1, PlayerSave { id: 1, name: "Ann".into(), x: 10.5, y: 9.5, ..Default::default() });
+        let now = map_hashes(g.c);
+        fit(&mut g, &MapRefs::default(), &now);
+        assert_eq!(g.world.placed.iter().map(|f| f.id).collect::<Vec<_>>(), [3]);
+        assert_eq!(g.world.soil.iter().map(|s| s.x).collect::<Vec<_>>(), [18]);
+        let post: Vec<(&str, u32)> = g.offline[&1].mail.iter().flat_map(|l| &l.attached).map(|s| (s.item.as_str(), s.count)).collect();
+        assert_eq!(post, [("wooden_chair", 1), ("wooden_chair", 1), ("turnip_seeds", 1)]);
     }
 
     #[test]

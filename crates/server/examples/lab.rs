@@ -97,9 +97,40 @@ impl Lab {
                 g.send(p, ServerMsg::Me(SelfUpdate::Quests(q)));
                 "ok".into()
             }
+            // Old friends: points with a neighbour (100 a heart), met or not.
+            "hearts" => {
+                let p = who(g)?;
+                g.c.npcs.get(*w.get(2)?)?;
+                let points = num(3)? as u32;
+                let f = { let f = g.save_mut(p)?.friends.entry(w[2].into()).or_default(); (f.met, f.points) = (true, points); f.clone() };
+                g.send(p, ServerMsg::Me(SelfUpdate::Friend(w[2].into(), f)));
+                "ok".into()
+            }
+            // As if they had come to the bay so many days ago.
+            "stayed" => { let p = who(g)?; let day = clock::today(g).saturating_sub(num(2)? as u32); g.save_mut(p)?.arrived_day = Some(day); day.to_string() }
+            // Their burrow, as big as that.
+            "burrow" => { let p = who(g)?; let tier = (num(2)? as u32).clamp(1, 4); g.save_mut(p)?.home.tier = tier; systems::zones::home_zone(p) }
+            // A ranch that big, with grown animals: `herd Ann 2 tuftback:0 tuftback:2 quillhen:1`.
+            "herd" => {
+                let p = who(g)?;
+                let (tier, today) = ((num(2)? as u32).clamp(1, RANCH_TIERS), clock::today(g));
+                let herd: Vec<(String, u8)> = w.get(3..)?.iter().filter_map(|a| { let (k, c) = a.split_once(':')?; g.c.herd.get(k)?; Some((k.to_string(), c.parse().ok()?)) }).collect();
+                let s = g.save_mut(p)?;
+                s.quests.done.insert("small_thunder".into());
+                s.ranch.tier = tier;
+                for (kind, coat) in herd {
+                    s.ranch.next_id += 1;
+                    s.ranch.coats.insert((kind.clone(), coat));
+                    s.ranch.herd.push(HerdAnimal { id: s.ranch.next_id, kind, coat, born: today.saturating_sub(GROWN_DAYS), taken: today.saturating_sub(1), ..Default::default() });
+                }
+                let r = s.ranch.clone();
+                g.send(p, ServerMsg::Me(SelfUpdate::Ranch(r)));
+                "ok".into()
+            }
+            "learn" => { let p = who(g)?; g.c.recipes.get(*w.get(2)?)?; g.learn(p, w[2]).to_string() }
             "save" => { let p = w.get(1).and_then(|n| g.find_player(n))?; serde_json::to_string(g.any_save(p)?).ok()? }
             "world" => serde_json::to_string(&g.world).ok()?,
-            "npc" => { let (z, _, x, y) = dassie_server::social::npc::whereabouts(g, w.get(1)?)?; format!("{z} {x:.1} {y:.1}") }
+            "npc" => { let (z, x, y) = dassie_server::social::npc::place(g, w.get(1)?)?; format!("{z} {x:.1} {y:.1}") }
             "where" => { let p = who(g)?; let pl = &g.players[&p]; format!("{} {:.3} {:.3} {:?}", pl.save.zone, pl.body.x, pl.body.y, pl.anim) }
             "players" => g.player_ids().iter().map(|p| format!("{}:{}:{:?}", p, g.name(*p), g.players[p].lingering)).collect::<Vec<_>>().join(" "),
             "near" => {

@@ -161,6 +161,8 @@ impl Cx<'_> {
     pub fn keep(&mut self) { self.core.keep = true; }
     /// After choosing from a list with keys or a pad: on to the button that does something with it.
     pub fn on_to(&mut self, key: &str) { if !mouse_mode() { self.core.focus = Some(key.into()); } }
+    /// A field to write in has just appeared: straight into it, with the mouse too.
+    pub fn write_in(&mut self, key: &str) { self.core.focus = Some(key.into()); }
 }
 
 pub trait Screen: Any {

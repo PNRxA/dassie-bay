@@ -233,6 +233,18 @@ fn dig(g: &mut Game, p: PlayerId, x: i32, y: i32, times: u32) {
 }
 
 #[test]
+fn nobody_farms_on_a_big_dig() {
+    let mut g = setup();
+    let (a, _ra) = join(&mut g, "Ada");
+    put(&mut g, a, DIG.0 as f32 + 0.5, DIG.1 as f32 + 1.5);
+    g.world.big_dig.site = "elsewhere".into();
+    crate::systems::farming::till(&mut g, a, "overworld", DIG.0, DIG.1);
+    assert!(g.world.soil.is_empty(), "nor where the next one will be");
+    crate::systems::farming::till(&mut g, a, "overworld", DIG.0, DIG.1 + 1);
+    assert_eq!(g.world.soil.len(), 1);
+}
+
+#[test]
 fn a_big_dig_over_two_days_and_a_restart() {
     let mut g = setup();
     let (a, mut ra) = join(&mut g, "Ada");

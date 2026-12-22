@@ -51,7 +51,7 @@ fn check(g: &Game, p: PlayerId, zone: &str, f: &Placed) -> Result<(), &'static s
         let o = &map.objects[*i as usize];
         object_present(o, &|id| g.project_done(id)) && c.objects.get(&o.kind).is_none_or(|d| d.interact != Interact::None || d.solid.0 > 0)
     }));
-    let solid = solid(c, f);
+    let solid = is_solid(c, f);
     for t in &mine {
         let (x, y) = *t;
         let terrain = map.terrain(x, y);
@@ -100,7 +100,7 @@ fn keeps_ways_open(g: &Game, p: PlayerId, zone: &str, f: &Placed, mine: &[(i32, 
     if map.spots.values().any(|s| { let (x, y) = tile(s); mine.iter().any(|m| (m.0 - x).abs() <= 1 && (m.1 - y).abs() <= 1) && outdoors || mine.contains(&(x, y)) }) { return false; }
     let used = |o: &MapObject| g.c.objects.get(&o.kind).is_some_and(|d| !matches!(d.interact, Interact::None | Interact::Node { .. } | Interact::Pick { .. }));
     // Without this piece: it may be moving.
-    let mut old = g.placed_in(zone).iter().find(|o| o.id == f.id).filter(|o| solid(g.c, o)).map(|o| tiles(g.c, o)).unwrap_or_default();
+    let mut old = g.placed_in(zone).iter().find(|o| o.id == f.id).filter(|o| is_solid(g.c, o)).map(|o| tiles(g.c, o)).unwrap_or_default();
     old.retain(|t| !super::zones::is_blocked(g, zone, *t, Some(f.id)));
     let grown: HashSet<(i32, i32)> = z.objects.iter().filter(|(_, s)| **s == ObjectState::Depleted).filter_map(|(i, _)| map.objects.get(*i as usize))
         .filter(|o| object_present(o, &|id| g.project_done(id))).flat_map(|o| object_tiles(g.c, o)).collect();
@@ -158,7 +158,7 @@ fn goes_around(mine: &[(i32, i32)], open: impl Fn((i32, i32)) -> bool) -> bool {
 fn around((x, y): (i32, i32)) -> [(i32, i32); 4] { [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] }
 
 /// Does it stand in the way (rugs and wall things don't)?
-fn solid(c: &Content, f: &Placed) -> bool { shape(c, &f.item).is_some_and(|s| matches!(s.placement, Placement::Floor | Placement::Surface)) }
+pub fn is_solid(c: &Content, f: &Placed) -> bool { shape(c, &f.item).is_some_and(|s| matches!(s.placement, Placement::Floor | Placement::Surface)) }
 
 /// A set of tiles of one map: those one can walk on, or those one can get to.
 pub struct Ground { width: i32, height: i32, set: Vec<bool> }
