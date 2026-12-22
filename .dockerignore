@@ -4,3 +4,5 @@
 !Cargo.lock
 !crates
 !content
+!scripts/notices.py
+!scripts/licences
