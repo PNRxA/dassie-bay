@@ -236,8 +236,6 @@ def bench(s, d):
         t.rect(x, 9, 3, 13, "ink1"); t.rect(x, 9, 1, 13, "ink2")
     for y, a in ((5, 3), (9, 3), (14, 3), (17, 3)):
         t.rect(1, y, 30, a, "wood3"); t.rect(1, y, 30, 1, "wood4"); t.rect(1, y + a - 1, 30, 1, "wood1" if y != 14 else "wood2")
-    if s == "winter":
-        t.rect(1, 4, 30, 2, "white3")
     return finish(t, (16, 21.4, 15, 2.2))
 
 
@@ -814,3 +812,70 @@ def cave_pool(s, d):
             t.ell(x, y, 3, 2.4, rk[2]); t.rect(x - 1, y - 2, 3, 1, rk[4])
         fr.append(finish(t))
     return fr
+
+
+# ---------------------------------------------------------------- winter looks
+
+def pillow(t, x, y, w, h=3, seed=0):
+    """A soft drift lying on something: its underside is at y + h, with a few drips."""
+    q = Cv(t.w, t.h)
+    for i in range(w):
+        e = min(i, w - 1 - i)
+        top = y + (2 if e == 0 and h > 2 else 1 if e < 3 else 0) + (1 if h > 2 and 4 <= (i + seed * 3) % 11 < 7 and e > 3 else 0)
+        low = y + h + (1 if (i + seed) % 7 in (2, 3) else 0)
+        q.rect(x + i, top, 1, low - top, "white3"); q.px(x + i, low - 1, "ice2")
+    q.outline(color="ice1")
+    q.a[y + h:][(q.a[y + h:] == col("ice1")).all(-1)] = 0  # only the top needs an edge
+    t.blit(q, 0, 0)
+
+
+def cap(depth, y0, y1, minrun=2, x0=0, x1=999):
+    return lambda t: t.snowcap(depth, m=t.m_rect(x0, y0, min(x1, t.w) - x0, y1 - y0), minrun=minrun)
+
+
+def drifts(*p):
+    return lambda t: [pillow(t, *q) for q in p]
+
+
+def feet(*p):
+    def f(t):
+        for x, y, w in p:
+            t.rect(x + 1, y - 1, w - 2, 1, "white3"); t.rect(x, y, w, 1, "white3"); t.rect(x + 1, y + 1, w - 2, 1, "ice2")
+    return f
+
+
+def rim(t):
+    Y = t.grid()[1]
+    ring = t.m_ell(27.5, 43, 26, 11) & ~t.m_ell(27.5, 42, 22.4, 8.8) & (Y > 40)
+    X = t.grid()[0]
+    lump = ring & ((X * 5 + 3) % 23 < 19)
+    t.put(lump, "white3"); t.put(lump & ~np.roll(lump, -1, 0), "ice2")
+
+
+WINTER = {
+    "bench": [drifts((1, 2, 30, 3), (2, 12, 28, 3, 2)), feet((1, 21, 6), (25, 21, 6))],
+    "lamp_post": [cap(4, 0, 8), drifts((11, 22, 7, 2)), feet((5, 44, 9))],
+    "signpost": [drifts((1, 1, 14, 3)), feet((4, 23, 9))],
+    "mailbox": [drifts((2, 1, 10, 3)), feet((5, 23, 7))],
+    "notice_board": [cap(5, 0, 12, 3), feet((2, 32, 7), (23, 32, 7))],
+    "travel_post": [cap(3, 0, 6), drifts((5, 14, 6, 3), (14, 14, 8, 3, 1), (2, 22, 8, 3), (14, 22, 5, 3)), feet((3, 44, 7), (13, 44, 7))],
+    "plaza_fountain": [cap(3, 0, 30, 5), rim],
+    "fountain_broken": [cap(3, 0, 40, 5), rim],
+    **{f"project_{k}": [drifts((1, 4, 9, 3), (22, 4, 9, 3, 1), (10, 0, 12, 3, 2)), feet((3, 36, 6), (23, 36, 6))] for k in EMB},
+    **{k: [drifts((0, 3, 56, 4)), feet((4, 48, 8), (44, 48, 8))] for k in ("market_stall", "seed_stall_obj", "bait_stall_obj", "ferry_stall_obj", "sunstone_stall_obj")},
+}
+
+
+def wintry(fn, steps):
+    def f(s, d):
+        r = fn(s, d)
+        if s == "winter":
+            for t in r if isinstance(r, list) else [r]:
+                for q in steps:
+                    q(t)
+        return r
+    return f
+
+
+for k, v in WINTER.items():
+    D[k] = wintry(D[k], v)

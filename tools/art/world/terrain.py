@@ -627,33 +627,120 @@ def rockwall(w, hh, seed, tones, base=False):
     return t
 
 
-def cliffs():
-    tones = [h("#665d69"), h("#8d8286"), h("#a79a95"), h("#c9bba9")]
-    top = tex(h("#c2b5a3"), [(2, 3, ["ddd", "...d"], {"d": h("#b1a395")}), (9, 10, ["dd", ".dd"], {"d": h("#b1a395")}), (11, 3, ["ll"], {"l": h("#d2c6b2")}), (4, 13, ["l"], {"l": h("#d2c6b2")})])
-    cl = layer("cliff", top, h("#e6dac3"), h("#857a7c"), h("#655d68"), lip=2, rad=3.0, thr=.9, jit=1.1)
-    face = Cv(48, 32)
+# suffix: (face tones dark -> light, flat top, its marks dark/light, lit rim, side, low, outline, foot tint)
+CLIFF = {
+    "": (["#665d69", "#8d8286", "#a79a95", "#c9bba9"], "#c2b5a3", "#b1a395", "#d2c6b2", "#e6dac3", "#857a7c", "#655d68", "#4f4757", "#7b8a62"),
+    "_basalt": (["#37334a", "#514c64", "#69637a", "#8f88a0"], "#7d768c", "#6e677e", "#908aa0", "#ada6ba", "#4d4860", "#37334a", "#2a2639", "#9a5648"),
+    "_snow": (["#5f7089", "#8597ac", "#a5b6c5", "#cfdde4"], "#eef3f3", "#d9e6eb", "#fffdf5", "#fffdf5", "#9db7c9", "#7089a3", "#495a75", "#e3ecee"),
+}
+
+
+def cliffs(kind=""):
+    tn, flat, dk, lt, rim, side, low, line, foot = CLIFF[kind]
+    tones = [h(q) for q in tn]
+    top = tex(h(flat), [(2, 3, ["ddd", "...d"], {"d": h(dk)}), (9, 10, ["dd", ".dd"], {"d": h(dk)}), (11, 3, ["ll"], {"l": h(lt)}), (4, 13, ["l"], {"l": h(lt)})])
+    cl = layer("cliff", top, h(rim), h(side), h(low), lip=2, rad=3.0, thr=.9, jit=1.1)
+    # columns: left end, middle, right end, free-standing pillar
+    face = Cv(64, 32)
     mid = rockwall(16, 32, "cliff7", tones)
-    for i in range(3):
+    for i in range(4):
         face.blit(mid, i * 16, 0)
     # lit lip on top, damp moss and rubble at the foot
-    for x in range(48):
-        k = [2, 2, 3, 3, 2, 2, 1, 1, 2, 3, 4, 3, 2, 1, 1, 2][x % 16]
-        face.rect(x, 0, 1, k, h("#c2b5a3")); face.px(x, k, h("#e6dac3")); face.px(x, k + 1, tones[0])
+    for x in range(64):
+        k = [2, 2, 3, 3, 2, 2, 1, 1, 2, 3, 4, 3, 2, 1, 1, 2][x % 16] + (2 if kind == "_snow" else 0)
+        face.rect(x, 0, 1, k, h(flat)); face.px(x, k, h(rim) if kind != "_snow" else h(side)); face.px(x, k + 1, tones[0])
         b = [2, 3, 3, 2, 1, 1, 2, 3, 4, 3, 2, 2, 1, 1, 1, 2][x % 16]
         face.rect(x, 32 - b, 1, b, tones[0])
         if b > 2:
-            face.px(x, 32 - b, h("#7b8a62"))
+            face.px(x, 32 - b, h(foot))
     ed = [2, 1, 1, 0, 0, 1, 2, 2, 1, 1, 0, 1, 1, 2, 1, 1] * 2
     for y in range(32):
         e = ed[y]
-        for x0, d in ((0, 1), (47, -1)):
+        for x0, d in ((0, 1), (47, -1), (48, 1), (63, -1)):
             for i in range(e):
                 face.a[y, x0 + d * i] = 0
-            face.px(x0 + d * e, y, h("#4f4757"))
-            if d == 1 and y > 4:
-                face.px(1 + e, y, tones[3])
+            face.px(x0 + d * e, y, h(line))
+            if d == 1:
+                if y > 4:
+                    face.px(x0 + 1 + e, y, tones[3])
             else:
-                face.px(46 - e, y, tones[0])
+                for i in range(1, 4):  # the side away from the light
+                    if y > 4 and (i < 3 or y % 3):
+                        face.px(x0 - e - i, y, tones[0] if i < 3 else tones[1])
+    return cl, face
+
+
+def ridge(kind=""):
+    """Broken rock along vertical cliff edges: 6 columns of 24 px (left edge, right edge, both; then the same as the
+    first tile of a run) x 4 rows, continuous downwards every 4 tiles. Cells overhang the tile by 4 px on each side."""
+    tn, flat, dk, lt, rim, side, low, line, foot = CLIFF[kind]
+    t0, t1, t2, t3 = [h(q) for q in tn]
+    cap = h(rim)
+    out = Cv(144, 64)
+    H64 = 64
+    for col_, (xa, xb) in enumerate(((2, 17), (7, 22), (2, 22))):
+        r = rng("ridge", col_)
+        chunks, y = [], 0
+        while y < H64 - 4:
+            step = min(r.choice([8, 10, 11, 13]), H64 - y)
+            if H64 - y - step < 7:
+                step = H64 - y
+            w = xb - xa
+            ja, jb = r.randrange(4), r.randrange(4)
+            if col_ == 0: jb = r.randrange(6)
+            if col_ == 1: ja = r.randrange(6)
+            if col_ == 2 and r.random() < .6:  # two stones side by side
+                k = xa + r.randrange(8, 13)
+                pair = [(xa + ja, k + 1, y, step, r.uniform(.45, .65), r.random()), (k - 1, xb - jb, y + r.randrange(-3, 4), step, r.uniform(.4, .6), r.random())]
+                chunks += pair if r.random() < .5 else pair[::-1]
+            else:
+                chunks.append((xa + ja, xb - jb, y, step, r.uniform(.42, .62), r.random()))
+            y += step
+        for capped in (False, True):
+            for row in range(4):
+                big = Cv(24, H64 + 48)
+                oy = 24
+                for lap in (-1, 0, 1):
+                    for x0, x1, y0, step, crest, q in chunks:
+                        yy = y0 + lap * H64
+                        if capped and yy < row * 16:
+                            continue
+                        if yy > row * 16 + 20 or yy + step + 8 < row * 16 - 4:
+                            continue
+                        Y = yy - row * 16 + oy
+                        hh = step + 5
+                        g = Cv(24, H64 + 48)
+                        xm = x0 + (x1 - x0) * crest
+                        body = [(x0 + 2, Y + 2), (xm - 1, Y), (x1 - 3, Y + 1), (x1, Y + 5), (x1 - 1, Y + hh - 3), (x1 - 4, Y + hh), (x0 + 3, Y + hh), (x0, Y + hh - 4), (x0, Y + 5)]
+                        g.poly(body, t1)
+                        on = g.on()
+                        X, YY = g.grid()
+                        # lit left slope, crest, darker right slope split by a jagged line
+                        jag = xm + ((YY + int(q * 7)) % 5 > 2) * 1.0 + (YY - Y) * .12
+                        g.put(on & (X < jag), t2)
+                        g.put(on & (X >= jag + 3 + (YY % 4 > 1)), t0)
+                        g.put(on & (YY <= Y + 2 + ((X + int(q * 9)) % 5 > 2)) & (X < x1 - 3), cap if kind != "" else t3)
+                        g.put(on & (YY == Y + 4) & (X > x0 + 1) & (X < xm - 2), t3)
+                        if kind == "_snow":
+                            g.put(on & (YY <= Y + 4 + ((X + int(q * 5)) % 6 > 3)) & (X < x1 - 2), h(flat))
+                            g.put(on & (YY <= Y + 1) & (X < x1 - 3), cap)
+                        g.put(on & (X <= x0 + 1) & (YY > Y + 4), t3)
+                        cx = int(x0 + 4 + q * 3); cy = int(Y + 7)
+                        if hh > 14:
+                            g.pts([(cx, cy), (cx + 1, cy + 1), (cx + 1, cy + 2), (cx + 2, cy + 3)], t1); g.px(cx + 3, cy + 4, t0)
+                        g.outline(color=h(line))
+                        big.blit(g, 0, 0)
+                if col_ != 0:  # shadow on the ground to the right
+                    on = big.on()
+                    sh_ = (np.roll(on, (1, 2), (0, 1)) | np.roll(on, (2, 1), (0, 1))) & ~on
+                    sh_[:, :8] = False
+                    big.a[sh_] = c("ink", 0, 80)
+                cell = Cv(24, 16); cell.a[:] = big.a[oy:oy + 16]
+                out.a[row * 16:row * 16 + 16, (col_ + 3 * capped) * 24:(col_ + 3 * capped) * 24 + 24] = cell.a
+    return out
+
+
+def vines():
     v = Cv(16, 16)
     for x, s in ((3, 0), (8, 2), (12, 5)):
         for y in range(16):
@@ -666,7 +753,7 @@ def cliffs():
                 for i, ch in enumerate(row):
                     if ch != ".":
                         v.px((xx + i) % 16, (y + j) % 16, {"l": "jungle3", "m": "jungle2", "d": "jungle1"}[ch])
-    return cl, face, v
+    return v
 
 
 # ------------------------------------------------------------------ interiors
@@ -850,8 +937,10 @@ def build():
     save(foam().img(), "foam.png")
     for n, t in ground_deco().items():
         save(t.img(), f"{n}_deco.png")
-    cl, face, v = cliffs()
-    save(cl.img(), "cliff.png"); save(face.img(), "cliff_face.png"); save(v.img(), "vines.png")
+    for k in CLIFF:
+        cl, face = cliffs(k)
+        save(cl.img(), f"cliff{k}.png"); save(face.img(), f"cliff_face{k}.png"); save(ridge(k).img(), f"cliff_ridge{k}.png")
+    save(vines().img(), "vines.png")
     for n, t in fl.items():
         save(t.img(), f"flooring/{n}.png")
     for n, t in wallpapers().items():

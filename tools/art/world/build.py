@@ -43,6 +43,8 @@ def objects():
                     add(f"{base}_{s}", i, DRAW[i](s, dep))
             else:
                 add(base, i, DRAW[i]("summer", dep))
+                if "W" in d["flags"]:
+                    add(f"{base}_winter", i, DRAW[i]("winter", dep))
     atlas.save()
     p = OUT / "objects.json"
     j = json.loads(p.read_text())

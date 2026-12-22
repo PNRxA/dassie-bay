@@ -91,6 +91,10 @@ Skip a layer in any dual tile where no corner is exactly that terrain (otherwise
 terrains count as inside as described above. `foam.png` (64x256, 4 frames) is animated surf: same 16-mask, bit = corner is *not* deep/water/hot_spring/lava,
 draw it right after `water` in tiles that have at least one water/deep corner. Cliff faces: `cliff_face` lower row on a Cliff tile whose south neighbour is not
 Cliff/Vines, upper row on the Cliff tile above that one; left/right column where the west/east neighbour is not Cliff/Vines. Vines tile = `cliff_face` mid column + `vines`.
+`cliff_face.png` has a 4th column (64x32) for one-tile-wide cliffs. `cliff_ridge.png` 144x64 covers north-south cliff edges: Cliff tiles without a face
+whose west or east neighbour is open. Cells are 24x16, drawn 4 px left of the tile; columns = open west, open east, both, then the same three for a tile
+with no cliff above it; row = y mod 4. `cliff`, `cliff_face` and `cliff_ridge` also come as `_basalt` and `_snow`, used where over a quarter
+of the ground within 3 tiles is basalt/lava or snow/ice (in winter all other ground outdoors counts as snow).
 Footprints, sprite sizes and extra keys of objects: `docs/OBJECT_SIZES.md`.
 
 **Characters** `game/assets/characters/<name>.png`, 32x32 frames, feet at (16, 29). Rows: 0 down, 1 up, 2 side (faces

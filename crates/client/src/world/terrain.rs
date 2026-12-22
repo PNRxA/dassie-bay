@@ -26,16 +26,16 @@ fn animated(t: Terrain) -> bool { matches!(t, Terrain::Deep | Terrain::Water | T
 fn seasonal(t: Terrain) -> bool { matches!(t, Terrain::Grass | Terrain::Meadow | Terrain::Forest | Terrain::Jungle) }
 fn cliffy(t: Terrain) -> bool { matches!(t, Terrain::Cliff | Terrain::Vines) }
 
-/// Where in `cliff_face` a cliff tile's rock comes from (pixels from the top), `None` for the flat top.
-/// The two southern tiles show the face. A narrow run has no top to speak of, so it is rock all the
-/// way up: otherwise cliffs running north to south would look like a strip of sand.
+/// Where in `cliff_face` a cliff tile's rock comes from (pixels from the top): the two southern tiles show the face.
 fn face_row(cliff: impl Fn(i32, i32) -> bool) -> Option<f32> {
-    if !cliff(0, 1) { return Some(PX); }
-    if !cliff(0, 2) { return Some(0.0); }
-    let run = 1 + (1..3).take_while(|d| cliff(-d, 0)).count() + (1..3).take_while(|d| cliff(*d, 0)).count();
-    if run > 2 { return None; }
-    // The lip at the very top, then the middle of the sheet, which repeats.
-    Some(if cliff(0, -1) { PX / 2.0 } else { 0.0 })
+    if !cliff(0, 1) { Some(PX) } else if !cliff(0, 2) { Some(0.0) } else { None }
+}
+
+/// Column of `cliff_ridge`, the broken rock along edges running north to south; without it narrow cliffs look like
+/// strips of sand. Open west, open east, both; then the same for the first tile of a run.
+fn ridge_col(cliff: impl Fn(i32, i32) -> bool) -> Option<i32> {
+    let side = match (cliff(-1, 0), cliff(1, 0)) { (false, true) => 0, (true, false) => 1, (false, false) => 2, _ => return None };
+    Some(if cliff(0, -1) { side } else { side + 3 })
 }
 
 /// Mask of `layer` in the cell with corners [TL, TR, BL, BR], or 0 when the
@@ -145,12 +145,25 @@ impl Terrains {
         }
         if !outside && !map.dark { self.room(p, art, map, land, wallpaper, flooring, cells()); }
         // Cliffs: grassy top edge, then faces, then vines on them.
-        let (top, face, vines) = (file(art, "cliff", false), file(art, "cliff_face", false), file(art, "vines", false));
+        // Their stone follows the ground around them: plain, basalt or snowy.
+        let kinds = ["", "_basalt", "_snow"].map(|k| ["cliff", "cliff_face", "cliff_ridge"].map(|n| file(art, &format!("{n}{k}"), false)));
+        let vines = file(art, "vines", false);
+        let kind = |x: i32, y: i32| {
+            let mut n = [0; 3];
+            for (dx, dy) in (-3..=3).flat_map(|dy| (-3..=3).map(move |dx| (dx, dy))) {
+                let t = at(x + dx, y + dy);
+                if cliffy(t) { continue; }
+                n[match t { Terrain::Basalt | Terrain::Lava => 1, Terrain::Snow | Terrain::Ice => 2, t if season == Season::Winter && (outside || seasonal(t)) => 2, _ => 0 }] += 1;
+            }
+            // A quarter is enough, so that a patch of sand does not cut a black ridge in two.
+            let all: i32 = n.iter().sum();
+            if n[1] * 4 > all { 1 } else if n[2] * 4 > all { 2 } else { 0 }
+        };
         for (x, y) in cells() {
             let c = corners(x, y);
             let m: i32 = c.iter().enumerate().filter(|(_, t)| cliffy(**t)).map(|(i, _)| 1 << i).sum();
             if m == 0 { continue; }
-            if let Some(tex) = &top {
+            if let Some(tex) = &kinds[kind(x, y)][0] {
                 let (mut dst, src) = tile(x, y, m);
                 dst.position -= v2(PX / 2.0, PX / 2.0);
                 p.tex(land, tex.rid, dst, src, WHITE);
@@ -158,17 +171,17 @@ impl Terrains {
         }
         for (x, y) in cells() {
             if !cliffy(at(x, y)) { continue; }
-            if let Some(tex) = &face && let Some(v) = face_row(|dx, dy| cliffy(at(x + dx, y + dy))) {
-                let (left, right) = (cliffy(at(x - 1, y)), cliffy(at(x + 1, y)));
-                let col = match (left, right) { (false, true) => 0.0, (true, false) => 2.0, _ => 1.0 };
-                let dst = Rect2::new(v2(x as f32 * PX, y as f32 * PX), v2(PX, PX));
-                p.tex(detail, tex.rid, dst, Rect2::new(v2(col * PX, v), v2(PX, PX)), WHITE);
-                // One tile wide: both sides are edges.
-                if !left && !right {
-                    for (sx, dx) in [(0.0, 0.0), (2.5 * PX, PX / 2.0)] {
-                        p.tex(detail, tex.rid, Rect2::new(dst.position + v2(dx, 0.0), v2(PX / 2.0, PX)), Rect2::new(v2(sx, v), v2(PX / 2.0, PX)), WHITE);
-                    }
+            let [_, face, ridge] = &kinds[kind(x, y)];
+            let near = |dx, dy| cliffy(at(x + dx, y + dy));
+            let pos = v2(x as f32 * PX, y as f32 * PX);
+            if let Some(v) = face_row(near) {
+                if let Some(tex) = face {
+                    let col = match (near(-1, 0), near(1, 0)) { (false, true) => 0.0, (true, false) => 2.0, (false, false) => 3.0, _ => 1.0 };
+                    p.tex(detail, tex.rid, Rect2::new(pos, v2(PX, PX)), Rect2::new(v2(col * PX, v), v2(PX, PX)), WHITE);
                 }
+            } else if let (Some(tex), Some(col)) = (ridge, ridge_col(near)) {
+                // Overhangs the tile a little on both sides.
+                p.tex(detail, tex.rid, Rect2::new(pos - v2(4.0, 0.0), v2(24.0, PX)), Rect2::new(v2(col as f32 * 24.0, y.rem_euclid(4) as f32 * PX), v2(24.0, PX)), WHITE);
             }
             if at(x, y) == Terrain::Vines {
                 let dst = Rect2::new(v2(x as f32 * PX, y as f32 * PX), v2(PX, PX));
@@ -255,13 +268,15 @@ mod tests {
     use Terrain::*;
 
     #[test]
-    fn narrow_cliffs_are_rock_and_wide_ones_have_tops() {
-        let column = |dx: i32, _: i32| dx == 0;
-        assert_eq!(face_row(column), Some(PX / 2.0));
-        assert_eq!(face_row(|dx, dy| dx == 0 && dy >= 0), Some(0.0));
-        assert_eq!(face_row(|dx, dy| dx.abs() < 5 && dy <= 0), Some(PX));
-        assert_eq!(face_row(|dx, dy| dx.abs() < 5 && dy <= 1), Some(0.0));
+    fn cliffs_have_faces_and_ridges() {
+        assert_eq!(face_row(|_, dy| dy <= 0), Some(PX));
+        assert_eq!(face_row(|_, dy| dy <= 1), Some(0.0));
         assert_eq!(face_row(|_, _| true), None);
+        assert_eq!(ridge_col(|dx, _| dx == 0), Some(2));
+        assert_eq!(ridge_col(|dx, dy| dx == 0 && dy >= 0), Some(5));
+        assert_eq!(ridge_col(|dx, _| dx >= 0), Some(0));
+        assert_eq!(ridge_col(|dx, _| dx <= 0), Some(1));
+        assert_eq!(ridge_col(|_, _| true), None);
     }
 
     #[test]

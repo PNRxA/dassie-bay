@@ -974,7 +974,7 @@ def great_baobab(s, d):
     def hole(x, y, rx, ry, door_=False):
         b = Cv(W, 176)
         b.ell(x, y, rx + 3, ry + 3, "wood2"); b.put(b.m_ell(x, y, rx + 3, ry + 3) & ~b.m_ell(x + 1, y + 1, rx + 3, ry + 3), "wood4"); b.put(b.m_ell(x, y, rx + 3, ry + 3) & ~b.m_ell(x - 1, y - 1, rx + 3, ry + 3), "wood1")
-        b.ell(x, y, rx, ry, "orange2"); b.ell(x - .6, y - .6, rx * .8, ry * .8, "yellow2"); b.ell(x - 1, y - 1, rx * .45, ry * .45, "yellow3")
+        b.ell(x, y, rx, ry, G[2]); b.ell(x - .6, y - .6, rx * .8, ry * .8, G[3]); b.ell(x - 1, y - 1, rx * .45, ry * .45, G[4])
         b.put(b.m_ell(x, y, rx, ry) & (b.grid()[0] == round(x)), "wood1"); b.put(b.m_ell(x, y, rx, ry) & (b.grid()[1] == round(y)), "wood1")
         b.outline(); t.blit(b, 0, 0)
     for x, y, r in ((54, 84, 4), (90, 86, 4.4), (122, 85, 4), (46, 124, 5), (131, 124, 5), (50, 148, 4), (127, 149, 4)):
@@ -1000,7 +1000,7 @@ def great_baobab(s, d):
     X, Y = b.grid()
     dm = b.m_ell(88, 157, 13, 13)
     b.put(dm & ((X - 88) % 6 == 0), ROOF["green"][1]); b.put(dm & ~np.roll(dm, 2, 0), ROOF["green"][0])
-    b.ell(88, 153, 5, 5, ROOF["green"][0]); b.ell(88, 153, 4, 4, "yellow2"); b.ell(87, 152, 2, 2, "yellow3"); b.rect(88, 149, 1, 9, ROOF["green"][0]); b.rect(84, 153, 9, 1, ROOF["green"][0])
+    b.ell(88, 153, 5, 5, ROOF["green"][0]); b.ell(88, 153, 4, 4, G[2]); b.ell(87, 152, 2, 2, G[4]); b.rect(88, 149, 1, 9, ROOF["green"][0]); b.rect(84, 153, 9, 1, ROOF["green"][0])
     b.rect(96, 160, 2, 2, "yellow2")
     b.a[172:] = 0
     b.outline(); t.blit(b, 0, 0)
