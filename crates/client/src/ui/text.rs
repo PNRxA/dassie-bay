@@ -176,7 +176,7 @@ pub fn sources(item: &str) -> Vec<String> {
     let shaken: Vec<&str> = c.objects.values().filter(|o| matches!(&o.interact, Interact::Pick { drops, .. } if drops.iter().any(|d| d.item == item))).map(|o| o.name.as_str()).collect();
     if let Some(first) = shaken.first() { out.push(format!("From the {}.", first.to_lowercase())); }
     if let Some(r) = c.recipes.values().find(|r| r.output == item) && c.item(item).is_some_and(|d| matches!(d.kind, ItemKind::Food { .. })) {
-        out.push(match r.station { Station::Campfire => "Cooked by you at a campfire, from now on.".into(), Station::Hand => "Made by you, from now on.".into(), _ => "Cooked by you in a kitchen, from now on.".to_string() });
+        out.push(match r.station { Station::Campfire => "Cooked at a campfire.".into(), Station::Hand => "Made by hand.".into(), _ => "Cooked in a kitchen.".to_string() });
     }
     out
 }
@@ -337,7 +337,7 @@ mod tests {
         assert_eq!(way((-52.0, 3.0)), "about 50 steps west");
         assert_eq!(way((1.0, 60.0)), "about 60 steps south");
         assert_eq!(way((3.0, 2.0)), "right here");
-        for (item, says) in [("apple", "From the apple tree."), ("turnip", "Grown in"), ("luna_moth", "On the wing"), ("apple_pie", "Cooked by you in a kitchen")] {
+        for (item, says) in [("apple", "From the apple tree."), ("turnip", "Grown in"), ("luna_moth", "On the wing"), ("apple_pie", "Cooked in a kitchen.")] {
             assert!(sources(item).iter().any(|s| s.starts_with(says)), "{item}: {:?}", sources(item));
         }
     }

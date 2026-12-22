@@ -31,13 +31,14 @@ fn today(cx: &Cx) -> Gd<Control> {
     let note = |icon: Gd<Control>, words: &str, c: Color| row_of(5, vec![icon, para(words, w - 22.0, c).mid()]);
     let mut left: Kids = vec![
         row_of(5, vec![ui_icon(text::season_key(season)), hc(&format!("{} {day}", season.name()), col::WOOD)]),
-        dim(&format!("Year {}. {} hours in the bay.", now.year(), text::commas((s.me.play_seconds / 3600.0) as u32))),
+        dim(&match (s.me.play_seconds / 3600.0) as u32 { 0 => format!("Year {}", now.year()), 1 => format!("Year {}. An hour in the bay.", now.year()), h => format!("Year {}. {} hours in the bay.", now.year(), text::commas(h)) }),
     ];
     for f in c.festivals.values().filter(|f| (f.season, f.day) == (season, day) && (f.hours.1 >= 24 || now.hour() < f.hours.1)) {
         left.push(note(ui_icon("icon_party"), &format!("{}, {}", f.name, text::hours(f.hours)), col::ORANGE));
     }
     for n in c.npcs.values().filter(|n| n.birthday == (season, day)) {
-        let fond = known_tastes(&n.id, &s.me);
+        // The last ones learnt are what they love most, and three will do.
+        let fond: Vec<String> = known_tastes(&n.id, &s.me).into_iter().rev().take(3).collect();
         let fond = if fond.is_empty() { String::new() } else { format!(" Fond of {}.", names(fond)) };
         left.push(note(ui_icon("marker_birthday"), &format!("{}'s birthday!{fond}", n.name), col::INK));
     }
@@ -59,7 +60,7 @@ fn today(cx: &Cx) -> Gd<Control> {
     if !dig.finished && let Some(at) = c.maps.get("overworld").and_then(|m| m.spots.get(&dig.site)) {
         // As the gull flies; from indoors nobody can say.
         let far = if s.zone.zone == "overworld" { format!(", {}", text::way((at.x - s.pos.0, at.y - s.pos.1))) } else { String::new() };
-        left.push(note(ui_icon("icon_fossil"), &format!("There is a big dig {}{far}.", c.dig_place(&dig.site)), col::INK));
+        left.push(note(ui_icon("icon_fossil"), &format!("Something large lies under {}{far}.", c.dig_place(&dig.site)), col::INK));
     }
     if left.len() == 2 { left.push(para("Nothing in particular. The best sort of day.", w, col::SOFT)); }
     let jobs: Kids = s.me.dailies.iter().filter_map(|t| Some((t, c.dailies.get(&t.id)?))).map(|(t, d)| {
@@ -167,8 +168,13 @@ impl Journal {
             let has = me.found.get(i).is_some_and(|f| f.0 > 0);
             let id = i.clone();
             let icon = paint(20.0, 18.0, move |p| if has { p.item(&id, 2.0, 1.0) } else { p.item_shadow(&id, 2.0, 1.0, 1.0, col::INK) }).mid();
-            let mut words = vec![tc(&if has { text::item_name(i) } else { "???".into() }, if has { col::WOOD } else { col::SOFT })];
-            words.extend(text::sources(i).iter().map(|l| para(l, w - 60.0, col::SOFT)));
+            // Whoever has the recipe knows what it makes; the others hear where to get it.
+            let recipe = content().recipes.values().find(|r| r.output == *i);
+            let known = has || recipe.is_some_and(|r| cx.s.me.recipes.contains(&r.id));
+            let mut words = vec![tc(&if known { text::item_name(i) } else { "???".into() }, if has { col::WOOD } else { col::SOFT })];
+            let mut ways = text::sources(i);
+            if let Some(r) = recipe.filter(|_| !known) && let Some(l) = ways.last_mut() { *l = format!("{l} {}.", text::unlock(&r.unlock)); }
+            words.extend(ways.iter().map(|l| para(l, w - 60.0, col::SOFT)));
             let mut row = vec![icon, col_of(2, words).grow()];
             if has { row.push(ui_icon("check_on")); }
             tinted_card(if has { col::CREAM } else { hex(0xf1dfb0) }, hex(0xe2c796), row_of(6, row)).min(w, 0.0)
@@ -180,7 +186,9 @@ impl Journal {
             if got { ui_icon("medal_gold") } else { dim(&format!("{}/{}", items.iter().filter(|i| me.found.get(*i).is_some_and(|f| f.0 > 0)).count(), items.len())).mid() },
         ]);
         let thanks = row_of(5, vec![dim(if got { "It brought you" } else { "A full page brings" }).mid(), rewards(&d.reward, w - 110.0)]);
-        col_of(4, vec![head, para(&d.desc, w, col::INK), scroll("page", col_of(3, rows)), thanks])
+        let cooked = items.iter().any(|i| content().item(i).is_some_and(|d| matches!(d.kind, ItemKind::Food { .. })));
+        let desc = if cooked && !got { format!("{} Whatever you cook from now on goes in.", d.desc) } else { d.desc.clone() };
+        col_of(4, vec![head, para(&desc, w, col::INK), scroll("page", col_of(3, rows)), thanks])
     }
 }
 
