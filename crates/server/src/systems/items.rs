@@ -217,7 +217,7 @@ pub fn stow(g: &mut Game, p: PlayerId) {
     if moved > 0 { g.sync_inventory(p); sync_storage(g, p); }
     let things = |n: u32| if n == 1 { "1 thing".to_string() } else { format!("{n} things") };
     match (moved, left) {
-        (0, 0) => g.notice(p, NoticeKind::Info, "Nothing in your bag has a place in the chest yet."),
+        (0, 0) => g.notice(p, NoticeKind::Info, "Nothing to put away. What is in your hotbar stays with you."),
         (0, _) => g.notice(p, NoticeKind::Warn, "The chest is full!"),
         (n, 0) => g.notice(p, NoticeKind::Good, format!("Put away {}.", things(n))),
         (n, _) => g.notice(p, NoticeKind::Info, format!("Put away {}, and then the chest was full.", things(n))),

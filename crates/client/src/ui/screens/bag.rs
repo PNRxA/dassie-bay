@@ -285,9 +285,9 @@ impl Screen for Storage {
         let left = col_of(4, vec![head("Chest", &chest), tools, list]).min(206.0, 0.0);
         let stow = button("Put away what has a place here", |s: &mut Storage, cx| { s.m.carry = None; cx.send(ClientMsg::Home(HomeMsg::Stow)); }).key("stow").tip("Your hotbar stays as it is").grow();
         let right = col_of(4, vec![head("Bag", &bag), row_of(3, vec![stow]), scroll("bag", cells(self, &bag, SlotRef::Bag, 0..bag.len(), 9).first())]).min(206.0, 0.0);
-        let shown = self.m.sel.get().copied().and_then(|r| Some((r, at(r, &me)?)));
+        let shown = self.m.carry.map(|c| c.0).or(self.m.sel.get().copied()).and_then(|r| Some((r, at(r, &me)?)));
         let mut foot = vec![cut(&shown.map_or(String::new(), |s| text::item_name(&s.1.item)), col::WOOD)];
-        if let Some((from, st)) = shown && self.m.carry.is_none() && matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. })) {
+        if let Some((from, st)) = shown && matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. })) {
             foot.push(primary("Place", move |_: &mut Storage, cx| { cx.act(UiAction::BeginPlace { from }); cx.close_all(); }).key("place"));
         }
         foot.push(hints(&[("Shift", "move across"), ("Right-click", "half")]));

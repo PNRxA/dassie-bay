@@ -226,6 +226,14 @@ and it stops before anybody explains it. Each scene has one choice of two kind a
 Tests: a tint survives moving, a save round trip and a visit; nobody paints a friend's chair; the paper of room 1 is still there after an upgrade; two hosts asking for one neighbour; host disconnecting, burrow unloading and festival starting during tea all leave the
 neighbour where the schedule wants them; a save without any new field looks as before. Risk: `npc.rs` is the most delicate file here. Tea lands last in its branch and can be left out without touching the rest.
 
+### What came out differently
+- **Colour** is the photo key while a piece of yours is in hand (`P`, right on the pad's cross); a second row of hints names Turn, Colour and Pick up. The paint shows on the piece in hand.
+- **`Strip(u8)`** names the room, because the desk stands in room 0. The desk lists the other rooms with what is in them. A roll that a room shows already is not used up.
+- **From the chest to the floor**: the storage window has a "Furniture" filter and "Place". "Put away" leaves the hotbar alone.
+- **Outdoors it is 160**: 1,280 pieces, and eight people moving and painting as fast as they are allowed, take p99 2 ms. Dawn took 50 ms at first, because every tile where something might grow asked every piece; `placement::covered` now looks at what stands near.
+- **Tea.** They set out a few seconds after the host is in. If the host goes out before they arrive, the invitation waits again until its three minutes are over. Nobody is asked away from somebody else's table. A bigger burrow, or a sofa where they meant to sit, makes them look for another place.
+- `--drive` moves the real pointer as well: a piece in hand follows that, not the events.
+
 ---
 
 ## 4. Three more places

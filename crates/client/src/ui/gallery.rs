@@ -253,7 +253,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("dialogue_choices", |u, _| { open(u, dialogue::DialogueBox::new(talk(vec!["Lovely day for it, whatever it is."])).staged(None)); }),
     ("dialogue_offer", |u, _| if let Some(q) = content().quests.values().find(|q| q.giver == "tilly") { open(u, dialogue::DialogueBox::new(talk(vec![""])).staged(Some(q.id.clone()))); }),
     ("dialogue_seal", |u, _| { let d = dialogue::DialogueBox::new(Dialogue { npc: "nerida".into(), pages: vec!["The tide brought something odd in last night. It hummed. I hummed back.".into()], shop: Some("bait_shop".into()), can_gift: true, mood: 1, ..Default::default() }).staged(None); open(u, d); }),
-    ("dialogue_scene", |u, _| { open(u, dialogue::DialogueBox::new(Dialogue { scene: Some("tilly".into()), ..talk(vec!["Lovely day for it, whatever it is."]) }).staged(None)); }),
+    ("dialogue_scene", |u, _| { open(u, dialogue::DialogueBox::new(Dialogue { scene: Some("tilly".into()), tea: true, ..talk(vec!["Lovely day for it, whatever it is."]) }).staged(None)); }),
     ("scene_say", |u, s| { s.stage = crate::world::rehearsed(s, false, false); open(u, dialogue::SceneBox::staged()); }),
     ("scene_ask", |u, s| { s.stage = crate::world::rehearsed(s, true, false); open(u, dialogue::SceneBox::staged()); }),
     ("scene_again", |u, s| { s.stage = crate::world::rehearsed(s, false, true); open(u, dialogue::SceneBox::staged()); }),

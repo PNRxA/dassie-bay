@@ -13,7 +13,7 @@ const PAID_GUESTS: u32 = 3;
 const LONGEST: f32 = 600.0;
 /// Visits remembered for somebody who is away. Nothing asks for as many.
 const MOST_DUE: u32 = 99;
-const VISIT: GameEvent = GameEvent::Together { what: "visit" };
+pub(super) const VISIT: GameEvent = GameEvent::Together { what: "visit" };
 /// At this many hearts a neighbour may call.
 const FOND: u32 = 4;
 /// How far above one's own level a friend can still explain something.
@@ -39,7 +39,7 @@ pub fn open(g: &mut Game, p: PlayerId) {
     g.send(p, ServerMsg::OpenGuestbook { owner, name, entries, may_sign: may_sign(g, p, owner) });
 }
 
-fn write(s: &mut PlayerSave, e: GuestEntry) {
+pub(super) fn write(s: &mut PlayerSave, e: GuestEntry) {
     s.home.guestbook.push(e);
     let extra = s.home.guestbook.len().saturating_sub(PAGES);
     s.home.guestbook.drain(..extra);

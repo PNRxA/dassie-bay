@@ -66,7 +66,7 @@ impl DialogueBox {
     }
     fn say(&mut self, pages: &[String]) { *self.talk.borrow_mut() = Talk::new(pages, TEXT_W, &read_width); }
     fn waiting(&self) -> bool { matches!(self.stage, Stage::Talking | Stage::Offer(_)) }
-    fn has_choices(&self) -> bool { self.d.scene.is_some() || self.d.can_gift || self.d.shop.is_some() || self.offers().next().is_some() }
+    fn has_choices(&self) -> bool { self.d.tea || self.d.scene.is_some() || self.d.can_gift || self.d.shop.is_some() || self.offers().next().is_some() }
     fn offers(&self) -> impl Iterator<Item = &Id> { self.d.offers.iter().filter(|o| !self.done.contains(o)) }
 
     fn advance(&mut self, cx: &mut Cx) {
@@ -96,6 +96,10 @@ impl DialogueBox {
                 if let Some(id) = self.d.scene.clone() {
                     v.push(choice("icon_heart", "Do you have a moment?", move |_: &mut DialogueBox, cx| { cx.send(ClientMsg::PlayScene(id.clone())); cx.close(); }));
                 }
+                if self.d.tea {
+                    let npc = self.d.npc.clone();
+                    v.push(choice("icon_tea", "Come to tea?", move |_: &mut DialogueBox, cx| { cx.send(ClientMsg::Home(HomeMsg::Invite(npc.clone()))); cx.close(); }));
+                }
                 if let Some(shop) = self.d.shop.clone() {
                     v.push(choice("icon_buy", "Browse the shop", move |_: &mut DialogueBox, cx| { cx.send(ClientMsg::OpenShop(shop.clone())); cx.close(); }));
                 }
@@ -105,7 +109,7 @@ impl DialogueBox {
                 }
                 let bye = choice("", "See you later", |_: &mut DialogueBox, cx| cx.close());
                 // Tapping through a chat should end it, not hand over a turnip.
-                v.push(if self.d.scene.is_none() && self.d.shop.is_none() && self.offers().next().is_none() { bye.first() } else { bye });
+                v.push(if self.d.scene.is_none() && !self.d.tea && self.d.shop.is_none() && self.offers().next().is_none() { bye.first() } else { bye });
             }
             Stage::Decide(q) => {
                 let (yes, no) = (q.clone(), q.clone());

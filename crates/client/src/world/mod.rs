@@ -329,9 +329,13 @@ impl World {
                 }
             }
             ServerMsg::EntityEnter(e) | ServerMsg::EntityUpdate(e) => {
+                // Somebody comes to tea.
+                if matches!((m, &e.kind), (ServerMsg::EntityEnter(_), EntityKind::Npc { .. })) && s.zone.zone.starts_with("home:")
+                    && self.map.and_then(|m| m.spots.get("entry")).is_some_and(|q| (q.x - e.x).hypot(q.y - e.y) < 3.0) { self.audio.at("knock", px(e.x, e.y), 0.9); }
                 let t = self.clock.stamp(self.now);
                 self.tracks.entry(e.id).or_insert_with(|| Track::new(t, pose_of(e)));
             }
+            ServerMsg::Dialogue(_) if s.zone.zone.starts_with("home:") => self.audio.ui("cup"),
             ServerMsg::EntityLeave(id) => { self.tracks.remove(id); }
             ServerMsg::Object { idx, state } => {
                 let i = *idx as usize;

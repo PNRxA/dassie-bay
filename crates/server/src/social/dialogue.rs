@@ -1,5 +1,5 @@
 //! Talking to neighbours, friendship and gifts.
-use super::{achievements, bag, festivals, letters, npc, quests, rewards, scenes, shops};
+use super::{achievements, bag, coop::tea, festivals, letters, npc, quests, rewards, scenes, shops};
 use crate::game::*;
 use dassie_shared::*;
 use rand::Rng;
@@ -161,6 +161,7 @@ pub fn talk(g: &mut Game, p: PlayerId, npc: &Id, entity: EntityId) {
         befriend(g, p, npc, points);
         achievements::add_xp(g, p, Skill::Friendship, 5);
     }
+    tea::talked(g, p, npc);
     let mut pages = vec![];
     if first {
         let s = g.save(p);
@@ -172,6 +173,8 @@ pub fn talk(g: &mut Game, p: PlayerId, npc: &Id, entity: EntityId) {
     let mood = !story.is_empty() as u8;
     pages.extend(story);
     let offers = quests::offers(g, p, npc);
+    // At somebody's table they have eyes for what is there.
+    if pages.is_empty() && let Some(l) = tea::line(g, p, n) { pages.push(l); }
     // Small talk, unless there is something to say already.
     if pages.is_empty() && let Some(l) = line(g, p, n) { pages.push(l); }
     if pages.is_empty() { pages.push("...".into()); }
@@ -181,7 +184,7 @@ pub fn talk(g: &mut Game, p: PlayerId, npc: &Id, entity: EntityId) {
     let shop = festivals::stall_kept_by(g, npc).or_else(|| shops::kept_by(g, npc));
     let can_gift = !gifted_today(g, p, npc);
     g.emit(p, GameEvent::Talked { npc: npc.clone() });
-    g.send(p, ServerMsg::Dialogue(Dialogue { npc: npc.clone(), entity: Some(entity), pages, mood, offers, shop, can_gift, scene: scenes::offered(g, p, npc), tea: false }));
+    g.send(p, ServerMsg::Dialogue(Dialogue { npc: npc.clone(), entity: Some(entity), pages, mood, offers, shop, can_gift, scene: scenes::offered(g, p, npc), tea: tea::offered(g, p, npc) }));
 }
 
 /// `{name}`, `{species}`, `{bay}`, and `{dig}`: where the big dig is these days.
@@ -208,6 +211,11 @@ fn conditions(g: &Game, s: &PlayerSave, npc: &str, l: &LineDef) -> Option<u32> {
         l.festival.as_ref().map(|f| festivals::current(g).as_ref() == Some(f)),
     ];
     (!conditions.contains(&Some(false))).then(|| conditions.iter().flatten().count() as u32)
+}
+
+/// Could they say this to this player now?
+pub fn fits(g: &Game, p: PlayerId, npc: &str, l: &LineDef) -> bool {
+    g.save(p).is_some_and(|s| s.friends.get(npc).map_or(0, |f| f.level()) >= l.min_level && l.min_days <= g.days_here(p) && conditions(g, s, npc, l).is_some())
 }
 
 /// How likely a line is to be picked for small talk; `None` if it does not fit now.

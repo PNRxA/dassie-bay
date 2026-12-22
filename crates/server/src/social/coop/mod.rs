@@ -17,6 +17,7 @@ pub struct State {
     seesaw: seesaw::State,
     maps: maps::State,
     visits: visits::State,
+    tea: tea::State,
     /// What each player's client was last told, by object: their zone and the version of each activity in it.
     known: HashMap<PlayerId, (Id, BTreeMap<ObjectIdx, u64>)>,
     /// The last version given out. Every change to an activity takes a new one.
@@ -73,6 +74,7 @@ pub fn tick(g: &mut Game) {
     seesaw::tick(g);
     maps::tick(g);
     visits::tick(g);
+    tea::tick(g);
     publish(g);
 }
 
@@ -108,6 +110,7 @@ pub fn on_join(g: &mut Game, p: PlayerId) {
     g.social.coop.known.remove(&p);
     bigdig::on_join(g, p);
     visits::on_join(g, p);
+    tea::on_join(g, p);
     maps::on_join(g, p);
 }
 /// Also called for everyone when the bay shuts down.
@@ -115,6 +118,7 @@ pub fn on_leave(g: &mut Game, p: PlayerId) {
     pot::on_leave(g, p);
     seesaw::leave(g, p);
     maps::on_leave(g, p);
+    tea::on_leave(g, p);
     g.social.coop.known.remove(&p);
 }
 pub fn on_new_day(g: &mut Game) {

@@ -2,7 +2,7 @@
 //!
 //! Every neighbour always has a place, whether or not anybody is there to see it. Out of sight they
 //! simply turn up where they should be; in sight they walk there, through doors and all.
-use super::{dialogue, festivals, quests};
+use super::{coop::tea, dialogue, festivals, quests};
 use crate::game::*;
 use crate::systems::zones;
 use dassie_shared::*;
@@ -62,7 +62,7 @@ struct Actor {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct Plan { zone: Id, spot: Id, x: f32, y: f32, activity: NpcActivity, /** Festival guests look at this. */ look: Option<(f32, f32)> }
+struct Plan { zone: Id, spot: Id, x: f32, y: f32, activity: NpcActivity, /** Guests of a festival, or at a table, look at this. */ look: Option<(f32, f32)> }
 
 impl Actor {
     fn hidden(&self) -> bool { self.arrived && self.plan.activity == NpcActivity::Sleep }
@@ -99,6 +99,13 @@ pub fn attend(g: &mut Game, npc: &str, p: PlayerId, seconds: f32) {
     if let Some(a) = g.social.npc.actors.get_mut(npc) { a.busy = Some((p, until)); }
 }
 
+/// Is somebody still talking to them?
+pub fn listening(g: &Game, npc: &str) -> bool { g.social.npc.actors.get(npc).is_some_and(|a| a.busy.is_some()) }
+
+/// Is this neighbour where the schedule, the weather and the day want them?
+#[cfg(test)]
+pub fn plan_is_kept(g: &Game, npc: &str) -> bool { plan(g, npc).zip(g.social.npc.actors.get(npc)).is_some_and(|(p, a)| (&p.zone, &p.spot) == (&a.plan.zone, &a.plan.spot) && a.arrived && a.zone == p.zone) }
+
 /// No longer waiting for this player.
 pub fn release(g: &mut Game, npc: &str, p: PlayerId) {
     if let Some(a) = g.social.npc.actors.get_mut(npc) && a.busy.is_some_and(|b| b.0 == p) { a.busy = None; }
@@ -113,6 +120,7 @@ pub fn marker(g: &Game, p: PlayerId, npc: &str) -> Marker {
 /// A zone was just loaded (it may have been unloaded before): NPCs inside need new entities.
 pub fn on_zone_loaded(g: &mut Game, zone: &str) {
     cast(g);
+    if zones::home_owner(zone).is_some() { see_home(g, zone); }
     // Nobody was looking, so whoever had settled can find a better place to stand: all step aside first, then one by one.
     let mut again: HashMap<&Id, Plan> = HashMap::new();
     for id in g.c.npcs.keys() {
@@ -129,6 +137,19 @@ pub fn on_zone_loaded(g: &mut Game, zone: &str) {
         let (x, y) = zones::safe_pos(g, zone, &CAPS, x, y);
         if let Some(a) = g.social.npc.actors.get_mut(id) { (a.x, a.y, a.entity) = (x, y, None); }
         show(g, id);
+    }
+}
+
+/// A burrow is no place to wait for one's next visit: whoever was still in it when it was unloaded, and is not at tea there,
+/// is where their schedule wants them by now.
+fn see_home(g: &mut Game, zone: &str) {
+    let left: Vec<Id> = g.social.npc.actors.iter().filter(|(_, a)| a.zone == zone).map(|(id, _)| id.clone()).collect();
+    for id in left {
+        let Some(p) = plan(g, &id).filter(|p| p.zone != zone) else { continue };
+        let p = settle_in(g, &id, p);
+        let (to, x, y) = (p.zone.clone(), p.x, p.y);
+        if let Some(a) = g.social.npc.actors.get_mut(&id) { a.plan = p; a.busy = None; }
+        arrive(g, &id, &to, x, y, true);
     }
 }
 
@@ -179,6 +200,9 @@ fn plan(g: &Game, id: &str) -> Option<Plan> {
             zone: OVERWORLD.into(), spot: format!("festival:{}", f.id), x: at.0, y: at.1,
             activity: NpcActivity::Idle, look: Some((x, y)),
         });
+    }
+    if let Some(t) = tea::plan(g, id) {
+        return Some(Plan { activity: if t.table.is_some() { NpcActivity::Sit } else { NpcActivity::Idle }, zone: t.zone, spot: t.spot, x: t.x, y: t.y, look: t.table });
     }
     let wet = matches!(g.world.weather, Weather::Rain | Weather::Storm | Weather::Snow);
     let s = if wet && !n.rainy_schedule.is_empty() { &n.rainy_schedule } else { &n.schedule };
@@ -281,6 +305,11 @@ fn replan(g: &mut Game, id: &str) {
     a.think_at = 0;
 }
 
+/// The spot in the overworld in front of an interior. All burrows are in the one tree.
+fn door_to(zone: &str) -> Id { if zones::home_owner(zone).is_some() { "baobab".into() } else { format!("door_{zone}") } }
+/// A spot by the zone it is in, whatever map that has at the moment.
+fn spot_in(g: &Game, zone: &str, spot: &str) -> Option<(f32, f32)> { g.spot(&zones::template_of(g, zone)?, spot) }
+
 fn travel(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, visits: &mut usize) {
     let now = g.tick;
     let Some(a) = g.social.npc.actors.get(id) else { return };
@@ -306,18 +335,20 @@ fn travel(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, visits:
     let plan = a.plan.clone();
     let (from, zone) = (a.tile(), a.zone.clone());
     let unseen = !seen(&zone, a.x, a.y);
-    if unseen && !seen(&plan.zone, plan.x, plan.y) { return arrive(g, id, &plan.zone, plan.x, plan.y, true); }
+    // Nobody finds a guest at their table who has not come in by the door.
+    let calling = zone != plan.zone && zones::home_owner(&plan.zone).is_some();
+    if unseen && !calling && !seen(&plan.zone, plan.x, plan.y) { return arrive(g, id, &plan.zone, plan.x, plan.y, true); }
     // The next place to walk to in this zone: the spot itself, or the door on the way there.
     let through = if zone == plan.zone { None }
-        else if zone == OVERWORLD { Some((format!("door_{}", plan.zone), plan.zone.clone(), "entry".to_string())) }
-        else { Some(("entry".to_string(), OVERWORLD.to_string(), format!("door_{zone}"))) };
-    let next = match &through { None => Some((plan.x, plan.y)), Some((door, _, _)) => g.spot(&zone, door) };
+        else if zone == OVERWORLD { Some((door_to(&plan.zone), plan.zone.clone(), "entry".to_string())) }
+        else { Some(("entry".to_string(), OVERWORLD.to_string(), door_to(&zone))) };
+    let next = match &through { None => Some((plan.x, plan.y)), Some((door, _, _)) => spot_in(g, &zone, door) };
     let Some((x, y)) = next else { return arrive(g, id, &plan.zone, plan.x, plan.y, true) };
     let there = (a.x - x).hypot(a.y - y) < 0.8;
     match &through {
         None if there => return arrive(g, id, &zone, plan.x, plan.y, true),
         Some((_, to, spot)) if there || unseen && !seen(&zone, x, y) => {
-            let (x, y) = g.spot(to, spot).unwrap_or((plan.x, plan.y));
+            let (x, y) = spot_in(g, to, spot).unwrap_or((plan.x, plan.y));
             return arrive(g, id, to, x, y, false);
         }
         _ => {}

@@ -82,6 +82,8 @@ impl App {
 
     fn mouse(&mut self, to: Vector2) {
         self.script.drive.mouse = to;
+        // What is asked for between events is where the real pointer is.
+        Input::singleton().warp_mouse(to);
         let mut e = InputEventMouseMotion::new_gd();
         if self.script.drive.drag.is_some() { e.set_button_mask(MouseButtonMask::LEFT); }
         e.set_position(to);
