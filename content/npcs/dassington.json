@@ -1,0 +1,138 @@
+[
+ {
+  "id": "dassington",
+  "name": "Professor Dassington",
+  "species": "hyrax",
+  "title": "Rock hyrax curator",
+  "bio": "Curator of the museum, author of forty unpublished pamphlets, and closest living relative (he will tell you) of the African elephant. Professor Dassington knows a very great deal, and is worried that somebody will ask him how.",
+  "birthday": ["autumn", 6],
+  "loves": ["giant_hyrax_skull", "stone_tablet", "carrot_cake", "writing_desk", "golden_scarab"],
+  "likes": ["tag:fossil", "tag:relic", "paper", "rooibos_tea", "amber_mosquito", "tag:mineral"],
+  "dislikes": ["dino_nuggets", "toy_box", "sand_flea"],
+  "schedule": [
+   {"hour": 7, "spot": "kopje_sunrock", "activity": "sit"},
+   {"hour": 9, "spot": "counter", "zone": "museum", "activity": "work"},
+   {"hour": 17, "spot": "vale_gate", "activity": "work"},
+   {"hour": 19, "spot": "plaza_bench", "activity": "sit"},
+   {"hour": 21, "spot": "entry", "zone": "town_hall", "activity": "idle"},
+   {"hour": 23, "spot": "home_dassington", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 8, "spot": "counter", "zone": "museum", "activity": "work"},
+   {"hour": 18, "spot": "entry", "zone": "post_office", "activity": "idle"},
+   {"hour": 20, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 23, "spot": "home_dassington", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "Professor Dassington, curator! Before you ask: yes, the elephant IS our nearest living relative. You weren't going to ask? Astonishing.", "intro": true},
+   {"text": "Consider the toenail. Mine, and the elephant's. Practically identical. I have a slide show."},
+   {"text": "Strictly speaking, that isn't a rock. Strictly speaking, very few things are."},
+   {"text": "Our collection has gaps. I like to think of them as exhibits that are running late."},
+   {"text": "I must ask you not to touch the pottery. I must also ask you to look VERY closely at the pottery."},
+   {"text": "Dr. Nerida insists the sea wing needs \"actual water\". Scientists!"},
+   {"text": "Hyraxes have small tusks. SMALL, yes. So does a small elephant.", "min_level": 2},
+   {"text": "I wrote to the elephants, you know. A formal letter of kinship. One awaits the reply.", "min_level": 2},
+   {"text": "Granny Kopje calls me \"Dassie\". In front of visitors. I've a forty-page objection to it, which I have never sent.", "min_level": 4},
+   {"text": "Coprolite is fossilised dung. It is also the only exhibit Twitch has ever described as \"beautiful\". I agreed with him.", "min_level": 4},
+   {"text": "Do you ever feel you've been handed the wrong coat, and it fits, and so you say nothing? Purely a scholarly question.", "min_level": 6},
+   {"text": "I grew up in the packing room. Fifty crates of books, one small lamp. I read them in the order they'd fit under the door.", "min_level": 6},
+   {"text": "You've never once asked where I studied. People don't. I do wish they would, and I do hope they won't.", "min_level": 8},
+   {"text": "A museum's only a way of saying \"somebody was here, and we noticed\". I should like to be noticed one day. Accurately.", "min_level": 8},
+   {
+    "text": "My dear {name}. I've revised the family tree. Hyrax, elephant, manatee... and I've taken a liberty with the last branch. It's you.",
+    "min_level": 10
+   },
+   {"text": "I've a new exhibit planned. It's an empty chair, beside mine. The label just reads: \"Reserved. Not a specimen.\"", "min_level": 10},
+   {"text": "Hatching season! Sixty-six million years ago this valley was all prams.", "season": "spring"},
+   {"text": "One basks on the kopje from seven to nine. It's thermoregulation. It's very serious. You may bring a towel.", "season": "summer"},
+   {
+    "text": "Leaf litter, {name}! Tomorrow's fossils, just lying about! Unlabelled! It keeps me up at night!",
+    "season": "autumn"
+   },
+   {"text": "Elephants don't hibernate. Neither do I. I merely curate from beneath a blanket.", "season": "winter"},
+   {"text": "Rain washes the soil off the bones. After a good shower, half my collection comes up to say hello.", "weather": "rain"},
+   {"text": "The skeletons rattle in this. I've told them it's only wind. One of them seemed unconvinced.", "weather": "storm"},
+   {"text": "Visibility is prehistoric.", "weather": "fog"},
+   {
+    "text": "Forgive me, I don't lecture before nine. I'm still warming up. Literally.",
+    "hours": [5, 9]
+   },
+   {
+    "text": "Evening! I was just comparing the moon with a drawing of the moon. The drawing's very good.",
+    "hours": [19, 24]
+   },
+   {"text": "A living dinosaur in my museum! Would you stand by the plinth? Only for scale! Only for an hour!", "player_species": "dinosaur"},
+   {"text": "Pinniped, splendid! Sea-going cousin of the bear, more or less. We all have ONE surprising relation.", "player_species": "seal"},
+   {"text": "A fellow hyrax! Show me your toenails! Magnificent! Elephantine! Welcome home!", "player_species": "hyrax"},
+   {"text": "Your donation's by the door, where the light comes in. I've straightened the label twice today. Habit.", "after_quest": "small_wonders"},
+   {"text": "Granny knew all along, of course. She gave me the title when I was six. She says it was never a joke.", "after_quest": "dassington_2"},
+   {"text": "\"Professor, by unanimous vote.\" It's on the brass plate. I polish it in the evenings. I go round the word \"unanimous\" twice.", "after_quest": "dassington_3"},
+   {"text": "Ghosts are merely history with the labels fallen off. Boo, incidentally.", "festival": "spooky_kopje"},
+   {"text": "The yam! An underrated tuber! I've brought nine! And notes!", "festival": "harvest_potluck"},
+   {"text": "A plea! If any egg appears to be over sixty million years old, do NOT put it in the basket!", "festival": "egg_hunt"}
+  ],
+  "gift_love": ["Is it... may I... oh, I must sit down. This is significant! YOU are significant!", "In all my years of curating I've never been given an acquisition for my own mantelpiece."],
+  "gift_like": ["A most discerning choice! I shall catalogue it under \"Joys, Minor to Middling\"!", "Ah! Now THAT has provenance! It has provenance because you gave it to me!"],
+  "gift_neutral": ["How very... it's an object. I'm fond of objects.", "Thank you. I shall research it thoroughly."],
+  "gift_dislike": ["I see. And is it... finished? Is this how it's meant to be?", "An elephant would accept this with dignity. I shall try to be worthy of the elephant."],
+  "rewards": {
+   "1": {
+    "pebbles": 100,
+    "items": [
+     ["ammonite", 1]
+    ]
+   },
+   "2": {
+    "items": [
+     ["paper", 6],
+     ["trilobite", 1]
+    ]
+   },
+   "3": {
+    "items": [
+     ["bone_table", 1]
+    ]
+   },
+   "4": {
+    "pebbles": 300,
+    "items": [
+     ["amber_mosquito", 1]
+    ]
+   },
+   "5": {
+    "items": [
+     ["dino_lamp", 1]
+    ]
+   },
+   "6": {
+    "pebbles": 500,
+    "items": [
+     ["stone_tablet", 1]
+    ]
+   },
+   "7": {
+    "items": [
+     ["footprint_rug", 1]
+    ]
+   },
+   "8": {
+    "items": [
+     ["giant_hyrax_skull", 1]
+    ]
+   },
+   "9": {
+    "pebbles": 1000,
+    "sunstones": 5,
+    "items": [
+     ["clay_pot", 2]
+    ]
+   },
+   "10": {
+    "title": "Honorary Elephant",
+    "items": [
+     ["painting_hyrax", 1]
+    ]
+   }
+  }
+ }
+]

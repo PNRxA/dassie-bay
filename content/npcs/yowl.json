@@ -1,0 +1,138 @@
+[
+ {
+  "id": "yowl",
+  "name": "Maestro Yowl",
+  "species": "hyrax",
+  "title": "Tree hyrax choirmaster",
+  "bio": "Conductor, composer and noise complaint. Maestro Yowl speaks in musical directions and rehearses at midnight, because that is when the hills listen. He has not held the famous high note since the storm. He has said this is a \"stylistic choice\".",
+  "birthday": ["autumn", 9],
+  "loves": ["honey_toast", "choir_sheet_music", "gramophone", "golden_mask", "cicada"],
+  "likes": ["wild_honey", "rooibos_tea", "cricket", "piano", "tag:sweet", "bronze_bell"],
+  "dislikes": ["headphones", "clam_chowder", "pufferfish", "kelp_noodles"],
+  "schedule": [
+   {"hour": 8, "spot": "home_yowl", "activity": "sleep"},
+   {"hour": 11, "spot": "choir_rocks", "activity": "sing"},
+   {"hour": 13, "spot": "counter", "zone": "choir_hall", "activity": "work"},
+   {"hour": 16, "spot": "plaza_stage", "activity": "sing"},
+   {"hour": 19, "spot": "choir_rocks", "activity": "sing"},
+   {"hour": 21, "spot": "plaza_stage", "activity": "sing"},
+   {"hour": 23, "spot": "kopje_lookout", "activity": "sing"}
+  ],
+  "rainy_schedule": [
+   {"hour": 8, "spot": "home_yowl", "activity": "sleep"},
+   {"hour": 12, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 15, "spot": "entry", "zone": "town_hall", "activity": "sing"},
+   {"hour": 18, "spot": "entry", "zone": "museum", "activity": "idle"},
+   {"hour": 20, "spot": "entry", "zone": "town_hall", "activity": "sing"},
+   {"hour": 23, "spot": "home_yowl", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "(Fortissimo) A NEW VOICE! Speak! Again! From the belly! A mezzo-something! I am MAESTRO YOWL! You will be in the SECOND ROW!", "intro": true},
+   {"text": "They ask me to keep it down. Down WHERE? There is nowhere down for it to GO!"},
+   {"text": "I do not shout. I PROJECT. The shutters rattle because they are MOVED."},
+   {"text": "Parker is late, flat, and wearing sandals. He is the finest musician I know. Tell him NOTHING."},
+   {"text": "(Pianissimo) ... No. I don't care for it."},
+   {"text": "The composer rests. The composer does NOT nap. The composer is a long, horizontal REST."},
+   {"text": "Every voice has a place! Even Flop's! Flop's place is the back! Possibly further!", "min_level": 2},
+   {"text": "They write to me, you know. \"Dear Loud One.\" FAN mail! From every house on the lane!", "min_level": 2},
+   {"text": "Bristle has the best ear in the bay. He hums, and he thinks I don't hear. I hear EVERYTHING. I am mostly EAR.", "min_level": 4},
+   {"text": "The rests are as important as the notes. (Rest.) There. That was some of my best work.", "min_level": 4},
+   {"text": "My sister lives in the woods. We don't sing together at present. It's a... it is a long fermata.", "min_level": 6},
+   {"text": "There is a note. The top one. I don't take it now. It's a stylistic choice, it's quite usual, who's ASKING?", "min_level": 6},
+   {"text": "(Quietly) Do you know what's at the end of a very loud song? A great deal of quiet. I have never got used to it.", "min_level": 8},
+   {"text": "I sang the night it went to sleep. My debut. I hit the high note, and out went the world. One draws conclusions.", "min_level": 8},
+   {
+    "text": "You're not in the second row, {name}. I moved you weeks ago. You are the reason I look up from the music.",
+    "min_level": 10
+   },
+   {"text": "(Mezzo piano) I practised saying this at a reasonable volume. Thank you. For all of it. There. Now, FROM THE TOP!", "min_level": 10},
+   {"text": "The birds have started before my DOWNBEAT! Again! Every YEAR!", "season": "spring"},
+   {"text": "Warm air CARRIES! They heard me on the mainland on Tuesday! They sent a LETTER!", "season": "summer"},
+   {"text": "Rust! Gold! Woodsmoke! ADAGIO! Somebody fetch me a scarf I can fling!", "season": "autumn"},
+   {"text": "Scarves on! Throats covered! One cough in the altos, and I'll have you all in WOOL!", "season": "winter"},
+   {"text": "The rain is in four-four! At last, a section that can COUNT!", "weather": "rain"},
+   {"text": "I... do not perform in this. The strings are out of tune. Sit. Sit closer. Hum something. Something small.", "weather": "storm"},
+   {"text": "The wind's come in on MY entrance! Put your arm DOWN! I'M conducting!", "weather": "windy"},
+   {"text": "(Muffled forte) I'M OVER HERE!", "weather": "fog"},
+   {
+    "text": "It's MORNING? People do this on PURPOSE?",
+    "hours": [5, 12]
+   },
+   {
+    "text": "Ah, NIGHT! The hills are awake, the moon is lit, and the neighbours are LISTENING! They have no CHOICE!",
+    "hours": [21, 24]
+   },
+   {"text": "A dinosaur! Such lungs! Such a chest! One roar on the DOWNBEAT, and we'll need new windows!", "player_species": "dinosaur"},
+   {"text": "A seal! Natural vibrato! Clap those flippers! OFF the beat! Good, that's exactly as wrong as I need!", "player_species": "seal"},
+   {"text": "Fellow YOWLER! Have you done the midnight scream yet? Has nobody TAUGHT you? Oh, we'll wake this VALLEY!", "player_species": "hyrax"},
+   {"text": "Page forty-one was in a BIRD'S NEST! The chicks had improved it! We're keeping the changes!", "after_quest": "the_missing_note"},
+   {"text": "I took the high note on Thursday, in the bath. Nothing fell asleep! A soap dish broke. I have never been so HAPPY.", "after_quest": "yowl_2"},
+   {"text": "Did you HEAR her? Did you hear my SISTER? I came in soft. ME! So that nobody would miss it.", "after_quest": "clementine_3"},
+   {"text": "TONIGHT! It is TONIGHT! Nobody speak! Everybody SING! Why is nobody CRYING yet?", "festival": "long_night_choir"},
+   {"text": "(Pianissimo) For this one, I'll whisper. Only this one.", "festival": "lantern_night"},
+   {"text": "Fireworks! Percussion for the SKY! At LAST, somebody else is being loud!", "festival": "new_tide"}
+  ],
+  "gift_love": ["BRAVO! Encore! No, that's greedy! Yes! ENCORE!", "(Molto tenero) I have a very large voice, and just now I can't find it anywhere."],
+  "gift_like": ["A charming little overture! I am moved! I've moved over THERE!", "Splendid! It has RHYTHM! I don't know how, but it has!"],
+  "gift_neutral": ["Mm. An intermission of a gift. Pleasant. One stretches one's legs.", "Thank you! It sits comfortably in the middle register!"],
+  "gift_dislike": ["That is a WRONG NOTE. Played with feeling! But wrong!", "(Diminuendo) ... Oh."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["honey_toast", 2]
+    ]
+   },
+   "2": {
+    "items": [
+     ["music_stand", 1]
+    ]
+   },
+   "3": {
+    "pebbles": 200,
+    "items": [
+     ["bronze_bell", 1]
+    ]
+   },
+   "4": {
+    "items": [
+     ["bow_tie", 1],
+     ["wild_honey", 3]
+    ]
+   },
+   "5": {
+    "pebbles": 400,
+    "items": [
+     ["lace_ruff", 1]
+    ]
+   },
+   "6": {
+    "items": [
+     ["gramophone", 1]
+    ]
+   },
+   "7": {
+    "sunstones": 4,
+    "items": [
+     ["wind_chime_small", 2]
+    ]
+   },
+   "8": {
+    "items": [
+     ["ancient_whistle", 1]
+    ]
+   },
+   "9": {
+    "pebbles": 1000,
+    "items": [
+     ["music_box", 1]
+    ]
+   },
+   "10": {
+    "title": "Front Row",
+    "items": [
+     ["piano", 1]
+    ]
+   }
+  }
+ }
+]

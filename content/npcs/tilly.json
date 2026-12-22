@@ -1,0 +1,134 @@
+[
+ {
+  "id": "tilly",
+  "name": "Tilly",
+  "species": "dinosaur",
+  "title": "Triceratops farmer",
+  "bio": "Up before the sun and rather smug about it. Tilly inherited the farm, three good horns and no patience for fuss. She will tell you what your soil needs, then what you need, and be right about both.",
+  "birthday": ["spring", 2],
+  "loves": ["pumpkin", "carrot_cake", "sunflower", "corn_bread", "garden_gnome"],
+  "likes": ["tag:crop", "tag:seed", "clay", "honey_toast", "honeybee"],
+  "dislikes": ["lobster_roll", "sea_glass", "perch"],
+  "schedule": [
+   {"hour": 6, "spot": "farm_field", "activity": "work"},
+   {"hour": 9, "spot": "farm_gate", "activity": "work"},
+   {"hour": 17, "spot": "farm_barn", "activity": "work"},
+   {"hour": 18, "spot": "orchard", "activity": "wander"},
+   {"hour": 20, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 22, "spot": "home_tilly", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 6, "spot": "farm_barn", "activity": "work"},
+   {"hour": 9, "spot": "farm_gate", "activity": "work"},
+   {"hour": 17, "spot": "farm_barn", "activity": "work"},
+   {"hour": 18, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 21, "spot": "home_tilly", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "You'll be the new one. Tilly. That's a farm. Those are your hands. I expect the three of you'll get along.", "intro": true},
+   {"text": "Right. Water in the morning, weed at noon, worry never. That's the whole book."},
+   {"text": "Soil's like people. Mostly wants a drink, a bit of sun, and to be left alone on Tuesdays."},
+   {"text": "Ankie's been round to mend my fence again. Third time this month. It's a very well-mended fence."},
+   {"text": "Nibbles tried to sell me my own turnips. I nearly bought them, he was that good."},
+   {"text": "You're standing on my beans. No, you're fine. They needed toughening."},
+   {"text": "Got three horns and I use one for pointing. That one's wind. That one's rain. This one's you, stood about.", "min_level": 2},
+   {"text": "I talk to the seedlings. Not chat. Instructions.", "min_level": 2},
+   {"text": "My brother Trent went off to the mainland to sell insurance. Insurance! There's no root on that at all.", "min_level": 4},
+   {"text": "Rexford cries when I bring the first strawberries. Every year. I bring a towel now.", "min_level": 4},
+   {"text": "There's a corner up north I don't plant. Don't ask about it on a weekday.", "min_level": 6},
+   {"text": "I'm not one for speeches. You turn up. That's worth more than rain, some weeks.", "min_level": 6},
+   {"text": "Mum used to say a farm's just one long goodbye to vegetables. She was funnier than me.", "min_level": 8},
+   {"text": "Saved you the good stool by the fire. Glared at Saltwick till he moved.", "min_level": 8},
+   {"text": "If you ever go off and sell insurance, I'll come and fetch you back by the ear. That's love, that is.", "min_level": 10},
+   {"text": "Trent asked who's helping these days. I said, family. Then I had to go and look at the pumpkins a while.", "min_level": 10},
+   {"text": "Everything's coming up at once and shouting. Best week of the year, if you don't like sleep.", "season": "spring"},
+   {"text": "Hot enough to bake a yam in its bed. Get your water down early or don't bother.", "season": "summer"},
+   {"text": "This is the bit where the ground says thank you. Try and look like you deserve it.", "season": "autumn"},
+   {"text": "Winter's not dead, it's resting. Frost kale, snow radish. Some things only get sweet when it's hard.", "season": "winter"},
+   {"text": "Free water! Hear that? That's the sky doing your chores.", "weather": "rain"},
+   {"text": "Barn's shut, geese are cross, crops'll cope. Get inside before you're a kite.", "weather": "storm"},
+   {"text": "Hold your hat. If you haven't got a hat, hold somebody else's.", "weather": "windy"},
+   {"text": "Snow's a blanket. People forget that. Cold on top, snug under.", "weather": "snow"},
+   {
+    "text": "You're up. Good. World's better before breakfast, and there's fewer people in it.",
+    "hours": [5, 9]
+   },
+   {
+    "text": "Sit yourself down. Day's done. It'll be there tomorrow, looking for us.",
+    "hours": [18, 24]
+   },
+   {"text": "Good strong shoulders on you. Dinosaurs dig well. We're built like ploughs with opinions.", "player_species": "dinosaur"},
+   {"text": "Never had a seal on the land before Coralie's cousin. He lay on the marrows. Best marrows we ever had.", "player_species": "seal"},
+   {"text": "Hyraxes eat my clover and say it was the wind. Wind doesn't burp, love.", "player_species": "hyrax"},
+   {"text": "Had a look at your rows. Bit wobbly. Mine were too, first year. Don't tell the rows.", "after_quest": "soil_and_sunshine"},
+   {"text": "North corner's got leaves on it now. I have my tea there. Don't need to say much.", "after_quest": "tilly_3"},
+   {"text": "Ankie and me are building a gate. Together. It's taking ages. No complaints.", "after_quest": "ankie_3"},
+   {"text": "All that on the table was mud and hope once. Go on. Have seconds of the hope.", "festival": "harvest_potluck"},
+   {"text": "A whole day of sitting. On grass. On purpose. Fine. It's nice. Don't tell the hoe.", "festival": "blossom_picnic"},
+   {"text": "Check the cabbages. I'm not saying there's an egg in them. I'm saying I'd be thorough.", "festival": "egg_hunt"}
+  ],
+  "gift_love": ["Well, now. Look at that. You've gone and got me right in the soft bit.", "That's proper, that is. That's going on the good shelf, next to Mum's trowel."],
+  "gift_like": ["Useful. Kind. Two best things a present can be.", "Good stuff. You've an eye. Two of them, and they both work."],
+  "gift_neutral": ["Ta. I'll find it a job.", "Hm. It'll do for something. Everything does."],
+  "gift_dislike": ["I'll put it on the compost. No, that's a compliment. Nearly.", "Bless you. What is it for, though? Actually, don't say."],
+  "rewards": {
+   "1": {
+    "pebbles": 200,
+    "items": [
+     ["clay", 5]
+    ]
+   },
+   "2": {
+    "items": [
+     ["carrot_cake", 2]
+    ]
+   },
+   "3": {
+    "items": [
+     ["watering_can_2", 1]
+    ]
+   },
+   "4": {
+    "items": [
+     ["corn_bread", 3],
+     ["garden_gnome", 1]
+    ]
+   },
+   "5": {
+    "items": [
+     ["scarecrow", 1]
+    ]
+   },
+   "6": {
+    "pebbles": 500,
+    "items": [
+     ["wild_honey", 3]
+    ]
+   },
+   "7": {
+    "items": [
+     ["wooden_fence", 8],
+     ["garden_arch", 1]
+    ]
+   },
+   "8": {
+    "items": [
+     ["pumpkin_pie", 3]
+    ]
+   },
+   "9": {
+    "pebbles": 1000,
+    "items": [
+     ["hoe_2", 1]
+    ]
+   },
+   "10": {
+    "title": "Honorary Farmhand",
+    "items": [
+     ["straw_hat", 1],
+     ["sunflower_vase", 1]
+    ]
+   }
+  }
+ }
+]

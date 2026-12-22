@@ -1,0 +1,132 @@
+[
+ {
+  "id": "saltwick",
+  "name": "Captain Saltwick",
+  "species": "seal",
+  "title": "Elephant seal ferry captain",
+  "bio": "Has sailed the seven seas, or by his count, eleven. Captain Saltwick runs the ferry and a trade in stories so tall they need rigging. Ask him about the giant squid. Do not ask him about the storm.",
+  "birthday": ["summer", 4],
+  "loves": ["lobster_roll", "sunken_crown", "captain_hat", "old_compass", "swordfish"],
+  "likes": ["tag:fish", "tag:shell", "driftwood", "clam_chowder", "message_bottle"],
+  "dislikes": ["garden_salad", "kelp_noodles", "tag:bug"],
+  "schedule": [
+   {"hour": 6, "spot": "dock", "activity": "work"},
+   {"hour": 9, "spot": "dock_end", "activity": "work"},
+   {"hour": 17, "spot": "dock_end", "activity": "work"},
+   {"hour": 19, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 23, "spot": "home_saltwick", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 7, "spot": "dock_end", "activity": "work"},
+   {"hour": 13, "spot": "entry", "zone": "general_store", "activity": "idle"},
+   {"hour": 15, "spot": "dock_end", "activity": "work"},
+   {"hour": 20, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 23, "spot": "home_saltwick", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "Ahoy! We've met, I brought you in! You were green as a kelp cake! Captain Saltwick, of the good ship... well, of the ship!", "intro": true},
+   {"text": "On my whiskers, I once saw a fish so big it had its own weather. Drizzle, mostly."},
+   {"text": "I've wrestled a kraken. Twice! He asked for the second one."},
+   {"text": "This nose? Won it in a card game. The other fellow's been quiet ever since."},
+   {"text": "Never trust a calm sea, a free lunch, or a pelican that knows your name."},
+   {"text": "Eleven seas, I've sailed. There's four they don't tell you about. For tax reasons."},
+   {"text": "Coralie says none of my stories are true. I say, which bit? She says, \"the bit after ahoy\".", "min_level": 2},
+   {"text": "Had a parrot once. She left me for a better conversationalist. A lamp post, it was.", "min_level": 2},
+   {"text": "The ferry's called \"Second Helping\". The first one was called \"Helping\". Let's leave that there.", "min_level": 4},
+   {"text": "Pip asks how it ends, every time. Nobody else asks how it ends. They just ask when.", "min_level": 4},
+   {"text": "You can tell a big story to a whole room, lad or lass, and nobody'll notice there's a small one you're sitting on.", "min_level": 6},
+   {"text": "I don't put out after dark any more. Tides. Yes. It's the tides.", "min_level": 6},
+   {"text": "There was a lantern, once, on black water. Bobbing about like a daft little star. That's not a story. That's just... that was.", "min_level": 8},
+   {"text": "I talk loud so as not to hear the sea, some nights. There. Never told that one. No squid in it at all.", "min_level": 8},
+   {"text": "I've bragged of a hundred crews. Made up ninety-nine. You're the one I'd put in the log in ink.", "min_level": 10},
+   {"text": "Come aboard whenever you like. No fare. No fare ever. You brought the old barge something to come home for.", "min_level": 10},
+   {"text": "Spring tides! Highest I've seen since the one that put a whale in the bell tower. Lovely fella. Punctual.", "season": "spring"},
+   {"text": "So hot out there today the flying fish were queueing for a bit of shade.", "season": "summer"},
+   {"text": "Autumn swell, that. She rolls you like dough. Rexford should hire her.", "season": "autumn"},
+   {"text": "It was so cold one winter our words froze. We had to fry 'em up to hear what the mate had said.", "season": "winter"},
+   {"text": "Rain? That's just the sea coming round to visit.", "weather": "rain"},
+   {"text": "Boat's tied. Boat's tied twice. Don't... just don't go out on the end tonight. Do that for me.", "weather": "storm"},
+   {"text": "I once sailed through a fog so thick we moored to it.", "weather": "fog"},
+   {"text": "Ha! Smell that! That's a wind that's been places and wants to tell you!", "weather": "windy"},
+   {
+    "text": "Up with the gulls. They've got mouths on them, gulls. I've learnt words.",
+    "hours": [5, 9]
+   },
+   {
+    "text": "Pull up a log! Did I tell you about the lobster who'd been a judge?",
+    "hours": [19, 24]
+   },
+   {"text": "Dinosaur aboard! I had to shift nine barrels aft to level us. It was an honour.", "player_species": "dinosaur"},
+   {"text": "A seal who took the ferry! You could've swum it! Ha! No, you did right. Snacks are better.", "player_species": "seal"},
+   {"text": "You held the rail the whole way, little hyrax. White knuckles. Didn't complain once. I saw.", "player_species": "hyrax"},
+   {"text": "Hear that engine? That's not a rattle, that's a purr! The other one's a rattle.", "after_quest": "a_ferry_with_ambitions"},
+   {"text": "I told it plain, start to end, and he poured me a tea. Seven years, and all it wanted was a tea.", "after_quest": "saltwick_3"},
+   {"text": "Lamp's lit. I took her out last night, first time after dark in... I took her out, that's all.", "after_quest": "first_light"},
+   {"text": "I'd enter, but it's not fair on the fish. They'd recognise me.", "festival": "fish_derby"},
+   {"text": "I slid this course once so fast I arrived the day before. Had to wait for myself.", "festival": "belly_slide_cup"},
+   {"text": "One of those lanterns is for a rowing boat. Never mind which. It got home.", "festival": "lantern_night"}
+  ],
+  "gift_love": ["Well, blow me down the hatch! That's a captain's ransom, that is! In my cabin it goes, by the bunk!", "I've had gold from kings, which is a lie, and this is better, which isn't."],
+  "gift_like": ["Ha! That's a fine bit of cargo! Stow it by me!", "You've a sailor's heart! And a sailor's pockets, by the smell!"],
+  "gift_neutral": ["Aye, that'll make good ballast. Fond ballast!", "I knew a fella had one of these. Or he was one. Ta!"],
+  "gift_dislike": ["That's... green, that is. I'd rather face the kraken.", "I'll tell folk a gull took it. For your honour."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["driftwood", 5],
+     ["cowrie", 2]
+    ]
+   },
+   "2": {
+    "pebbles": 250,
+    "items": [
+     ["clam_chowder", 2]
+    ]
+   },
+   "3": {
+    "items": [
+     ["sailor_cap", 1]
+    ]
+   },
+   "4": {
+    "items": [
+     ["anchor_decor", 1]
+    ]
+   },
+   "5": {
+    "items": [
+     ["coral_egg", 1]
+    ]
+   },
+   "6": {
+    "pebbles": 800,
+    "items": [
+     ["lobster_roll", 3]
+    ]
+   },
+   "7": {
+    "items": [
+     ["old_compass", 1]
+    ]
+   },
+   "8": {
+    "items": [
+     ["ship_wheel", 1]
+    ]
+   },
+   "9": {
+    "pebbles": 1000,
+    "sunstones": 5,
+    "items": [
+     ["pirate_bandana", 1]
+    ]
+   },
+   "10": {
+    "title": "First Mate",
+    "items": [
+     ["captain_hat", 1]
+    ]
+   }
+  }
+ }
+]

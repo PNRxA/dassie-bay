@@ -1,0 +1,137 @@
+[
+ {
+  "id": "flop",
+  "name": "Flop",
+  "species": "seal",
+  "title": "Ribbon seal belly-slide champion",
+  "bio": "Flop! Champion of the Skerries! Holder of the Cup! Narrator of Flop! Beneath the commentary there is a seal who practises the same corner alone, every evening, long after anyone could be watching.",
+  "birthday": ["winter", 1],
+  "loves": ["icefish", "party_hat", "seal_sundae", "ice_sofa"],
+  "likes": ["tag:sweet", "tag:fish", "red_scarf", "snow_cone", "popcorn"],
+  "dislikes": ["stone", "kelp_noodles"],
+  "schedule": [
+   {"hour": 7, "spot": "skerries_igloo", "activity": "idle"},
+   {"hour": 9, "spot": "skerries_ice", "activity": "work"},
+   {"hour": 13, "spot": "skerries_dock", "activity": "idle"},
+   {"hour": 15, "spot": "skerries_ice", "activity": "work"},
+   {"hour": 18, "spot": "plaza_stage", "activity": "wander"},
+   {"hour": 20, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 22, "spot": "skerries_floe", "activity": "work"},
+   {"hour": 23, "spot": "home_flop", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 8, "spot": "skerries_igloo", "activity": "idle"},
+   {"hour": 10, "spot": "skerries_ice", "activity": "work"},
+   {"hour": 14, "spot": "entry", "zone": "general_store", "activity": "idle"},
+   {"hour": 17, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 20, "spot": "skerries_ice", "activity": "work"},
+   {"hour": 23, "spot": "home_flop", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "And he's spotted a newcomer! The crowd holds its breath! It's Flop, everybody! Yes, THAT Flop! He says hi! Hi!", "intro": true},
+   {"text": "Flop enters the conversation! Strong start! Look at the posture!"},
+   {"text": "Three stripes, zero brakes. That's the Flop guarantee."},
+   {"text": "Secret of the belly slide? Commit with the tummy. The tummy knows."},
+   {"text": "Nerida says I'm not aerodynamic. She said it with a chart. I signed the chart."},
+   {"text": "I wave at the crowd when I finish. If there's no crowd I wave at the ice. The ice has been very loyal."},
+   {
+    "text": "And here comes {name}, a fan favourite! That's you! You're the favourite! I'm the fan!",
+    "min_level": 2
+   },
+   {"text": "I taught Pip the Flop Drop. Coralie taught me the Coralie Stare. We're even.", "min_level": 2},
+   {"text": "I do my own commentary because it gets a bit quiet, halfway down. You go past all the cheering and it's just wind.", "min_level": 4},
+   {"text": "Boulder watched a whole practice. At the end he said, \"Fast.\" I'm having it printed on something.", "min_level": 4},
+   {"text": "Do you ever do a big voice so nobody hears the small one? No reason! Flop deflects! Beautiful technique!", "min_level": 6},
+   {"text": "Corner four. I always go wide at corner four. I've gone wide a thousand times. I know it better than the podium.", "min_level": 6},
+   {"text": "When you come to watch I forget to do the voice. I just go down the hill and it's fun. That's new.", "min_level": 8},
+   {"text": "Moss asked who I was racing. I laughed for ages. Then I had a sit down.", "min_level": 8},
+   {"text": "I'd rather come second next to you than first on my own. Did I say that in the big voice? No. That's how you know.", "min_level": 10},
+   {"text": "Final standings: Flop, one friend for life. That's gold. That's actual gold. Nobody can check it, and it's still true.", "min_level": 10},
+   {"text": "The ice is a bit slushy. The champion adapts! The champion is quite wet!", "season": "spring"},
+   {"text": "Summer! It's Cup season! I don't sleep! I shine my stomach!", "season": "summer"},
+   {"text": "Leaves on the track! It's a hazard AND a costume!", "season": "autumn"},
+   {"text": "This is IT! This is Flop weather! The whole WORLD is a slide!", "season": "winter"},
+   {"text": "FRESH! POWDER! I'm sorry! I'll be calm! I WON'T!", "weather": "snow"},
+   {"text": "Rain on ice? Oh, that's the fast stuff. That's the stuff they write songs about. I wrote it. It's called \"Weee\".", "weather": "rain"},
+   {"text": "Slide's closed. Even I'm not going. A champion knows when to come in and have soup.", "weather": "storm"},
+   {"text": "Headwind! The noblest opponent! Invisible! Never shakes hands!", "weather": "windy"},
+   {
+    "text": "Stretches! And one! And flop! And one! And flop!",
+    "hours": [5, 10]
+   },
+   {
+    "text": "One more run. Then home. I say that every night. You could come. It's just nice if someone says \"go\".",
+    "hours": [20, 24]
+   },
+   {"text": "Heavy build! Low centre of gravity! You'd be terrifying downhill! Please, please let me see you go downhill!", "player_species": "dinosaur"},
+   {"text": "You're built for it! Look at you! Pre-buttered!", "player_species": "seal"},
+   {"text": "Hyrax, eh? Tuck in, roll up, and you're basically a furry curling stone. That's the highest praise I've got.", "player_species": "hyrax"},
+   {"text": "There's an empty space on the podium where the pearl was. I put a cocoa mug there. It wins every time.", "after_quest": "the_frost_pearl"},
+   {"text": "The poster says \"One of our champions\" now. I changed it myself. It's got room for more names.", "after_quest": "flop_2"},
+   {"text": "You remember when I lost? Best race of my LIFE. I'd got somebody to hug at the bottom!", "after_quest": "flop_3"},
+   {"text": "Ladies! Gentlemen! Puddles! It's the BELLY! SLIDE! CUP! I might be sick! With JOY!", "festival": "belly_slide_cup"},
+   {"text": "I'm in the back row. I'm told I have \"enthusiasm\". Yowl said it with his eyes shut.", "festival": "long_night_choir"},
+   {"text": "New year! New record attempts! Same tummy!", "festival": "new_tide"}
+  ],
+  "gift_love": ["And the crowd goes WILD! That's me! I'm the crowd! I'm going WILD!", "I... hang on. The commentator needs a second. He's got something in both his eyes."],
+  "gift_like": ["A solid nine point five! The judge is smiling! He never smiles! He's smiling at YOU!", "Yes! Straight onto the podium! I'll shuffle up!"],
+  "gift_neutral": ["And that's... a gift! It's landed! Clean landing!", "Safe pair of flippers. Good solid effort. Thanks!"],
+  "gift_dislike": ["Ooh, and a wobble at the finish! Still, great attitude! We go again!", "Flop takes a brave sniff. Flop regrets the sniff."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["snow_cone", 3]
+    ]
+   },
+   "2": {
+    "items": [
+     ["red_scarf", 1]
+    ]
+   },
+   "3": {
+    "pebbles": 200,
+    "items": [
+     ["ice_shard", 8]
+    ]
+   },
+   "4": {
+    "items": [
+     ["ice_table", 1]
+    ]
+   },
+   "5": {
+    "items": [
+     ["frosty_egg", 1]
+    ]
+   },
+   "6": {
+    "pebbles": 500,
+    "items": [
+     ["beanie", 1]
+    ]
+   },
+   "7": {
+    "items": [
+     ["ice_sofa", 1]
+    ]
+   },
+   "8": {
+    "sunstones": 4,
+    "items": [
+     ["narwhal_minnow", 1]
+    ]
+   },
+   "9": {
+    "items": [
+     ["igloo_tent", 1]
+    ]
+   },
+   "10": {
+    "title": "Fellow Champion",
+    "items": [
+     ["golden_seal", 1]
+    ]
+   }
+  }
+ }
+]

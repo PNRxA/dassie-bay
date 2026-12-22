@@ -1,0 +1,135 @@
+[
+ {
+  "id": "nibbles",
+  "name": "Nibbles",
+  "species": "hyrax",
+  "title": "Rock hyrax shopkeeper",
+  "bio": "Runs the general store with the energy of nine shopkeepers and the profits of none. Nibbles always has a deal for you. If you read the small print, you will find that the deal is usually in your favour.",
+  "birthday": ["summer", 7],
+  "loves": ["gold_bar", "golden_cowrie", "four_leaf_clover", "top_hat", "hyrax_trail_mix"],
+  "likes": ["tag:mineral", "popcorn", "honey_toast", "paper", "tag:relic", "wall_clock"],
+  "dislikes": ["driftwood", "coprolite", "sand_flea"],
+  "schedule": [
+   {"hour": 7, "spot": "market", "activity": "work"},
+   {"hour": 9, "spot": "counter", "zone": "general_store", "activity": "work"},
+   {"hour": 18, "spot": "market", "activity": "work"},
+   {"hour": 20, "spot": "plaza_stage", "activity": "wander"},
+   {"hour": 21, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 23, "spot": "home_nibbles", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 8, "spot": "counter", "zone": "general_store", "activity": "work"},
+   {"hour": 19, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 21, "spot": "home_nibbles", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "Welcome welcome WELCOME to Nibbles' General Store! First visit? That's ten percent off! Off what? We'll find out together!", "intro": true},
+   {"text": "Bucket! Slightly used! Comes with free air! I can't keep giving the air away, but today I will!"},
+   {"text": "I'm not saying you NEED a rake. I'm saying the rake's been asking about you."},
+   {"text": "Buy one, get one! That's just called two, but it sounds better, right? Sales!"},
+   {"text": "I offered Selkie a slogan for the moon: \"It's Up There!\" She said she'd think about it. That's a yes."},
+   {"text": "Everything must go! Not today. In general. As a philosophy."},
+   {"text": "Boulder's my big brother! Same litter! He got the size and I got the talking. He got a lot of size.", "min_level": 2},
+   {"text": "Special price for you. It's lower. Don't tell the others. They've all got one too.", "min_level": 2},
+   {"text": "Everyone's got a tab here. It's modern! It's called credit! It's called... it's fine, it's going great!", "min_level": 4},
+   {"text": "Bronwyn's paid for the same teapot three times. I keep putting the pebbles back in her bag.", "min_level": 4},
+   {"text": "Ledger night. I love ledger night. I've got a big blanket and I put it over the ledger.", "min_level": 6},
+   {"text": "Our mum had a stall with one orange on it. She never sold it. She'd cut it up for whoever walked by looking tired.", "min_level": 6},
+   {"text": "Can I be not-shopping with you for a minute? I'm a bit tired. I've been two for the price of one since breakfast.", "min_level": 8},
+   {
+    "text": "If the store shut, where'd they go when they only wanted a chat and were too proud to say so? You need a bell on a door, {name}.",
+    "min_level": 8
+   },
+   {"text": "I've stopped writing down what you owe. I did try. It kept coming out as what I owe.", "min_level": 10},
+   {"text": "Best deal I ever made: one hello, and I got you. I've checked it over and over. There's no catch!", "min_level": 10},
+   {"text": "Spring sale! Everything's been dusted! That's the sale!", "season": "spring"},
+   {"text": "Parasols! Get your parasols! Also available as rubbish umbrellas!", "season": "summer"},
+   {"text": "Autumn stock's in! It's orange! I didn't order it orange, it just sort of happened!", "season": "autumn"},
+   {"text": "Mittens! Sold in threes! In case you lose one! I THOUGHT about this!", "season": "winter"},
+   {"text": "Umbrella? Umbrella? You're wet, and that's what we in the business call \"an opportunity\"! No? Have a towel. Free.", "weather": "rain"},
+   {"text": "We're open! We're always open in a storm. Come in. Nobody has to buy anything. Sit by the stove.", "weather": "storm"},
+   {"text": "Limited visibility! I mean limited EDITION visibility! Today only!", "weather": "fog"},
+   {"text": "My sign's gone! If you find a sign, it says \"Signs\"!", "weather": "windy"},
+   {
+    "text": "Early bird deal! It's worms! I'm joking! It's not NOT worms!",
+    "hours": [5, 9]
+   },
+   {
+    "text": "Shop's shut! But if you needed something, it's not shut-shut. It's only leaning.",
+    "hours": [19, 24]
+   },
+   {"text": "Big and Tall section's just there! It's the outdoors! We've got LOADS of it!", "player_species": "dinosaur"},
+   {"text": "Waterproof goods, aisle two! Aisle two is a shelf! It's a great shelf!", "player_species": "seal"},
+   {"text": "One of us! Family discount! We're ALL family! That's why the discount's killing me!", "player_species": "hyrax"},
+   {"text": "Moss drew a line in my ledger and wrote \"enough\" next to it. I didn't know you were allowed to do that!", "after_quest": "nibbles_2"},
+   {"text": "They paid their tabs. ALL of them. In jam, mostly. I'm the richest hyrax alive. I've got forty-one jams.", "after_quest": "nibbles_3"},
+   {"text": "Fence nails? Ankie's had two hundred since spring. For one fence. I'm not saying anything. I'm winking.", "after_quest": "ankie_1"},
+   {"text": "Free food! FREE! I'm sweating! I love it! What's the MARGIN on this? No! Relax! Eat, Nibbles!", "festival": "harvest_potluck"},
+   {"text": "End of year clear-out! Everything old goes! Not you. Not anybody. I meant the buckets.", "festival": "new_tide"},
+   {"text": "Blankets for hire! Or just... here. Have a blanket. I'm terrible at this.", "festival": "blossom_picnic"}
+  ],
+  "gift_love": ["You're GIVING it to me? What's the catch? There's no... oh. Oh, there's no catch.", "I've sold about nine thousand things, and I've never known what it felt like from this side of it!"],
+  "gift_like": ["Ooh, quality! I'd put that in the window! I won't. It's mine!", "Top shelf! That's a top shelf gift, that is!"],
+  "gift_neutral": ["I can work with this! I can definitely work with this!", "Thanks! Gently used? Gently used. Love it."],
+  "gift_dislike": ["Okay! So! That's what we call \"back of the shop\"!", "I once sold a hole in a bag, and even I couldn't shift this. But thank you!"],
+  "rewards": {
+   "1": {
+    "pebbles": 200,
+    "items": [
+     ["hyrax_trail_mix", 2]
+    ]
+   },
+   "2": {
+    "items": [
+     ["picnic_rug", 1]
+    ]
+   },
+   "3": {
+    "pebbles": 300,
+    "items": [
+     ["popcorn", 3]
+    ]
+   },
+   "4": {
+    "items": [
+     ["flower_box", 1]
+    ]
+   },
+   "5": {
+    "pebbles": 500,
+    "items": [
+     ["four_leaf_clover", 3]
+    ]
+   },
+   "6": {
+    "items": [
+     ["toy_box", 1]
+    ]
+   },
+   "7": {
+    "items": [
+     ["gold_bar", 2]
+    ]
+   },
+   "8": {
+    "pebbles": 800,
+    "items": [
+     ["orange", 5]
+    ]
+   },
+   "9": {
+    "sunstones": 5,
+    "items": [
+     ["golden_cowrie", 1]
+    ]
+   },
+   "10": {
+    "title": "Valued Customer",
+    "items": [
+     ["top_hat", 1],
+     ["golden_hyrax", 1]
+    ]
+   }
+  }
+ }
+]

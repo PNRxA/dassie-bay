@@ -1,0 +1,135 @@
+[
+ {
+  "id": "selkie",
+  "name": "Selkie",
+  "species": "seal",
+  "title": "Harbour seal storyteller",
+  "bio": "By night Selkie trades in sunstones and stories on the lagoon shore, and will tell you which are worth more. Wears a grey coat in every weather. Answers most questions with better questions, and one question not at all.",
+  "birthday": ["winter", 7],
+  "loves": ["pearl_necklace_old", "moonflower", "ghost_koi", "abalone", "moonlight_tea"],
+  "likes": ["moonstone", "tag:shell", "star_moth", "sea_lavender", "poetry_book"],
+  "dislikes": ["coal", "wall_clock"],
+  "schedule": [
+   {"hour": 4, "spot": "lagoon_isle", "activity": "idle"},
+   {"hour": 7, "spot": "home_selkie", "activity": "sleep"},
+   {"hour": 13, "spot": "tidepools", "activity": "sit"},
+   {"hour": 16, "spot": "choir_rocks", "activity": "idle"},
+   {"hour": 19, "spot": "lagoon_shore", "activity": "work"}
+  ],
+  "rainy_schedule": [
+   {"hour": 4, "spot": "lagoon_glow", "activity": "idle"},
+   {"hour": 7, "spot": "home_selkie", "activity": "sleep"},
+   {"hour": 14, "spot": "tidepools", "activity": "sit"},
+   {"hour": 17, "spot": "entry", "zone": "museum", "activity": "idle"},
+   {"hour": 19, "spot": "lagoon_shore", "activity": "work"}
+  ],
+  "lines": [
+   {"text": "So the sea has sent us somebody. Or the letter did. Or you did it yourself, and you're only now finding out. I am Selkie.", "intro": true},
+   {"text": "Everything on my blanket was lost by someone. That's not a warning. That's how things travel."},
+   {"text": "Sit. The moon's doing the talking tonight. I only translate."},
+   {"text": "There was once a fish who asked what water was. It's a short story. You're in it."},
+   {"text": "Sunstones for stories, stories for sunstones. I've never been sure which of us is getting the bargain."},
+   {"text": "Hush a moment. There. That's the tide changing its mind."},
+   {"text": "People ask me what's true. I ask them which part they'd miss.", "min_level": 2},
+   {"text": "Nibbles offered me a stall by the market. With a slogan. I told him the moon doesn't have a slogan. He's written one.", "min_level": 2},
+   {"text": "Granny Kopje and I have told the same tale for years. In hers, the seal comes home. In mine, the sea waits up.", "min_level": 4},
+   {"text": "I knew a girl who counted waves to fall asleep. She's still awake. She's told me several of the good ones.", "min_level": 4},
+   {"text": "This coat was my grandmother's grandmother's. No, I don't take it off. Yes, there's a reason. No, not tonight.", "min_level": 6},
+   {"text": "When folk mended their roofs, they stopped looking at the water. I wondered who would tell the water.", "min_level": 6},
+   {"text": "A secret's like a stone in your shoe. You can walk for miles. But you'll never once think about the view.", "min_level": 8},
+   {"text": "I have been called mysterious. It's mostly that I'm shy, and I only come out in good lighting.", "min_level": 8},
+   {"text": "I'll tell you a story. Someone came to a tired bay and stayed. That's all of it. I've never told a better one.", "min_level": 10},
+   {
+    "text": "If ever you hear your name in the waves, it isn't magic, {name}. It's only me, telling them about you.",
+    "min_level": 10
+   },
+   {"text": "The first moonflower opened last night. I clapped. Quietly, so as not to frighten it shut.", "season": "spring"},
+   {"text": "Short nights. I have to talk faster. It ruins the ghost stories.", "season": "summer"},
+   {"text": "In autumn, the lagoon gives back the summer, one light at a time. Look.", "season": "autumn"},
+   {"text": "The long dark isn't empty. It's just where the stories are stored.", "season": "winter"},
+   {"text": "Every drop's been a sea before. Listen to them all catching up.", "weather": "rain"},
+   {"text": "I don't tell stories in a storm. The storm is telling one. It's very sure of itself.", "weather": "storm"},
+   {"text": "Tonight the lagoon has gone to look for itself. We should let it.", "weather": "fog"},
+   {"text": "Quickly, catch one with your eyes. That's how my people always paid for things.", "weather": "starfall"},
+   {
+    "text": "You've come at the right hour. The shadows have just put their feet up.",
+    "hours": [19, 24]
+   },
+   {
+    "text": "Still awake? Good. The best part of the night's kept behind the rest of it.",
+    "hours": [0, 5]
+   },
+   {
+    "text": "Daylight. I'm only visiting. Everything's so very certain, isn't it?",
+    "hours": [12, 19]
+   },
+   {"text": "Your people were here when the hills were still soft. Ask your bones. They'll be polite about it.", "player_species": "dinosaur"},
+   {"text": "You've salt in your voice, cousin. How long since you listened to it?", "player_species": "seal"},
+   {"text": "Little sun-sleeper, up so late! You've followed the warm stones into the dark. That's how all my favourites begin.", "player_species": "hyrax"},
+   {"text": "I sleep better. I'd grown used to hearing that pearl ask me why.", "after_quest": "the_tide_pearl"},
+   {"text": "I hung the coat on a branch last night and danced without it. It was still there after. So was I.", "after_quest": "selkie_2"},
+   {"text": "It remembered the third verse. All I ever had to do was stop keeping it safe and let somebody hear it.", "after_quest": "wake_the_baobab"},
+   {"text": "Look how they go. Not one of them asks if it'll come back. They just shine in the direction of away.", "festival": "lantern_night"},
+   {"text": "They named it for the sea, you know. \"New Tide.\" I told the sea. It was unbearable about it.", "festival": "new_tide"},
+   {"text": "I told Twitch one ghost story, and now three of us are walking him home.", "festival": "spooky_kopje"}
+  ],
+  "gift_love": ["Oh... I know this. Or it knows me. Where did you find it? No. Don't. Let me wonder.", "I have traded with half the ocean, and nobody ever handed me something and asked for nothing."],
+  "gift_like": ["This has a story in it. I can hear it turning over.", "Lovely. The moon leaned in to look. Did you see?"],
+  "gift_neutral": ["I'll keep it until I learn what it's for.", "Thank you. It's quiet. I don't mind quiet things."],
+  "gift_dislike": ["Hm. This one's story is very short, and it ends in a cupboard.", "It isn't lost enough for me, I think. But you are kind."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["sea_glass", 3],
+     ["moonflower", 1]
+    ]
+   },
+   "2": {"sunstones": 3},
+   "3": {
+    "items": [
+     ["moonstone", 2]
+    ]
+   },
+   "4": {
+    "sunstones": 3,
+    "items": [
+     ["paper_lantern", 2]
+    ]
+   },
+   "5": {
+    "pebbles": 400,
+    "items": [
+     ["abalone", 1]
+    ]
+   },
+   "6": {
+    "items": [
+     ["moonlight_tea", 3],
+     ["star_moth", 1]
+    ]
+   },
+   "7": {
+    "items": [
+     ["starry_egg", 1]
+    ]
+   },
+   "8": {
+    "sunstones": 5,
+    "items": [
+     ["opal", 2]
+    ]
+   },
+   "9": {
+    "items": [
+     ["pearl_necklace_old", 1]
+    ]
+   },
+   "10": {
+    "title": "Moon's Own Company",
+    "items": [
+     ["star_cloak", 1]
+    ]
+   }
+  }
+ }
+]

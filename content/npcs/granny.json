@@ -1,0 +1,133 @@
+[
+ {
+  "id": "granny",
+  "name": "Granny Kopje",
+  "species": "hyrax",
+  "title": "Hyrax elder and storyteller",
+  "bio": "Ninety-one, and knits like it is a contact sport. Granny Kopje has raised half the bay and is matchmaking the other half. Her scarf has one row for every day since the storm, and it now goes twice round the house.",
+  "birthday": ["autumn", 5],
+  "loves": ["wool_tuft", "rooibos_tea", "red_scarf", "honey_toast", "rooibos"],
+  "likes": ["tag:flower", "tag:sweet", "yam", "plush_hyrax", "fabric", "tag:cute"],
+  "dislikes": ["headphones", "swordfish", "squid", "spicy_ramen"],
+  "schedule": [
+   {"hour": 7, "spot": "kopje_sunrock2", "activity": "sit"},
+   {"hour": 10, "spot": "baobab", "activity": "sit"},
+   {"hour": 13, "spot": "plaza_bench", "activity": "sit"},
+   {"hour": 16, "spot": "baobab", "activity": "sit"},
+   {"hour": 19, "spot": "beach_fire", "activity": "sing"},
+   {"hour": 21, "spot": "home_granny", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 8, "spot": "home_granny", "activity": "idle"},
+   {"hour": 11, "spot": "entry", "zone": "general_store", "activity": "sit"},
+   {"hour": 14, "spot": "entry", "zone": "tailor", "activity": "sit"},
+   {"hour": 17, "spot": "entry", "zone": "museum", "activity": "idle"},
+   {"hour": 19, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 21, "spot": "home_granny", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "There you are, my pebble. Come where I can get hold of your face. Yes. Good. You'll do. Have you eaten?", "intro": true},
+   {"text": "Hold out your hands. No, you're not in trouble. I'm winding wool."},
+   {"text": "I'm ninety-one. I've been \"just popping out\" since breakfast. It's lovely, everybody asks how I am."},
+   {"text": "A little gossip's like salt. Without it you'd only have soup."},
+   {"text": "That Ankie walks past the farm more often than the sun does. You mark me. I've got a hat half finished."},
+   {"text": "Sit on the warm side of the rock. Budge up. Budge up more. There, now we're a pile."},
+   {"text": "My Dassie was reading at three. He read me the flour sack. Such expression! I cried at \"self-raising\".", "min_level": 2},
+   {"text": "Everyone's a stitch, my pebble. You don't see what you're holding up until somebody drops you.", "min_level": 2},
+   {"text": "I tell the seal story with a happy end. Selkie doesn't. I say, love, there's children present, and one of them's you.", "min_level": 4},
+   {"text": "One row a day, since the storm. When it's cold I go round the house and find the day I want, and put my feet in it.", "min_level": 4},
+   {"text": "I know folk by the sound of their feet. You come down harder on the left. Like someone with a full pocket.", "min_level": 6},
+   {"text": "What colour's this wool? Red, is it? Good. That's good. Just checking you're awake.", "min_level": 6},
+   {"text": "There's a bit of the old song that's gone out of my head. I go round it like a hole in a stair.", "min_level": 8},
+   {"text": "I've buried a husband, two sisters and a very good goat. You keep the kettle on. That's the whole trick, my pebble.", "min_level": 8},
+   {"text": "I don't need my eyes for you. I've got you learned by heart.", "min_level": 10},
+   {"text": "When I'm gone, and I'm not planning on it, somebody's got to hold the end of this scarf. Hold out your hands.", "min_level": 10},
+   {"text": "Lambs, blossom, and Tilly wearing a clean shirt. It's a season for paying attention.", "season": "spring"},
+   {"text": "I'm like a biscuit. A bit of heat, and I go nice round the edges.", "season": "summer"},
+   {"text": "I was born in the autumn. My mother said I came out with the chestnuts, and twice as prickly.", "season": "autumn"},
+   {"text": "Everybody in close now. That's what winter's for. It's just the year saying \"budge up\".", "season": "winter"},
+   {"text": "My knee said rain on Tuesday. I told Bristle. He wrote down \"knee\".", "weather": "rain"},
+   {"text": "Come in, come in, everyone in, shut the door. We sat out one worse than this, you know. All of us together. I think we did.", "weather": "storm"},
+   {"text": "Socks! Where's your socks? You've got feet like fish fingers!", "weather": "snow"},
+   {"text": "Oh, that's the stuff. Turn me over at half past.", "weather": "sunny"},
+   {
+    "text": "Sun's on the rock, and I'm on the sun's bit. We've an understanding.",
+    "hours": [5, 10]
+   },
+   {
+    "text": "One story, then bed. One more. All right, one more, but it's a short one, and it's about a goat.",
+    "hours": [19, 24]
+   },
+   {"text": "Big thing like you, and you still stoop to talk to me. Somebody brought you up lovely.", "player_species": "dinosaur"},
+   {"text": "Come here, damp one. You'll dry. My sister married a seal. Beautiful dancer, terrible on carpets.", "player_species": "seal"},
+   {"text": "Whose are you, then? You've a look of the Kopjes. You've got the ears. Oh, we'll be cousins. We always are.", "player_species": "hyrax"},
+   {"text": "I pat the trunk when I go by. My mother used to do it. \"Night, love,\" she'd say. Broad daylight, too.", "after_quest": "the_sleeping_tree"},
+   {"text": "Pip does my colours for me now. \"This one's cross,\" Pip says. And do you know, I can feel it?", "after_quest": "granny_2"},
+   {"text": "I cast off, you know. After all that. Then I got new needles, and cast on. It's yellow. I'm told it's VERY yellow.", "after_quest": "granny_3"},
+   {"text": "Eat up. You're all elbows. I've a pie behind me I've not told the others about.", "festival": "harvest_potluck"},
+   {"text": "I've lit a few of these in my time. You put their name on it, and you say, \"off you go, then, love\".", "festival": "lantern_night"},
+   {"text": "My first Long Night I was six. I sat on my father's head. I could see the whole song.", "festival": "long_night_choir"}
+  ],
+  "gift_love": ["Oh, my pebble. Come here. No, right here. I want to thank you with both arms.", "I'll have this on my lap all evening, and if anyone asks to hold it, they can't."],
+  "gift_like": ["Aren't you good! I'll tell everyone. I was going to tell them something about you anyway.", "That's lovely, that is. Somebody raised you with manners. I'll be taking the credit."],
+  "gift_neutral": ["Oh, now, what's this then? Is it for the pot?", "Thank you, love. I'll find somebody who needs one."],
+  "gift_dislike": ["Well, it's a sweet thought, pebble. Did you sit on it?", "We'll say no more about it. Have a biscuit."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["wool_tuft", 4],
+     ["rooibos_tea", 2]
+    ]
+   },
+   "2": {
+    "items": [
+     ["striped_scarf", 1]
+    ]
+   },
+   "3": {
+    "items": [
+     ["honey_toast", 3]
+    ],
+    "recipes": ["honey_toast"]
+   },
+   "4": {
+    "items": [
+     ["round_rug", 1]
+    ]
+   },
+   "5": {
+    "pebbles": 300,
+    "items": [
+     ["beanie", 1]
+    ]
+   },
+   "6": {
+    "items": [
+     ["plush_hyrax", 1]
+    ]
+   },
+   "7": {
+    "items": [
+     ["golden_egg", 1]
+    ]
+   },
+   "8": {
+    "pebbles": 500,
+    "items": [
+     ["rooibos_seeds", 8]
+    ]
+   },
+   "9": {
+    "items": [
+     ["fireplace", 1]
+    ]
+   },
+   "10": {
+    "title": "Granny's Pebble",
+    "items": [
+     ["rainbow_scarf", 1]
+    ]
+   }
+  }
+ }
+]

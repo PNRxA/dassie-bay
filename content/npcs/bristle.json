@@ -1,0 +1,133 @@
+[
+ {
+  "id": "bristle",
+  "name": "Old Bristle",
+  "species": "seal",
+  "title": "Bearded seal lighthouse keeper",
+  "bio": "Keeps the light, or kept it. Old Bristle writes the weather in a book each night in a small, neat hand and does not write much else. He sets out two cups by habit. It is a long time since anyone climbed the stairs.",
+  "birthday": ["winter", 5],
+  "loves": ["bay_bouillabaisse", "sea_lavender", "beeswax", "music_box"],
+  "likes": ["rooibos_tea", "hot_cocoa", "driftwood", "squid", "candle", "red_scarf"],
+  "dislikes": ["party_hat", "balloon", "spicy_ramen"],
+  "schedule": [
+   {"hour": 6, "spot": "lighthouse_point", "activity": "idle"},
+   {"hour": 9, "spot": "counter", "zone": "lighthouse", "activity": "work"},
+   {"hour": 15, "spot": "lighthouse_point", "activity": "sit"},
+   {"hour": 18, "spot": "dock", "activity": "idle"},
+   {"hour": 20, "spot": "counter", "zone": "lighthouse", "activity": "work"},
+   {"hour": 23, "spot": "entry", "zone": "lighthouse", "activity": "sit"}
+  ],
+  "rainy_schedule": [
+   {"hour": 6, "spot": "counter", "zone": "lighthouse", "activity": "work"},
+   {"hour": 12, "spot": "entry", "zone": "lighthouse", "activity": "sit"},
+   {"hour": 16, "spot": "counter", "zone": "lighthouse", "activity": "work"},
+   {"hour": 23, "spot": "entry", "zone": "lighthouse", "activity": "sit"}
+  ],
+  "lines": [
+   {"text": "Mind the fourth stair. Bristle. I keep the light. I used to keep it better.", "intro": true},
+   {"text": "Wind, light, westerly. Sea, slight. Visitor, one. There, you're in the book."},
+   {"text": "Hundred and twelve steps. You'll feel it in the knees. I'm mostly knee."},
+   {"text": "Gulls are back on the rail. I've stopped shooing them. They've got more staying power than me."},
+   {"text": "I don't get down to the village much. It's a long way, when you're going against yourself."},
+   {"text": "You'll want to be getting on, I expect."},
+   {"text": "Put the kettle on, if you're staying. There's a second cup. There's always been a second cup.", "min_level": 2},
+   {"text": "Pterry stands at the foot of the tower most evenings. We don't mention it. It's company.", "min_level": 2},
+   {"text": "My Marta painted the rail yellow so I'd see it in the fog. It wants doing again. I keep nearly buying the paint.", "min_level": 4},
+   {"text": "A light's an odd job. If you do it right, nothing happens.", "min_level": 4},
+   {"text": "There's a night I've no memory of. I've got the page for it. I've not turned to it.", "min_level": 6},
+   {"text": "Saltwick crosses the road when I come down. I don't blame him. I'd cross it too, if I could get far enough.", "min_level": 6},
+   {"text": "Folk are kind about it. I'd sooner they weren't. You can push against a shout.", "min_level": 8},
+   {"text": "You came up in the rain just to say hello. I wrote it down. I've read it back a few times.", "min_level": 8},
+   {"text": "Sea, calm. Wind, none. Keeper, well. I had to look at that last one a good long while. But it's true, so it stays.", "min_level": 10},
+   {"text": "Marta would've liked you. She'd have told you all my worst stories by now, and you'd have stayed for tea regardless.", "min_level": 10},
+   {"text": "Terns came in on the ninth. Marta always said they were bringing the year with them.", "season": "spring"},
+   {"text": "Long days. Not much call for a lamp. I polish it anyway.", "season": "summer"},
+   {"text": "Geese going over. I count them out. It's a habit. I count most things out, and wait.", "season": "autumn"},
+   {"text": "It's the dark months that matter, to a light. You can't let a lamp think nobody's looking.", "season": "winter"},
+   {"text": "Rain, steady. Glass wants wiping every hour. Give me a hand, if you've a hand going.", "weather": "rain"},
+   {"text": "Not much of a talker tonight. Stay, though. If you would. Up here by the lamp.", "weather": "storm"},
+   {"text": "Fog. Ring the bell every two minutes. I've done it so long I wake up when it stops.", "weather": "fog"},
+   {"text": "Snow on the gallery. One set of footprints, going round. Two, now you're here.", "weather": "snow"},
+   {
+    "text": "Morning. Night's over. That's all I ever ask of one.",
+    "hours": [5, 9]
+   },
+   {
+    "text": "This is the watch. Nothing to it. You sit, and you mean it.",
+    "hours": [20, 24]
+   },
+   {"text": "Falling stars. Marta used to say they were only lamps going home.", "weather": "starfall"},
+   {"text": "Dinosaur on the stairs. I heard you at step nine. Don't fret, it's a sound tower.", "player_species": "dinosaur"},
+   {"text": "You've the look of a seal who's swum in weather. You'll know, then.", "player_species": "seal"},
+   {"text": "Little hyrax, and not a bit puffed. Granny Kopje's lot, I'll bet. She climbed it in her eighties. In a temper.", "player_species": "hyrax"},
+   {"text": "She's turning. Listen to that. I'd forgotten the lamp has a sound. It's like something breathing out.", "after_quest": "first_light"},
+   {"text": "All of us. All this time. Each one sat at home, keeping hold of the same stone.", "after_quest": "everyones_fault"},
+   {"text": "Saltwick has the Tuesday watch. Talks the whole night through. I wouldn't be without it. Don't tell him.", "after_quest": "bristle_3"},
+   {"text": "Marta started this. Did you know that? One lantern, one summer. She said the sea should have some lights of its own.", "festival": "lantern_night"},
+   {"text": "I don't sing. I hum, somewhere under the rest. Yowl says it'd fall over without me.", "festival": "long_night_choir"},
+   {"text": "I'm keeping the score. In ink. No arguments with ink.", "festival": "fish_derby"}
+  ],
+  "gift_love": ["Well, now. Well. I'll... I'll put it by the lamp. Where I can see it. Where it'll be warm.", "It's a long time since anyone thought what I might like. I'd half forgotten I liked things."],
+  "gift_like": ["That's kind. You climbed all those steps with it, too.", "I'll make good use of that. Sit down a minute. There's tea."],
+  "gift_neutral": ["Thank you. I'll put it in the book.", "That's good of you. That'll sit nicely on the sill."],
+  "gift_dislike": ["It's very... bright, isn't it. I'm sure it's cheerful somewhere.", "Ah. The gulls might like it. They're less particular. It's a kind thought."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["candle", 2]
+    ]
+   },
+   "2": {
+    "pebbles": 200,
+    "items": [
+     ["rooibos_tea", 3]
+    ]
+   },
+   "3": {
+    "items": [
+     ["sea_lavender", 3],
+     ["driftwood", 4]
+    ]
+   },
+   "4": {
+    "items": [
+     ["driftwood_lamp", 1]
+    ]
+   },
+   "5": {
+    "pebbles": 400,
+    "items": [
+     ["bay_bouillabaisse", 1]
+    ]
+   },
+   "6": {
+    "items": [
+     ["shell_lamp", 2]
+    ]
+   },
+   "7": {
+    "sunstones": 4,
+    "items": [
+     ["red_scarf", 1]
+    ]
+   },
+   "8": {
+    "items": [
+     ["bronze_bell", 1]
+    ]
+   },
+   "9": {
+    "pebbles": 1000,
+    "items": [
+     ["ship_wheel", 1]
+    ]
+   },
+   "10": {
+    "title": "Keeper of the Second Cup",
+    "items": [
+     ["painting_seal", 1]
+    ]
+   }
+  }
+ }
+]

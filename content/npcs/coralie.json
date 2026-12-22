@@ -1,0 +1,133 @@
+[
+ {
+  "id": "coralie",
+  "name": "Coralie",
+  "species": "seal",
+  "title": "Leopard seal fishmonger",
+  "bio": "Runs the bait shop. Smiles roughly twice a year, and both times it was Pip. Coralie has seen every kind of fisher come down that dock and can tell from the boots how it will go.",
+  "birthday": ["summer", 6],
+  "loves": ["lionfish", "abalone", "sushi_roll", "moonstone", "hot_cocoa"],
+  "likes": ["tag:fish", "seaweed_wrap", "sea_glass", "kelp", "message_bottle"],
+  "dislikes": ["strawberry_cake", "party_hat", "wooden_shelf", "bow_red"],
+  "schedule": [
+   {"hour": 5, "spot": "tidepools", "activity": "wander"},
+   {"hour": 8, "spot": "dock", "activity": "work"},
+   {"hour": 18, "spot": "dock", "activity": "sit"},
+   {"hour": 19, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 21, "spot": "home_coralie", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 6, "spot": "dock", "activity": "work"},
+   {"hour": 18, "spot": "home_coralie", "activity": "idle"},
+   {"hour": 20, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 21, "spot": "home_coralie", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "You want bait, or you want to be told the fish are biting? They're biting. The bait's extra. Coralie.", "intro": true},
+   {"text": "There's a knack to fishing. You sit down. You stay there. Most people fall at the second part."},
+   {"text": "That's a nice hat. The fish will be devastated."},
+   {"text": "Saltwick told me the one about the squid again. The squid's got a law degree now."},
+   {"text": "Good morning. That's not a pleasantry, it's a tide report."},
+   {"text": "I don't do small talk. I do small fish. Two for ten."},
+   {"text": "People ask what the secret is. They want it to be a lure. It's getting up.", "min_level": 2},
+   {"text": "Flop bought forty worms and named one. That's a customer I'll never understand or lose.", "min_level": 2},
+   {"text": "Pip drew me with a smile. I said, who's that. Pip said, \"that's you when I'm not looking.\"", "min_level": 4},
+   {"text": "You're getting better. I'd say it louder, but the fish listen.", "min_level": 4},
+   {"text": "I never planned on a pup. I'd planned on a quiet flat and a second kettle. Life's got rotten aim, sometimes.", "min_level": 6},
+   {"text": "Leopard seals live alone. That's what the books say. I've stopped lending out that book.", "min_level": 6},
+   {"text": "If you hold a thing too tight, it slips. True of eels. I tell myself it's only true of eels.", "min_level": 8},
+   {"text": "I've a form in a drawer. I've sharpened the pencil for it eleven times. It's getting to be a very short pencil.", "min_level": 8},
+   {
+    "text": "You're all right, {name}. Don't let it go to your head. There's a hat in the way.",
+    "min_level": 10
+   },
+   {"text": "I've had one good catch in my life, and it came with a teddy bear. You'd be a respectable second.", "min_level": 10},
+   {"text": "Fish are feeling romantic. It makes them stupid. It does that to everyone.", "season": "spring"},
+   {"text": "Tourists. \"Is it fresh?\" It's looking at you, madam.", "season": "summer"},
+   {"text": "Water's gone cold and honest. This is when you find out who likes fishing and who liked summer.", "season": "autumn"},
+   {"text": "Lovely weather. Nobody in it.", "season": "winter"},
+   {"text": "Rain's good. Fish think the surface is broken. They come up to complain.", "weather": "rain"},
+   {"text": "No. Shop's here, sea's there, and you're staying on this side of me.", "weather": "storm"},
+   {"text": "If you fall in, shout. I'll know roughly which bit of the fog to be disappointed in.", "weather": "fog"},
+   {"text": "Glorious sunshine. I'm sure somebody's enjoying it.", "weather": "sunny"},
+   {
+    "text": "Best hour there is. No one's had time to be cheerful yet.",
+    "hours": [5, 9]
+   },
+   {
+    "text": "Pip's bedtime is soon. I say it every night like it's a fact, and not the start of negotiations.",
+    "hours": [18, 24]
+   },
+   {"text": "Dinosaur. You'll need the heavy rod, the strong line, and a word with whoever built this jetty.", "player_species": "dinosaur"},
+   {"text": "You're a seal and you're using a rod. No judgement. I do it too. It's nice to keep your ears dry.", "player_species": "seal"},
+   {"text": "A hyrax by the sea. Have you told your family, or are we saying it's a phase?", "player_species": "hyrax"},
+   {"text": "Flippers holding up? They were my old pair. I've been further than you'd think in those.", "after_quest": "something_fishy"},
+   {"text": "It's on the wall, that form. In a frame. There's a crab on it. Legally, the crab stands.", "after_quest": "coralie_3"},
+   {"text": "So Selkie had it. Hm. You can't scold a person for loving the sea. I did try.", "after_quest": "the_tide_pearl"},
+   {"text": "I'm the judge. I can't be bribed. I can be brought a hot drink.", "festival": "fish_derby"},
+   {"text": "I'm having a lovely time. This is what it looks like.", "festival": "blossom_picnic"},
+   {"text": "Pip made mine. It's shaped like me. It's got the smile on it.", "festival": "lantern_night"}
+  ],
+  "gift_love": ["... You'd better come round this side of the counter. I'm not doing this face in front of customers.", "Well, that's inconvenient. I'll have to be nice all week now."],
+  "gift_like": ["That's decent. You're decent. That's the end of the speech.", "Good. I like it. You can stop looking nervous."],
+  "gift_neutral": ["Thank you. It'll be a thing I've got.", "That's certainly been given to me."],
+  "gift_dislike": ["Ah. I see. And did you catch this, or did it surrender?", "I'll treasure it. Somewhere else."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["sardine", 4],
+     ["kelp", 3]
+    ]
+   },
+   "2": {
+    "pebbles": 200,
+    "recipes": ["fish_skewer"]
+   },
+   "3": {
+    "items": [
+     ["fishing_rod_2", 1]
+    ]
+   },
+   "4": {
+    "items": [
+     ["lobster_pot", 1]
+    ]
+   },
+   "5": {
+    "items": [
+     ["sushi_roll", 2]
+    ],
+    "recipes": ["sushi_roll"]
+   },
+   "6": {
+    "pebbles": 400,
+    "items": [
+     ["aquarium_small", 1]
+    ]
+   },
+   "7": {
+    "items": [
+     ["snorkel_mask", 1]
+    ]
+   },
+   "8": {
+    "pebbles": 1000,
+    "items": [
+     ["moonstone", 2]
+    ]
+   },
+   "9": {
+    "items": [
+     ["aquarium_large", 1]
+    ]
+   },
+   "10": {
+    "title": "Respectable Second",
+    "items": [
+     ["trophy_fish", 1],
+     ["pearl_necklace", 1]
+    ]
+   }
+  }
+ }
+]

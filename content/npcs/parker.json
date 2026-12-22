@@ -1,0 +1,131 @@
+[
+ {
+  "id": "parker",
+  "name": "Parker",
+  "species": "dinosaur",
+  "title": "Parasaurolophus musician",
+  "bio": "Parker's head is a trombone, and Parker is very relaxed about it. Plays long low notes in the evening and waits a while to see what comes back. Lately, something has.",
+  "birthday": ["summer", 5],
+  "loves": ["music_box", "mango_smoothie", "ancient_whistle", "bamboo", "cicada"],
+  "likes": ["conch", "banana", "bronze_bell", "fern_frond", "cricket"],
+  "dislikes": ["wall_clock", "spicy_ramen", "volcano_lamp"],
+  "schedule": [
+   {"hour": 9, "spot": "choir_rocks", "activity": "sing"},
+   {"hour": 12, "spot": "beach_towels", "activity": "sit"},
+   {"hour": 15, "spot": "woods_glade", "activity": "wander"},
+   {"hour": 18, "spot": "plaza_stage", "activity": "sing"},
+   {"hour": 21, "spot": "beach_fire", "activity": "sing"},
+   {"hour": 23, "spot": "home_parker", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 9, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 12, "spot": "entry", "zone": "general_store", "activity": "idle"},
+   {"hour": 15, "spot": "entry", "zone": "museum", "activity": "idle"},
+   {"hour": 19, "spot": "entry", "zone": "town_hall", "activity": "sing"},
+   {"hour": 23, "spot": "home_parker", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "Heyyy. You're the new note. I'm Parker. Yeah, it's a crest. Yeah, it plays. Hang on, I'll say hi properly. Bwoooom.", "intro": true},
+   {"text": "No rush, friend. The best bit of a song's usually the bit where nobody's playing."},
+   {"text": "Everything's got a note. That bench is an F. Rexford's mostly a B flat."},
+   {"text": "I slept through my alarm. Which was me. I'd set it to me."},
+   {"text": "Yowl does the high stuff and I do the low stuff. Between us there's a whole building."},
+   {"text": "Mmm. Hear that? No? Give it a sec."},
+   {"text": "I don't write tunes so much as leave the door open and see what wanders in.", "min_level": 2},
+   {"text": "Boulder tapped his foot once. Just the once. I think about it a lot.", "min_level": 2},
+   {"text": "Some sounds are so low you don't hear them. You just feel a bit better and don't know why.", "min_level": 4},
+   {"text": "Yowl says I'm always late. I'm not late, I'm swung.", "min_level": 4},
+   {"text": "There's a hum, evenings, down by the baobab. I told folks. They said it was my own head. Fair guess, with this head.", "min_level": 6},
+   {"text": "People think I'm calm. I'm just listening to something else at the same time.", "min_level": 6},
+   {"text": "My herd used to call across the valley, sundown. One goes, then the next one. You always knew who was home.", "min_level": 8},
+   {"text": "So I play a note at sundown, and I wait. Used to be nobody. Then it was you, wandering up. That'll do me.", "min_level": 8},
+   {"text": "I wrote you a tune. It's four notes. I had more, but these were the ones that were true.", "min_level": 10},
+   {"text": "If you're ever lost, just stand still. I'll do the big low one. You can follow it home.", "min_level": 10},
+   {"text": "The birds are all doing new material. Some of it's pretty rough. Love the confidence, though.", "season": "spring"},
+   {"text": "Too hot to blow. I'm just sort of... leaking a chord.", "season": "summer"},
+   {"text": "Leaves coming down in six-eight today. Mostly.", "season": "autumn"},
+   {"text": "Snow's the best audience. Dead quiet, and it stays right to the end.", "season": "winter"},
+   {"text": "Rain in the crest again. I've gone all bubbly. Kind of like it.", "weather": "rain"},
+   {"text": "Storm's in D minor. Bit obvious, but it means it.", "weather": "storm"},
+   {"text": "Did you know I'm basically a foghorn? Bristle lets me cover for him on foggy ones. Bwoooom.", "weather": "fog"},
+   {"text": "I don't even have to play today. I just turn my head.", "weather": "windy"},
+   {
+    "text": "It's morning, huh. Somebody should've warned me gently.",
+    "hours": [5, 12]
+   },
+   {
+    "text": "This is the good hour. Sit down. You don't have to talk or anything.",
+    "hours": [18, 24]
+   },
+   {"text": "You've got a bit of rumble in you too. All us dinosaurs do. Try it. From the belly.", "player_species": "dinosaur"},
+   {"text": "Seals have great pipes. It's all that breath. You could hold a note till Thursday.", "player_species": "seal"},
+   {"text": "Hyrax, nice. Small body, huge noise. You're like a kettle with feelings.", "player_species": "hyrax"},
+   {"text": "I play that recording to people now. They go quiet. Then they go sit under the tree. No more jokes.", "after_quest": "parker_2"},
+   {"text": "Me and Yowl do Sundays now. He counts us in and I come in when I come in. It's great.", "after_quest": "parker_3"},
+   {"text": "It's not just a hum any more, is it? It's got a tune. I think it's been learning ours.", "after_quest": "wake_the_baobab"},
+   {"text": "Longest night of the year. That's just more room for the slow ones.", "festival": "long_night_choir"},
+   {"text": "I'm playing for the lanterns. They're a good crowd. Bit drifty.", "festival": "lantern_night"},
+   {"text": "Fireworks are just drums that got excited.", "festival": "new_tide"}
+  ],
+  "gift_love": ["Oh, wow. Wow. That's gone straight in the ribs, that has.", "Friend. That's a whole song, right there. You just handed me a song."],
+  "gift_like": ["Mmm, nice one. That's got a good hum to it.", "Aw, thanks. That's a warm sort of thing to do."],
+  "gift_neutral": ["Cool, cool. I'll sit with it a while.", "Huh. Yeah. All right. Thanks, friend."],
+  "gift_dislike": ["Bit sharp for me, that one. The note, I mean. Kind thought, though.", "Mmm. I'm gonna be honest, that's a flat."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["bamboo", 4]
+    ]
+   },
+   "2": {
+    "items": [
+     ["music_stand", 1]
+    ]
+   },
+   "3": {
+    "pebbles": 200,
+    "items": [
+     ["mango_smoothie", 3]
+    ]
+   },
+   "4": {
+    "items": [
+     ["headphones", 1]
+    ]
+   },
+   "5": {
+    "items": [
+     ["guitar_stand", 1]
+    ]
+   },
+   "6": {
+    "pebbles": 400,
+    "items": [
+     ["music_box", 1]
+    ]
+   },
+   "7": {
+    "items": [
+     ["drum_kit", 1]
+    ]
+   },
+   "8": {
+    "sunstones": 4,
+    "items": [
+     ["plush_dino", 1]
+    ]
+   },
+   "9": {
+    "items": [
+     ["gramophone", 1]
+    ]
+   },
+   "10": {
+    "title": "Second Trombone",
+    "items": [
+     ["guitar_back", 1]
+    ]
+   }
+  }
+ }
+]

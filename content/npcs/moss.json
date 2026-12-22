@@ -1,0 +1,134 @@
+[
+ {
+  "id": "moss",
+  "name": "Moss",
+  "species": "seal",
+  "title": "Monk seal spring keeper",
+  "bio": "Keeper of the hot springs, master of the long pause. Moss speaks in gentle riddles that now and then turn, without warning, into sound financial advice. Nobody has asked what Moss did before. Moss is grateful.",
+  "birthday": ["winter", 4],
+  "loves": ["aloe_flower", "moonlight_tea", "bonsai", "koi", "scented_candle"],
+  "likes": ["rooibos_tea", "tag:flower", "polished_pebble", "moss", "moonstone"],
+  "dislikes": ["paper", "wall_clock", "spicy_ramen"],
+  "schedule": [
+   {"hour": 6, "spot": "ember_springs", "activity": "sit"},
+   {"hour": 11, "spot": "ember_springs", "activity": "work"},
+   {"hour": 15, "spot": "woods_shrine", "activity": "sit"},
+   {"hour": 18, "spot": "ember_springs", "activity": "sit"},
+   {"hour": 21, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 23, "spot": "home_moss", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 6, "spot": "ember_springs", "activity": "sit"},
+   {"hour": 12, "spot": "woods_shrine", "activity": "sit"},
+   {"hour": 16, "spot": "ember_springs", "activity": "work"},
+   {"hour": 20, "spot": "ember_springs", "activity": "sit"},
+   {"hour": 23, "spot": "home_moss", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "Ah. You have arrived. Most people only turn up. I am Moss. Sit, if sitting is what you were going to do.", "intro": true},
+   {"text": "The spring does not try to be warm. It is simply near something that is."},
+   {"text": "A traveller asked me the way. I said, \"To where?\" He said, \"The toilet.\" We learned a great deal that day."},
+   {"text": "Breathe in. Hold. Consider your outgoings. Breathe out."},
+   {"text": "The leaf falls. It does not ask for a receipt."},
+   {"text": "Steam rises because it has let go of being water. Also because of the temperature."},
+   {"text": "Sunny and I agree that rest is important. We disagree about whether it should be shouted.", "min_level": 2},
+   {"text": "I counted the ripples once. I got to four thousand and reconciled them. Old habit.", "min_level": 2},
+   {"text": "Boulder comes on Thursdays. He soaks, he nods, he goes. He is the wisest person I know, or very tired.", "min_level": 4},
+   {"text": "Peace is not an empty column. It is a column that adds up.", "min_level": 4},
+   {
+    "text": "I was not always calm, {name}. I once shouted at a filing cabinet until it was taken away. Then they took me on holiday.",
+    "min_level": 6
+   },
+   {"text": "People think I have let go of the world. I just put it down where I can see it.", "min_level": 6},
+   {"text": "I own one thing from before. It is in a tin under the third stone. Some evenings I check that I am not checking on it.", "min_level": 8},
+   {"text": "You soak without asking what it's for. That took me nine years.", "min_level": 8},
+   {"text": "I have a ledger with no numbers in it. Just mornings. You are in a great many of them.", "min_level": 10},
+   {"text": "If the spring ran dry tomorrow I would still sit here, as long as you came by. I find that is my whole philosophy.", "min_level": 10},
+   {"text": "New water comes down from the snow. It is in such a hurry. It will learn.", "season": "spring"},
+   {"text": "You ask, why a hot spring in summer? The sun asks, why a hat?", "season": "summer"},
+   {"text": "This is the season for writing things off. The trees do it beautifully.", "season": "autumn"},
+   {"text": "Snow falls in the spring and is not snow any more. Nobody grieves. Everybody is warm.", "season": "winter"},
+   {"text": "Rain on a hot pool. The sky is topping up its deposit.", "weather": "rain"},
+   {"text": "Be the stone. The storm goes round the stone. Then bring the towels in, for the stone has no towels.", "weather": "storm"},
+   {"text": "Sit in the warm and let your head snow. This is the most correct a person can feel.", "weather": "snow"},
+   {"text": "Today the steam and the fog cannot tell which of them is which. They seem happier.", "weather": "fog"},
+   {
+    "text": "The morning has no appointments yet. Let us not tell it.",
+    "hours": [5, 10]
+   },
+   {
+    "text": "The stars are all in the pool tonight. I have not disturbed the total.",
+    "hours": [20, 24]
+   },
+   {"text": "Large friend, enter slowly. We have a tide line now, and it is because of enthusiasm.", "player_species": "dinosaur"},
+   {"text": "A cousin of the water. You remember how to float. It's the same thing as trust, only wetter.", "player_species": "seal"},
+   {"text": "Hyraxes pile up when they rest. I have read many scrolls that say this less well.", "player_species": "hyrax"},
+   {"text": "Listen to it run. For a long time there was only a cough down there. Now it's telling the whole story.", "after_quest": "still_water"},
+   {"text": "Nibbles brought me his accounts again. We sat in the pool with them. It is the first audit I've enjoyed.", "after_quest": "moss_2"},
+   {"text": "The stapler is a flowerpot now. It holds one very small fern. Nothing has ever been so firmly attached.", "after_quest": "moss_3"},
+   {"text": "I wrote a worry on my lantern. Then I noticed how small a worry has to be to fit.", "festival": "lantern_night"},
+   {"text": "I brought water. It is very good water. Several people have been polite about it.", "festival": "harvest_potluck"},
+   {"text": "Another year closes. Carry nothing forward except one another.", "festival": "new_tide"}
+  ],
+  "gift_love": ["I had let go of wanting things. And now look. My hands have closed round it. How lovely to be wrong.", "This is... Forgive me. I need to go and be calm over there for a moment."],
+  "gift_like": ["A kind thing, kindly given. The books balance.", "I shall sit beside this. I think we'll get on."],
+  "gift_neutral": ["It is what it is. I say that with great warmth.", "Thank you. I will hold it lightly."],
+  "gift_dislike": ["Ah. This returns me to a place with strip lighting.", "Even the lotus has mud. This, I think, may be the mud."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["moss", 5],
+     ["aloe_flower", 2]
+    ]
+   },
+   "2": {
+    "items": [
+     ["scented_candle", 2]
+    ]
+   },
+   "3": {
+    "recipes": ["moonlight_tea"]
+   },
+   "4": {
+    "items": [
+     ["moss_bed", 1]
+    ]
+   },
+   "5": {
+    "pebbles": 400,
+    "items": [
+     ["bonsai", 1]
+    ]
+   },
+   "6": {
+    "sunstones": 3,
+    "items": [
+     ["stone_lantern", 2]
+    ]
+   },
+   "7": {
+    "items": [
+     ["bathtub", 1]
+    ]
+   },
+   "8": {
+    "items": [
+     ["moonstone", 2],
+     ["moonlight_tea", 3]
+    ]
+   },
+   "9": {
+    "pebbles": 1000,
+    "items": [
+     ["jade", 3]
+    ]
+   },
+   "10": {
+    "title": "At Peace",
+    "items": [
+     ["hot_tub", 1]
+    ]
+   }
+  }
+ }
+]

@@ -1,0 +1,143 @@
+[
+ {
+  "id": "nerida",
+  "name": "Dr. Nerida",
+  "species": "seal",
+  "title": "Ringed seal marine scientist",
+  "bio": "Measures first and marvels second, though the gap is narrowing. Dr. Nerida runs the aquarium wing, studies the tides and numbers her observations. Hands always slightly inky. Swims in the shallows only, which she calls \"a sampling decision\".",
+  "birthday": ["winter", 2],
+  "loves": ["nautilus", "coelacanth", "star_ray", "telescope", "trilobite_fish"],
+  "likes": ["tag:fish", "tag:shell", "sea_glass", "paper", "kelp", "globe"],
+  "dislikes": ["firefly", "spicy_ramen", "plush_pile"],
+  "schedule": [
+   {"hour": 7, "spot": "tidepools", "activity": "work"},
+   {"hour": 10, "spot": "entry", "zone": "museum", "activity": "work"},
+   {"hour": 14, "spot": "tidepools", "activity": "work"},
+   {"hour": 17, "spot": "surf_rock", "activity": "idle"},
+   {"hour": 19, "spot": "entry", "zone": "museum", "activity": "work"},
+   {"hour": 22, "spot": "home_nerida", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 8, "spot": "entry", "zone": "museum", "activity": "work"},
+   {"hour": 13, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 14, "spot": "entry", "zone": "museum", "activity": "work"},
+   {"hour": 20, "spot": "entry", "zone": "lighthouse", "activity": "idle"},
+   {"hour": 22, "spot": "home_nerida", "activity": "sleep"}
+  ],
+  "lines": [
+   {
+    "text": "Observation one: unfamiliar {species}. Observation two: looks friendly. Conclusion: hello. I'm Dr. Nerida. Two is a small sample.",
+    "intro": true
+   },
+   {"text": "Please don't stand on specimen fourteen. He's asleep, and he's had a trying week."},
+   {"text": "Three things about the tide. It's late, it's lovely, and I've run out of graph paper."},
+   {"text": "A hypothesis is a guess that's put a clean shirt on."},
+   {"text": "Dassington has labelled the seal skull \"possibly a teapot\". We've had words. I had footnotes."},
+   {"text": "I timed Parker's longest note. Forty-one seconds. The mussels opened."},
+   {"text": "Pip asked me what a wave is made of. I drew a diagram. Pip said, \"No, what's it made OF.\" I'm still working on it.", "min_level": 2},
+   {"text": "I colour-code my notebooks. Blue for water, green for weed, red for things Saltwick says he saw.", "min_level": 2},
+   {"text": "One: I don't dislike parties. Two: I need to know the end time. Three: I did enjoy the last one.", "min_level": 4},
+   {"text": "Coralie has better data than I do. It's all in her head, and she charges me for it.", "min_level": 4},
+   {"text": "There's a letter from the Mainland Institute on my desk. I'm using it as a coaster. That isn't an answer. I know.", "min_level": 6},
+   {"text": "I work in the shallows. The deep's already very well covered by... by other people.", "min_level": 6},
+   {"text": "When I was small I went under the ice and couldn't find the hole again. Eleven minutes. I've been careful with minutes ever since.", "min_level": 8},
+   {"text": "I drew up a list of reasons to stay here. You're not in it as a reason. You're the heading.", "min_level": 8},
+   {"text": "Finding: happiness correlates strongly with you being in the room. I've repeated it many times. I intend to go on repeating it.", "min_level": 10},
+   {
+    "text": "Science says you change a thing by observing it. I came to observe {bay}. It appears to have worked the other way round.",
+    "min_level": 10
+   },
+   {"text": "Everything in the rock pools has had babies. I'm trying to count them, and they are NOT helping.", "season": "spring"},
+   {"text": "Plankton bloom! It glows if you stir it. That's chemistry, but you may gasp. I did.", "season": "summer"},
+   {"text": "Cold water rising. One: more nutrients. Two: more fish. Three: more Coralie being smug.", "season": "autumn"},
+   {"text": "This is ringed seal weather. I've every adaptation for it, and I'd still like a cocoa.", "season": "winter"},
+   {"text": "Salinity's dropping by the minute! Oh, you've got the rain face on. It's exciting, honestly!", "weather": "rain"},
+   {"text": "I'm logging wave heights from in here. Through glass. With a blanket. For accuracy.", "weather": "storm"},
+   {"text": "Ice at the edges. Pretty. I'll look at it from here, thanks.", "weather": "snow"},
+   {"text": "Visibility: nine metres. Company: improved.", "weather": "fog"},
+   {
+    "text": "Low tide's the best time. The sea leaves its diary open and I just read it.",
+    "hours": [5, 10]
+   },
+   {
+    "text": "I do my writing up in the evening. The octopus watches. I believe he disagrees with my conclusions.",
+    "hours": [19, 24]
+   },
+   {"text": "A dinosaur! How do you feel about water displacement? Would you get in a barrel? For science?", "player_species": "dinosaur"},
+   {"text": "You and I share about four hundred bones. Between us, I mean. It was meant to be a friendly fact.", "player_species": "seal"},
+   {"text": "Hyrax toe pads secrete moisture for grip. You're essentially walking on kisses. I'll rephrase that for the paper.", "player_species": "hyrax"},
+   {"text": "Your first specimens are on display. I wrote the labels myself. I may have used the word \"splendid\".", "after_quest": "small_wonders"},
+   {"text": "I wrote back to the Institute. Three pages of reasons, and then \"PS, I'm happy\". I should've led with that.", "after_quest": "nerida_2"},
+   {
+    "text": "I went to thirty metres on Tuesday. On purpose. There's a whole green cathedral down there, {name}.",
+    "after_quest": "nerida_3"
+   },
+   {"text": "I'm weighing them. Then I'm apologising to them. Then I'm putting them back.", "festival": "fish_derby"},
+   {"text": "Friction coefficient's low, morale is high, and Flop has asked me to say he's aerodynamic. He isn't.", "festival": "belly_slide_cup"},
+   {"text": "Candle, paper, warm air, still water. I could explain why it's beautiful. I tried. It kept being beautiful.", "festival": "lantern_night"}
+  ],
+  "gift_love": ["One: I'm delighted. Two: I'm DELIGHTED. There isn't a three. I've lost count.", "Do you know how rare this is? I don't mean the specimen. Well. I mean both."],
+  "gift_like": ["Excellent condition. Clear provenance. Kind eyes. That last note was about you.", "Oh, this is useful AND pleasing. That almost never happens."],
+  "gift_neutral": ["Noted. With thanks. In pencil.", "I'll file it under \"gifts, assorted, welcome\"."],
+  "gift_dislike": ["Hm. I'll keep it as the control sample.", "Results inconclusive. Leaning towards no."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["kelp", 3],
+     ["sea_glass", 2]
+    ]
+   },
+   "2": {
+    "pebbles": 200,
+    "items": [
+     ["scallop", 3]
+    ]
+   },
+   "3": {
+    "items": [
+     ["coral_shelf", 1]
+    ]
+   },
+   "4": {
+    "pebbles": 300,
+    "items": [
+     ["seahorse", 1]
+    ]
+   },
+   "5": {
+    "items": [
+     ["nautilus", 1]
+    ]
+   },
+   "6": {
+    "pebbles": 500,
+    "sunstones": 3,
+    "items": [
+     ["aquarium_small", 1]
+    ]
+   },
+   "7": {
+    "items": [
+     ["coral_egg", 1]
+    ]
+   },
+   "8": {
+    "items": [
+     ["net_2", 1]
+    ]
+   },
+   "9": {
+    "pebbles": 1000,
+    "items": [
+     ["shell_lamp", 2]
+    ]
+   },
+   "10": {
+    "title": "Co-Author",
+    "items": [
+     ["telescope", 1]
+    ]
+   }
+  }
+ }
+]

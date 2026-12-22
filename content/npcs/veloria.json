@@ -1,0 +1,127 @@
+[
+ {
+  "id": "veloria",
+  "name": "Veloria",
+  "species": "dinosaur",
+  "title": "Velociraptor tailor",
+  "bio": "Talks at the speed of a sewing machine and thinks slightly faster. Veloria dresses the whole bay and has firm views on your cuffs. Every spool in the shop wears a little name tag, and nobody has thought to ask why.",
+  "birthday": ["spring", 5],
+  "loves": ["blue_morpho", "sunflower", "star_sapphire", "lace_ruff", "butterfly_wings"],
+  "likes": ["fabric", "wool_tuft", "tag:wearable", "tag:shell", "amethyst"],
+  "dislikes": ["clay", "glow_mushroom", "coal"],
+  "schedule": [
+   {"hour": 7, "spot": "baobab", "activity": "wander"},
+   {"hour": 9, "spot": "counter", "zone": "tailor", "activity": "work"},
+   {"hour": 17, "spot": "market", "activity": "wander"},
+   {"hour": 19, "spot": "plaza_stage", "activity": "idle"},
+   {"hour": 21, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 23, "spot": "home_veloria", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 9, "spot": "counter", "zone": "tailor", "activity": "work"},
+   {"hour": 17, "spot": "entry", "zone": "general_store", "activity": "idle"},
+   {"hour": 19, "spot": "entry", "zone": "tailor", "activity": "work"},
+   {"hour": 23, "spot": "home_veloria", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "New face! Good bones, tragic hem, we can fix that. Veloria. Turn round. Again. Other way. Yes. No. Yes! Welcome!", "intro": true},
+   {"text": "Darling, no, stop, stand there, light's better, chin up, there. Now you're wearing it. Before, it was wearing you."},
+   {"text": "Fashion's simple. Wear what makes you walk faster. That's it. That's the entire industry."},
+   {"text": "I hemmed forty napkins this morning. I was only looking for the scissors."},
+   {"text": "Rexford wants a cape. For BAKING. I said flammable. He said \"yes\". I respect it, but no."},
+   {"text": "People say slow down. I did once. A Tuesday. Hated it."},
+   {"text": "Every spool has a tag, yes, it's a system, I like a system, don't touch the system, tea?", "min_level": 2},
+   {"text": "Stig says he doesn't care what he wears. He's had the same scarf nine years and he irons it. IRONS it.", "min_level": 2},
+   {"text": "I gave Rexford apron strings he can't reach to tie, so I tied them for good. Didn't say a word. That's couture.", "min_level": 4},
+   {"text": "Pip hands me the threads. Pip's got an eye. I say \"the cross one\", Pip gives me the cross one. Genius child.", "min_level": 4},
+   {"text": "The trick with talking quickly is nobody has time to ask you a question. Oh. You just did it. You waited.", "min_level": 6},
+   {"text": "I notice shapes. Folds. How a person holds a sleeve when they're sad. You learn to look at what you've got.", "min_level": 6},
+   {"text": "You saw me read the tag. Twice. And you said nothing and held the lamp closer. I noticed. I notice everything.", "min_level": 8},
+   {"text": "My first shop had one customer. My mum, five times, in different hats. Best customer I ever had.", "min_level": 8},
+   {"text": "I made one thing slowly this year. One. It took all winter, and it's your size.", "min_level": 10},
+   {"text": "You know what never goes out of style? You, coming through that door. Ugh. I said it slowly and everything.", "min_level": 10},
+   {"text": "Florals for spring, yes, but BIG ones, darling, whole-garden big, bees should be confused.", "season": "spring"},
+   {"text": "Linen! Straw! Air! If it touches you, it's too tight. If it doesn't, it's a tent, and also yes.", "season": "summer"},
+   {"text": "Layers. Layers! You should be able to peel a person like an onion in October.", "season": "autumn"},
+   {"text": "Scarves are a hug with fringe. I've made sixty. Everyone's getting one. Don't argue, hold this end.", "season": "winter"},
+   {"text": "Oilskin, collar up, dramatic exit. Rain's just weather doing theatre lighting.", "weather": "rain"},
+   {"text": "Windows shut? Good. Bobbins in? Good. Talk to me about buttons. Just keep talking about buttons.", "weather": "storm"},
+   {"text": "Everything's soft edges today. Everybody looks like a watercolour. Finally, some taste in the sky.", "weather": "fog"},
+   {"text": "Hold still! No, not you, the cape! Look at that swoosh! You can't BUY that swoosh!", "weather": "windy"},
+   {
+    "text": "I'm out running. I'm always running. It's not exercise, it's just how I get to places.",
+    "hours": [5, 9]
+   },
+   {
+    "text": "Sequins need a sunset. That's science. Ask Nerida. Don't ask Nerida, she'll measure it.",
+    "hours": [19, 24]
+   },
+   {"text": "Dinosaur frame, marvellous, statement shoulders, and we'll do something about where the tail comes out.", "player_species": "dinosaur"},
+   {"text": "Seals! Sleek! Nature's evening wear! I do one pocket. You'll love the pocket.", "player_species": "seal"},
+   {"text": "Tiny! Round! You're a pom-pom with ambition! I could dress you in a sock and it'd be a GOWN.", "player_species": "hyrax"},
+   {"text": "How are the claws? Snug at the wrist? You've been climbing. I can tell. Moss on the knee. Suits you.", "after_quest": "claws_for_the_clawless"},
+   {"text": "I took the tags off the front of the shop. Not all of them. The front ones.", "after_quest": "veloria_2"},
+   {"text": "They still talk about the Sea Coat. Cold on the left side, warm on the right. You could hear it.", "after_quest": "veloria_3"},
+   {"text": "I've had nine compliments on this hat, and I've only been here since you walked up.", "festival": "blossom_picnic"},
+   {"text": "Lantern light's the most flattering light there is. Even Saltwick looks expensive.", "festival": "lantern_night"},
+   {"text": "I made every costume on this hill, and I STILL screamed at Stig. He wasn't wearing one.", "festival": "spooky_kopje"}
+  ],
+  "gift_love": ["Stop. Stop! Let me feel that. Oh, that's delicious. Oh, you KNOW me.", "I'm speechless. That's a lie. But for a whole second there, I was."],
+  "gift_like": ["Ooh, texture! Yes! I can already see it with a trim!", "You've got taste, darling. I always said so. I said so to the dummy this morning."],
+  "gift_neutral": ["Interesting! I'll put it near something and see if they talk.", "Thanks, darling, lovely, I'll find it a pocket."],
+  "gift_dislike": ["Oh. Oh, that'll stain. That'll stain emotionally.", "Hm! No! But thank you! But no!"],
+  "rewards": {
+   "1": {
+    "items": [
+     ["fabric", 3]
+    ]
+   },
+   "2": {
+    "pebbles": 200,
+    "items": [
+     ["blue_bandana", 1]
+    ]
+   },
+   "3": {
+    "recipes": ["red_cape"]
+   },
+   "4": {
+    "items": [
+     ["wool_tuft", 8],
+     ["bow_tie", 1]
+    ]
+   },
+   "5": {
+    "items": [
+     ["mirror", 1]
+    ]
+   },
+   "6": {
+    "pebbles": 500,
+    "items": [
+     ["wizard_hat", 1]
+    ]
+   },
+   "7": {
+    "recipes": ["leaf_cape"]
+   },
+   "8": {
+    "items": [
+     ["loom", 1]
+    ]
+   },
+   "9": {
+    "sunstones": 5,
+    "items": [
+     ["rainbow_scarf", 1]
+    ]
+   },
+   "10": {
+    "title": "Muse of the Bay",
+    "items": [
+     ["royal_cloak", 1]
+    ]
+   }
+  }
+ }
+]

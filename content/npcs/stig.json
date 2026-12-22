@@ -1,0 +1,127 @@
+[
+ {
+  "id": "stig",
+  "name": "Stig",
+  "species": "dinosaur",
+  "title": "Stegosaurus toolsmith",
+  "bio": "Seventeen plates, one hammer, very few adjectives. Stig keeps the workshop tidy, the tools sharp and his good deeds quiet. If your gate has stopped squeaking and you did not mend it, it was Stig.",
+  "birthday": ["autumn", 3],
+  "loves": ["iron_bar", "basalt_chunk", "pumpkin_soup", "rhino_beetle", "dino_statue"],
+  "likes": ["tag:mineral", "coal", "hardwood", "veggie_stew", "rooibos_tea"],
+  "dislikes": ["lace_ruff", "tag:cute", "flower_lei"],
+  "schedule": [
+   {"hour": 7, "spot": "ember_forge", "activity": "work"},
+   {"hour": 9, "spot": "counter", "zone": "workshop", "activity": "work"},
+   {"hour": 18, "spot": "plaza_bench", "activity": "sit"},
+   {"hour": 20, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 23, "spot": "home_stig", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 8, "spot": "counter", "zone": "workshop", "activity": "work"},
+   {"hour": 19, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 21, "spot": "home_stig", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "Hm. New. Stig. I mend things. If it's broken, bring it. If it's not, don't lean on it.", "intro": true},
+   {"text": "Blunt axe is a lazy axe. Bring it here. I'll have a word with it."},
+   {"text": "Hot iron. Mind your eyebrows. If you've got eyebrows."},
+   {"text": "Ankie measures twice, cuts once, then sits on it. Good builder, though."},
+   {"text": "Don't need a sign outside. They hear the hammer."},
+   {"text": "Plates aren't for show. They're for thinking. Air gets in."},
+   {"text": "You put the last hammer back on its hook. Noticed that.", "min_level": 2},
+   {"text": "Don't care for \"cute\". Cute's a hinge that doesn't hold.", "min_level": 2},
+   {"text": "Boulder comes by. We don't talk. Had a good long one of those last night.", "min_level": 4},
+   {"text": "Somebody left a mended kite on Pip's step. No idea. Don't look at me.", "min_level": 4},
+   {"text": "My dad made horseshoes for a place with no horses. Said it's the making. Took me forty years to see what he meant.", "min_level": 6},
+   {"text": "World's loud. You're not. Stay for a cuppa.", "min_level": 6},
+   {"text": "Made that bracket up the lighthouse. Bristle's lamp. Checked it nine times since the storm. It was sound. It was.", "min_level": 8},
+   {"text": "You break fewer tools than you did. Shame. Means you come in less.", "min_level": 8},
+   {"text": "Got a drawer here with your name on. It's empty. That's not the point. It's yours.", "min_level": 10},
+   {"text": "If I had a kid. Well. I'd want them to stand like you do. Bit crooked. But standing.", "min_level": 10},
+   {"text": "Rust season. Everything wakes up creaking. Me included.", "season": "spring"},
+   {"text": "It's cooler by the furnace than out there. That's not right, is it.", "season": "summer"},
+   {"text": "Good air, autumn. Smells of woodsmoke and jobs that need doing.", "season": "autumn"},
+   {"text": "Leave the workshop door open in winter. Folk pretend to browse. They're warming their hands. Fine by me.", "season": "winter"},
+   {"text": "Rain on a tin roof. Only music I ever paid to have installed.", "weather": "rain"},
+   {"text": "Been round and checked the shutters. All of them. Couldn't sleep.", "weather": "storm"},
+   {"text": "Can't see past my own nose. Suits me.", "weather": "fog"},
+   {
+    "text": "Up at the forge early. Mountain does half the work if you're polite.",
+    "hours": [5, 9]
+   },
+   {
+    "text": "Fire's good tonight. Say something if you like. Or don't.",
+    "hours": [20, 24]
+   },
+   {"text": "Dinosaur. Good. Swing from the hip. You'll fell a tree in no time.", "player_species": "dinosaur"},
+   {"text": "Seal, is it. I'll do you a handle with grip on. Flippers are slippery devils.", "player_species": "seal"},
+   {"text": "You lot climb my shelves. Stop climbing my shelves.", "player_species": "hyrax"},
+   {"text": "That lantern holding up? Course it is. I made it. Still. Is it?", "after_quest": "a_lamp_for_small_places"},
+   {"text": "Cart's on the windowsill. The little one. Morning sun gets it about nine.", "after_quest": "stig_3"},
+   {"text": "Saw the beam go round last night. Bracket held. Slept like a stone.", "after_quest": "first_light"},
+   {"text": "Pups wanted a monster. I stood still in the dark for an hour. Best festival we do.", "festival": "spooky_kopje"},
+   {"text": "Made two hundred of those lantern frames. Hands hurt. Worth it. Look at it.", "festival": "lantern_night"},
+   {"text": "Not sliding. I've got spikes. Think it through.", "festival": "belly_slide_cup"}
+  ],
+  "gift_love": ["... Well. That's. Hm. Something in my eye. Filings.", "You didn't have to do that. Glad you did. Don't make a thing of it."],
+  "gift_like": ["Solid. Good. I'll use that.", "Aye. That's a proper one."],
+  "gift_neutral": ["Right. Ta.", "It's a thing. I've got a shelf."],
+  "gift_dislike": ["That's got frills on it.", "Hm. I'll not say anything."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["coal", 5],
+     ["stone", 10]
+    ]
+   },
+   "2": {
+    "items": [
+     ["copper_bar", 3]
+    ]
+   },
+   "3": {
+    "items": [
+     ["pickaxe_2", 1]
+    ]
+   },
+   "4": {
+    "pebbles": 400,
+    "items": [
+     ["iron_bar", 3]
+    ]
+   },
+   "5": {
+    "items": [
+     ["stone_lantern", 2]
+    ]
+   },
+   "6": {
+    "items": [
+     ["axe_2", 1]
+    ]
+   },
+   "7": {
+    "items": [
+     ["toy_box", 1]
+    ]
+   },
+   "8": {
+    "items": [
+     ["gold_bar", 3]
+    ]
+   },
+   "9": {
+    "pebbles": 1000,
+    "items": [
+     ["furnace", 1]
+    ]
+   },
+   "10": {
+    "title": "Stig's Apprentice",
+    "items": [
+     ["dino_statue", 1]
+    ]
+   }
+  }
+ }
+]

@@ -1,0 +1,136 @@
+[
+ {
+  "id": "sunny",
+  "name": "Sunny",
+  "species": "hyrax",
+  "title": "Bush hyrax basking coach",
+  "bio": "Certified coach in competitive lying down. Sunny brings a whistle, a towel and enormous belief in your ability to do nothing at all. Up before dawn every day to claim the best rock, and does not seem to sleep much. \"Rest is a journey!\"",
+  "birthday": ["summer", 1],
+  "loves": ["sun_rock_sandwich", "mango", "sunflower", "sun_lounger", "topaz"],
+  "likes": ["tag:fruit", "fruit_salad", "mango_smoothie", "aloe_flower", "sun_bonnet", "beach_towel"],
+  "dislikes": ["moonlight_tea", "ice_shard", "snow_cone", "frost_mushroom"],
+  "schedule": [
+   {"hour": 5, "spot": "kopje_sunrock", "activity": "work"},
+   {"hour": 11, "spot": "counter", "zone": "spa", "activity": "work"},
+   {"hour": 17, "spot": "kopje_sunrock2", "activity": "sit"},
+   {"hour": 19, "spot": "beach_towels", "activity": "sit"},
+   {"hour": 21, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 23, "spot": "home_sunny", "activity": "idle"}
+  ],
+  "rainy_schedule": [
+   {"hour": 7, "spot": "entry", "zone": "spa", "activity": "idle"},
+   {"hour": 11, "spot": "counter", "zone": "spa", "activity": "work"},
+   {"hour": 17, "spot": "entry", "zone": "general_store", "activity": "idle"},
+   {"hour": 19, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 22, "spot": "home_sunny", "activity": "idle"}
+  ],
+  "lines": [
+   {"text": "HEY there, future napper! I'm Sunny! Let's see that slouch! Oh, that's RAW talent! We're gonna get you SO relaxed!", "intro": true},
+   {"text": "And LIE two three, and LIE two three! Don't push it! That's it! You're not pushing it so WELL!"},
+   {"text": "Remember, team: hydrate, rotate, vegetate!"},
+   {"text": "You can't pour from an empty cup! But you CAN lie down next to it!"},
+   {"text": "Moss and I do the same job. He whispers it, and I bring a whistle. Clients like a choice!"},
+   {"text": "I believe in you! I believe in you HORIZONTALLY!"},
+   {"text": "Today's workout is one deep breath, ten reps. Feel that? That's your lungs doing a cuddle!", "min_level": 2},
+   {"text": "Dassington is my toughest client. He brings a BOOK. I've told him, that's cross-training!", "min_level": 2},
+   {"text": "Hyraxes can look right at the sun! It's an eyelid thing! I like to check that it's still there!", "min_level": 4},
+   {"text": "You know what Rexford's carbs are? They're a cosy blanket for your INSIDES!", "min_level": 4},
+   {"text": "Sleep? Sure, I sleep! Loads! Here and there! Mostly there! Hey, look, a cloud! Boo, cloud!", "min_level": 6},
+   {"text": "Everybody rests better in a pile. That's not a slogan, it's just true. I had it printed anyway.", "min_level": 6},
+   {"text": "Where I grew up, it rained three hundred days a year. You'd hear it on the roof all night, going \"still here, still here\".", "min_level": 8},
+   {"text": "I'm really good at helping other people switch off. It's kind of how I found out I couldn't.", "min_level": 8},
+   {"text": "I fell asleep yesterday. By accident. You were just sitting there, talking about turnips. Best eleven minutes of my LIFE.", "min_level": 10},
+   {"text": "You don't make me feel like I have to be sunny. I'm still gonna be. But I noticed I didn't have to.", "min_level": 10},
+   {"text": "It's pre-season! Gentle basking only! Don't go pulling a tan!", "season": "spring"},
+   {"text": "THIS IS WHAT WE TRAINED FOR!", "season": "summer"},
+   {"text": "Sun's lower, so we lie FLATTER! Adapt! Overcome! Recline!", "season": "autumn"},
+   {"text": "Cold rock, warm heart! And a hot water bottle! I'm not a MONSTER!", "season": "winter"},
+   {"text": "Ha ha, rain! That's fine! That's totally... could you keep talking? Just over the noise?", "weather": "rain"},
+   {"text": "Indoor session! Blankets up! Everybody in! Nobody's on their own tonight, that's a RULE, I just made it!", "weather": "storm"},
+   {"text": "LOOK at it! Look at that big gorgeous thing! Give it a wave! GIVE IT A WAVE!", "weather": "sunny"},
+   {"text": "It's still up there! It's just resting! See? Even the SUN knows!", "weather": "cloudy"},
+   {"text": "Snow angels! That's just basking with evidence!", "weather": "snow"},
+   {
+    "text": "Best rock, best light, nobody about! You're up early too, huh? Same. Yeah. Always.",
+    "hours": [5, 9]
+   },
+   {
+    "text": "You go on to bed! I'll just sit up a bit! It's fine! I like the stars! They're tiny suns doing their best!",
+    "hours": [20, 24]
+   },
+   {"text": "Look at all that surface area! You're a SOLAR PANEL, friend! You're a natural!", "player_species": "dinosaur"},
+   {"text": "Seals INVENTED this! Beach, belly, bliss! I should be taking notes from YOU!", "player_species": "seal"},
+   {"text": "Fellow basker! You know the drill! Feet tucked, eyes shut, find a buddy, form a HEAP!", "player_species": "hyrax"},
+   {"text": "We've got a SPA! With a DOOR! I open it every morning just to hear it swish!", "after_quest": "still_water"},
+   {"text": "I told the class I don't sleep so well. Four of them stayed behind, and we made a pile. Four! I got a whole hour!", "after_quest": "sunny_2"},
+   {"text": "It rained last night. I opened the window. ME! \"Still here,\" it said. And I said, \"Yeah. Me too.\"", "after_quest": "sunny_3"},
+   {"text": "Blanket TECHNIQUE, everyone! Corner, corner, corner, FLOMP! Beautiful!", "festival": "blossom_picnic"},
+   {"text": "Nice low light, slow breathing, gentle drifting. These lanterns have had some COACHING!", "festival": "lantern_night"},
+   {"text": "It's lying down, but FAST! I don't know how to FEEL about this! I'm going to cheer!", "festival": "belly_slide_cup"}
+  ],
+  "gift_love": ["OH! Oh, that's going straight to my happy place! It IS my happy place! You brought it WITH you!", "Time out! Whistle! Everybody stop! Somebody's just been REALLY nice to me!"],
+  "gift_like": ["Yes! Great form! Excellent gifting posture!", "You're a ray! You know that? You're an absolute ray!"],
+  "gift_neutral": ["Good effort! That's a gift! You showed up, and you gave!", "Thanks, champ! I'll find a sunny spot for it!"],
+  "gift_dislike": ["Okay! Brr! That's a chilly one! But the HEART was warm!", "We don't say \"no\" on the rock. We say \"not basking material\". Thank you, though!"],
+  "rewards": {
+   "1": {
+    "items": [
+     ["beach_towel", 1],
+     ["mango", 2]
+    ]
+   },
+   "2": {
+    "pebbles": 200,
+    "items": [
+     ["mango_smoothie", 2]
+    ]
+   },
+   "3": {
+    "items": [
+     ["sun_bonnet", 1]
+    ]
+   },
+   "4": {
+    "items": [
+     ["sun_rock_sandwich", 3]
+    ]
+   },
+   "5": {
+    "pebbles": 300,
+    "items": [
+     ["beach_umbrella", 1]
+    ]
+   },
+   "6": {
+    "items": [
+     ["topaz", 2]
+    ]
+   },
+   "7": {
+    "items": [
+     ["hammock", 1]
+    ],
+    "recipes": ["sun_rock_sandwich"]
+   },
+   "8": {
+    "pebbles": 500,
+    "items": [
+     ["sun_lounger", 2]
+    ]
+   },
+   "9": {
+    "sunstones": 5,
+    "items": [
+     ["potted_cactus", 2]
+    ]
+   },
+   "10": {
+    "title": "Head of Horizontal",
+    "items": [
+     ["surfboard", 1],
+     ["picnic_rug", 1]
+    ]
+   }
+  }
+ }
+]

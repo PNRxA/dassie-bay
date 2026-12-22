@@ -1,0 +1,138 @@
+[
+ {
+  "id": "clementine",
+  "name": "Clementine",
+  "species": "hyrax",
+  "title": "Tree hyrax botanist",
+  "bio": "Looks after the Whisper Woods and speaks at the volume of moss. Clementine knows every plant by name, first and last. Is related to the loudest hyrax in the bay, and has never quite recovered.",
+  "birthday": ["spring", 6],
+  "loves": ["moonflower", "orchid_mantis", "fern_quiche", "bluebell", "bonsai"],
+  "likes": ["tag:flower", "tag:seed", "fern_frond", "moss", "pinecone", "honeybee", "leaf_insect"],
+  "dislikes": ["drum_kit", "bronze_bell", "wood", "hardwood"],
+  "schedule": [
+   {"hour": 6, "spot": "woods_glade", "activity": "work"},
+   {"hour": 11, "spot": "vale_gate", "activity": "work"},
+   {"hour": 14, "spot": "woods_pond", "activity": "sit"},
+   {"hour": 17, "spot": "beehives", "activity": "work"},
+   {"hour": 20, "spot": "woods_hollow", "activity": "idle"},
+   {"hour": 22, "spot": "home_clementine", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 7, "spot": "woods_hollow", "activity": "idle"},
+   {"hour": 11, "spot": "entry", "zone": "museum", "activity": "idle"},
+   {"hour": 15, "spot": "woods_shrine", "activity": "sit"},
+   {"hour": 19, "spot": "woods_hollow", "activity": "idle"},
+   {"hour": 22, "spot": "home_clementine", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "Oh! ...Hello. Sorry. I was talking to a fern. I'm Clementine. This is Gerald. He's the fern.", "intro": true},
+   {"text": "Mind your left foot. That's a seedling. Your right foot's all right. That's just grass, and it likes you."},
+   {"text": "Moss doesn't have roots, you know. It simply decides to stay."},
+   {"text": "If you stand still for ten breaths, the woods forget you're a visitor."},
+   {"text": "Pterry brought me nine hundred seed catalogues. I've read them all. Some of the endings are quite sad."},
+   {"text": "...Did you want something? No? That's nice. Most people do."},
+   {"text": "Plants aren't quiet, really. They're just saying one word, very slowly. I think it's \"up\".", "min_level": 2},
+   {"text": "You close the gate behind you. The beehives noticed. They notice manners.", "min_level": 2},
+   {"text": "Yowl's my brother. Same tree. Same nest, even. I used to put acorn caps in my ears.", "min_level": 4},
+   {"text": "Tilly thinks I'm soft on weeds. I just think they're flowers nobody was introduced to.", "min_level": 4},
+   {"text": "Nobody's ever said I was too quiet. They just start talking over the top. It's all right. You get used to being the ground.", "min_level": 6},
+   {"text": "I do sing, sometimes. To the moonflowers. They haven't complained, but then they do close.", "min_level": 6},
+   {"text": "My brother and I used to have one song between us. He'd start it. I'd finish it. We haven't got to the end in years.", "min_level": 8},
+   {"text": "I like that you lean in. You could say \"speak up\". You always lean in.", "min_level": 8},
+   {
+    "text": "I've bred a new flower. It opens when someone kind walks past. It's only opened for you, so I've named it, um. {name}.",
+    "min_level": 10
+   },
+   {"text": "I was so sure I was happiest alone. Then I started saving the good strawberries. For two.", "min_level": 10},
+   {"text": "Everything's waking up, and nobody's cross about it. How do they do that?", "season": "spring"},
+   {"text": "The bees are too warm to fly in straight lines. It's like being visited by punctuation.", "season": "summer"},
+   {"text": "They're not dying. They're tucking the summer in, down in the roots, where it'll keep.", "season": "autumn"},
+   {"text": "Snowdrops push through frozen ground, you know. With their heads. That's the shyest flower there is.", "season": "winter"},
+   {"text": "Shh... Hear the leaves? That's all of them saying thank you at once.", "weather": "rain"},
+   {"text": "The big trees hold hands under the ground. That's true. That's how they manage nights like this.", "weather": "storm"},
+   {"text": "I like the fog. It's like when somebody else is shy first.", "weather": "fog"},
+   {"text": "The trees are gossiping. It's mostly about the birches.", "weather": "windy"},
+   {
+    "text": "The dew's still on. If you kneel right down, there's a whole tiny upside-down world in each one.",
+    "hours": [5, 10]
+   },
+   {
+    "text": "The glow mushrooms are out. They only light up if you've stopped looking for them.",
+    "hours": [20, 24]
+   },
+   {"text": "Your great-great-grandparents ate these very ferns. They've asked me to ask you not to.", "player_species": "dinosaur"},
+   {"text": "You're a bit damp. No, stay! The mosses are thrilled.", "player_species": "seal"},
+   {"text": "Another hyrax. Do you... are you a loud one, or a quiet one? Either's fine! I'll stand accordingly.", "player_species": "hyrax"},
+   {"text": "I found a tree fern in the Vale that's older than the village. I introduced myself. It took a while.", "after_quest": "into_the_ferns"},
+   {"text": "I said \"excuse me\" in the store and NIBBLES STOPPED TALKING. I hid behind the rakes afterwards. But I said it.", "after_quest": "clementine_2"},
+   {"text": "We got to the end of the song. He started it, I finished it. It's been stuck in my head all week. I'm leaving it there.", "after_quest": "clementine_3"},
+   {"text": "I know every tree here. That one's showing off a bit, because you're looking.", "festival": "blossom_picnic"},
+   {"text": "I'm in the front row. The FRONT. My ears are bright red. It's all right, though. It's dark.", "festival": "long_night_choir"},
+   {"text": "I brought a salad. We were close, but it was ready.", "festival": "harvest_potluck"}
+  ],
+  "gift_love": ["Oh... oh, it's beautiful. I'm going to be very quiet about it. That's how you'll know.", "You remembered. I only said it once, and I barely said it out loud."],
+  "gift_like": ["That's lovely. Look, Gerald, look what we've been given.", "Thank you. I'll find it a spot with morning light."],
+  "gift_neutral": ["Oh, um. Thank you. It's very... present.", "That's kind. I'm sure something will grow on it."],
+  "gift_dislike": ["Oh. Was this... somebody? No, no. Thank you. I'll bury it. Nicely.", "It's a bit loud for me. Even when it's not making a noise."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["bluebell", 3],
+     ["fern_frond", 3]
+    ]
+   },
+   "2": {
+    "items": [
+     ["fern_pot", 1]
+    ]
+   },
+   "3": {
+    "items": [
+     ["fern_quiche", 2]
+    ],
+    "recipes": ["fern_quiche"]
+   },
+   "4": {
+    "items": [
+     ["mossy_egg", 1]
+    ]
+   },
+   "5": {
+    "pebbles": 300,
+    "items": [
+     ["potted_flower", 2]
+    ]
+   },
+   "6": {
+    "items": [
+     ["bonsai", 1]
+    ]
+   },
+   "7": {
+    "items": [
+     ["leaf_hat", 1],
+     ["truffle", 2]
+    ]
+   },
+   "8": {
+    "pebbles": 500,
+    "sunstones": 3,
+    "items": [
+     ["orchid_mantis", 1]
+    ]
+   },
+   "9": {
+    "items": [
+     ["garden_arch", 1],
+     ["flower_box", 2]
+    ]
+   },
+   "10": {
+    "title": "Friend of Gerald",
+    "items": [
+     ["flower_crown", 1]
+    ]
+   }
+  }
+ }
+]

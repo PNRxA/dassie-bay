@@ -1,0 +1,134 @@
+[
+ {
+  "id": "pterry",
+  "name": "Pterry",
+  "species": "dinosaur",
+  "title": "Pteranodon postie",
+  "bio": "Delivers the post on foot, in all weathers, for reasons he describes as \"regulatory\". Not, he would like it noted, a dinosaur. Technically a pterosaur. He carries a card that explains this.",
+  "birthday": ["winter", 9],
+  "loves": ["sardine", "grilled_sardines", "feather", "explorer_hat", "message_bottle"],
+  "likes": ["paper", "tag:fish", "tag:relic", "star_chart", "hot_cocoa"],
+  "dislikes": ["catfish", "balloon", "spicy_ramen"],
+  "schedule": [
+   {"hour": 6, "spot": "counter", "zone": "post_office", "activity": "work"},
+   {"hour": 9, "spot": "baobab", "activity": "wander"},
+   {"hour": 11, "spot": "farm_gate", "activity": "wander"},
+   {"hour": 13, "spot": "counter", "zone": "post_office", "activity": "work"},
+   {"hour": 17, "spot": "dock", "activity": "idle"},
+   {"hour": 19, "spot": "lighthouse_point", "activity": "idle"},
+   {"hour": 21, "spot": "home_pterry", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 7, "spot": "counter", "zone": "post_office", "activity": "work"},
+   {"hour": 12, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 13, "spot": "counter", "zone": "post_office", "activity": "work"},
+   {"hour": 19, "spot": "entry", "zone": "town_hall", "activity": "idle"},
+   {"hour": 21, "spot": "home_pterry", "activity": "sleep"}
+  ],
+  "lines": [
+   {
+    "text": "Name? Address? Any parcels, perishables or grudges? Welcome to {bay}. I'm Pterry. The P is silent. I am not.",
+    "intro": true
+   },
+   {"text": "Technically I'm not a dinosaur. I'm a pterosaur. I have a leaflet. Would you like the leaflet?"},
+   {"text": "Rain, hail or shine, the post gets through. By road. At a sensible pace. On both feet."},
+   {"text": "Regulation nine: never read a postcard. Regulation ten: if you must, do not comment on the handwriting."},
+   {"text": "I've got a letter here addressed to \"The Loud One\". It's for Yowl. It was always going to be for Yowl."},
+   {"text": "Everybody asks why I walk. Nobody asks how my calves are. My calves are excellent."},
+   {"text": "Moss receives one letter a year. It is from an office. Moss smiles at it and puts it in the pond.", "min_level": 2},
+   {"text": "I sort by street, then by surname, then by how much they'll jump when I knock.", "min_level": 2},
+   {"text": "Bronwyn posts a letter every week. The addresses are only ever places. Never names. I'm not commenting. Regulation ten.", "min_level": 4},
+   {"text": "You wave when I go past. You'd be surprised how a wave weighs less than nothing. It takes a bit off the bag.", "min_level": 4},
+   {"text": "These wings? Ceremonial. Purely ceremonial. Look, a cloud. Let's not look at the cloud.", "min_level": 6},
+   {"text": "My mother flew the ocean route. Fourteen hours, no stops. She used to land laughing.", "min_level": 6},
+   {"text": "I was up in it, the night of the storm. Then I was down in it. I don't seem to have been up since.", "min_level": 8},
+   {"text": "I tell people it's regulations. There aren't any regulations. I wrote them. In pencil.", "min_level": 8},
+   {
+    "text": "I'd carry your letters anywhere, {name}. Over water. Over weather. I mean it now, that's the odd thing.",
+    "min_level": 10
+   },
+   {"text": "Home's the one address I never had to look up. Then you came and I noticed how nice it is to be delivered to it.", "min_level": 10},
+   {"text": "Spring! The catalogues arrive. Nine hundred seed catalogues. All for Clementine.", "season": "spring"},
+   {"text": "Hot air rises, you know. You can feel it lifting under your... anyway. Lovely pavement we have.", "season": "summer"},
+   {"text": "The leaves are getting more air time than I am. Good for them. No, honestly. Good for them.", "season": "autumn"},
+   {"text": "Icy steps, wet envelopes, dogs in jumpers. We don't even have dogs. Somebody's posting jumpers.", "season": "winter"},
+   {"text": "Perfect flying wind, they'll say. \"Perfect walking wind,\" I tell them, and hang on to this post.", "weather": "windy"},
+   {"text": "The post is dry. I am not. That's what professionalism looks like.", "weather": "rain"},
+   {"text": "I'll just... I'm going to stand nearer the wall. You can stand here too. If you want. Please.", "weather": "storm"},
+   {"text": "Signed, sealed, slid. I came down the hill on the parcel sack. Don't tell the parcels.", "weather": "snow"},
+   {
+    "text": "Morning sort! Bills, bulbs, buttons for Veloria and something ticking for Dassington. It's a clock. I hope.",
+    "hours": [5, 9]
+   },
+   {
+    "text": "I like to finish at the lighthouse. You can see such a long way without leaving the ground.",
+    "hours": [19, 24]
+   },
+   {"text": "You're the real thing, of course. Proper dinosaur. I'm a cousin. We send cards.", "player_species": "dinosaur"},
+   {"text": "Seal, noted. Waterproof envelopes. Very wise. Most people don't think about their post until it's soup.", "player_species": "seal"},
+   {"text": "Hyrax. Related to elephants, I'm told. By Dassington. Every single time I deliver anything.", "player_species": "hyrax"},
+   {"text": "See the goggles? Best thing I ever lost. I'd forgotten the world had edges.", "after_quest": "pterry_1"},
+   {"text": "Did Rooftop Lane this morning. We don't have a Rooftop Lane. We do from up there!", "after_quest": "pterry_3"},
+   {"text": "Outgoing post has trebled. \"To whoever needs a place.\" I hold every one of them up to the light and hope.", "after_quest": "where_letters_go"},
+   {"text": "I'll watch the fireworks from the... no. No, I'll watch from HERE. With you lot.", "festival": "new_tide"},
+   {"text": "All those little lights and not one stamp on them. Where do you suppose they're delivered?", "festival": "lantern_night"},
+   {"text": "I'm not competing. I'm just standing extremely near the bucket.", "festival": "fish_derby"}
+  ],
+  "gift_love": ["Is this... it's addressed to ME? I deliver these. I don't GET these. Give me a moment.", "Oh, first class. Oh, that's absolutely first class."],
+  "gift_like": ["Very nice! Signed for with pleasure.", "Handled with care, I see. I'll do the same."],
+  "gift_neutral": ["Received with thanks. I'll file it.", "One item, assorted. Lovely."],
+  "gift_dislike": ["I'd mark this \"return to sender\", but that's you, and you're standing there looking hopeful.", "Regulation thirty: accept all parcels with grace. Even this. Especially this."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["paper", 5],
+     ["feather", 2]
+    ]
+   },
+   "2": {
+    "pebbles": 200,
+    "items": [
+     ["grilled_sardines", 2]
+    ]
+   },
+   "3": {
+    "items": [
+     ["star_chart", 1]
+    ]
+   },
+   "4": {
+    "items": [
+     ["message_bottle", 3]
+    ]
+   },
+   "5": {
+    "items": [
+     ["globe", 1]
+    ]
+   },
+   "6": {"pebbles": 600, "sunstones": 3},
+   "7": {
+    "items": [
+     ["bookcase", 1]
+    ]
+   },
+   "8": {
+    "items": [
+     ["sandy_egg", 1]
+    ]
+   },
+   "9": {
+    "pebbles": 800,
+    "items": [
+     ["explorer_hat", 1]
+    ]
+   },
+   "10": {
+    "title": "Airmail",
+    "items": [
+     ["tiny_wings", 1]
+    ]
+   }
+  }
+ }
+]

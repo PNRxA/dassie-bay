@@ -1,0 +1,136 @@
+[
+ {
+  "id": "ankie",
+  "name": "Ankie",
+  "species": "dinosaur",
+  "title": "Ankylosaurus carpenter",
+  "bio": "Ankie can build you a staircase by Thursday and will knock over a lamp explaining how. The tail has a mind of its own. The heart does too, and it keeps walking her past Tilly's fence.",
+  "birthday": ["autumn", 7],
+  "loves": ["hardwood", "wooden_shelf", "apple_pie", "sunflower_vase", "stag_beetle"],
+  "likes": ["tag:wood", "plank", "beeswax", "pinecone", "pancakes"],
+  "dislikes": ["porcelain_seal", "glass", "ice_table"],
+  "schedule": [
+   {"hour": 7, "spot": "farm_gate", "activity": "wander"},
+   {"hour": 9, "spot": "entry", "zone": "workshop", "activity": "work"},
+   {"hour": 17, "spot": "plaza", "activity": "work"},
+   {"hour": 19, "spot": "farm_barn", "activity": "idle"},
+   {"hour": 20, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 22, "spot": "home_ankie", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 8, "spot": "entry", "zone": "workshop", "activity": "work"},
+   {"hour": 18, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 20, "spot": "entry", "zone": "general_store", "activity": "idle"},
+   {"hour": 22, "spot": "home_ankie", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "Hi! Hello! I'm Ankie, I build things! Don't stand behind me! Sorry! That was a nice pot! Was it yours? It can be a mosaic!", "intro": true},
+   {"text": "Need a bigger burrow? I can do bigger. I can do smaller too, but that's usually by accident."},
+   {"text": "My tail's got its own opinions about furniture. Mostly it thinks there's too much of it."},
+   {"text": "That fence at Tilly's, it, um, keeps coming loose. So strange. I'd better check it again. Daily."},
+   {"text": "Everything's level if you tilt your head! That's a joke. I do use a spirit level. I'm on my ninth."},
+   {"text": "Stig says less talking, more sanding. But I can do both! Watch! Ow!"},
+   {"text": "I always hide a tiny carved acorn in whatever I build. Now you'll be looking for them. Good!", "min_level": 2},
+   {"text": "I apologised to a wardrobe for an hour once. In my defence, it was very dark, and I'd hit it.", "min_level": 2},
+   {"text": "The trick with a wobbly table is it's never the leg you think. It's true of most things, actually.", "min_level": 4},
+   {
+    "text": "Tilly said my mitre joints were \"all right\". ALL RIGHT, {name}! I've been humming since Monday.",
+    "min_level": 4
+   },
+   {"text": "I plan every sentence before I say it to Tilly. Then I say \"good mud\". Every time. \"Good mud.\"", "min_level": 6},
+   {"text": "I don't like it when they say \"good as new\". Mended's better. Mended means somebody bothered.", "min_level": 6},
+   {"text": "There's a job I got wrong once. A big one. I still go and stand by it and measure it in my head.", "min_level": 8},
+   {"text": "You've never flinched when I turn round quickly. Most people do. I noticed. Thanks.", "min_level": 8},
+   {"text": "I carved two acorns in the last thing I made you. One's me and one's you. They're the same size. I checked.", "min_level": 10},
+   {"text": "I used to think I was a person who broke things. Turns out I'm a person who stays and fixes them. Big difference!", "min_level": 10},
+   {"text": "Sap's up! Smell that? That's a hundred future chairs, that is!", "season": "spring"},
+   {"text": "Hot nails! HOT nails! Always check your nails in summer!", "season": "summer"},
+   {"text": "Wood's at its best in autumn. So's Tilly. Her FARM. So's Tilly's farm!", "season": "autumn"},
+   {"text": "I salted the plaza steps, then I fell down them. So they work now, or I'm softer.", "season": "winter"},
+   {"text": "Listen for drips! No drips? That's MY roof! Drips? That's, um, an older roof.", "weather": "rain"},
+   {"text": "I go round knocking on every beam on nights like this. Just checking. Just... checking.", "weather": "storm"},
+   {"text": "If you see a plank go by, could you shout which way it went?", "weather": "windy"},
+   {"text": "I walked into my own scaffolding. It's good scaffolding!", "weather": "fog"},
+   {
+    "text": "I'm just passing the farm. I pass it every morning. It's on the way to, um. The morning.",
+    "hours": [5, 9]
+   },
+   {
+    "text": "Best bit of the day. Tools away, nothing on fire, everyone in one place.",
+    "hours": [18, 24]
+   },
+   {"text": "Got a tail? Then you understand! You UNDERSTAND! We need wider doors!", "player_species": "dinosaur"},
+   {"text": "I'm designing a sofa for people who arrive wet. What do you think about drainage?", "player_species": "seal"},
+   {"text": "I did your ladders extra narrow! Rung every four inches! I love doing hyrax ladders, they're so sweet!", "player_species": "hyrax"},
+   {"text": "I walk over that bridge three times a day just to feel it not fall down.", "after_quest": "bridge_to_the_vale"},
+   {"text": "We had tea. She said I had sawdust on my nose. She... she got it off. I haven't washed since.", "after_quest": "ankie_3"},
+   {"text": "I put my ear on the brace under the baobab. It's holding. It's actually really holding.", "after_quest": "roof_over_root"},
+   {"text": "I built the table! Nobody lean on the... no, it's fine! Lean! LEAN! See? It's a good table!", "festival": "harvest_potluck"},
+   {"text": "I've been told to stand very still in the middle of the field until everybody's found all the eggs.", "festival": "egg_hunt"},
+   {"text": "Tilly's here. In a hat. I need to sit down on something I haven't built.", "festival": "blossom_picnic"}
+  ],
+  "gift_love": ["Oh! OH! I'm going to turn round so you don't see my... sorry! SORRY! I'll fix that! I love it!", "It's perfect. It's joined so nicely. I'm going to look at it from every angle."],
+  "gift_like": ["Oh, brilliant! That'll fit just so. I'll make it a little shelf!", "You're so kind! Mind the tail, it wags!"],
+  "gift_neutral": ["Thanks! I'm sure I can build something round it!", "Ooh, a thing! I've got a box for things!"],
+  "gift_dislike": ["Oh no, it's so breakable. Can you hold it? Can you hold it forever?", "It's... um! It's got lovely... it's symmetrical! Well done!"],
+  "rewards": {
+   "1": {
+    "items": [
+     ["plank", 8]
+    ]
+   },
+   "2": {
+    "items": [
+     ["log_stool", 2],
+     ["stump_table", 1]
+    ]
+   },
+   "3": {
+    "items": [
+     ["hardwood", 10]
+    ]
+   },
+   "4": {
+    "pebbles": 300,
+    "items": [
+     ["wooden_shelf", 1]
+    ]
+   },
+   "5": {
+    "items": [
+     ["wooden_dresser", 1]
+    ],
+    "recipes": ["wooden_dresser"]
+   },
+   "6": {
+    "pebbles": 500,
+    "items": [
+     ["rock_table", 1]
+    ]
+   },
+   "7": {
+    "items": [
+     ["bunk_bed", 1]
+    ]
+   },
+   "8": {
+    "items": [
+     ["hammock", 1],
+     ["hardwood", 15]
+    ]
+   },
+   "9": {
+    "pebbles": 1000,
+    "items": [
+     ["ship_bookcase", 1]
+    ]
+   },
+   "10": {
+    "title": "Level Headed",
+    "items": [
+     ["grandfather_clock", 1]
+    ]
+   }
+  }
+ }
+]

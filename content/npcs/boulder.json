@@ -1,0 +1,135 @@
+[
+ {
+  "id": "boulder",
+  "name": "Boulder",
+  "species": "hyrax",
+  "title": "Rock hyrax miner",
+  "bio": "Large for a hyrax. Quiet for a rock. Boulder knows every seam on the mountain and says about nine words a day, all of them load-bearing. Keeps a small notebook. Does not discuss the notebook.",
+  "birthday": ["autumn", 10],
+  "loves": ["poetry_book", "garnet", "basalt_chunk", "potato_chowder", "cave_cricket"],
+  "likes": ["tag:mineral", "coal", "stone", "baked_yam", "pumpkin_soup", "hot_tub"],
+  "dislikes": ["balloon", "headphones", "party_hat"],
+  "schedule": [
+   {"hour": 6, "spot": "kopje_mine", "activity": "work"},
+   {"hour": 10, "spot": "ember_foot", "activity": "work"},
+   {"hour": 15, "spot": "ember_springs", "activity": "sit"},
+   {"hour": 17, "spot": "kopje_mine", "activity": "work"},
+   {"hour": 19, "spot": "kopje_lookout", "activity": "sit"},
+   {"hour": 21, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 23, "spot": "home_boulder", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 7, "spot": "kopje_mine", "activity": "work"},
+   {"hour": 13, "spot": "entry", "zone": "general_store", "activity": "idle"},
+   {"hour": 16, "spot": "entry", "zone": "workshop", "activity": "idle"},
+   {"hour": 19, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 22, "spot": "home_boulder", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "Boulder. ... That's me. Not that one. That one's a boulder.", "intro": true},
+   {"text": "Good rock."},
+   {"text": "Hm. Yes."},
+   {"text": "Nibbles talks. I carry. Works."},
+   {"text": "Hit it where it's already thinking of breaking."},
+   {"text": "Mountain's in a good mood."},
+   {"text": "Lunch was soup. Good soup."},
+   {"text": "You're quiet when you mine. Good. The rock likes that.", "min_level": 2},
+   {"text": "Stig and me talked all evening. He said \"aye\".", "min_level": 2},
+   {"text": "Coal's just a forest that waited.", "min_level": 4},
+   {"text": "Wrote something down today. Not telling you what. Rhymed, though.", "min_level": 4},
+   {"text": "Shut the mine myself. Seven years back. I'd do it again.", "min_level": 6},
+   {"text": "People think quiet's empty. It's full. I just don't tip it out.", "min_level": 6},
+   {"text": "Heard a sound under the mountain, night it all went. Like something big, sighing. Thought I'd dug too deep. Still think it.", "min_level": 8},
+   {"text": "You sat with me an hour and asked nothing. That's in the notebook.", "min_level": 8},
+   {"text": "A mountain is a slow way to say stay. I wrote that one about you.", "min_level": 10},
+   {"text": "Nibbles is my brother. You're my other one. Doesn't matter what shape you are.", "min_level": 10},
+   {"text": "Little flowers in the cracks. I dig round them.", "season": "spring"},
+   {"text": "Hot up top. Cool below. Come below.", "season": "summer"},
+   {"text": "My season. Everything goes the colour of the hills.", "season": "autumn"},
+   {"text": "Frost splits stone. Doesn't push. Just waits, and gets bigger.", "season": "winter"},
+   {"text": "Wet rock. Shows its colours.", "weather": "rain"},
+   {"text": "Stay off the mountain. Sit with me. It passes. It did before.", "weather": "storm"},
+   {"text": "Can't see the mountain. Still there, though.", "weather": "fog"},
+   {"text": "Shh. Listen. Nothing. Isn't it good.", "weather": "snow"},
+   {
+    "text": "Morning. Tea's in the flask. Two cups in the lid.",
+    "hours": [5, 10]
+   },
+   {
+    "text": "Watch the light go off the kopje. Pink. Then grey. Then stars. Every time.",
+    "hours": [19, 24]
+   },
+   {"text": "Strong. Swing slower. You'll do more.", "player_species": "dinosaur"},
+   {"text": "Seal. Up a mountain. Respect.", "player_species": "seal"},
+   {"text": "Hyrax. Good feet. Trust them.", "player_species": "hyrax"},
+   {"text": "Mine's open. Didn't fall. Keep checking. Still didn't.", "after_quest": "the_sealed_mine"},
+   {"text": "You read it. You didn't laugh. Been carrying that round for years like a hot coal.", "after_quest": "boulder_2"},
+   {"text": "Read them a poem. My knees shook. Yowl cried. YOWL. Best day.", "after_quest": "boulder_3"},
+   {"text": "I'm not in costume.", "festival": "spooky_kopje"},
+   {"text": "I sing. Low. Feel it in your feet? That's me.", "festival": "long_night_choir"},
+   {"text": "Brought soup.", "festival": "harvest_potluck"}
+  ],
+  "gift_love": ["... ... ... Thank you. That's three thank-yous. I just only said one.", "Oh. Going to need a new page for this."],
+  "gift_like": ["Good. That's good.", "Hm! Nice weight."],
+  "gift_neutral": ["Ta.", "It's a thing. I'll put it by the other things."],
+  "gift_dislike": ["No. ... Sorry. Thank you. But no.", "Floaty. Don't trust it."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["coal", 4],
+     ["copper_ore", 4]
+    ]
+   },
+   "2": {
+    "pebbles": 200,
+    "items": [
+     ["garnet", 1]
+    ]
+   },
+   "3": {
+    "items": [
+     ["iron_ore", 6]
+    ]
+   },
+   "4": {
+    "items": [
+     ["miner_helmet", 1]
+    ]
+   },
+   "5": {
+    "items": [
+     ["pebble_lamp", 1],
+     ["amethyst", 2]
+    ]
+   },
+   "6": {
+    "pebbles": 400,
+    "items": [
+     ["gold_ore", 4]
+    ]
+   },
+   "7": {
+    "items": [
+     ["kopje_seat", 1]
+    ]
+   },
+   "8": {
+    "items": [
+     ["fire_opal", 1]
+    ]
+   },
+   "9": {
+    "items": [
+     ["pickaxe_3", 1]
+    ]
+   },
+   "10": {
+    "title": "Good Rock",
+    "items": [
+     ["hyrax_statue", 1],
+     ["poetry_book", 1]
+    ]
+   }
+  }
+ }
+]

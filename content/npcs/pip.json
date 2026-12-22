@@ -1,0 +1,134 @@
+[
+ {
+  "id": "pip",
+  "name": "Pip",
+  "species": "seal",
+  "title": "Curious harp seal pup",
+  "bio": "Seven and three quarters. Pip has asked everyone in the bay at least one hundred questions and keeps a list of the ones that made grown-ups go quiet. Lives with Coralie above the bait shop, and thinks this is the best place in the world.",
+  "birthday": ["spring", 1],
+  "loves": ["plush_seal", "seal_sundae", "snow_globe", "rainbow_abalone", "egg_shaped_cookie"],
+  "likes": ["tag:cute", "tag:sweet", "tag:shell", "balloon", "seahorse"],
+  "dislikes": ["kelp_noodles", "eel", "poetry_book"],
+  "schedule": [
+   {"hour": 8, "spot": "tidepools", "activity": "wander"},
+   {"hour": 11, "spot": "plaza", "activity": "wander"},
+   {"hour": 13, "spot": "dock", "activity": "idle"},
+   {"hour": 15, "spot": "baobab", "activity": "wander"},
+   {"hour": 17, "spot": "beach_towels", "activity": "idle"},
+   {"hour": 19, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 21, "spot": "home_pip", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 9, "spot": "entry", "zone": "museum", "activity": "wander"},
+   {"hour": 12, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 14, "spot": "entry", "zone": "general_store", "activity": "wander"},
+   {"hour": 17, "spot": "entry", "zone": "post_office", "activity": "idle"},
+   {"hour": 20, "spot": "home_pip", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "Are you new? Where were you before? Did it have seals? What's your best smell? I'm Pip! Mine's rope!", "intro": true},
+   {"text": "How does the sea know when to stop? It gets right up to the sand and then it goes back. Who tells it?"},
+   {"text": "If you ate a biscuit in space, would the crumbs be moons?"},
+   {"text": "I counted all the steps in the village. Two hundred and six. One of them's wobbly, that's my friend."},
+   {"text": "Why is it called a pair of trousers when there's only one? Bronwyn didn't know. She wrote it down."},
+   {"text": "Do you want to know a fact? Crabs taste with their FEET. I tried it. It was mostly floor."},
+   {"text": "Twitch is my best friend. He knows about legs. I know about everything that isn't legs.", "min_level": 2},
+   {"text": "Saltwick's stories have a middle and a middle and a middle. I'm the only one who waits for the end.", "min_level": 2},
+   {"text": "Coralie isn't my mum, she's my Coralie. It's like a mum but with more fish hooks.", "min_level": 4},
+   {"text": "I've got a list of questions that made grown-ups go quiet. There's eleven. I'm not allowed to do them at dinner.", "min_level": 4},
+   {"text": "Did you know you can be happy and have a question at the same time? They go in different pockets.", "min_level": 6},
+   {"text": "I came here on the ferry when I was really small. I don't remember it. How do you know if you've forgotten something?", "min_level": 6},
+   {"text": "If somebody was in the wrong place and it turned out to be the right place, were they ever lost?", "min_level": 8},
+   {"text": "When I'm scared I ask Coralie something with a long answer. She always does the long answer.", "min_level": 8},
+   {"text": "I used to have one hundred best people. I did it again properly, and it's six. You're in it!", "min_level": 10},
+   {"text": "What if you moved away? No, don't say. What if you DIDN'T? That's the one I like.", "min_level": 10},
+   {"text": "It was my birthday on the very first day of the whole year! I think the year does it on purpose.", "season": "spring"},
+   {"text": "My ice cream fell in the sea. Do you think a fish had the best day of its life?", "season": "summer"},
+   {"text": "I've got a leaf for everybody. This is yours. It's got a hole in it, so you can see through to autumn.", "season": "autumn"},
+   {"text": "If you catch a snowflake and it melts, do you still have it? I've got nine, then.", "season": "winter"},
+   {"text": "Puddles are just very small seas that haven't got anyone living in them yet.", "weather": "rain"},
+   {"text": "Coralie says storms are only the sky moving its chairs about. Can I stand next to you while it does?", "weather": "storm"},
+   {"text": "What if there's no more world until we walk there? Let's walk there!", "weather": "fog"},
+   {"text": "That's eight! I've wished for the same thing every time, so it knows I'm not messing about!", "weather": "starfall"},
+   {
+    "text": "I've been up for AGES. I've already had two breakfasts and one idea!",
+    "hours": [7, 11]
+   },
+   {
+    "text": "It's nearly bed. If I ask you a really big question, you'd have to answer it, and then it'd be later.",
+    "hours": [19, 24]
+   },
+   {"text": "Can I ride on your back? What about just a leg? What about if I hold your tail and you walk normally?", "player_species": "dinosaur"},
+   {"text": "You're a seal and I'm a seal! Do the noise! No, the BIG noise! Yes!", "player_species": "seal"},
+   {"text": "Is it true you're secretly an elephant? You can tell me. I'm good at most secrets.", "player_species": "hyrax"},
+   {"text": "Teddy says thank you. He was very brave. He's got sand in him now, so he's heavier and wiser.", "after_quest": "pip_1"},
+   {"text": "Coralie's my mum now. She was before, but now there's a paper, and I drew a crab on it.", "after_quest": "pip_3"},
+   {"text": "I asked the tree a question and it hummed! I don't know what it meant. I'm going to ask it ninety-nine more.", "after_quest": "wake_the_baobab"},
+   {"text": "I know where ALL of them are. I'm not telling. Is it behind the... no! I'm not telling!", "festival": "egg_hunt"},
+   {"text": "Flop says I can start at the front this year! What if I win? What if I win and it's my face on the poster?", "festival": "belly_slide_cup"},
+   {"text": "Everybody's allowed to stay up! Even me! Even the sun's late!", "festival": "long_night_choir"}
+  ],
+  "gift_love": ["For ME? For no reason? That's the BEST reason!", "I'm going to sleep with it! And have breakfast with it! And tell it things!"],
+  "gift_like": ["Ooh! What does it do? Does it do anything? It doesn't have to do anything!", "Thank you! I'm putting it in my box of Good Things! It's nearly a drawer!"],
+  "gift_neutral": ["What is it? Is it that? Oh. Okay! Thank you!", "I haven't got one of these! I didn't know I hadn't!"],
+  "gift_dislike": ["It smells like a grown-up's cupboard. Why did they make it smell like that?", "Thank you for this. Coralie says I have to say that first. Now can I say yuck?"],
+  "rewards": {
+   "1": {
+    "items": [
+     ["cowrie", 3],
+     ["egg_shaped_cookie", 1]
+    ]
+   },
+   "2": {
+    "items": [
+     ["sandcastle", 1]
+    ]
+   },
+   "3": {
+    "items": [
+     ["balloon", 1]
+    ]
+   },
+   "4": {
+    "pebbles": 200,
+    "items": [
+     ["seal_sundae", 2]
+    ]
+   },
+   "5": {
+    "items": [
+     ["snow_globe", 1]
+    ]
+   },
+   "6": {
+    "sunstones": 4,
+    "items": [
+     ["toy_box", 1]
+    ]
+   },
+   "7": {
+    "items": [
+     ["beach_towel", 1],
+     ["spiral_shell", 3]
+    ]
+   },
+   "8": {
+    "items": [
+     ["rainbow_abalone", 1]
+    ]
+   },
+   "9": {
+    "pebbles": 500,
+    "items": [
+     ["plush_seal", 1]
+    ]
+   },
+   "10": {
+    "title": "One of the Six",
+    "items": [
+     ["plush_pile", 1]
+    ]
+   }
+  }
+ }
+]

@@ -1,0 +1,136 @@
+[
+ {
+  "id": "bronwyn",
+  "name": "Mayor Bronwyn",
+  "species": "dinosaur",
+  "title": "Brontosaurus mayor",
+  "bio": "Mayor for thirty-one years and at least four since she last found her glasses. Bronwyn labels everything so she will not lose it, writes letters to people she has never met, and has never once forgotten to be kind.",
+  "birthday": ["spring", 10],
+  "loves": ["blackberry", "apple_pie", "flower_bouquet", "bluebell", "painting_bay"],
+  "likes": ["tag:flower", "tag:fruit", "rooibos_tea", "paper", "garden_salad"],
+  "dislikes": ["truffle", "spicy_ramen", "tag:mineral"],
+  "schedule": [
+   {"hour": 7, "spot": "plaza", "activity": "wander"},
+   {"hour": 9, "spot": "counter", "zone": "town_hall", "activity": "work"},
+   {"hour": 13, "spot": "plaza_bench", "activity": "sit"},
+   {"hour": 14, "spot": "counter", "zone": "town_hall", "activity": "work"},
+   {"hour": 17, "spot": "fountain", "activity": "idle"},
+   {"hour": 19, "spot": "plaza", "activity": "wander"},
+   {"hour": 22, "spot": "home_bronwyn", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 8, "spot": "counter", "zone": "town_hall", "activity": "work"},
+   {"hour": 13, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 14, "spot": "counter", "zone": "town_hall", "activity": "work"},
+   {"hour": 18, "spot": "entry", "zone": "general_store", "activity": "idle"},
+   {"hour": 20, "spot": "entry", "zone": "town_hall", "activity": "sit"},
+   {"hour": 22, "spot": "home_bronwyn", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "Oh! You came! You actually came. Forgive me, dear, I had a speech, and it is on a card, and the card is somewhere very safe.", "intro": true},
+   {
+    "text": "Good day, {name}! I wrote your name on my hoof-cuff so I would not lose it. Then I remembered it anyway."
+   },
+   {
+    "text": "From up here I can see every chimney in {bay}. I count them each morning. It's a sort of hug."
+   },
+   {"text": "If you find a pair of glasses, they're mine. If you find two pairs, they're both mine."},
+   {"text": "Nibbles says a town needs an economy. I say it needs somewhere to sit. We have agreed on a bench with a price tag."},
+   {"text": "I came out to do something important. It'll come back to me. Things do, if you leave the gate open."},
+   {"text": "I label things, dear. \"Kettle.\" \"Door.\" \"Other door.\" It's not that I don't know them. I like to be introduced.", "min_level": 2},
+   {"text": "My gran's gran signed the founding charter with her foot. The rest of the page is mostly foot.", "min_level": 2},
+   {"text": "I'm a good mayor on paper. The trouble is finding the paper.", "min_level": 4},
+   {"text": "Stig fixed my office door and wouldn't take a pebble. He said the squeak was \"bothering him\". He lives half a mile away.", "min_level": 4},
+   {"text": "Some evenings the whole village goes a bit misty in my head. So I walk it, end to end, and it all comes clear again.", "min_level": 6},
+   {"text": "Do you know what I like about you? You ask me things twice without sighing.", "min_level": 6},
+   {"text": "I used to be frightened of forgetting. Now I think, well, half this bay remembers me. That's a good many spare copies.", "min_level": 8},
+   {"text": "Every name in my book has a little drawing beside it. Yours is you, stepping off the ferry, looking lost and brave.", "min_level": 8},
+   {"text": "If one day I ask who you are, dear, just tell me. I shall be delighted all over again.", "min_level": 10},
+   {"text": "I've been mayor of a great many days. The one you arrived is on the shelf with the best of them.", "min_level": 10},
+   {"text": "The blossom comes up to my chin and no further. I believe it's being polite.", "season": "spring"},
+   {"text": "I make excellent shade, dear. Stand just there. No, left a bit. There! Municipal parasol.", "season": "summer"},
+   {"text": "Leaves all over my back again. I leave them on. Pip likes to do the raking.", "season": "autumn"},
+   {"text": "There's snow on my head and it's quite sunny down by my knees. Being long is very interesting.", "season": "winter"},
+   {"text": "I felt this rain a full minute before you did. I called down, but I think it beat me.", "weather": "rain"},
+   {
+    "text": "Come and stand under me, there's plenty of room. I never let anybody be alone in a storm. Not in {bay}.",
+    "weather": "storm"
+   },
+   {"text": "Everyone's hidden up to the rooftops today, except me. I feel like a very slow boat.", "weather": "fog"},
+   {
+    "text": "Good morning! I've been up since... well, since I got up. The baker's lamp was on first. It always is.",
+    "hours": [5, 9]
+   },
+   {
+    "text": "I do one last round at night and say each name at each door. Quietly. Yours is on the round now.",
+    "hours": [20, 24]
+   },
+   {"text": "Another dinosaur! Do mind the lamp posts, dear. They were built by hyraxes, for hyraxes, out of spite.", "player_species": "dinosaur"},
+   {"text": "A seal! You'll feel at home here. We widened the slipway in my second term. It's my favourite law.", "player_species": "seal"},
+   {"text": "Oh, a hyrax, down there! Do wave before you walk near my feet, dear. I fret.", "player_species": "hyrax"},
+   {"text": "I could listen to that fountain for hours. I did, yesterday. I missed two meetings with myself.", "after_quest": "the_dry_fountain"},
+   {"text": "The council has sent us an official plaque. I've labelled it \"Plaque\".", "after_quest": "bronwyn_3"},
+   {"text": "The tree said good morning to me today. It was only a hum, but I know when I'm being spoken to.", "after_quest": "wake_the_baobab"},
+   {"text": "I've brought a dish! It is under one of these blankets, or it is still at home, having a lovely time.", "festival": "blossom_picnic"},
+   {"text": "Eat, eat! I have a long neck and I can see your plate from anywhere.", "festival": "harvest_potluck"},
+   {"text": "Every year on New Tide I make the same wish. This year I don't seem to need it.", "festival": "new_tide"}
+  ],
+  "gift_love": [
+   "Oh, {name}. I shall not label this one. This one I'd know anywhere.",
+   "My dear! I'm going to put it somewhere safe, and then, I promise, I'm going to find it again."
+  ],
+  "gift_like": ["How thoughtful! It goes on the desk, with the other things that make me smile.", "Lovely! I had one of these once. Perhaps this is it. Welcome home!"],
+  "gift_neutral": ["Thank you, dear. I'll find a drawer that suits it.", "Well! Isn't that a thing. I do like things."],
+  "gift_dislike": ["Ah. I'm sure it's somebody's very favourite. We must find them.", "Goodness. I'll put this one down as \"miscellaneous\", with affection."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["paper", 3],
+     ["daisy", 3]
+    ]
+   },
+   "2": {
+    "pebbles": 150,
+    "items": [
+     ["rooibos_tea", 2]
+    ]
+   },
+   "3": {
+    "items": [
+     ["potted_flower", 1]
+    ]
+   },
+   "4": {
+    "pebbles": 300,
+    "items": [
+     ["blackberry", 5]
+    ]
+   },
+   "5": {
+    "items": [
+     ["wooden_bench", 1],
+     ["flower_box", 2]
+    ]
+   },
+   "6": {"pebbles": 500, "sunstones": 3},
+   "7": {
+    "items": [
+     ["writing_desk", 1]
+    ]
+   },
+   "8": {
+    "items": [
+     ["poetry_book", 1],
+     ["tea_set", 1]
+    ]
+   },
+   "9": {"pebbles": 1000, "sunstones": 5},
+   "10": {
+    "title": "Bronwyn's Favourite Citizen",
+    "items": [
+     ["painting_bay", 1]
+    ]
+   }
+  }
+ }
+]

@@ -1,0 +1,134 @@
+[
+ {
+  "id": "twitch",
+  "name": "Twitch",
+  "species": "hyrax",
+  "title": "Bug-obsessed hyrax pup",
+  "bio": "Knows the leg count of everything and will tell you while holding it. Twitch lives with Granny Kopje while his parents chart islands a long way off. Carries a jar with holes in the lid. The lid is never on.",
+  "birthday": ["spring", 7],
+  "loves": ["atlas_moth", "rhino_beetle", "golden_scarab", "jewel_beetle", "amber_mosquito"],
+  "likes": ["tag:bug", "wild_honey", "tag:sweet", "leaf_hat", "frog_hood", "tag:fossil"],
+  "dislikes": ["scented_candle", "lace_ruff", "polished_pebble", "tea_set"],
+  "schedule": [
+   {"hour": 7, "spot": "beehives", "activity": "wander"},
+   {"hour": 10, "spot": "woods_pond", "activity": "wander"},
+   {"hour": 13, "spot": "orchard", "activity": "wander"},
+   {"hour": 16, "spot": "plaza", "activity": "wander"},
+   {"hour": 18, "spot": "farm_barn", "activity": "wander"},
+   {"hour": 20, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 21, "spot": "home_granny", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 8, "spot": "entry", "zone": "museum", "activity": "wander"},
+   {"hour": 12, "spot": "entry", "zone": "general_store", "activity": "wander"},
+   {"hour": 15, "spot": "entry", "zone": "workshop", "activity": "wander"},
+   {"hour": 18, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 20, "spot": "home_granny", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "Don't move! DON'T move! There's a beetle on your... it's gone in your pocket. That's good luck! I'm Twitch! That's Kevin!", "intro": true},
+   {"text": "Do you know how many legs there are within ten steps of us? Four thousand. FOUR THOUSAND. And eight of them are waving!"},
+   {"text": "Dung beetles steer by the STARS. They're rolling POO and looking at the GALAXY. I want to be that good at anything!"},
+   {"text": "A snail has fourteen thousand teeth! That's more than Rexford! I asked! He counted!"},
+   {"text": "I've got bug names for everyone. You're a click beetle. If you get knocked over, you just go PING!"},
+   {"text": "Shhh, I'm being a stick insect. ... Did it work? Did you lose me?"},
+   {"text": "Clementine says I can look for bugs in the woods if I put every log back how I found it. They're ROOFS, she says.", "min_level": 2},
+   {"text": "Pip asked if bugs dream. We watched one all afternoon. It twitched! It's got MY NAME!", "min_level": 2},
+   {"text": "Mum and Dad make maps. They've done sixteen islands. They always draw a tiny beetle in the corner so I know it's them.", "min_level": 4},
+   {"text": "I don't keep the bugs. I look, and I draw, and I say thank you, and then I let them go. They've got places to be.", "min_level": 4},
+   {"text": "Granny leaves the hall lamp on. It's not for me. It's for moths. ...It's a bit for me.", "min_level": 6},
+   {"text": "How dark is it in your house? At night, I mean? Just, like, out of ten?", "min_level": 6},
+   {"text": "When I got a letter I used to run all the way home to read it. Now I run to yours, if it's nearer. Is that okay?", "min_level": 8},
+   {"text": "If you don't look at the dark, it's just big and dark. But if you LOOK, it's all full of tiny legs. That helps. It really does!", "min_level": 8},
+   {"text": "I named a beetle after you! It's shiny, and it's really strong for its size, and it came back! I let it go and it came BACK!", "min_level": 10},
+   {"text": "When I grow up I'm going to draw a map, and there'll be a beetle in the corner, and that's so YOU know it's me.", "min_level": 10},
+   {"text": "They're all HATCHING! I need more eyes! Spiders have got it so good!", "season": "spring"},
+   {"text": "CICADAS! They wait underground for YEARS and then come up and SCREAM! Same!", "season": "summer"},
+   {"text": "Leaf litter's the best! It's a city! It's got DOWNTOWN!", "season": "autumn"},
+   {"text": "Everyone thinks there's no bugs in winter! There's SNOW FLEAS! They go BOING!", "season": "winter"},
+   {"text": "Worms! Snails! It's a PARADE!", "weather": "rain"},
+   {"text": "Where do butterflies go in a storm? Under a leaf. Just one leaf. And it's enough. I think about that a lot.", "weather": "storm"},
+   {"text": "I'm looking for ice moths! I've got my cold socks on! Both on the same foot!", "weather": "snow"},
+   {"text": "Every spiderweb's got beads on! They're all dressed up!", "weather": "fog"},
+   {
+    "text": "I've already found nine things and one of them bit me! It's FINE! It was my fault! Good bite, too!",
+    "hours": [6, 12]
+   },
+   {
+    "text": "Are the fireflies out? Can we go where they are? It's just, it's nice where they are.",
+    "hours": [18, 24]
+   },
+   {"text": "Did your ancestors have really big bugs? With wings like DOORS? Aw. You're so lucky.", "player_species": "dinosaur"},
+   {"text": "You haven't got any bugs on you at all! You're too smooth! They must just go WHEEE!", "player_species": "seal"},
+   {"text": "You're a hyrax and I'M a hyrax! Did you do the climbing up the curtains thing? Did you get told off? ME TOO!", "player_species": "hyrax"},
+   {"text": "The Bug Hotel's FULL! There's a queue! There's a woodlouse in the QUEUE!", "after_quest": "twitch_1"},
+   {"text": "I did the whole lane in the dark! I counted glow worms. Eleven! I didn't even hold my own hand!", "after_quest": "twitch_2"},
+   {"text": "They came for three whole days! Dad's beard had an EARWIG in it! Best visit EVER!", "after_quest": "twitch_3"},
+   {"text": "Not the painted ones! I'm after REAL eggs! Lacewing eggs! They're on little STALKS!", "festival": "egg_hunt"},
+   {"text": "I'm a mantis! Granny did the arms! I'm not scared! I'm standing here by you for a DIFFERENT reason!", "festival": "spooky_kopje"},
+   {"text": "Everybody's cross about the ants! I've made the ants their OWN picnic! It's over there! It's going really well!", "festival": "blossom_picnic"}
+  ],
+  "gift_love": ["NO WAY. NO WAY! Look at its FACE! Look at its little KNEES! I'm going to EXPLODE!", "This is the best thing anyone's given me that didn't crawl out of my own hat!"],
+  "gift_like": ["Whoa, cool! I'm going to look at it REALLY close!", "Yesss! Thank you! Can I eat it, or does it live in a jar?"],
+  "gift_neutral": ["Oh, okay! Bugs might like it! I'll ask them!", "Thanks! It's got no legs, but that's not its fault!"],
+  "gift_dislike": ["It smells like when Granny has visitors.", "Um. Thank you. Do you want it back? You can have it back!"],
+  "rewards": {
+   "1": {
+    "items": [
+     ["ladybug", 1],
+     ["caterpillar", 1]
+    ]
+   },
+   "2": {
+    "items": [
+     ["leaf_hat", 1]
+    ]
+   },
+   "3": {
+    "pebbles": 200,
+    "items": [
+     ["wild_honey", 3]
+    ]
+   },
+   "4": {
+    "items": [
+     ["net_2", 1]
+    ]
+   },
+   "5": {
+    "items": [
+     ["firefly", 2],
+     ["glow_worm", 1]
+    ]
+   },
+   "6": {
+    "pebbles": 300,
+    "items": [
+     ["rhino_beetle", 1]
+    ]
+   },
+   "7": {
+    "items": [
+     ["mushroom_cap", 1]
+    ]
+   },
+   "8": {
+    "sunstones": 4,
+    "items": [
+     ["atlas_moth", 1]
+    ]
+   },
+   "9": {
+    "items": [
+     ["star_projector", 1]
+    ]
+   },
+   "10": {
+    "title": "Ping",
+    "items": [
+     ["butterfly_wings", 1]
+    ]
+   }
+  }
+ }
+]

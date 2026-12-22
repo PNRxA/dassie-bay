@@ -1,0 +1,132 @@
+[
+ {
+  "id": "rexford",
+  "name": "Rexford",
+  "species": "dinosaur",
+  "title": "Tyrannosaurus baker",
+  "bio": "Once the most feared villain on the touring stage, now the most tender hand with a croissant. The arms are small. The gestures are not. Rexford bakes as if every bun has a closing scene.",
+  "birthday": ["autumn", 2],
+  "loves": ["strawberry_cake", "cherry_tart", "strawberry", "wheat", "chef_toque"],
+  "likes": ["tag:sweet", "tag:fruit", "wild_honey", "tag:flower", "poetry_book"],
+  "dislikes": ["dino_nuggets", "seaweed", "tag:relic"],
+  "schedule": [
+   {"hour": 5, "spot": "counter", "zone": "bakery", "activity": "work"},
+   {"hour": 13, "spot": "plaza_bench", "activity": "sit"},
+   {"hour": 14, "spot": "counter", "zone": "bakery", "activity": "work"},
+   {"hour": 18, "spot": "plaza_stage", "activity": "idle"},
+   {"hour": 20, "spot": "beach_fire", "activity": "sit"},
+   {"hour": 22, "spot": "home_rexford", "activity": "sleep"}
+  ],
+  "rainy_schedule": [
+   {"hour": 5, "spot": "counter", "zone": "bakery", "activity": "work"},
+   {"hour": 13, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 14, "spot": "counter", "zone": "bakery", "activity": "work"},
+   {"hour": 19, "spot": "entry", "zone": "general_store", "activity": "idle"},
+   {"hour": 21, "spot": "home_rexford", "activity": "sleep"}
+  ],
+  "lines": [
+   {"text": "Halt! Who darkens the door of my... oh, a customer! Come in, come in! I am Rexford! These are buns! We are all three delighted!", "intro": true},
+   {"text": "Observe this loaf. This morning it was dust and ambition. NOW look at it."},
+   {"text": "People see the teeth and expect a tragedy. I give them a cinnamon knot. That, my friend, is a twist."},
+   {"text": "I cannot clap, you know. I pat my own chest rapidly. It is considered a standing ovation."},
+   {"text": "Sunny calls carbohydrates \"horizontal fuel\". I do not understand that hyrax, but I admire the reviews."},
+   {"text": "Never trust a silent oven. A good oven mutters."},
+   {"text": "The top shelf and I are not on speaking terms.", "min_level": 2},
+   {"text": "I weep at weddings, harvests, and correctly laminated dough. Bring an umbrella.", "min_level": 2},
+   {"text": "Veloria sewed me an apron with the strings already tied. She said nothing. She winked. I had to sit down.", "min_level": 4},
+   {"text": "Tilly's wheat has CHARACTER. You can taste her disapproving of the weather.", "min_level": 4},
+   {"text": "I spent nine years being booed for a living. A good boo is a kind of applause. But one does go home to a quiet room.", "min_level": 6},
+   {"text": "Do you know nobody has ever run from a bakery? I looked into it. It's why I chose it.", "min_level": 6},
+   {"text": "When you come in, the bell rings and I think: ah, an audience. Then I see it's you, and think: ah, a friend. It is better.", "min_level": 8},
+   {"text": "I leave the first bun of the day on Stig's step. He leaves a sharpened knife on mine. We've never discussed it.", "min_level": 8},
+   {"text": "I had a hundred curtain calls and not one of them asked if I'd eaten. You did. I shall never recover.", "min_level": 10},
+   {"text": "They can keep the capital, the velvet, the great painted moon. My best role is \"him at the bakery\".", "min_level": 10},
+   {"text": "Blossom! In my hair! I have no hair! It has settled there regardless! SPRING!", "season": "spring"},
+   {"text": "The butter is melting. The icing is melting. I am melting. The show, however, goes on.", "season": "summer"},
+   {"text": "Autumn is the season of PIE. All other seasons are merely the queue.", "season": "autumn"},
+   {"text": "In winter the bakery window steams up, and pups draw faces on it. I have never once wiped it.", "season": "winter"},
+   {"text": "Rain! The perfect sound for a pudding. Listen. It's saying \"custard, custard, custard\".", "weather": "rain"},
+   {"text": "Thunder? AMATEUR. Do it from the diaphragm!", "weather": "storm"},
+   {"text": "The sky is sifting icing sugar. Uneven technique. Ravishing result.", "weather": "snow"},
+   {
+    "text": "Shh. The brioche is proving. This is the most delicate moment of my day, and you have WET FEET.",
+    "hours": [5, 9]
+   },
+   {
+    "text": "Closing time. The trays go in, the lights go down, and somewhere a crumb takes a bow.",
+    "hours": [17, 24]
+   },
+   {"text": "A fellow dinosaur! Between us we have four arms and the reach of about one and a half.", "player_species": "dinosaur"},
+   {"text": "A seal at my door! I have a herring turnover. It is a triumph and a warning.", "player_species": "seal"},
+   {"text": "Small customer! Big appetite! You people eat like a chorus line!", "player_species": "hyrax"},
+   {"text": "Behold! The shelf is LOWER! I touched a jar this morning. It was cinnamon. I wept into it.", "after_quest": "rexford_1"},
+   {"text": "The pups asked for the villain again. They boo so beautifully now. Then they sit in my lap.", "after_quest": "rexford_3"},
+   {"text": "Did I tell you my oven caught its first flame off the mountain? It has always had a sense of occasion.", "after_quest": "the_ember_pearl"},
+   {"text": "Nobody touch the centre pie until I have said something moving about it!", "festival": "harvest_potluck"},
+   {"text": "Finally. A festival for my resting face.", "festival": "spooky_kopje"},
+   {"text": "I am a bass. The windows are nervous. As they SHOULD be.", "festival": "long_night_choir"}
+  ],
+  "gift_love": ["For ME? No. Yes! No, let me hold it. I shall need both arms and possibly yours.", "I am undone! I am entirely undone! Somebody hold my whisk!"],
+  "gift_like": ["Exquisite taste! I'd kiss both your cheeks if I could do it without alarm.", "Ah, delightful! This shall have its own little plate."],
+  "gift_neutral": ["A gift is a gift, and I receive it... with my face doing this.", "Thank you. It has a certain... presence."],
+  "gift_dislike": ["I played a poisoner for two seasons and I have never been handed anything quite so... thank you.", "Hm! A bold choice. The critics will be divided. I am the critics."],
+  "rewards": {
+   "1": {
+    "items": [
+     ["honey_toast", 2],
+     ["blueberry_muffin", 2]
+    ]
+   },
+   "2": {
+    "pebbles": 200,
+    "items": [
+     ["wheat", 5]
+    ]
+   },
+   "3": {
+    "items": [
+     ["strawberry", 5]
+    ],
+    "recipes": ["strawberry_cake"]
+   },
+   "4": {
+    "items": [
+     ["cake_stand", 1]
+    ]
+   },
+   "5": {
+    "pebbles": 400,
+    "items": [
+     ["cherry_tart", 3]
+    ]
+   },
+   "6": {
+    "items": [
+     ["kitchen_stove", 1]
+    ]
+   },
+   "7": {
+    "recipes": ["volcano_cake"]
+   },
+   "8": {
+    "pebbles": 700,
+    "items": [
+     ["volcano_cake", 1]
+    ]
+   },
+   "9": {
+    "sunstones": 5,
+    "items": [
+     ["fruit_bowl", 1],
+     ["golden_paella", 2]
+    ]
+   },
+   "10": {
+    "title": "Leading Bun",
+    "items": [
+     ["chef_toque", 1]
+    ]
+   }
+  }
+ }
+]
