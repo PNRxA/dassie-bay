@@ -11,11 +11,18 @@ const UNLOAD_AFTER_TICKS: u64 = 30 * TICK_HZ as u64;
 pub fn home_owner(zone: &str) -> Option<PlayerId> { zone.strip_prefix("home:")?.parse().ok() }
 pub fn home_zone(owner: PlayerId) -> Id { format!("home:{owner}") }
 
+pub fn ranch_owner(zone: &str) -> Option<PlayerId> { zone.strip_prefix("ranch:")?.parse().ok() }
+pub fn ranch_zone(owner: PlayerId) -> Id { format!("ranch:{owner}") }
+
 /// Map template behind a zone id, if such a zone can exist.
 pub fn template_of(g: &Game, zone: &str) -> Option<Id> {
     if zone.starts_with("home") {
         let tier = g.any_save(home_owner(zone)?)?.home.tier.clamp(1, 4);
         return Some(format!("home_{tier}"));
+    }
+    if zone.starts_with("ranch") {
+        let tier = g.any_save(ranch_owner(zone)?)?.ranch.tier.min(RANCH_TIERS);
+        return (tier > 0).then(|| format!("ranch_{tier}"));
     }
     g.c.map(zone).map(|_| zone.to_string())
 }
@@ -41,6 +48,7 @@ pub fn ensure(g: &mut Game, zone: &str) -> bool {
     rebuild_blocked(g, zone);
     super::spawning::populate(g, zone);
     social::npc::on_zone_loaded(g, zone);
+    social::ranch::on_zone_loaded(g, zone);
     true
 }
 
@@ -165,8 +173,10 @@ fn state(g: &mut Game, p: PlayerId) -> ZoneState {
 }
 
 /// The owner's home changed size: rebuild it around whoever is inside.
-pub fn reload_home(g: &mut Game, owner: PlayerId) {
-    let zone = home_zone(owner);
-    if g.zones.remove(&zone).is_none() { return; }
-    for p in g.players_in(&zone) { if !g.teleport_spot(p, &zone, "entry") { g.teleport_spot(p, OVERWORLD, "baobab"); } }
+pub fn reload_home(g: &mut Game, owner: PlayerId) { reload(g, &home_zone(owner), "baobab") }
+
+/// A zone has another map now. Whoever is inside stands at its entry again, or outside at `door` if all else fails.
+pub fn reload(g: &mut Game, zone: &str, door: &str) {
+    if g.zones.remove(zone).is_none() { return; }
+    for p in g.players_in(zone) { if !g.teleport_spot(p, zone, "entry") { g.teleport_spot(p, OVERWORLD, door); } }
 }

@@ -56,6 +56,9 @@ pub fn fixture() -> Content {
         {"id": "straw_hat", "name": "Straw hat", "desc": "", "sell": 40, "stack": 1, "kind": {"type": "wearable", "slot": "head"}},
         {"id": "beanie", "name": "Beanie", "desc": "", "sell": 40, "stack": 1, "kind": {"type": "wearable", "slot": "head"}},
         {"id": "mossy_egg", "name": "Mossy egg", "desc": "", "sell": 1, "stack": 1, "kind": {"type": "egg", "companion": "baby_raptor", "days": 2}},
+        {"id": "tuftback_egg", "name": "Tuftback egg", "desc": "", "stack": 1, "kind": {"type": "herd_egg", "herd": "tuftback", "days": 3}},
+        {"id": "quillhen_egg", "name": "Quillhen egg", "desc": "", "stack": 1, "kind": {"type": "herd_egg", "herd": "quillhen", "days": 3}},
+        plain("tuft_fleece", "resource", 70), plain("quill_plume", "resource", 28),
         furn("wooden_chair", json!({"placement": "floor", "size": [1, 1], "seat": true})),
         furn("wooden_table", json!({"placement": "floor", "size": [2, 1], "tabletop": true})),
         furn("candle", json!({"placement": "surface", "size": [1, 1], "light": 3.0})),
@@ -73,7 +76,11 @@ pub fn fixture() -> Content {
             {"item": "daisy", "weight": 10, "regions": ["clover_meadow"]}, {"item": "scallop", "weight": 10, "regions": ["sunrise_beach"]},
         ])),
         digs: list(json!([any("ammonite", ""), any("clay_pot", "")])),
-        dives: vec![], herd: Default::default(), scenes: Default::default(),
+        herd: list::<HerdDef>(json!([
+            {"id": "tuftback", "name": "Tuftback", "desc": "", "egg": "tuftback_egg", "produce": "tuft_fleece", "every": 2, "treats": ["apple"], "coats": ["Cream", "Russet", "Slate", "Moss", "Dawn", "Dusk"]},
+            {"id": "quillhen", "name": "Quillhen", "desc": "", "egg": "quillhen_egg", "produce": "quill_plume", "every": 1, "treats": ["turnip"], "coats": ["Cream", "Russet", "Slate", "Moss", "Dawn", "Dusk"]},
+        ])).into_iter().map(|d| (d.id.clone(), d)).collect(),
+        dives: vec![], scenes: Default::default(),
         crops: list::<CropDef>(json!([
             {"id": "turnip", "name": "Turnip", "seed": "turnip_seeds", "produce": "turnip", "stages": [1, 1], "seasons": ["spring", "summer"], "yields": [1, 1]},
             {"id": "tomato", "name": "Tomato", "seed": "tomato_seeds", "produce": "tomato", "stages": [1, 1], "regrow_days": 2, "seasons": ["spring"], "yields": [2, 2]},
@@ -119,6 +126,10 @@ pub fn fixture() -> Content {
             {"id": "mailbox", "name": "Mailbox", "solid": [1, 1], "interact": {"type": "mailbox"}},
             {"id": "travel_post", "name": "Travel post", "solid": [1, 1], "interact": {"type": "travel_post"}},
             {"id": "sun_rock", "name": "Sun rock", "interact": {"type": "sun_rock"}},
+            {"id": "door_ranch", "name": "Gate", "interact": {"type": "door", "zone": "ranch", "spot": "entry"}},
+            {"id": "exit_ranch", "name": "Gate", "interact": {"type": "door", "zone": "overworld", "spot": "door_ranch"}},
+            {"id": "ranch_shed", "name": "Shed", "solid": [2, 1], "interact": {"type": "ranch_shed"}},
+            {"id": "ranch_nursery", "name": "Nursery", "solid": [2, 1], "interact": {"type": "ranch_nursery"}},
             {"id": "bridge_broken", "name": "Broken bridge", "solid": [1, 1], "interact": {"type": "none"}},
         ])).into_iter().map(|d| (d.id.clone(), d)).collect(),
         maps: Default::default(),
@@ -133,9 +144,9 @@ pub fn fixture() -> Content {
             {"kind": "bench", "x": 3, "y": 8}, {"kind": "signpost", "x": 3, "y": 5, "text": "Hello, dassie"},
             {"kind": "bridge_broken", "x": 20, "y": 10, "unless_project": "repair_bridge"},
             {"kind": "travel_post", "x": 3, "y": 11}, {"kind": "travel_post", "x": 24, "y": 20}, {"kind": "mailbox", "x": 6, "y": 11},
-            {"kind": "sun_rock", "x": 9, "y": 11},
+            {"kind": "sun_rock", "x": 9, "y": 11}, {"kind": "door_ranch", "x": 16, "y": 2},
         ],
-        "spots": {"spawn": {"x": 5.5, "y": 5.5}, "door_museum": {"x": 5.5, "y": 3.5}, "baobab": {"x": 8.5, "y": 3.5}, "plaza": {"x": 10.5, "y": 9.5}},
+        "spots": {"spawn": {"x": 5.5, "y": 5.5}, "door_museum": {"x": 5.5, "y": 3.5}, "baobab": {"x": 8.5, "y": 3.5}, "plaza": {"x": 10.5, "y": 9.5}, "door_ranch": {"x": 16.5, "y": 3.5}},
     }));
     let mut c = c;
     c.maps.extend([overworld]);
@@ -154,6 +165,19 @@ pub fn fixture() -> Content {
         room("home_1", 8, "exit_home", home.clone()), room("home_2", 10, "exit_home", home.clone()),
         room("home_3", 12, "exit_home", home.clone()), room("home_4", 14, "exit_home", home),
     ]);
+    // A fenced meadow with a pond. Objects: 0 the way out, 1 the shed, 2 the nursery; the last two in reach of the entry.
+    let meadow = |tier: usize| {
+        let (w, h) = (12 + 4 * tier, 8 + 2 * tier);
+        map(json!({
+            "id": format!("ranch_{tier}"), "name": "Ranch", "width": w, "height": h, "outdoors": true, "music": "meadow",
+            "ground": (0..h).map(|y| (0..w).map(|x| match (x, y) {
+                _ if x == 0 || y == 0 || x == w - 1 || y == h - 1 => 'C', (9..11, 2..4) => 'w', _ => 'm',
+            }).collect::<String>()).collect::<Vec<_>>(),
+            "objects": [{"kind": "exit_ranch", "x": 4, "y": h - 2}, {"kind": "ranch_shed", "x": 2, "y": h - 4}, {"kind": "ranch_nursery", "x": 5, "y": h - 4}],
+            "spots": {"entry": {"x": 4.5, "y": h as f32 - 2.5}},
+        }))
+    };
+    c.maps.extend([meadow(1), meadow(2), meadow(3)]);
     c
 }
 

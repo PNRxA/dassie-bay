@@ -27,7 +27,7 @@ pub struct Game {
     /// Transient state of the social systems.
     pub social: crate::social::State,
     pub spawner: crate::systems::spawning::State,
-    /// Live zones by zone id ("overworld", "museum", "home:3").
+    /// Live zones by zone id ("overworld", "museum", "home:3", "ranch:3").
     pub zones: HashMap<Id, Zone>,
     pub rng: SmallRng,
     pub tick: u64,

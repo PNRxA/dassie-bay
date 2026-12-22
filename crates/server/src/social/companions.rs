@@ -32,6 +32,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
         ClientMsg::LayEgg { slot } => {
             if !at_nest(g, p) { return; }
             let Some(item) = g.slot(p, slot).map(|s| s.item.clone()) else { return };
+            if matches!(c.item(&item).map(|d| &d.kind), Some(ItemKind::HerdEgg { .. })) { return g.notice(p, NoticeKind::Info, "This one wants grass under its feet. It belongs in a nursery, on a ranch."); }
             let Some(ItemKind::Egg { companion, .. }) = c.item(&item).map(|d| &d.kind) else { return };
             let Some(s) = g.save(p) else { return };
             if s.nest.egg.is_some() { return g.notice(p, NoticeKind::Info, "The nest is taken. One egg at a time!"); }

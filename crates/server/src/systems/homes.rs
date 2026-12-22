@@ -15,6 +15,7 @@ fn upgrade_cost(tier: u32) -> Option<(u32, &'static [(&'static str, u32)])> {
 
 pub fn door(g: &mut Game, p: PlayerId, zone: &str, spot: &str) {
     if zone == "home" { return open_homes(g, p); }
+    if zone == "ranch" { return crate::social::ranch::gate(g, p); }
     let Some(map) = g.c.map(zone) else { return g.notice(p, NoticeKind::Info, "It's locked. For now!") };
     if map.dark && !g.save(p).is_some_and(|s| s.gear.contains("lantern")) {
         g.notice(p, NoticeKind::Info, "It's ever so dark in here. A lantern would help. Stig might know.");

@@ -2,6 +2,7 @@
 //! the map format, movement rules, save data and the wire protocol.
 pub mod calendar;
 pub mod content;
+pub mod herd;
 pub mod handshake;
 pub mod map;
 pub mod movement;
@@ -10,6 +11,7 @@ pub mod save;
 
 pub use calendar::*;
 pub use content::*;
+pub use herd::*;
 pub use handshake::*;
 pub use map::*;
 pub use movement::*;

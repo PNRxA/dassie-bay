@@ -169,7 +169,7 @@ mod tests {
         match r.random_range(0..69) {
             0 => M::Chat(["hi", "", "\u{0}\u{202e}", &"é".repeat(999)].choose(r).unwrap().to_string()),
             1 => M::Emote(*[Emote::Wave, Emote::Sit, Emote::Sleepy, Emote::Sing].choose(r).unwrap()),
-            2..=5 => M::Interact(Target::Object(r.random_range(0..14))),
+            2..=5 => M::Interact(Target::Object(r.random_range(0..15))),
             6 => M::Interact(Target::Object(num(r) as u32)),
             7 => M::Interact(Target::Entity(if r.random() { entity } else { num(r) as u32 })),
             8 => M::Interact(Target::Tile(x, y)),
