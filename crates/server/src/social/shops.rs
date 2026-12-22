@@ -84,7 +84,7 @@ fn goods(g: &Game, shop: &str) -> Vec<&'static StockDef> {
     let c = g.c;
     let season = g.time().season();
     let now = |s: &&StockDef| (s.seasons.is_empty() || s.seasons.contains(&season)) && c.items.contains_key(&s.item);
-    let Some(def) = c.shops.get(shop) else { return c.festivals.get(shop).map_or(vec![], |f| f.shop.iter().filter(now).collect()) };
+    let Some(def) = c.shops.get(shop) else { return c.festivals.get(shop).map_or(vec![], |f| festivals::stall(g, f).filter(now).collect()) };
     let mut out: Vec<&StockDef> = def.stock.iter().filter(now).collect();
     let mut pool: Vec<&StockDef> = def.rotating.iter().filter(now).collect();
     let day = dawn_index(g.world.time) as u64;

@@ -22,6 +22,8 @@ pub struct ClientState {
     /// What the interact key would do now, e.g. "Talk to Tilly". Written by the world.
     pub prompt: Option<String>,
     pub region: Option<Id>,
+    /// A moment with a neighbour, while it is on.
+    pub stage: Option<crate::world::OnStage>,
 }
 
 impl ClientState {
@@ -42,6 +44,7 @@ impl ClientState {
         match m {
             ServerMsg::Welcome { you, entity, bay, save, world } => {
                 self.connected = true;
+                self.stage = None;
                 self.my_id = *you;
                 self.my_entity = *entity;
                 self.bay = bay.clone();
@@ -49,6 +52,8 @@ impl ClientState {
                 self.world = world.clone();
             }
             ServerMsg::EnterZone(z) => {
+                // Whatever took us elsewhere ends it; it can be had again.
+                self.stage = None;
                 self.zone = (**z).clone();
                 self.me.zone = z.zone.clone();
                 self.entities = z.entities.iter().map(|e| (e.id, e.clone())).collect();
@@ -83,6 +88,7 @@ impl ClientState {
                 self.zone.wallpaper = wallpaper.clone();
                 self.zone.flooring = flooring.clone();
             }
+            ServerMsg::Scene(id) => if self.stage.is_none() { self.stage = crate::world::set_stage(id, self) },
             ServerMsg::Me(u) => self.apply_me(u),
             ServerMsg::World(u) => match u {
                 WorldUpdate::Project(id, p) => { self.world.projects.insert(id.clone(), p.clone()); }

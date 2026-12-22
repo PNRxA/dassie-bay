@@ -143,7 +143,7 @@ impl Terrains {
                 p.tex(if animated(t) { surf } else { detail }, deco.rid, dst, Rect2::new(v2(v as f32 * PX, 0.0), v2(PX, PX)), WHITE);
             }
         }
-        if !outside && !map.dark { self.room(p, art, map, land, wallpaper, flooring, cells()); }
+        if !map.sky() && !map.dark && !map.underwater { self.room(p, art, map, land, wallpaper, flooring, cells()); }
         // Cliffs: grassy top edge, then faces, then vines on them.
         // Their stone follows the ground around them: plain, basalt or snowy.
         let kinds = ["", "_basalt", "_snow"].map(|k| ["cliff", "cliff_face", "cliff_ridge"].map(|n| file(art, &format!("{n}{k}"), false)));

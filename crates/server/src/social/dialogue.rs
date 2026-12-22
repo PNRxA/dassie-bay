@@ -1,5 +1,5 @@
 //! Talking to neighbours, friendship and gifts.
-use super::{achievements, bag, festivals, letters, npc, quests, rewards, shops};
+use super::{achievements, bag, festivals, letters, npc, quests, rewards, scenes, shops};
 use crate::game::*;
 use dassie_shared::*;
 use rand::Rng;
@@ -181,7 +181,7 @@ pub fn talk(g: &mut Game, p: PlayerId, npc: &Id, entity: EntityId) {
     let shop = festivals::stall_kept_by(g, npc).or_else(|| shops::kept_by(g, npc));
     let can_gift = !gifted_today(g, p, npc);
     g.emit(p, GameEvent::Talked { npc: npc.clone() });
-    g.send(p, ServerMsg::Dialogue(Dialogue { npc: npc.clone(), entity: Some(entity), pages, mood, offers, shop, can_gift, scene: None }));
+    g.send(p, ServerMsg::Dialogue(Dialogue { npc: npc.clone(), entity: Some(entity), pages, mood, offers, shop, can_gift, scene: scenes::offered(g, p, npc) }));
 }
 
 /// `{name}`, `{species}`, `{bay}`.

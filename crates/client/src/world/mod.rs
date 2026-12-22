@@ -14,6 +14,8 @@ mod labels;
 mod light;
 mod paint;
 mod predict;
+mod sea;
+mod stage;
 mod terrain;
 mod weather;
 
@@ -30,6 +32,8 @@ use interact::{Aim, Ghost};
 use light::Lights;
 use paint::*;
 use predict::{Env, Pose, Predictor, ServerClock, Track};
+use sea::{Float, Sea};
+pub use stage::{Act as StageAct, Now, OnStage, set as set_stage};
 use std::collections::HashMap;
 use terrain::Terrains;
 use weather::{Scene, Sky};
@@ -66,6 +70,7 @@ pub struct World {
     iris_m: Gd<ShaderMaterial>,
     lights: Lights,
     sky: Sky,
+    sea: Sea,
     pub audio: Audio,
     fx: Effects,
 
@@ -126,6 +131,10 @@ pub struct World {
     /// Showing the bay behind the title screen.
     attract: bool,
     attract_t: f32,
+    /// Our real selves, while a scene is on.
+    kept: Option<stage::Kept>,
+    /// News of a scene that ended sooner than the server would believe, and when to tell it.
+    owed: Option<(f64, ClientMsg)>,
     out: Vec<ClientMsg>,
 }
 
@@ -167,9 +176,10 @@ impl World {
         let cam_a = p.layer(top, 0);
         let terrain_parent = p.layer(cam_a.0, 0);
         let terrain = Terrains::new(&mut p, terrain_parent.0);
-        let (ground, sorted, above) = (p.layer(cam_a.0, 1), p.layer(cam_a.0, 2), p.layer(cam_a.0, 3));
+        let (ground, sorted, above) = (p.layer(cam_a.0, 1), p.layer(cam_a.0, 3), p.layer(cam_a.0, 4));
         let sky = Sky::new(&mut p, top, 1);
         let lights = Lights::new(&mut p, &mut root, &mut art, 4);
+        let sea = Sea::new(&mut p, cam_a.0, 2, top, 6);
         let cam_b = p.layer(top, 7);
         let (glow, over) = (p.layer(cam_b.0, 0), p.layer(cam_b.0, 1));
         p.blend(glow, BlendMode::ADD);
@@ -181,7 +191,7 @@ impl World {
         p.large(settings.text_size > 0);
         World {
             root, p, art, actors: Actors::default(), terrain, ground, sorted, above, glow, over, iris, cams: [cam_a, cam_b],
-            iris_m, lights, sky, audio, fx, map: None, zone: String::new(), props: vec![], cells: HashMap::new(), season: None,
+            iris_m, lights, sky, sea, audio, fx, map: None, zone: String::new(), props: vec![], cells: HashMap::new(), season: None,
             blocked: Blocked::default(), stale: false, tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, acc: 0.0,
             facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cost: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
             fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
@@ -190,7 +200,7 @@ impl World {
             route: Default::default(),
             #[cfg(debug_assertions)]
             route_t: 0.0,
-            attract: false, attract_t: 0.0, out: vec![],
+            attract: false, attract_t: 0.0, kept: None, owed: None, out: vec![],
         }
     }
 
@@ -206,6 +216,7 @@ impl World {
         self.zone.clear();
         // The title sets its own scene again.
         (self.attract, self.attract_t) = (false, 0.0);
+        (self.kept, self.owed) = (None, None);
         self.tracks.clear();
         self.fx.clear();
         self.falling.clear();
@@ -236,6 +247,7 @@ impl World {
         self.refresh_props(s);
         if !resumed {
             self.fx.clear();
+            self.sea.clear();
             self.cast = None;
             self.lights.jump();
             // The fade closed while we waited; if the server moved us unasked, start from black.
@@ -284,8 +296,17 @@ impl World {
 
     pub fn on_msg(&mut self, m: &ServerMsg, s: &mut ClientState) {
         let px = |x: f32, y: f32| v2(x * PX, y * PX);
+        if let Some(k) = &mut self.kept {
+            // The mirror keeps up by itself, and we look at it again afterwards.
+            match m {
+                ServerMsg::Welcome { .. } | ServerMsg::EnterZone(_) => self.kept = None,
+                ServerMsg::Snapshot(q) => { k.hear(q.ack, q.body); return self.clock.observe(q.tick, self.now); }
+                ServerMsg::SongEnd { .. } | ServerMsg::Race(RaceMsg::Finish { .. } | RaceMsg::Cancelled) => {}
+                _ => return,
+            }
+        }
         match m {
-            ServerMsg::Welcome { .. } => { if self.attract { self.attract = false; self.map = None; self.zone.clear(); } self.clock = ServerClock::default(); self.race = None; self.cast = None; self.song(None); }
+            ServerMsg::Welcome { .. } => { self.owed = None; if self.attract { self.attract = false; self.map = None; self.zone.clear(); } self.clock = ServerClock::default(); self.race = None; self.cast = None; self.song(None); }
             // Whoever is still looking at the song, it is over.
             ServerMsg::SongEnd { .. } => self.song(None),
             ServerMsg::EnterZone(_) => self.enter(s),
@@ -367,8 +388,11 @@ impl World {
         self.clock.advance(self.now, dt);
         let view = self.root.get_viewport_rect().size;
         if s.my_entity == 0 && (self.map.is_none() || self.attract) { self.title_view(s, dt as f32); }
-        let Some(map) = self.map else { self.audio_title(dt as f32); return };
+        if self.map.is_none() { self.audio_title(dt as f32); return }
         let f = dt as f32;
+        if live && let Some((_, m)) = self.owed.take_if(|o| o.0 <= self.now) { self.out.push(m); }
+        if self.play_stage(s, view, f) { s.world.time += dt * GAME_MINUTES_PER_SECOND as f64; s.prompt = None; return; }
+        let Some(map) = self.map else { return };
         if live {
             s.world.time += dt * GAME_MINUTES_PER_SECOND as f64;
             self.simulate(map, s, f, input);
@@ -438,7 +462,7 @@ impl World {
     }
 
     fn audio_title(&mut self, dt: f32) {
-        let m = Mood { music: Some("title".into()), region: "", weather: Weather::Sunny, hour: 12.0, season: Season::Spring, outdoors: false, cave: false, shore: 0.0 };
+        let m = Mood { music: Some("title".into()), region: "", weather: Weather::Sunny, hour: 12.0, season: Season::Spring, outdoors: false, cave: false, underwater: false, shore: 0.0 };
         self.audio.update(&m, Vector2::ZERO, dt);
     }
 
@@ -497,6 +521,11 @@ impl World {
         self.step_t = 0.27;
         let t = map.terrain(b.x.floor() as i32, b.y.floor() as i32);
         let at = v2(b.x * PX, b.y * PX);
+        if map.underwater {
+            self.step_t = 0.62;
+            self.sea.puff(at - v2(0.0, 5.0), 2);
+            return self.audio.step("swim", at, 0.35);
+        }
         let (name, dust): (_, &[u32]) = match t {
             Terrain::Deep | Terrain::Water | Terrain::HotSpring => { self.fx.ripple(at); self.step_t = 0.5; ("swim", &[]) }
             Terrain::Sand => ("step_sand", &[0xf3e2b5, 0xe5cd96]),
@@ -531,7 +560,8 @@ impl World {
         let t = map.terrain((me.x / PX).floor() as i32, (me.y / PX).floor() as i32);
         let moving = self.pred.body.vx.hypot(self.pred.body.vy) > 0.6;
         let told = s.entities.get(&s.my_entity).map_or(Anim::Idle, |e| e.anim);
-        let anim = if t.is_swim() { Anim::Swim }
+        let anim = if map.underwater && !moving && matches!(told, Anim::Sit | Anim::Sleep | Anim::Sing) { told }
+            else if map.underwater || t.is_swim() { Anim::Swim }
             else if t == Terrain::Vines { Anim::Climb }
             else if moving { if self.running { Anim::Run } else { Anim::Walk } }
             else if matches!(told, Anim::Sit | Anim::Sleep | Anim::Sing) { told }
@@ -552,6 +582,9 @@ impl World {
         let style = (s.zone.wallpaper.as_deref().unwrap_or(style.0), s.zone.flooring.as_deref().unwrap_or(style.1));
         self.terrain.update(&mut self.p, &mut self.art, map, s.time().season(), style, area, self.iris_v < 0.05);
         let mut list = SortList::default();
+        // How much sun there is, for the light on the seabed.
+        let day = 1.0 - light::darkness(light::ambient((s.world.time % MINUTES_PER_DAY as f64) as f32, Weather::Sunny));
+        self.sea.floor(&mut self.p, &mut self.art, map, area, day, self.settings.calm);
 
         // Soil under everything.
         let on = |x: f32, y: f32, m: f32| area.grow(m).contains_point(v2(x * PX, y * PX));
@@ -584,6 +617,7 @@ impl World {
         self.fx.update(dt);
         let lights = &mut self.lights;
         self.fx.draw(&mut self.p, &mut self.art, self.above, self.glow, &mut |p, r, c| lights.add(p, r, c));
+        self.sea.over(&mut self.p, &mut self.art, self.above, map, area, day, t, dt, self.settings.calm);
         let region = s.region.as_deref().unwrap_or("");
         if outdoors { self.ambience(map, s, area, t, dt, hour, region); }
 
@@ -594,7 +628,7 @@ impl World {
 
         // Grading.
         let minute = (s.world.time % MINUTES_PER_DAY as f64) as f32;
-        let target = if map.dark { [0.17, 0.18, 0.31] } else if outdoors {
+        let target = if map.underwater { sea::grade(light::ambient(minute, Weather::Sunny)) } else if map.dark { [0.17, 0.18, 0.31] } else if outdoors {
             let a = light::ambient(minute, s.world.weather);
             if s.time().season() == Season::Winter || s.region.as_deref() == Some("seal_skerries") { light::over_snow(a) } else { a }
         } else {
@@ -603,9 +637,9 @@ impl World {
             [0.62 + 0.38 * a[0], 0.56 + 0.44 * a[1], 0.60 + 0.40 * a[2]]
         };
         let lantern = s.me.gear.contains("lantern");
-        if !self.attract {
+        if !self.attract && self.kept.is_none() {
             let r = if lantern { 6.5 + (t * 5.0).sin() * 0.12 } else { 2.8 };
-            let strong = if map.dark { 1.0 } else if lantern { 0.75 } else if outdoors { 0.34 } else { 0.0 };
+            let strong = if map.dark { 1.0 } else if lantern { 0.75 } else if map.underwater { 0.5 } else if outdoors { 0.34 } else { 0.0 };
             self.lights.add(me - v2(0.0, 9.0), r, rgba(0xffe2b0, strong * if lantern { 1.0 } else { 0.55 }));
         }
         self.lights.render(&mut self.p, cam, view, target, self.sky.flash, dt);
@@ -752,11 +786,26 @@ impl World {
             let lie = matches!(pose.anim, Anim::Sit | Anim::Sleep);
             let mut sub = SortList::default();
             let near = (pos - me).length() < 46.0;
+            // Under water everybody floats, each in their own way.
+            let afloat = if map.underwater {
+                let v = if mine { v2(self.pred.body.vx, self.pred.body.vy) } else { self.tracks.get(&e.id).map_or(Vector2::ZERO, |k| { let v = k.velocity(); v2(v.0, v.1) }) };
+                let v = self.sea.eased(e.id, v, dt);
+                let who = match &e.kind {
+                    EntityKind::Player { appearance: a, .. } => Some((a.species, a.species != Species::Seal)),
+                    EntityKind::Npc { id, .. } => content().npcs.get(id).map(|n| (n.species, !sea::breathes(n))),
+                    EntityKind::Companion { .. } => Some((Species::Hyrax, false)),
+                    _ => None,
+                };
+                who.map(|(who, helmet)| Float::new(who, if act.is_some() { Anim::Act } else { pose.anim }, v, matches!(pose.facing, Facing::Left | Facing::Right), helmet, t + phase)).inspect(|f| {
+                    let breath = !matches!(e.kind, EntityKind::Companion { .. });
+                    if breath { self.sea.breathe(e.id, pos - v2(0.0, 20.0 + f.lift), v.length(), t, dt); }
+                })
+            } else { None };
             match &e.kind {
                 EntityKind::Player { appearance: a, held, name, title, .. } => {
                     let sp = species(a.species);
                     let body = format!("player_{sp}");
-                    let look = Look { sheet: format!("{body}_{}", a.palette % 8), body: &body, wearing: Some(a), held: held.as_deref(), act, phase, color: WHITE };
+                    let look = Look { sheet: format!("{body}_{}", a.palette % 8), body: &body, wearing: Some(a), held: held.as_deref(), act, phase, color: WHITE, float: afloat };
                     let h = self.actors.draw(&mut self.art, &mut sub, pos, pose, &look, t);
                     if map.dark && !mine { self.lights.add(pos - v2(0.0, 9.0), 3.0, rgba(0xffe2b0, 0.7)); }
                     let head = pos - v2(0.0, h);
@@ -764,18 +813,20 @@ impl World {
                     else { plates.push((head, name.clone(), title.clone(), 0xfff3d6, e.id, Marker::None, false)); }
                 }
                 EntityKind::Npc { id, marker } => {
-                    let look = Look { sheet: format!("npc_{id}"), body: "", wearing: None, held: None, act: None, phase, color: WHITE };
+                    let look = Look { sheet: format!("npc_{id}"), body: "", wearing: None, held: None, act: None, phase, color: WHITE, float: afloat };
                     let h = self.actors.draw(&mut self.art, &mut sub, pos, pose, &look, t);
                     if map.dark { self.lights.add(pos - v2(0.0, 9.0), 3.0, rgba(0xffe2b0, 0.7)); }
                     let name = if near { content().npcs.get(id).map_or(id.clone(), |n| n.name.clone()) } else { String::new() };
                     plates.push((pos - v2(0.0, h), name, None, 0xffe08a, e.id, *marker, false));
                 }
                 EntityKind::Bug { item } => {
+                    let fish = map.underwater;
                     let fly = content().bugs.iter().chain(&content().dives).find(|b| b.item == *item).is_some_and(|b| b.habitat == "flying");
-                    let at = if fly { pos - v2(0.0, 12.0 + (t * 2.0 + phase).sin() * 4.0) } else { pos };
+                    let at = if fly && fish { pos - v2(0.0, 6.0 + (t * 1.1 + phase * 3.0).sin() * 2.5) } else if fly { pos - v2(0.0, 12.0 + (t * 2.0 + phase).sin() * 4.0) } else { pos };
                     if let Some(f) = self.art.frame("critters", &format!("bug_{item}")) { sub.push(pos.y, sprite(f, anim_i(f.1, t * if pose.anim == Anim::Idle && !fly { 0.4 } else { 1.0 } + phase), at.round(), pose.facing == Facing::Left, WHITE)); }
                     if fly && let Some(f) = self.art.frame("fx", "shadow") { let mut q = sprite(f, 0, pos, false, rgba(0xffffff, 0.35)); q.dst = Rect2::new(pos - v2(4.0, 1.5), v2(8.0, 3.0)); sub.push(pos.y - 0.5, q); }
                     if matches!(item.as_str(), "firefly" | "glow_worm" | "star_moth" | "ember_beetle" | "luna_moth") { self.lights.add(at, 1.6, rgba(if item == "ember_beetle" { 0xff9a5c } else { 0xd8f59a }, 0.55 + 0.3 * (t * 2.5 + phase).sin())); }
+                    if matches!(item.as_str(), "lamp_squid" | "moon_jelly" | "glass_octopus" | "lullaby_ray") { self.lights.add(at - v2(0.0, 8.0), 2.0, rgba(if item == "lamp_squid" { 0xffe08a } else { 0xbfd8ff }, 0.6 + 0.2 * (t * 1.6 + phase).sin())); }
                 }
                 EntityKind::Pickup { item, .. } => {
                     if let Some(f) = self.art.frame("fx", "shadow") { let mut q = sprite(f, 0, pos, false, rgba(0xffffff, 0.7)); q.dst = Rect2::new(pos - v2(6.0, 2.0), v2(12.0, 5.0)); sub.push(pos.y - 0.3, q); }
@@ -798,13 +849,13 @@ impl World {
                 }
                 EntityKind::Companion { id, name, .. } => {
                     let flies = content().companions.get(id).is_some_and(|d| d.flies);
-                    self.actors.small(&mut self.art, &mut sub, pos, pose, id, flies, t + phase);
+                    self.actors.small(&mut self.art, &mut sub, pos, pose, id, flies, afloat, t + phase);
                     if matches!(id.as_str(), "star_sprite" | "ember_newt") { self.lights.add(pos - v2(0.0, 8.0), 2.4, rgba(if id == "star_sprite" { 0xcfe0ff } else { 0xffa86b }, 0.8)); }
                     plates.push((pos - v2(0.0, 18.0), if near && !name.is_empty() { name.clone() } else { String::new() }, None, 0xd9f0c8, e.id, Marker::None, false));
                 }
                 EntityKind::Critter { kind } => {
                     let flies = matches!(kind.as_str(), "butterfly_critter" | "bee_critter") || matches!(kind.as_str(), "seagull" | "sparrow") && matches!(pose.anim, Anim::Walk | Anim::Run);
-                    self.actors.small(&mut self.art, &mut sub, pos, pose, kind, flies, t + phase);
+                    self.actors.small(&mut self.art, &mut sub, pos, pose, kind, flies, None, t + phase);
                 }
                 EntityKind::Herd { kind, coat, name, baby, .. } => {
                     let h = herd::draw(&mut self.actors, &mut self.art, &mut sub, pos, pose, kind, *coat, *baby, t + phase);
@@ -817,7 +868,7 @@ impl World {
         let lh = self.p.line_h();
         let tags: Vec<labels::Tag> = plates.iter().map(|(at, name, title, _, id, marker, mine)| {
             let mut size = Vector2::ZERO;
-            if !self.posing && !mine {
+            if !self.posing && self.kept.is_none() && !mine {
                 if !name.is_empty() { size = v2(self.p.text_w(name).max(title.as_ref().map_or(0.0, |t| self.p.text_w(t))) + 4.0, lh * if title.is_some() { 2.0 } else { 1.0 }); }
                 if let Some(f) = icon_of(*marker).and_then(|k| self.art.frame("ui", k)) { size = v2(size.x.max(f.1.w as f32), size.y + f.1.h as f32 + 2.0); }
             }
@@ -967,7 +1018,7 @@ impl World {
                 if matches!(map.terrain((q.x / PX) as i32, (q.y / PX) as i32), Terrain::Deep | Terrain::Water) { sea += 1; }
             }
         }
-        let mood = Mood { music, region, weather: s.world.weather, hour: s.time().minute_of_day() as f32 / 60.0, season: s.time().season(), outdoors: map.sky(), cave, shore: (sea as f32 / 14.0).min(1.0) };
+        let mood = Mood { music, region, weather: s.world.weather, hour: s.time().minute_of_day() as f32 / 60.0, season: s.time().season(), outdoors: map.sky(), cave, underwater: map.underwater, shore: (sea as f32 / 14.0).min(1.0) };
         self.audio.update(&mood, self.cam, dt);
     }
 }

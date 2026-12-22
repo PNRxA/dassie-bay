@@ -41,6 +41,7 @@ pub fn cast(g: &mut Game, p: PlayerId, tier: u32, x: i32, y: i32) {
     let zone = pl.save.zone.clone();
     let Some(map) = g.zones.get(&zone).map(|z| z.template) else { return };
     let (px, py) = pl.tile();
+    if map.underwater { return g.notice(p, NoticeKind::Info, "Everyone down here is already in the water. Try a net!"); }
     if map.terrain(px, py).is_swim() { return g.notice(p, NoticeKind::Info, "You can't cast while you're in there with them!"); }
     if !map.terrain(x, y).is_swim() { return g.notice(p, NoticeKind::Info, "Cast it into some water."); }
     cast_at(g, p, tier, x, y, 0);

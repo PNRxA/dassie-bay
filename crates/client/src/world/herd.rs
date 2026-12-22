@@ -15,6 +15,6 @@ pub fn name_of<'a>(kind: &'a str, name: &'a str) -> &'a str {
 /// Draws one; returns how tall it is, px.
 #[allow(clippy::too_many_arguments)]
 pub fn draw(actors: &mut Actors, art: &mut Art, out: &mut SortList, pos: Vector2, pose: Pose, kind: &str, coat: u8, baby: bool, t: f32) -> f32 {
-    actors.small(art, out, pos, pose, &sheet(kind, coat, baby), false, t);
+    actors.small(art, out, pos, pose, &sheet(kind, coat, baby), false, None, t);
     if baby { 15.0 } else { 21.0 }
 }

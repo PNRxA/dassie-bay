@@ -51,8 +51,13 @@ pub fn stall_kept_by(g: &Game, npc: &str) -> Option<Id> {
     let f = g.c.festivals.get(&current(g)?)?;
     let (x, y) = g.spot(OVERWORLD, &f.spot)?;
     let (zone, _, nx, ny) = super::npc::whereabouts(g, npc)?;
-    (!f.shop.is_empty() && shops::kept_by(g, npc).is_some() && zone == OVERWORLD && (nx - x).hypot(ny - y) <= GROUNDS).then(|| f.id.clone())
+    (stall(g, f).next().is_some() && shops::kept_by(g, npc).is_some() && zone == OVERWORLD && (nx - x).hypot(ny - y) <= GROUNDS).then(|| f.id.clone())
 }
+
+/// What is new about it once the bay has seen it before.
+pub fn encore(g: &Game, f: &'static FestivalDef) -> Option<&'static EncoreDef> { f.encore.as_ref().filter(|_| g.time().year() >= 2) }
+/// All there is on the stall this year.
+pub fn stall(g: &Game, f: &'static FestivalDef) -> impl Iterator<Item = &'static StockDef> { f.shop.iter().chain(encore(g, f).into_iter().flat_map(|e| &e.stall)) }
 
 fn spot_name(g: &Game, f: &FestivalDef) -> String {
     let region = g.spot(OVERWORLD, &f.spot).and_then(|(x, y)| g.c.map(OVERWORLD)?.region_at(x as i32, y as i32)).and_then(|r| g.c.regions.get(r));
@@ -86,7 +91,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     g.notice(p, NoticeKind::Info, hint);
 }
 
-fn dish(g: &mut Game, p: PlayerId, f: &FestivalDef, wanted: u32, slot: Option<u8>) {
+fn dish(g: &mut Game, p: PlayerId, f: &'static FestivalDef, wanted: u32, slot: Option<u8>) {
     let c = g.c;
     let food = slot.and_then(|s| g.slot(p, s)).map(|s| s.item.clone()).filter(|i| c.item(i).is_some_and(|d| matches!(d.kind, ItemKind::Food { .. })));
     let (Some(slot), Some(food)) = (slot, food) else { return g.notice(p, NoticeKind::Info, "Bring something cooked for the table. Anything goes!") };
@@ -108,13 +113,20 @@ fn dish(g: &mut Game, p: PlayerId, f: &FestivalDef, wanted: u32, slot: Option<u8
 }
 
 /// The festival's reward, once a year each. False if they already had it.
-fn pay(g: &mut Game, p: PlayerId, f: &FestivalDef) -> bool {
+fn pay(g: &mut Game, p: PlayerId, f: &'static FestivalDef) -> bool {
     let year = g.time().year();
     let Some(s) = g.save_mut(p) else { return false };
     if s.festival_done.insert(f.id.clone(), year) == Some(year) { return false; }
     rewards::grant(g, p, &f.reward);
     g.fx_on(p, Fx::Sparkle);
     g.notice(p, NoticeKind::Good, format!("Happy {}! There's a little something for you.", f.name.trim_start_matches("The ")));
+    // One to keep, the first time they are there for an encore.
+    if let Some(e) = encore(g, f) && let Some(s) = g.save_mut(p) && s.keepsakes.insert(e.keepsake.clone()) {
+        let all = s.keepsakes.clone();
+        g.give_or_mail(p, &e.keepsake, 1);
+        g.send(p, ServerMsg::Me(SelfUpdate::Keepsakes(all)));
+        g.notice(p, NoticeKind::Good, format!("And {}, to remember it by.", bag::words(g.c, &e.keepsake, 1)));
+    }
     true
 }
 
@@ -303,6 +315,26 @@ mod tests {
         g.world.time += 40.0 * 1440.0;
         dispatch(&mut g, p, ClientMsg::FestivalJoin { slot: Some(pie) });
         assert_eq!(sun(&g, p), 8);
+    }
+
+    #[test]
+    fn an_encore_waits_for_the_second_year_and_gives_one_keepsake() {
+        let mut c = fixture();
+        c.festivals = list::<FestivalDef>(json!([{
+            "id": "f", "name": "F", "desc": "", "season": "spring", "day": 2, "hours": [10, 20], "spot": "plaza", "activity": {"type": "lanterns"},
+            "shop": [{"item": "apple", "price": 1}], "reward": {"sunstones": 4}, "encore": {"desc": "Again!", "keepsake": "wood", "stall": [{"item": "apple_pie", "price": 1}]},
+        }])).into_iter().map(|d| (d.id.clone(), d)).collect();
+        let mut g = game_with(c);
+        let (p, _rx) = join(&mut g, "Ada");
+        for (year, keepsakes) in [(0, 0), (1, 1), (2, 1)] {
+            g.world.time = 1440.0 * (1.0 + (4 * DAYS_PER_SEASON * year) as f64) + 11.0 * 60.0;
+            put(&mut g, p, 10.5, 9.5);
+            for _ in 0..2 { dispatch(&mut g, p, ClientMsg::FestivalJoin { slot: None }); }
+            assert_eq!((sun(&g, p), g.count_item(p, "wood")), (4 * (year + 1), keepsakes), "year {}", year + 1);
+            dispatch(&mut g, p, ClientMsg::Buy { shop: "f".into(), item: "apple_pie".into(), count: 1 });
+            assert_eq!(g.count_item(p, "apple_pie"), year, "the stall has it from the second year");
+        }
+        assert!(g.save(p).unwrap().keepsakes.contains("wood"));
     }
 
     #[test]

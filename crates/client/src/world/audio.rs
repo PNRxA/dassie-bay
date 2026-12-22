@@ -3,14 +3,16 @@
 use super::paint::Rng;
 use crate::ui::Settings;
 use dassie_shared::*;
-use godot::classes::{AudioServer, AudioStream, AudioStreamOggVorbis, AudioStreamPlayer, AudioStreamPlayer2D, Node2D, ResourceLoader};
+use godot::classes::{AudioEffectLowPassFilter, AudioServer, AudioStream, AudioStreamOggVorbis, AudioStreamPlayer, AudioStreamPlayer2D, Node2D, ResourceLoader};
 use godot::global::linear_to_db;
 use godot::prelude::*;
 use std::collections::{BTreeSet, HashMap};
 
-const AMBIENCE: [&str; 7] = ["waves", "birds", "crickets", "rain", "wind", "cave", "jungle"];
+const AMBIENCE: [&str; 8] = ["waves", "birds", "crickets", "rain", "wind", "cave", "jungle", "underwater"];
 const VOICES: usize = 14;
 const UI_VOICES: usize = 6;
+/// Place of the under-water filter among the effects of the Sfx bus, after the caves' echo.
+const MUFFLE: i32 = 1;
 /// Pause between two passes of a tune's fade.
 const FADE: f32 = 2.2;
 
@@ -30,12 +32,13 @@ pub struct Audio {
     rng: Rng,
     volume: (f32, f32, f32),
     cave: bool,
+    wet: bool,
     /// Every effect started so far, for `report`.
     heard: BTreeSet<String>,
 }
 
 /// What should be heard right now.
-pub struct Mood<'a> { pub music: Option<String>, pub region: &'a str, pub weather: Weather, pub hour: f32, pub season: Season, pub outdoors: bool, pub cave: bool, /** 0..1 */ pub shore: f32 }
+pub struct Mood<'a> { pub music: Option<String>, pub region: &'a str, pub weather: Weather, pub hour: f32, pub season: Season, pub outdoors: bool, pub cave: bool, pub underwater: bool, /** 0..1 */ pub shore: f32 }
 
 /// Music and ambience go round; a choir song is sung once, however it is looked up.
 fn loops(path: &str) -> bool { path.starts_with("music/") || path.starts_with("ambience/") }
@@ -60,8 +63,16 @@ impl Audio {
             ears.add_child(&p);
             p
         }).collect();
-        let mut a = Audio { streams: HashMap::new(), music, active: 0, song: None, ambience, voices, ui, next: 0, next_ui: 0, ears, rng: Rng(77), volume: (0.0, 0.0, 0.0), cave: false, heard: BTreeSet::new() };
+        let mut a = Audio { streams: HashMap::new(), music, active: 0, song: None, ambience, voices, ui, next: 0, next_ui: 0, ears, rng: Rng(77), volume: (0.0, 0.0, 0.0), cave: false, wet: false, heard: BTreeSet::new() };
         a.settings(s);
+        let mut srv = AudioServer::singleton();
+        let i = srv.get_bus_index("Sfx");
+        if i >= 0 && srv.get_bus_effect_count(i) == MUFFLE {
+            let mut f = AudioEffectLowPassFilter::new_gd();
+            f.set_cutoff(2400.0);
+            srv.add_bus_effect(i, &f);
+            srv.set_bus_effect_enabled(i, MUFFLE, false);
+        }
         a
     }
 
@@ -180,10 +191,11 @@ impl Audio {
             out * m.shore,
             if night || wet || m.season == Season::Winter || jungle { 0.0 } else { 0.55 * out },
             if night && !wet && m.season != Season::Winter { 0.6 * out } else { 0.0 },
-            if wet { if m.outdoors { if m.weather == Weather::Storm { 1.0 } else { 0.8 } } else if m.cave { 0.0 } else { 0.25 } } else { 0.0 },
+            if wet { if m.outdoors { if m.weather == Weather::Storm { 1.0 } else { 0.8 } } else if m.cave || m.underwater { 0.0 } else { 0.25 } } else { 0.0 },
             out * match m.weather { Weather::Windy => 0.9, Weather::Storm => 0.7, Weather::Snow => 0.35, _ => if matches!(m.region, "kopje_highlands" | "seal_skerries" | "emberpeak") { 0.4 } else { 0.0 } },
             if m.cave { 0.9 } else { 0.0 },
             if jungle { 0.8 * out } else { 0.0 },
+            if m.underwater { 0.8 } else { 0.0 },
         ];
         for (i, to) in targets.into_iter().enumerate() {
             let v = self.ambience[i].1;
@@ -200,6 +212,13 @@ impl Audio {
             let mut srv = AudioServer::singleton();
             let i = srv.get_bus_index("Sfx");
             if i >= 0 && srv.get_bus_effect_count(i) > 0 { srv.set_bus_effect_enabled(i, 0, m.cave); }
+        }
+        if m.underwater != self.wet {
+            self.wet = m.underwater;
+            // Water swallows the high notes.
+            let mut srv = AudioServer::singleton();
+            let i = srv.get_bus_index("Sfx");
+            if i >= 0 && srv.get_bus_effect_count(i) > MUFFLE { srv.set_bus_effect_enabled(i, MUFFLE, m.underwater); }
         }
     }
 }

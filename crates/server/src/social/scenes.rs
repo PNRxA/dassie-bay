@@ -1,14 +1,196 @@
-//! Moments with a neighbour, staged by the client.
+//! Moments with a neighbour, staged by the client: `content/scenes` says what happens, nobody else sees it and
+//! the world goes on. The server only offers a scene, remembers that it was seen and pays for it, once.
+use super::{dialogue, npc, rewards};
 use crate::game::*;
 use dassie_shared::*;
+use std::collections::HashMap;
+
+/// Nobody reads one faster than this, in ticks.
+const SHORTEST: u64 = 5 * TICK_HZ as u64;
+/// How long the neighbour waits for them, in seconds. Longer than any scene.
+const PATIENCE: f32 = 180.0;
+/// Those around see now and then that somebody is far away in thought.
+const THOUGHTS: u64 = 5 * TICK_HZ as u64;
 
 #[derive(Default)]
-pub struct State {}
+pub struct State {
+    /// Who is watching what for the first time, and since when. Forgotten when they leave: the scene keeps.
+    on: HashMap<PlayerId, (Id, u64)>,
+}
+
+/// The moment this neighbour would like to share with this player, if there is one they have not had.
+pub fn offered(g: &Game, p: PlayerId, npc: &str) -> Option<Id> {
+    let s = g.save(p)?;
+    let level = s.friends.get(npc).map_or(0, |f| f.level());
+    g.c.scenes.values().find(|d| d.npc == npc && level >= d.level && !s.scenes.contains_key(&d.id) && d.requires.iter().all(|r| g.meets(p, r))).map(|d| d.id.clone())
+}
 
 /// PlayScene, SceneDone.
-pub fn handle(_g: &mut Game, _p: PlayerId, _m: ClientMsg) {}
+pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
+    match m {
+        ClientMsg::PlayScene(id) => play(g, p, id),
+        ClientMsg::SceneDone { scene, choice } => done(g, p, scene, choice),
+        _ => {}
+    }
+}
+
+fn play(g: &mut Game, p: PlayerId, id: Id) {
+    let c = g.c;
+    let (Some(d), Some(s)) = (c.scenes.get(&id), g.save(p)) else { return };
+    // A memory can be looked at anywhere, and earns nothing.
+    if s.scenes.contains_key(&id) { g.social.scenes.on.remove(&p); return g.send(p, ServerMsg::Scene(id)); }
+    if dialogue::partner(g, p) != Some(&d.npc) || offered(g, p, &d.npc).as_ref() != Some(&id) { return; }
+    if !npc::near(g, p, &d.npc, REACH + 2.0) { return g.notice(p, NoticeKind::Info, format!("{} has gone on ahead. Catch up with them first.", c.npcs.get(&d.npc).map_or("Your friend", |n| &n.name))); }
+    npc::attend(g, &d.npc, p, PATIENCE);
+    g.social.scenes.on.insert(p, (id.clone(), g.tick));
+    g.send(p, ServerMsg::Scene(id));
+}
+
+fn done(g: &mut Game, p: PlayerId, id: Id, choice: u8) {
+    let c = g.c;
+    let Some(d) = c.scenes.get(&id) else { return };
+    let Some(since) = g.social.scenes.on.get(&p).filter(|o| o.0 == id).map(|o| o.1) else { return };
+    let options = d.beats.iter().find_map(|b| match b { Beat::Choice { options, .. } => Some(options.len()), _ => None }).unwrap_or(1);
+    if g.tick < since + SHORTEST || choice as usize >= options { return; }
+    g.social.scenes.on.remove(&p);
+    npc::attend(g, &d.npc, p, 4.0);
+    let Some(s) = g.save_mut(p) else { return };
+    // Remembered first, paid after: never twice.
+    if s.scenes.insert(id.clone(), choice).is_some() { return; }
+    rewards::grant(g, p, &d.reward);
+    g.send(p, ServerMsg::Me(SelfUpdate::Scene { id: id.clone(), choice }));
+    g.emit(p, GameEvent::SceneSeen { scene: id });
+}
+
+pub fn tick(g: &mut Game) {
+    if g.social.scenes.on.is_empty() { return; }
+    let lost: Vec<PlayerId> = g.social.scenes.on.iter().filter(|(_, o)| g.tick > o.1 && (g.tick - o.1).is_multiple_of(THOUGHTS)).map(|(p, _)| *p).collect();
+    for p in lost {
+        let Some((zone, entity)) = g.players.get(&p).map(|q| (q.save.zone.clone(), q.entity)) else { continue };
+        g.send_zone(&zone, ServerMsg::Emote { entity, emote: Emote::Heart });
+    }
+}
 
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 pub fn on_join(_g: &mut Game, _p: PlayerId) {}
-pub fn on_leave(_g: &mut Game, _p: PlayerId) {}
+pub fn on_leave(g: &mut Game, p: PlayerId) { g.social.scenes.on.remove(&p); }
 pub fn on_new_day(_g: &mut Game) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit::*;
+    use serde_json::json;
+    use tokio::sync::mpsc::Receiver;
+
+    /// A bay with one scene, and a player standing before the neighbour it is about.
+    fn bay() -> (Game, PlayerId, Id, Receiver<ServerMsg>) {
+        let mut c = npc::tests::bay();
+        let id = c.npcs.keys().next().unwrap().clone();
+        c.scenes = list::<SceneDef>(json!([{
+            "id": "quiet", "name": "Quiet", "npc": id, "level": 10, "requires": [{"type": "quest", "quest": "third"}], "map": "overworld", "spot": "plaza", "hour": 6,
+            "cast": [{"who": "you", "at": [0, 0]}, {"who": id, "at": [1, 0]}],
+            "beats": [{"type": "say", "who": id, "text": "Hm."}, {"type": "choice", "options": ["Yes", "No"], "replies": [["Good."], ["Fine."]]}],
+            "reward": {"pebbles": 500, "sunstones": 3},
+        }])).into_iter().map(|d| (d.id.clone(), d)).collect();
+        let mut g = game_with(c);
+        let (p, rx) = join(&mut g, "Ada");
+        run(&mut g, 40);
+        let s = g.save_mut(p).unwrap();
+        s.friends.entry(id.clone()).or_default().points = 1000;
+        s.quests.done.insert("third".into());
+        beside(&mut g, p, &id);
+        (g, p, id, rx)
+    }
+    fn beside(g: &mut Game, p: PlayerId, id: &str) -> EntityId {
+        let (_, e, x, y) = npc::whereabouts(g, id).unwrap();
+        put(g, p, x, y);
+        e
+    }
+    fn talk(g: &mut Game, p: PlayerId, id: &Id, rx: &mut Receiver<ServerMsg>) -> Option<Id> {
+        let e = beside(g, p, id);
+        drain(rx);
+        dialogue::talk(g, p, id, e);
+        drain(rx).into_iter().find_map(|m| match m { ServerMsg::Dialogue(d) => Some(d.scene), _ => None }).expect("an answer")
+    }
+    fn staged(rx: &mut Receiver<ServerMsg>) -> bool { drain(rx).iter().any(|m| matches!(m, ServerMsg::Scene(s) if s == "quiet")) }
+    fn end(choice: u8) -> ClientMsg { ClientMsg::SceneDone { scene: "quiet".into(), choice } }
+    fn purse(g: &Game, p: PlayerId) -> (u64, u32) { let s = g.save(p).unwrap(); (s.pebbles as u64, s.sunstones) }
+
+    #[test]
+    fn offered_to_the_best_of_friends_only() {
+        let (mut g, p, id, mut rx) = bay();
+        g.save_mut(p).unwrap().friends.get_mut(&id).unwrap().points = 850;
+        assert_eq!(talk(&mut g, p, &id, &mut rx), None, "not yet ten hearts");
+        g.save_mut(p).unwrap().friends.get_mut(&id).unwrap().points = 1000;
+        g.save_mut(p).unwrap().quests.done.clear();
+        assert_eq!(talk(&mut g, p, &id, &mut rx), None, "their story is not told yet");
+        dispatch(&mut g, p, ClientMsg::PlayScene("quiet".into()));
+        assert!(!staged(&mut rx), "asking anyway changes nothing");
+        g.save_mut(p).unwrap().quests.done.insert("third".into());
+        assert_eq!(talk(&mut g, p, &id, &mut rx).as_deref(), Some("quiet"));
+    }
+
+    #[test]
+    fn pays_once_and_remembers_the_first_answer() {
+        let (mut g, p, id, mut rx) = bay();
+        let before = purse(&g, p);
+        dispatch(&mut g, p, end(0));
+        assert_eq!(purse(&g, p), before, "nothing for a scene nobody asked for");
+        talk(&mut g, p, &id, &mut rx);
+        let before = purse(&g, p);
+        dispatch(&mut g, p, ClientMsg::PlayScene("quiet".into()));
+        assert!(staged(&mut rx));
+        dispatch(&mut g, p, end(1));
+        assert_eq!(purse(&g, p), before, "far too quick");
+        run(&mut g, 5 * TICK_HZ + 1);
+        dispatch(&mut g, p, end(9));
+        assert!(g.save(p).unwrap().scenes.is_empty(), "there is no tenth answer");
+        dispatch(&mut g, p, end(1));
+        assert_eq!(purse(&g, p), (before.0 + 500, before.1 + 3));
+        assert!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Me(SelfUpdate::Scene { choice: 1, .. }))));
+        assert_eq!(talk(&mut g, p, &id, &mut rx), None, "had it");
+        // Again from the friends screen, anywhere, for nothing; the first answer stands.
+        dialogue::on_leave(&mut g, p);
+        put(&mut g, p, 2.5, 2.5);
+        let before = purse(&g, p);
+        dispatch(&mut g, p, ClientMsg::PlayScene("quiet".into()));
+        assert!(staged(&mut rx));
+        run(&mut g, 5 * TICK_HZ + 1);
+        dispatch(&mut g, p, end(0));
+        assert_eq!((purse(&g, p), g.save(p).unwrap().scenes["quiet"]), (before, 1));
+    }
+
+    #[test]
+    fn an_interrupted_scene_can_be_had_again() {
+        let (mut g, p, id, mut rx) = bay();
+        talk(&mut g, p, &id, &mut rx);
+        dispatch(&mut g, p, ClientMsg::PlayScene("quiet".into()));
+        run(&mut g, 5 * TICK_HZ + 1);
+        crate::systems::session::leave(&mut g, p);
+        let (out, mut rx) = Outbox::new(1000);
+        assert!(crate::systems::session::join(&mut g, p, out));
+        let before = purse(&g, p);
+        dispatch(&mut g, p, end(0));
+        assert_eq!(purse(&g, p), before, "it was never finished");
+        assert_eq!(talk(&mut g, p, &id, &mut rx).as_deref(), Some("quiet"));
+        dispatch(&mut g, p, ClientMsg::PlayScene("quiet".into()));
+        run(&mut g, 5 * TICK_HZ + 1);
+        dispatch(&mut g, p, end(0));
+        assert!(g.save(p).unwrap().scenes.contains_key("quiet"));
+    }
+
+    #[test]
+    fn the_neighbour_waits_and_others_see_a_dreamer() {
+        let (mut g, p, id, mut rx) = bay();
+        let (_q, mut other) = join(&mut g, "Bo");
+        talk(&mut g, p, &id, &mut rx);
+        dispatch(&mut g, p, ClientMsg::PlayScene("quiet".into()));
+        let (at, me) = (npc::whereabouts(&g, &id).unwrap(), g.players[&p].entity);
+        drain(&mut other);
+        run(&mut g, 60 * TICK_HZ);
+        let now = npc::whereabouts(&g, &id).unwrap();
+        assert!((now.2 - at.2).hypot(now.3 - at.3) < 0.5, "still there after a minute");
+        assert!(drain(&mut other).iter().any(|m| matches!(m, ServerMsg::Emote { entity, .. } if *entity == me)));
+    }
+}

@@ -70,7 +70,7 @@ pub fn tick(g: &mut Game) {
         pl.anim = if let Some(pose) = pl.pose { pose }
             else if pl.fishing.is_some() { Anim::Fish }
             else if pl.act_ticks > 0 { Anim::Act }
-            else if here.is_swim() { Anim::Swim }
+            else if z.template.swims(tx, ty) { Anim::Swim }
             else if here == Terrain::Vines { Anim::Climb }
             else if pl.coast > 0 { if pl.running { Anim::Run } else { Anim::Walk } }
             else { Anim::Idle };

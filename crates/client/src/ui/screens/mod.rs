@@ -98,6 +98,7 @@ fn page_window<S: Screen>(page: Page, title: &str, extra: Kids, body: Gd<Control
 /// Server messages that open a window. `top` is what is open now.
 pub fn on_msg(m: &ServerMsg, cx: &mut Cx, top: Option<&dyn Any>) {
     match m {
+        ServerMsg::Scene(_) if cx.s.stage.is_some() => cx.open(super::dialogue::SceneBox::default()),
         ServerMsg::Dialogue(d) => cx.open(DialogueBox::new(d.clone())),
         ServerMsg::OpenShop { shop, stock } => cx.open(Shop::new(shop.clone(), stock.clone())),
         ServerMsg::OpenCraft { station } => cx.open(CraftScreen::new(*station)),

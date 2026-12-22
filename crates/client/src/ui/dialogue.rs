@@ -1,6 +1,7 @@
 //! The conversation box: portrait, typewriter text with a species voice, then choices.
 use super::kit::*;
 use super::{screens, text};
+use crate::world::{Now, StageAct};
 use dassie_shared::*;
 use godot::classes::{Control, InputEvent, InputEventMouseButton};
 use godot::prelude::*;
@@ -65,7 +66,7 @@ impl DialogueBox {
     }
     fn say(&mut self, pages: &[String]) { *self.talk.borrow_mut() = Talk::new(pages, TEXT_W, &read_width); }
     fn waiting(&self) -> bool { matches!(self.stage, Stage::Talking | Stage::Offer(_)) }
-    fn has_choices(&self) -> bool { self.d.can_gift || self.d.shop.is_some() || self.offers().next().is_some() }
+    fn has_choices(&self) -> bool { self.d.scene.is_some() || self.d.can_gift || self.d.shop.is_some() || self.offers().next().is_some() }
     fn offers(&self) -> impl Iterator<Item = &Id> { self.d.offers.iter().filter(|o| !self.done.contains(o)) }
 
     fn advance(&mut self, cx: &mut Cx) {
@@ -92,6 +93,9 @@ impl DialogueBox {
                         s.stage = Stage::Offer(o.clone());
                     }));
                 }
+                if let Some(id) = self.d.scene.clone() {
+                    v.push(choice("icon_heart", "Do you have a moment?", move |_: &mut DialogueBox, cx| { cx.send(ClientMsg::PlayScene(id.clone())); cx.close(); }));
+                }
                 if let Some(shop) = self.d.shop.clone() {
                     v.push(choice("icon_buy", "Browse the shop", move |_: &mut DialogueBox, cx| { cx.send(ClientMsg::OpenShop(shop.clone())); cx.close(); }));
                 }
@@ -101,7 +105,7 @@ impl DialogueBox {
                 }
                 let bye = choice("", "See you later", |_: &mut DialogueBox, cx| cx.close());
                 // Tapping through a chat should end it, not hand over a turnip.
-                v.push(if self.d.shop.is_none() && self.offers().next().is_none() { bye.first() } else { bye });
+                v.push(if self.d.scene.is_none() && self.d.shop.is_none() && self.offers().next().is_none() { bye.first() } else { bye });
             }
             Stage::Decide(q) => {
                 let (yes, no) = (q.clone(), q.clone());
@@ -138,6 +142,63 @@ fn blip(npc: &str) -> &'static str {
     match content().npcs.get(npc).map(|n| n.species) { Some(Species::Dinosaur) => "chat_blip_dino", Some(Species::Seal) => "chat_blip_seal", _ => "chat_blip_hyrax" }
 }
 
+/// Answers, stacked on the right above the box.
+fn above_box(choices: Kids) -> Gd<Control> {
+    use godot::classes::control::LayoutPreset;
+    use godot::builtin::Side;
+    let n = choices.len() as f32;
+    let mut list = col_of(2, choices);
+    list.set_anchors_and_offsets_preset(LayoutPreset::CENTER_BOTTOM);
+    list.set_position(v(0.0, 0.0));
+    for (side, at) in [(Side::RIGHT, 198.0), (Side::LEFT, -20.0), (Side::BOTTOM, -86.0), (Side::TOP, -86.0 - n * 22.0)] { list.set_offset(side, at); }
+    list
+}
+
+/// The box itself: who speaks, what they have said so far, and what is in it for you.
+fn speech(npc: Id, name: String, talk: Rc<RefCell<Talk>>, mood: Rc<RefCell<u8>>, waiting: bool, reward: Vec<(String, String)>) -> Gd<Control> {
+    full(anim(0.0, 0.0, move |p| {
+        let (w, h) = (p.size.x.min(520.0), p.size.y);
+        let bw = 400.0_f32.min(w - 16.0);
+        let x = ((p.size.x - bw) / 2.0).floor();
+        let y = h - 80.0;
+        p.nine("bubble", r(x, y, bw, 72.0));
+        // portrait sits proud of the box
+        let t = talk.borrow();
+        let speaking = !t.typed();
+        let bob = if speaking && !calm() && (now() * 9.0) as i64 % 2 == 0 { -1.0 } else { 0.0 };
+        p.nine("panel", r(x + 8.0, y - 2.0, 64.0, 64.0));
+        if npc == "you" { p.ui_c("heart_full", x + 40.0, y + 30.0 + bob); } else { p.portrait(&npc, *mood.borrow(), x + 16.0, y + 6.0 + bob, 1.0); }
+        let nw = title_width(&name) + 20.0;
+        p.boxed(r(x + 80.0, y - 11.0, nw, 19.0), col::WOOD, col::BARK, 4);
+        p.title(x + 90.0, y - 7.0, &name, col::CREAM);
+        let mut left = t.shown as usize;
+        let top = y + 15.0;
+        for (i, l) in t.pages[t.page].iter().enumerate() {
+            let n = l.chars().count();
+            let part: String = l.chars().take(left).collect();
+            p.read(x + 83.0, top + i as f32 * if big() { 16.0 } else { 12.0 }, &part, col::INK);
+            left = left.saturating_sub(n);
+        }
+        if waiting && t.typed() {
+            let d = if (now() * 3.0) as i64 % 2 == 0 { 0.0 } else { 1.0 };
+            if !p.ui("arrow_down", x + bw - 20.0, y + 53.0 + d) { p.text(x + bw - 18.0, y + 54.0 + d, "↓", col::ORANGE); }
+        }
+        if !reward.is_empty() {
+            // what is in it for you, tucked above the box on the left
+            let rw = reward.iter().map(|l| width(&l.1)).fold(0.0, f32::max) + 36.0;
+            let rh = reward.len() as f32 * 17.0 + 22.0;
+            let ry = y - rh - 14.0;
+            p.nine("panel", r(x, ry, rw, rh));
+            p.text(x + 9.0, ry + 7.0, "A thank-you", col::ORANGE);
+            for (i, (icon, s)) in reward.iter().enumerate() {
+                let ly = ry + 17.0 + i as f32 * 17.0;
+                if !p.ui(icon, x + 8.0, ly) { p.item(icon, x + 8.0, ly); }
+                p.text(x + 27.0, ly + 5.0, s, col::INK);
+            }
+        }
+    }))
+}
+
 impl Screen for DialogueBox {
     fn build(&mut self, _cx: &mut Cx) -> Gd<Control> {
         let (npc, name) = (self.d.npc.clone(), text::npc_name(&self.d.npc));
@@ -145,61 +206,10 @@ impl Screen for DialogueBox {
         let waiting = self.waiting();
         let reward: Vec<(String, String)> = match &self.stage { Stage::Decide(q) => content().quests.get(q).map(|q| text::reward(&q.reward)).unwrap_or_default(), _ => vec![] };
         let mut root = plain();
-        let face = full(anim(0.0, 0.0, move |p| {
-            let (w, h) = (p.size.x.min(520.0), p.size.y);
-            let bw = 400.0_f32.min(w - 16.0);
-            let x = ((p.size.x - bw) / 2.0).floor();
-            let y = h - 80.0;
-            p.nine("bubble", r(x, y, bw, 72.0));
-            // portrait sits proud of the box
-            let t = talk.borrow();
-            let speaking = !t.typed();
-            let bob = if speaking && !calm() && (now() * 9.0) as i64 % 2 == 0 { -1.0 } else { 0.0 };
-            p.nine("panel", r(x + 8.0, y - 2.0, 64.0, 64.0));
-            p.portrait(&npc, *mood.borrow(), x + 16.0, y + 6.0 + bob, 1.0);
-            let nw = title_width(&name) + 20.0;
-            p.boxed(r(x + 80.0, y - 11.0, nw, 19.0), col::WOOD, col::BARK, 4);
-            p.title(x + 90.0, y - 7.0, &name, col::CREAM);
-            let mut left = t.shown as usize;
-            let top = y + 15.0;
-            for (i, l) in t.pages[t.page].iter().enumerate() {
-                let n = l.chars().count();
-                let part: String = l.chars().take(left).collect();
-                p.read(x + 83.0, top + i as f32 * if big() { 16.0 } else { 12.0 }, &part, col::INK);
-                left = left.saturating_sub(n);
-            }
-            if waiting && t.typed() {
-                let d = if (now() * 3.0) as i64 % 2 == 0 { 0.0 } else { 1.0 };
-                if !p.ui("arrow_down", x + bw - 20.0, y + 53.0 + d) { p.text(x + bw - 18.0, y + 54.0 + d, "↓", col::ORANGE); }
-            }
-            if !reward.is_empty() {
-                // what is in it for you, tucked above the box on the left
-                let rw = reward.iter().map(|l| width(&l.1)).fold(0.0, f32::max) + 36.0;
-                let rh = reward.len() as f32 * 17.0 + 22.0;
-                let ry = y - rh - 14.0;
-                p.nine("panel", r(x, ry, rw, rh));
-                p.text(x + 9.0, ry + 7.0, "A thank-you", col::ORANGE);
-                for (i, (icon, s)) in reward.iter().enumerate() {
-                    let ly = ry + 17.0 + i as f32 * 17.0;
-                    if !p.ui(icon, x + 8.0, ly) { p.item(icon, x + 8.0, ly); }
-                    p.text(x + 27.0, ly + 5.0, s, col::INK);
-                }
-            }
-        }));
+        let face = speech(npc, name, talk, mood, waiting, reward);
         root.add_child(&face);
         let choices = self.choices();
-        if !choices.is_empty() {
-            let n = choices.len() as f32;
-            let mut list = col_of(2, choices);
-            use godot::classes::control::LayoutPreset;
-            list.set_anchors_and_offsets_preset(LayoutPreset::CENTER_BOTTOM);
-            list.set_position(v(0.0, 0.0));
-            list.set_offset(godot::builtin::Side::RIGHT, 198.0);
-            list.set_offset(godot::builtin::Side::LEFT, -20.0);
-            list.set_offset(godot::builtin::Side::BOTTOM, -86.0);
-            list.set_offset(godot::builtin::Side::TOP, -86.0 - n * 22.0);
-            root.add_child(&list);
-        }
+        if !choices.is_empty() { root.add_child(&above_box(choices)); }
         root
     }
     fn msg(&mut self, m: &ServerMsg, _: &mut Cx) -> bool { let _ = m; false }
@@ -220,6 +230,82 @@ impl Screen for DialogueBox {
             Stage::Decide(_) => { self.stage = Stage::Choosing; cx.dirty = true; }
         }
     }
+    fn dims(&self) -> bool { false }
+    fn quiet(&self) -> bool { true }
+}
+
+/// Speaks for a `Stage`: words, the one question, and a way out.
+#[derive(Default)]
+pub struct SceneBox { turn: Option<u32>, talk: Option<Rc<RefCell<Talk>>>, who: Id, mood: Rc<RefCell<u8>> }
+
+impl SceneBox {
+    /// Turn the page, or tell the stage that this one has been read.
+    fn read(&mut self, cx: &mut Cx) {
+        if let Some(t) = &self.talk && t.borrow_mut().next() { cx.sfx("ui_hover"); return; }
+        if let Some(q) = &cx.s.stage { q.borrow_mut().read(); }
+    }
+}
+
+impl Screen for SceneBox {
+    fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
+        let mut root = plain();
+        let Some(q) = cx.s.stage.clone() else { return root };
+        let q = q.borrow();
+        if q.act != StageAct::Playing { return root; }
+        // The bars of a theatre: this is not the bay you walk about in.
+        root.add_child(&full(paint(0.0, 0.0, |p| { let (w, h) = (p.size.x, p.size.y); p.rect(r(0.0, 0.0, w, 14.0), hex(0x241a2c)); p.rect(r(0.0, h - 14.0, w, 14.0), hex(0x241a2c)); })));
+        match &q.now {
+            Now::Quiet => {}
+            Now::Say { who, .. } => if let Some(t) = &self.talk {
+                let name = if who == "you" { cx.s.me.name.clone() } else { text::npc_name(who) };
+                root.add_child(&speech(who.clone(), name, t.clone(), self.mood.clone(), true, vec![]));
+            },
+            Now::Choose(options) => {
+                let picks = options.iter().enumerate().map(|(i, o)| {
+                    let c = choice("", o, move |_: &mut SceneBox, cx| { if let Some(q) = &cx.s.stage { q.borrow_mut().choose(i as u8); } });
+                    if i == 0 { c.first() } else { c }
+                }).collect();
+                root.add_child(&above_box(picks));
+                return root;
+            }
+        }
+        let mut out = button(if q.again { "Leave" } else { "Skip" }, |_: &mut SceneBox, cx| { if let Some(q) = &cx.s.stage { q.borrow_mut().skip(); } }).min(48.0, 16.0);
+        out.set_focus_mode(godot::classes::control::FocusMode::NONE);
+        out.set_anchors_and_offsets_preset(godot::classes::control::LayoutPreset::TOP_RIGHT);
+        for (side, at) in [(godot::builtin::Side::LEFT, -56.0), (godot::builtin::Side::RIGHT, -8.0), (godot::builtin::Side::TOP, 18.0), (godot::builtin::Side::BOTTOM, 34.0)] { out.set_offset(side, at); }
+        root.add_child(&out);
+        root
+    }
+    fn msg(&mut self, _: &ServerMsg, _: &mut Cx) -> bool { false }
+    fn tick(&mut self, cx: &mut Cx, dt: f64) {
+        let Some(q) = cx.s.stage.clone() else { return cx.close() };
+        let q = q.borrow();
+        // One layout before the curtain, one during, one after.
+        let turn = if q.act == StageAct::Playing { q.turn + 1 } else { 0 };
+        if self.turn != Some(turn) {
+            self.turn = Some(turn);
+            self.talk = None;
+            if let Now::Say { who, text, mood } = &q.now {
+                self.who = who.clone();
+                *self.mood.borrow_mut() = *mood;
+                self.talk = Some(Rc::new(RefCell::new(Talk::new(std::slice::from_ref(text), TEXT_W, &read_width))));
+            }
+            cx.dirty = true;
+        }
+        if q.act != StageAct::Playing { return; }
+        if let Some(t) = &self.talk && t.borrow_mut().advance(dt as f32) { cx.sfx(if self.who == "you" { "ui_hover" } else { blip(&self.who) }); }
+    }
+    fn input(&mut self, e: &Gd<InputEvent>, cx: &mut Cx) -> bool {
+        if cx.s.stage.as_ref().is_none_or(|q| matches!(q.borrow().now, Now::Choose(_))) { return false; }
+        let button = e.clone().try_cast::<InputEventMouseButton>().ok().filter(|b| b.is_pressed() && b.get_button_index() == godot::global::MouseButton::LEFT);
+        // The corner with the way out is not for turning pages.
+        if button.as_ref().is_some_and(|b| b.get_position().y < 40.0) { return false; }
+        if button.is_none() && !e.is_action_pressed("ui_accept") { return false; }
+        self.read(cx);
+        true
+    }
+    fn back(&mut self, cx: &mut Cx) { if let Some(q) = &cx.s.stage { q.borrow_mut().skip(); } }
+    fn layout(&self) -> u32 { self.turn.unwrap_or(0) }
     fn dims(&self) -> bool { false }
     fn quiet(&self) -> bool { true }
 }

@@ -107,6 +107,14 @@ impl App {
             }
             "do" => if let Some(w) = &mut self.world { let r = w.act_on(&self.state, arg); godot_print!("do {arg}: {r:?}"); self.script.wait = 0.35; },
             "msg" => match serde_json::from_str::<ClientMsg>(arg) { Ok(m) => self.send(m), Err(e) => godot_print!("msg: {e}") },
+            // Any scene, as if a neighbour had just shared it.
+            "stage" => {
+                let m = ServerMsg::Scene(arg.into());
+                self.state.apply(&m);
+                let state = std::mem::take(&mut self.state);
+                self.ui().on_msg(&m, &state);
+                self.state = state;
+            }
             "log" => self.script.drive.log = arg == "on",
             "play" => self.script.drive.play = arg == "on",
             "trace" => self.script.drive.trace = std::fs::File::create(arg).ok().map(std::io::BufWriter::new),

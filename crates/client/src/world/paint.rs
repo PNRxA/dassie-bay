@@ -32,14 +32,14 @@ impl Rng {
 }
 
 #[derive(Clone)]
-pub struct Tex { /** keeps `rid` alive */ _gd: Gd<Texture2D>, pub rid: Rid, pub w: f32, pub h: f32 }
+pub struct Tex { /** keeps `rid` alive */ pub gd: Gd<Texture2D>, pub rid: Rid, pub w: f32, pub h: f32 }
 impl Tex {
-    pub fn new(gd: Gd<Texture2D>) -> Tex { let (rid, w, h) = (gd.get_rid(), gd.get_width() as f32, gd.get_height() as f32); Tex { _gd: gd, rid, w, h } }
+    pub fn new(gd: Gd<Texture2D>) -> Tex { let (rid, w, h) = (gd.get_rid(), gd.get_width() as f32, gd.get_height() as f32); Tex { gd, rid, w, h } }
 }
 
 /// Texture and atlas lookups with cached RIDs.
 #[derive(Default)]
-pub struct Art { files: HashMap<String, Option<Tex>>, atlases: HashMap<&'static str, Option<(Rc<Atlas>, Tex)>>, sheet: Option<Gd<Image>> }
+pub struct Art { files: HashMap<String, Option<Tex>>, atlases: HashMap<&'static str, Option<(Rc<Atlas>, Tex)>>, sheet: Option<Gd<Image>>, /** Where heads are on character sheets without anchors. */ heads: HashMap<String, Vec<Option<(f32, f32)>>> }
 
 impl Art {
     /// `path` relative to `res://assets/`, without extension.
@@ -51,6 +51,27 @@ impl Art {
     }
     pub fn atlas(&mut self, name: &'static str) -> Option<&(Rc<Atlas>, Tex)> {
         self.atlases.entry(name).or_insert_with(|| atlas::atlas(name).map(|a| { let t = Tex::new(a.texture.clone()); (a, t) })).as_ref()
+    }
+    /// The top of the head in a frame of `characters/<sheet>`, found in the picture: neighbours have no anchors.
+    pub fn head(&mut self, sheet: &str, row: usize, col: usize) -> Option<Vector2> {
+        if !self.heads.contains_key(sheet) {
+            let found = self.find_heads(sheet).unwrap_or_default();
+            self.heads.insert(sheet.to_string(), found);
+        }
+        self.heads[sheet].get(row * 16 + col).copied().flatten().map(|(x, y)| v2(x, y))
+    }
+    fn find_heads(&mut self, sheet: &str) -> Option<Vec<Option<(f32, f32)>>> {
+        let mut img = self.file(&format!("characters/{sheet}"))?.gd.get_image()?;
+        if img.is_compressed() { img.decompress(); }
+        let fs = img.get_height() / 3;
+        let solid = |c: i32, r: i32, x: i32, y: i32| img.get_pixel(c * fs + x, r * fs + y).a > 0.5;
+        Some((0..3).flat_map(|r| (0..16).map(move |c| (c, r))).map(|(c, r)| {
+            let top = (0..fs).find(|y| (0..fs).filter(|x| solid(c, r, *x, *y)).count() >= 3)?;
+            // Ears and horns lean; the few rows below them know where the head is.
+            let xs: Vec<i32> = (top + 3..(top + 9).min(fs)).flat_map(|y| (0..fs).filter(move |x| solid(c, r, *x, y))).collect();
+            let mid = xs.iter().sum::<i32>() as f32 / xs.len().max(1) as f32;
+            Some((mid.round(), top as f32 + 3.0))
+        }).collect())
     }
     pub fn frame(&mut self, name: &'static str, key: &str) -> Option<(Rid, Frame)> {
         let (a, t) = self.atlas(name)?;

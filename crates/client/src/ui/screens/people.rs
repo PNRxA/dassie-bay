@@ -50,6 +50,10 @@ impl Screen for Neighbours {
                 let today = Some(day.day_index());
                 let (talked, gifted) = (f.talked_day == today, f.gifted_day == today);
                 side.push(row_of(3, vec![ui_icon(if talked { "check_on" } else { "check_off" }), dim("Chat"), gap(4.0, 0.0), ui_icon(if gifted { "check_on" } else { "check_off" }), dim("Gift today")]));
+                for d in c.scenes.values().filter(|d| d.npc == n.id && me.scenes.contains_key(&d.id)) {
+                    let id = d.id.clone();
+                    side.push(button(&format!("Remember \u{201c}{}\u{201d}", d.name), move |_: &mut Neighbours, cx| { cx.send(ClientMsg::PlayScene(id.clone())); cx.close_all(); }).key(&d.id));
+                }
                 if let Some((lv, rw)) = n.rewards.iter().find(|(l, _)| **l > f.level()) {
                     side.push(dim(&format!("At level {lv}")));
                     side.push(rewards(rw, sw));

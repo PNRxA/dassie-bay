@@ -42,7 +42,11 @@ struct Planned { x: i32, y: i32, what: Option<Id>, hours: (u32, u32), region: Id
 enum Habitat { Flying, Ground, Tree, Water }
 
 #[derive(Clone, Copy, PartialEq)]
-enum What { Bug(usize), Critter, Shadow }
+enum What { Bug(usize), /** Index into `Content::dives`: a fish to be netted. */ Dive(usize), Critter, Shadow }
+impl What {
+    /// What a net can catch.
+    fn rule(self, c: &Content) -> Option<&SpawnRule> { match self { What::Bug(i) => c.bugs.get(i), What::Dive(i) => c.dives.get(i), _ => None } }
+}
 
 struct Mover {
     zone: Id,
@@ -72,10 +76,12 @@ pub fn region_of(g: &Game, map: &'static WorldMap, x: i32, y: i32) -> Option<&'s
 }
 
 /// Does a rule apply here and now? `hour` None = at any time today.
-pub fn rule_ok(g: &Game, r: &SpawnRule, region: Option<&str>, hour: Option<u32>) -> bool { applies(g, r, region, hour, g.time().season()) }
+/// For dry land and its waters; the seabed asks `applies` itself.
+pub fn rule_ok(g: &Game, r: &SpawnRule, region: Option<&str>, hour: Option<u32>) -> bool { applies(g, r, (region, false), hour, g.time().season()) }
 
-fn applies(g: &Game, r: &SpawnRule, region: Option<&str>, hour: Option<u32>, season: Season) -> bool {
-    (r.regions.is_empty() || region.is_some_and(|x| r.regions.iter().any(|y| y == x)))
+/// `place`: the region, and whether it lies under water.
+fn applies(g: &Game, r: &SpawnRule, place: (Option<&str>, bool), hour: Option<u32>, season: Season) -> bool {
+    r.fits_place(place.0.unwrap_or(""), place.1)
         && (r.seasons.is_empty() || r.seasons.contains(&season))
         && (r.weather.is_empty() || r.weather.contains(&g.world.weather))
         && hour.is_none_or(|h| hour_in(r.hours, h))
@@ -132,10 +138,11 @@ fn plan(g: &mut Game, zone: &str) -> Vec<Planned> {
     }
     for (region, tiles) in land.iter() {
         let sand: Vec<Tile> = tiles.iter().copied().filter(|t| map.terrain(t.0, t.1) == Terrain::Sand).collect();
-        let forage: Vec<(&SpawnRule, u32)> = g.c.forage.iter().filter(|r| applies(g, r, Some(region), None, season)).map(|r| (r, r.weight)).collect();
+        let forage: Vec<(&SpawnRule, u32)> = g.c.forage.iter().filter(|r| applies(g, r, (Some(region), map.underwater), None, season)).map(|r| (r, r.weight)).collect();
         let (finds, digs) = if tiles.len() < 12 { (1, 0) } else { ((tiles.len() / 110).clamp(2, 28), (tiles.len() / 350).clamp(1, 5)) };
         let n = if forage.is_empty() { 0 } else { finds };
-        for i in 0..n + if g.c.digs.is_empty() { 0 } else { digs } {
+        let diggable = g.c.digs.iter().any(|r| r.fits_place(region, map.underwater));
+        for i in 0..n + if diggable { digs } else { 0 } {
             let rule = if i < n { weighted(&mut rng, &forage) } else { None };
             let shell = rule.is_some_and(|r| g.c.item(&r.item).is_some_and(|d| d.kind == ItemKind::Shell));
             let from = if shell && !sand.is_empty() { &sand } else { tiles };
@@ -218,9 +225,12 @@ pub fn loosen(g: &mut Game, id: EntityId) -> bool { !g.spawner.loose.insert(id) 
 pub fn dig_loot(g: &mut Game, zone: &str, id: EntityId) -> Option<Id> {
     let region = g.spawner.planned.get(&id).and_then(|(z, i)| g.spawner.plans.get(z)?.get(*i)).map(|s| s.region.clone())
         .or_else(|| { let e = g.entity(zone, id)?; region_of(g, g.zones[zone].template, e.x as i32, e.y as i32).cloned() });
-    let rules: Vec<(&SpawnRule, u32)> = g.c.digs.iter().filter(|r| rule_ok(g, r, region.as_deref(), None)).map(|r| (r, r.weight)).collect();
+    let wet = g.zones.get(zone).is_some_and(|z| z.template.underwater);
+    let place = region.as_deref().unwrap_or("");
+    let season = g.time().season();
+    let rules: Vec<(&SpawnRule, u32)> = g.c.digs.iter().filter(|r| applies(g, r, (Some(place), wet), None, season)).map(|r| (r, r.weight)).collect();
     // Never an empty hole.
-    let all: Vec<(&SpawnRule, u32)> = g.c.digs.iter().map(|r| (r, r.weight)).collect();
+    let all: Vec<(&SpawnRule, u32)> = g.c.digs.iter().filter(|r| !wet || r.fits_place(place, wet)).map(|r| (r, r.weight)).collect();
     weighted(&mut g.rng, if rules.is_empty() { &all } else { &rules }).map(|r| r.item.clone())
 }
 
@@ -296,9 +306,11 @@ fn fits(g: &Game, zone: &str, h: Habitat, x: i32, y: i32) -> bool {
     }
 }
 
-fn critters_of(region: &str, t: Terrain, night: bool, season: Season) -> &'static [(&'static str, Habitat)] {
+fn critters_of(region: &str, underwater: bool, t: Terrain, night: bool, season: Season) -> &'static [(&'static str, Habitat)] {
     use Habitat::*;
     let winter = season == Season::Winter;
+    // No gulls on the seabed.
+    if underwater { return if t == Terrain::Sand { &[("crab_critter", Ground)] } else { &[] }; }
     match (region, t) {
         (_, Terrain::Sand) => &[("seagull", Ground), ("crab_critter", Ground)],
         ("seal_skerries" | "open_sea", _) => &[("seagull", Ground)],
@@ -320,7 +332,7 @@ fn restock(g: &mut Game) {
         let Some(e) = g.zones.get(&m.zone).and_then(|z| z.entities.get(id)) else { stale.push((*id, m.zone.clone())); continue };
         m.ttl = m.ttl.saturating_sub(TICK_HZ / 2);
         let near = g.players.values().filter(|p| p.save.zone == m.zone).map(|p| (p.body.x - e.x).hypot(p.body.y - e.y)).fold(f32::MAX, f32::min);
-        let out_of_hours = match m.what { What::Bug(i) => g.c.bugs.get(i).is_none_or(|r| !hour_in(r.hours, hour)), _ => false };
+        let out_of_hours = match m.what { What::Bug(_) | What::Dive(_) => m.what.rule(g.c).is_none_or(|r| !hour_in(r.hours, hour)), _ => false };
         if near > MOVER_RANGE || (near > 12.0 && out_of_hours) || (m.ttl == 0 && (near > 8.0 || m.what == What::Shadow)) { stale.push((*id, m.zone.clone())); }
     }
     for (id, z) in stale { g.spawner.movers.remove(&id); g.despawn(&z, id); }
@@ -332,7 +344,7 @@ fn restock(g: &mut Game) {
         let Some(map) = g.zones.get(&zone).map(|z| z.template) else { continue };
         let count = |g: &Game, f: fn(What) -> bool| g.spawner.movers.iter().filter(|(id, m)| m.zone == zone && f(m.what)
             && g.entity(&zone, **id).is_some_and(|e| (e.x - bx).abs().max((e.y - by).abs()) < 24.0)).count();
-        let (bugs, critters, shadows) = (count(g, |w| matches!(w, What::Bug(_))), count(g, |w| w == What::Critter), count(g, |w| w == What::Shadow));
+        let (bugs, critters, shadows) = (count(g, |w| matches!(w, What::Bug(_) | What::Dive(_))), count(g, |w| w == What::Critter), count(g, |w| w == What::Shadow));
         for _ in 0..4 {
             // Mostly off screen (a view is 30x17 tiles), so little pops into being.
             let (dx, dy) = (g.rng.random_range(-23..=23), g.rng.random_range(-19..=19));
@@ -342,25 +354,27 @@ fn restock(g: &mut Game) {
             let t = map.terrain(x, y);
             if t == Terrain::Void { continue; }
             let region = region_of(g, map, x, y);
-            if t.is_swim() && shadows < SHADOWS_NEAR && castable(map, x, y) && g.rng.random_range(0..3) == 0 {
+            if t.is_swim() && !map.underwater && shadows < SHADOWS_NEAR && castable(map, x, y) && g.rng.random_range(0..3) == 0 {
                 let big = g.rng.random_range(0..5) == 0;
                 release(g, &zone, EntityKind::FishShadow { big }, What::Shadow, Habitat::Water, (x, y), 0.35, 0.0, 240);
                 break;
             }
             if bugs < BUGS_NEAR {
-                let rules: Vec<(usize, u32)> = g.c.bugs.iter().enumerate()
-                    .filter(|(_, r)| rule_ok(g, r, region.map(|r| r.as_str()), Some(hour)) && fits(g, &zone, habitat(&r.habitat), x, y))
+                let (all, what): (_, fn(usize) -> What) = if map.underwater { (&g.c.dives, What::Dive) } else { (&g.c.bugs, What::Bug) };
+                let (place, season) = ((region.map(|r| r.as_str()), map.underwater), g.time().season());
+                let rules: Vec<(usize, u32)> = all.iter().enumerate()
+                    .filter(|(_, r)| applies(g, r, place, Some(hour), season) && fits(g, &zone, habitat(&r.habitat), x, y))
                     .map(|(i, r)| (i, r.weight)).collect();
                 if let Some(&i) = weighted(&mut g.rng, &rules) {
-                    let r = &g.c.bugs[i];
+                    let r = &all[i];
                     let h = habitat(&r.habitat);
                     let speed = match h { Habitat::Flying => 1.4, Habitat::Ground => 0.7, Habitat::Tree => 0.0, Habitat::Water => 0.8 };
-                    release(g, &zone, EntityKind::Bug { item: r.item.clone() }, What::Bug(i), h, (x, y), speed, r.difficulty.min(10) as f32, 300);
+                    release(g, &zone, EntityKind::Bug { item: r.item.clone() }, what(i), h, (x, y), speed, r.difficulty.min(10) as f32, 300);
                     break;
                 }
             }
             if critters < CRITTERS_NEAR && let Some(r) = region {
-                let kinds = critters_of(r, t, night, g.time().season());
+                let kinds = critters_of(r, map.underwater, t, night, g.time().season());
                 if let Some((kind, h)) = kinds.choose(&mut g.rng).copied().filter(|(_, h)| fits(g, &zone, *h, x, y)) {
                     release(g, &zone, EntityKind::Critter { kind: kind.into() }, What::Critter, h, (x, y), 1.0, 3.0, 400);
                     break;
@@ -398,7 +412,12 @@ fn move_all(g: &mut Game) {
             let scare = g.players.values().filter(|p| p.save.zone == m.zone && p.lingering.is_none()).filter_map(|p| {
                 let d = (p.body.x - x).hypot(p.body.y - y);
                 // Running startles from afar; creeping up only bothers the jumpiest.
-                let range = match p.anim { Anim::Run => 2.0 + 0.28 * m.nerves, Anim::Walk | Anim::Swim => 0.4 + 0.12 * m.nerves, _ => 0.0 };
+                let range = match p.anim { Anim::Run => 2.0 + 0.28 * m.nerves,
+                    // Afloat one hangs still, paddles or hurries, all in the same pose.
+                    Anim::Swim if p.coast > 0 && p.running => 2.0 + 0.28 * m.nerves,
+                    Anim::Swim if p.coast > 0 => 0.4 + 0.12 * m.nerves,
+                    Anim::Walk => 0.4 + 0.12 * m.nerves, _ => 0.0,
+                };
                 (d < range).then_some((p.body.x, p.body.y))
             }).next();
             if let Some((px, py)) = scare { flee(m, (x, y), (px, py)); }
@@ -407,7 +426,7 @@ fn move_all(g: &mut Game) {
         if fleeing {
             m.fleeing -= 1;
             if m.fleeing == 0 {
-                if matches!(m.what, What::Bug(_)) { gone.push(*id); continue; }
+                if matches!(m.what, What::Bug(_) | What::Dive(_)) { gone.push(*id); continue; }
                 (m.home, m.rest) = ((x, y), 30);
             }
         } else if m.rest > 0 {
@@ -422,6 +441,8 @@ fn move_all(g: &mut Game) {
         let speed = if fleeing { 5.0 } else { m.speed };
         let (mut nx, mut ny, mut arrived) = (x, y, d < 0.05 || (m.rest > 0 && !fleeing));
         if !arrived {
+            // Fish glide to a stop.
+            let speed = if matches!(m.what, What::Dive(_)) && !fleeing { speed * (0.2 + d).min(1.0) } else { speed };
             let s = (speed * DT).min(d);
             (nx, ny) = (x + dx / d * s, y + dy / d * s);
             let free = if fleeing && m.habitat != Habitat::Ground { true }
@@ -446,22 +467,21 @@ fn flee(m: &mut Mover, at: (f32, f32), from: (f32, f32)) {
     m.rest = 0;
 }
 
-/// Net over a point: catches the nearest bug under the hoop, spooks the rest.
+/// Net over a point: catches the nearest bug, or fish on the seabed, under the hoop, spooks the rest.
 pub fn swing_net(g: &mut Game, p: PlayerId, zone: &str, tier: u32, cx: f32, cy: f32) {
     g.fx(zone, Fx::Swing, cx, cy, None);
     let hoop = if tier >= 2 { 1.9 } else { 1.35 };
-    let near = |g: &Game, r: f32| -> Vec<(EntityId, usize, f32)> {
+    let near = |g: &Game, r: f32| -> Vec<(EntityId, What, f32)> {
         let mut v: Vec<_> = g.spawner.movers.iter().filter(|(_, m)| m.zone == zone).filter_map(|(id, m)| {
-            let What::Bug(rule) = m.what else { return None };
+            m.what.rule(g.c)?;
             let e = g.entity(zone, *id)?;
             let d = (e.x - cx).hypot(e.y - cy);
-            (d <= r).then_some((*id, rule, d))
+            (d <= r).then_some((*id, m.what, d))
         }).collect();
         v.sort_by(|a, b| a.2.total_cmp(&b.2));
         v
     };
-    if let Some((id, rule, _)) = near(g, hoop).first().copied() {
-        let r = &g.c.bugs[rule];
+    if let Some((id, what, _)) = near(g, hoop).first().copied() && let Some(r) = what.rule(g.c) {
         g.despawn(zone, id);
         g.spawner.movers.remove(&id);
         let size = roll_size(g, r.size, 0.5);
@@ -642,5 +662,88 @@ mod tests {
         // Strollers near the edge of the count may let a few more in.
         assert!((3..=2 * (BUGS_NEAR + CRITTERS_NEAR + SHADOWS_NEAR)).contains(&n), "{n}");
         assert!(g.spawner.movers.values().any(|m| m.what == What::Shadow));
+    }
+
+    /// 30x20 of sand with a kelp wood, all under water, with rules for land that say nothing about where.
+    fn garden() -> Content {
+        use serde_json::json;
+        let mut c = fixture();
+        let rows = vec![format!("{}{}", "s".repeat(20), "c".repeat(10)); 20];
+        let m = json!({"id": "deep_garden", "name": "", "width": 30, "height": 20, "underwater": true, "ground": rows, "region_key": {"X": "deep_garden"}, "regions": vec!["X".repeat(30); 20], "objects": [], "spots": {"entry": {"x": 5.5, "y": 5.5}}});
+        c.maps.insert("deep_garden".into(), WorldMap::from_json(m.to_string().as_bytes()).unwrap());
+        c.regions.insert("deep_garden".into(), list::<RegionDef>(json!([{"id": "deep_garden", "name": "", "desc": "", "music": "", "farmable": false, "decoratable": false}])).remove(0));
+        c.bugs.extend(list::<SpawnRule>(json!([{"item": "monarch", "regions": [], "weight": 50, "habitat": "flying"}])));
+        c.dives = list(json!([{"item": "perch", "regions": ["deep_garden"], "weight": 10, "habitat": "flying", "difficulty": 1, "size": [5, 9]}]));
+        c.forage = list(json!([{"item": "daisy", "regions": [], "weight": 90, "habitat": "ground"}, {"item": "scallop", "regions": ["deep_garden"], "weight": 1, "habitat": "ground"}]));
+        c.digs = list(json!([{"item": "ammonite", "regions": [], "weight": 90, "habitat": "ground"}, {"item": "clay_pot", "regions": ["deep_garden"], "weight": 1, "habitat": "ground"}]));
+        c
+    }
+
+    #[test]
+    fn nothing_from_the_land_strays_under_water() {
+        let mut g = game_with(garden());
+        let (p, _rx) = join(&mut g, "Ann");
+        g.teleport_spot(p, "deep_garden", "entry");
+        for _ in 0..12 { g.skip_to_dawn(); g.teleport_spot(p, "deep_garden", "entry"); run(&mut g, 60); }
+        run(&mut g, 60 * TICK_HZ);
+        let (mut fish, mut shells) = (0, 0);
+        for e in g.zones["deep_garden"].entities.values() {
+            match &e.kind {
+                EntityKind::Bug { item } => { assert_eq!(item, "perch"); fish += 1; }
+                EntityKind::Pickup { item, .. } => { assert_eq!(item, "scallop"); shells += 1; }
+                EntityKind::Critter { kind } => assert_eq!(kind, "crab_critter"),
+                EntityKind::FishShadow { .. } => panic!("a shadow from above, down here"),
+                _ => {}
+            }
+        }
+        assert!(fish > 0 && shells > 0, "{fish} fish, {shells} shells");
+        let e = g.spawn("deep_garden", EntityKind::DigSpot, 5.5, 6.5).unwrap();
+        for _ in 0..40 { assert_eq!(dig_loot(&mut g, "deep_garden", e).as_deref(), Some("clay_pot")); }
+        // And the fish of the garden stay in it.
+        g.teleport_spot(p, "overworld", "spawn");
+        run(&mut g, 20 * TICK_HZ);
+        assert!(!g.zones["overworld"].entities.values().any(|e| matches!(&e.kind, EntityKind::Bug { item } if item == "perch")));
+    }
+
+    #[test]
+    fn a_first_day_visitor_nets_a_fish_and_the_rod_stays_dry() {
+        let mut g = game_with(garden());
+        let (p, mut rx) = join(&mut g, "Ann");
+        g.teleport_spot(p, "deep_garden", "entry");
+        run(&mut g, 30 * TICK_HZ);
+        assert!(g.save(p).unwrap().gear.is_empty());
+        let e = g.zones["deep_garden"].entities.values().find(|e| matches!(e.kind, EntityKind::Bug { .. })).unwrap().clone();
+        let xp = |g: &Game, s: Skill| g.save(p).unwrap().skills.get(&s).copied().unwrap_or(0);
+        let before = (xp(&g, Skill::Fishing), xp(&g, Skill::Bugs));
+        put(&mut g, p, e.x, e.y);
+        swing_net(&mut g, p, "deep_garden", 1, e.x, e.y);
+        run(&mut g, 2);
+        assert_eq!(g.count_item(p, "perch"), 1);
+        assert!(xp(&g, Skill::Fishing) > before.0 && xp(&g, Skill::Bugs) == before.1, "a fish is a fish, however it was caught");
+        drain(&mut rx);
+        super::super::fishing::cast(&mut g, p, 1, 8, 8);
+        assert!(g.players[&p].fishing.is_none());
+        assert!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("Try a net"))));
+    }
+
+    #[test]
+    fn hurrying_under_water_scares_the_fish_and_hanging_still_does_not() {
+        for (dx, run_, scared) in [(0, false, false), (127, true, true)] {
+            let mut c = garden();
+            c.dives[0].difficulty = 5;
+            let mut g = game_with(c);
+            let (p, _rx) = join(&mut g, "Ann");
+            g.teleport_spot(p, "deep_garden", "entry");
+            run(&mut g, 2);
+            let old: Vec<EntityId> = g.zones["deep_garden"].entities.values().filter(|e| matches!(e.kind, EntityKind::Bug { .. })).map(|e| e.id).collect();
+            for e in old { g.despawn("deep_garden", e); }
+            g.spawner.movers.clear();
+            release(&mut g, "deep_garden", EntityKind::Bug { item: "perch".into() }, What::Dive(0), habitat("flying"), (9, 5), 0.0, 5.0, 100);
+            let id = g.zones["deep_garden"].entities.values().find(|e| matches!(e.kind, EntityKind::Bug { .. })).unwrap().id;
+            put(&mut g, p, 5.5, 5.5);
+            for seq in 1..=24 { dispatch(&mut g, p, ClientMsg::Input(MoveInput { seq, dx, dy: 0, run: run_ })); run(&mut g, 1); assert_eq!(g.players[&p].anim, Anim::Swim); }
+            let at = g.entity("deep_garden", id).map(|e| (e.x - 9.5).hypot(e.y - 5.5));
+            assert_eq!(at.is_none_or(|d| d > 0.3), scared, "{at:?}");
+        }
     }
 }

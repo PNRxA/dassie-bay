@@ -136,7 +136,7 @@ fn heel(g: &mut Game, p: PlayerId, at: (f32, f32)) {
     let (x, y, dx, dy) = (f.x, f.y, f.x - x0, f.y - y0);
     let (zone, entity, id) = (f.zone.clone(), f.entity, f.id.clone());
     let flies = g.c.companions.get(&id).is_some_and(|c| c.flies);
-    let wet = g.zones.get(&zone).is_some_and(|z| z.template.terrain(x.floor() as i32, y.floor() as i32).is_swim());
+    let wet = g.zones.get(&zone).is_some_and(|z| z.template.swims(x.floor() as i32, y.floor() as i32));
     let moving = dx.hypot(dy) > 0.01;
     let Some(e) = g.entity_mut(&zone, entity) else { return };
     let anim = if wet && !flies { Anim::Swim } else if moving { Anim::Walk } else { Anim::Idle };

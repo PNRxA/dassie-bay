@@ -110,6 +110,8 @@ pub struct Pose { pub x: f32, pub y: f32, pub facing: Facing, pub anim: Anim }
 pub struct Track { samples: VecDeque<(f64, Pose)>, /** When the swing on show began. */ swing: Option<f64> }
 impl Track {
     pub fn new(t: f64, p: Pose) -> Track { Track { samples: [(t, p)].into(), swing: None } }
+    /// Somebody moved by hand: at `p` at `t`, going on at `v` tiles a second.
+    pub fn puppet(t: f64, p: Pose, v: (f32, f32)) -> Track { Track { samples: [(t, p), (t + 1.0, Pose { x: p.x + v.0, y: p.y + v.1, ..p })].into(), swing: None } }
     pub fn push(&mut self, t: f64, p: Pose) {
         let gap = SNAPSHOT_EVERY as f64 * TICK_DT as f64;
         if let Some(&(lt, lp)) = self.samples.back() {
@@ -128,6 +130,14 @@ impl Track {
         if t <= t0 || t0 == f64::NEG_INFINITY { return a; }
         let k = ((t - t0) / (t1 - t0)) as f32;
         Pose { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, ..if k > 0.5 { b } else { a } }
+    }
+    /// Tiles a second at the moment last sampled.
+    pub fn velocity(&self) -> (f32, f32) {
+        let (Some(&(t0, a)), Some(&(t1, b))) = (self.samples.front(), self.samples.get(1)) else { return (0.0, 0.0) };
+        // The first snapshot of a fresh track says nothing about speed.
+        if t0 == f64::NEG_INFINITY || t1 <= t0 { return (0.0, 0.0); }
+        let dt = (t1 - t0) as f32;
+        ((b.x - a.x) / dt, (b.y - a.y) / dt)
     }
     /// Seconds into the swing `anim` (just sampled at `t`) is showing, over and over while they keep at it.
     pub fn swing(&mut self, anim: Anim, t: f64, length: f32) -> Option<f32> {
@@ -283,5 +293,44 @@ mod tests {
         assert_eq!(t.sample(1.0).x, 20.0);
         t.push(1.05, pose(3.0));
         assert_eq!(t.sample(2.0).x, 20.0);
+    }
+
+    #[test]
+    fn swimming_over_the_seabed_replays_exactly() {
+        // Speed under water has nothing to do with the ground, and hurrying and a seal's fins are known to both sides.
+        let mut m = map();
+        m.underwater = true;
+        let b = Blocked([(9, 4), (10, 4)].into());
+        for swim in [1.0, 1.25] {
+            let c = MoveCaps { swim, ..Default::default() };
+            let env = Env { map: &m, blocked: &b, caps: &c };
+            let mut p = Predictor::default();
+            p.reset(3.5, 5.5);
+            let (mut server, mut wire, mut top) = (p.body, VecDeque::new(), 0.0f32);
+            for i in 0..200 {
+                let (dx, dy, run) = walk(i);
+                wire.extend(p.tick(&env, dx, dy, run));
+                top = top.max(p.body.vx.hypot(p.body.vy));
+                if wire.len() > 6 {
+                    let i: MoveInput = wire.pop_front().unwrap();
+                    server = step(&m, &b, &c, server, &i);
+                    p.reconcile(&env, i.seq, server);
+                    assert_eq!(p.err, (0.0, 0.0));
+                }
+            }
+            assert!((top - SWIM_SPEED * swim * 1.4).abs() < 0.3, "{top}");
+        }
+    }
+
+    #[test]
+    fn a_track_knows_how_fast_it_goes() {
+        let at = |x: f32| Pose { x, y: 1.0, facing: Facing::Right, anim: Anim::Swim };
+        let mut k = Track::new(0.0, at(0.0));
+        assert_eq!(k.velocity(), (0.0, 0.0));
+        k.push(0.1, at(0.3));
+        assert!((k.velocity().0 - 3.0).abs() < 0.01);
+        let mut k = Track::puppet(5.0, at(2.0), (-3.0, 0.0));
+        assert_eq!((k.sample(5.0).x, k.velocity()), (2.0, (-3.0, 0.0)));
+        assert_eq!(Track::new(f64::NEG_INFINITY, at(0.0)).velocity(), (0.0, 0.0));
     }
 }

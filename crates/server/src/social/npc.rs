@@ -335,11 +335,11 @@ fn walk(g: &mut Game, id: &str) {
     let (tx, ty) = tile(nx, ny);
     // Somebody put a sofa in the way: find another.
     let blocked = a.tile() != (tx, ty) && !zones::walkable(g, &a.zone, &CAPS, tx, ty);
-    let here = g.zones.get(&a.zone).map_or(Terrain::Void, |z| z.template.terrain(a.tile().0, a.tile().1));
+    let (here, swims) = g.zones.get(&a.zone).map_or((Terrain::Void, false), |z| (z.template.terrain(a.tile().0, a.tile().1), z.template.swims(a.tile().0, a.tile().1)));
     let Some(a) = g.social.npc.actors.get_mut(id) else { return };
     if blocked { a.path.clear(); return; }
     let hurry = a.path.len() > FAR;
-    let mut left = TICK_DT * if here == Terrain::Vines { 1.8 } else if here.is_swim() { 2.6 } else if hurry { HURRY } else { STROLL };
+    let mut left = TICK_DT * if here == Terrain::Vines { 1.8 } else if swims { 2.6 } else if hurry { HURRY } else { STROLL };
     let (x0, y0) = (a.x, a.y);
     while left > 0.0 && let Some(&(nx, ny)) = a.path.last() {
         let (dx, dy) = (nx - a.x, ny - a.y);
@@ -347,7 +347,7 @@ fn walk(g: &mut Game, id: &str) {
         if d <= left { (a.x, a.y) = (nx, ny); left -= d; a.path.pop(); } else { a.x += dx / d * left; a.y += dy / d * left; left = 0.0; }
     }
     if (a.x, a.y) != (x0, y0) { a.facing = towards(a.x - x0, a.y - y0); }
-    a.anim = if here.is_swim() { Anim::Swim } else if here == Terrain::Vines { Anim::Climb } else if hurry { Anim::Run } else { Anim::Walk };
+    a.anim = if swims { Anim::Swim } else if here == Terrain::Vines { Anim::Climb } else if hurry { Anim::Run } else { Anim::Walk };
     if a.path.is_empty() {
         a.anim = Anim::Idle;
         if !a.arrived && a.zone == a.plan.zone && (a.x - a.plan.x).hypot(a.y - a.plan.y) < 0.8 { a.arrived = true; a.facing = a.resting_face(); }

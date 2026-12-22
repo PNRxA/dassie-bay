@@ -83,6 +83,7 @@ pub fn tick(g: &mut Game) {
     timed(g, "sleep", sleep::tick);
     timed(g, "ranch", ranch::tick);
     timed(g, "coop", coop::tick);
+    timed(g, "scenes", scenes::tick);
 }
 pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) { each!(on_event(g, p, e)) }
 pub fn on_join(g: &mut Game, p: PlayerId) { each!(on_join(g, p)) }
