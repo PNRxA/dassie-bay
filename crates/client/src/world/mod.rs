@@ -588,7 +588,7 @@ impl World {
                         self.lights.add(anchor + v2(solid.0.max(1) as f32 * PX / 2.0, -(f.1.h as f32 * 0.55).min(40.0)), lit * (1.0 + flicker), c);
                     }
                     let mut building = false;
-                    if o.kind.starts_with("house_") || o.kind.starts_with("cottage_") { building = true; }
+                    if o.kind.starts_with("house_") || o.kind.starts_with("cottage_") || o.kind == "great_baobab" { building = true; }
                     if q.def.is_some_and(|d| d.flat) { self.p.tex(self.ground, sp.tex, sp.dst, sp.src, WHITE); continue; }
                     if let Some(k) = self.shaking.get(&i) { sp.rot = (k * 55.0).sin() * 0.05 * (1.0 - k / 0.35); sp.pivot = anchor + v2(solid.0.max(1) as f32 * PX / 2.0, 0.0); }
                     // Walk-through scenery sits a little behind its tile's front edge; gates and caves behind whoever enters.
@@ -601,7 +601,7 @@ impl World {
                     list.push(y, sp);
                     if building && lit_up > 0.0 {
                         // Not everyone goes to bed at the same time.
-                        let on = ((lit_up - 0.15 - 0.35 * hashf(o.x, o.y, 17)) * 8.0).clamp(0.0, 1.0) * if late && hashf(o.x, o.y, 18) > 0.25 { 0.0 } else { 1.0 };
+                        let on = ((lit_up - 0.15 - 0.35 * hashf(o.x, o.y, 17)) * 8.0).clamp(0.0, 1.0) * if late && o.kind != "great_baobab" && hashf(o.x, o.y, 18) > 0.25 { 0.0 } else { 1.0 };
                         if on > 0.0 && let Some(w) = self.art.windows(f.1) {
                             let mut g = sp;
                             (g.tex, g.src, g.color) = (w.rid, Rect2::new(Vector2::ZERO, sp.dst.size), Color { a: on * sp.color.a, ..WHITE });
