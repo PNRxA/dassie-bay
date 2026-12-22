@@ -88,6 +88,9 @@ pub struct Ui {
     /// After closing, the world stays deaf for a moment so the same key press does not also act there.
     deaf: f64,
     ping: Ping,
+    /// Since when pointer or focus has been off the list they were in.
+    off: Option<f64>,
+    in_list: bool,
     bed: Bedtime,
 }
 
@@ -126,8 +129,8 @@ impl Ui {
         let hud = hud::Hud::new(&mut root);
         let screens = kit::full(kit::plain());
         root.add_child(&screens);
-        let core = Core { actions: vec![], settings, book, nav: vec![], dirty: false, keep: false, hosting: None, retry: None, trade_asks: vec![], ping: None };
-        let mut ui = Ui { core, root, screens, stack: vec![], hud, phase: Phase::Playing, deaf: 0.0, ping: Ping::default(), bed: Bedtime::default() };
+        let core = Core { actions: vec![], settings, book, nav: vec![], dirty: false, focus: None, keep: false, hosting: None, retry: None, trade_asks: vec![], ping: None };
+        let mut ui = Ui { core, root, screens, stack: vec![], hud, phase: Phase::Playing, deaf: 0.0, ping: Ping::default(), off: None, in_list: false, bed: Bedtime::default() };
         ui.set_phase(Phase::Title);
         ui
     }
@@ -168,6 +171,7 @@ impl Ui {
         kit::advance_clock(dt);
         self.deaf = (self.deaf - dt).max(0.0);
         self.measure(dt);
+        self.watch_lists();
         while let Some(q) = kit::pop() {
             match q {
                 Queued::Sfx(n) => self.core.actions.push(UiAction::PlaySfx(n)),
@@ -192,6 +196,18 @@ impl Ui {
         kit::redraw_animated();
     }
 
+    /// Tells the screen when pointer or focus leave the slots and rows it shows details of.
+    fn watch_lists(&mut self) {
+        let at = if kit::mouse_mode() { kit::hovered() } else { self.root.get_viewport().and_then(|v| v.gui_get_focus_owner()) };
+        if at.as_ref().is_some_and(|c| c.has_meta("pick")) { (self.in_list, self.off) = (true, None); return; }
+        if !self.in_list { return; }
+        // Between two slots, or in the frame after a rebuild, there is nothing for a moment.
+        let gone = at.as_ref().is_some_and(focusable) || kit::now() - *self.off.get_or_insert(kit::now()) > 0.06;
+        if !gone { return; }
+        self.in_list = false;
+        if let Some(o) = self.stack.last_mut() && o.screen.left() { self.core.dirty = true; }
+    }
+
     fn measure(&mut self, dt: f64) {
         if self.phase != Phase::Playing { return; }
         self.ping.quiet += dt;
@@ -208,17 +224,18 @@ impl Ui {
             match n {
                 Nav::Open(sc) => {
                     let quiet = sc.quiet() || self.stack.last().is_some_and(|o| o.screen.page().is_some() && sc.page().is_some());
-                    while !self.stack.is_empty() { self.drop_top(false); }
+                    while !self.stack.is_empty() { self.drop_top(false, s); }
                     self.show(sc, quiet, s);
                 }
                 Nav::Over(sc) => self.show(sc, false, s),
-                Nav::Close => { self.drop_top(true); self.core.dirty = true; }
-                Nav::CloseAll => while !self.stack.is_empty() { self.drop_top(true); },
+                Nav::Close => { self.drop_top(true, s); self.core.dirty = true; }
+                Nav::CloseAll => while !self.stack.is_empty() { self.drop_top(true, s); },
             }
         }
     }
 
     fn show(&mut self, screen: Box<dyn Screen>, quiet: bool, s: &ClientState) {
+        self.hud.hush();
         if let Some(under) = self.stack.last_mut() { under.holder.set_focus_behavior_recursive(godot::classes::control::FocusBehaviorRecursive::DISABLED); }
         let mut holder = kit::full(kit::plain());
         self.screens.add_child(&holder);
@@ -243,8 +260,9 @@ impl Ui {
         }
     }
 
-    fn drop_top(&mut self, sound: bool) {
+    fn drop_top(&mut self, sound: bool, s: &ClientState) {
         let Some(mut o) = self.stack.pop() else { return };
+        o.screen.closed(&mut Cx { s, core: &mut self.core });
         o.holder.set_focus_behavior_recursive(godot::classes::control::FocusBehaviorRecursive::DISABLED);
         o.holder.set_mouse_behavior_recursive(godot::classes::control::MouseBehaviorRecursive::DISABLED);
         if sound && !o.screen.quiet() {
@@ -286,6 +304,8 @@ impl Ui {
         content = kit::full(content);
         o.holder.add_child(&content);
         let mut lists: Vec<Gd<ScrollContainer>> = vec![];
+        let want = self.core.focus.take();
+        let mut wanted = None;
         let (mut by_key, mut by_index, mut first, mut chosen, mut any, mut n) = (None, None, None, None, None, 0);
         walk(&content, &mut |c| {
             if let Ok(sc) = c.clone().try_cast::<ScrollContainer>() && let Some(mut b) = sc.get_v_scroll_bar()
@@ -300,6 +320,7 @@ impl Ui {
                 if !k.is_empty() && *k == meta(c, "k") { by_key = Some(c.clone()); }
                 if *i == n && meta(c, "k").is_empty() == k.is_empty() { by_index = Some(c.clone()); }
             }
+            if want.as_ref().is_some_and(|w| *w == meta(c, "k")) { wanted = Some(c.clone()); }
             if c.has_meta("first") { first = Some(c.clone()); }
             if c.has_meta("chosen") { chosen = Some(c.clone()); }
             if any.is_none() && !c.has_meta("last") { any = Some(c.clone()); }
@@ -308,7 +329,7 @@ impl Ui {
         o.content = Some(content);
         // The same place only means something while the layout is the same.
         let by_index = by_index.filter(|_| n == before);
-        if let Some(mut c) = by_key.or(by_index).or(first).or(chosen).or(any) {
+        if let Some(mut c) = wanted.or(by_key).or(by_index).or(first).or(chosen).or(any) {
             c.grab_focus();
             // Lists have no size until next frame, so bring the chosen row into view then.
             if !lists.is_empty() {
@@ -338,6 +359,8 @@ impl Ui {
         if e.clone().try_cast::<InputEventMouse>().is_ok() { kit::set_mouse_mode(true); }
         else if e.is_pressed() { kit::set_mouse_mode(false); }
         if self.hud.chat_input(e) { return true; }
+        // Every other key belongs to the letter being typed, not to a menu.
+        if self.hud.chatting() { return false; }
         let mut cx = Cx { s, core: &mut self.core };
         if let Some(o) = self.stack.last_mut() && o.screen.input(e, &mut cx) { return true; }
         let typing = self.typing();

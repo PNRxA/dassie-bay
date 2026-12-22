@@ -2,48 +2,62 @@
 use super::*;
 use crate::ui::text;
 
-pub struct Shop { id: Id, stock: Vec<StockLine>, selling: bool, sel: usize, count: u32 }
+pub struct Shop { id: Id, stock: Vec<StockLine>, selling: bool, sel: Pick<usize>, count: u32 }
 impl Shop {
-    pub fn new(id: Id, stock: Vec<StockLine>) -> Shop { Shop { id, stock, selling: false, sel: 0, count: 1 } }
-    pub fn selling(mut self, slot: usize) -> Shop { self.selling = true; self.sel = slot; self }
+    pub fn new(id: Id, stock: Vec<StockLine>) -> Shop { Shop { id, stock, selling: false, sel: Pick::default(), count: 1 } }
+    pub fn selling(mut self, slot: usize) -> Shop { self.selling = true; self.sel = Pick::on(slot); self }
 }
 fn favoured(shop: &str, item: &str) -> bool { content().shops.get(shop).zip(content().item(item)).is_some_and(|(s, d)| s.favours.iter().any(|f| f == d.kind.name())) }
 fn sell_price(shop: &str, item: &str) -> u32 { let p = content().item(item).map_or(0, |d| d.sell); if favoured(shop, item) { p + p / 5 } else { p } }
 
+impl Shop {
+    fn look(&mut self, i: usize, cx: &mut Cx) { if self.sel.look(i) { self.count = 1; } else { cx.keep(); } }
+    fn choose(&mut self, i: usize, cx: &mut Cx) {
+        if !self.sel.is(&i) { self.count = 1; }
+        self.sel.press(i);
+        cx.on_to("go");
+    }
+}
+
 impl Screen for Shop {
+    fn left(&mut self) -> bool { let new = self.sel.left(); if new { self.count = 1; } new }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let c = content();
         let me = &cx.s.me;
         let def = c.shops.get(&self.id);
         let name = def.map_or_else(|| text::pretty(&self.id), |d| d.name.clone());
         let tabs = row_of(3, vec![
-            chip("Buy", !self.selling, |s: &mut Shop, _| { s.selling = false; s.sel = 0; s.count = 1; }), chip("Sell", self.selling, |s: &mut Shop, _| { s.selling = true; s.sel = usize::MAX; s.count = 1; }), space(),
+            chip("Buy", !self.selling, |s: &mut Shop, _| { s.selling = false; s.sel = Pick::default(); s.count = 1; }), chip("Sell", self.selling, |s: &mut Shop, _| { s.selling = true; s.sel = Pick::default(); s.count = 1; }), space(),
         ]);
         let mut side: Kids = vec![];
         let list = if self.selling {
             let able: Vec<(usize, &Stack)> = me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().map(|s| (i, s))).filter(|(_, s)| c.item(&s.item).is_some_and(|d| d.sell > 0 && !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear))).collect();
-            if !able.iter().any(|a| a.0 == self.sel) { self.sel = able.first().map_or(usize::MAX, |a| a.0); self.count = 1; }
-            if let Some(st) = me.inventory.slots.get(self.sel).and_then(|s| s.as_ref()) {
+            let was = self.sel.get().copied();
+            self.sel.settle(|i| able.iter().any(|a| a.0 == *i), able.first().map(|a| a.0));
+            let at = self.sel.get().copied();
+            if at != was { self.count = 1; }
+            if let Some((at, st)) = at.and_then(|i| able.iter().find(|a| a.0 == i)).copied() {
                 let n = self.count.clamp(1, st.count);
                 let each = sell_price(&self.id, &st.item);
                 side.extend(item_card(&st.item, 1, 166.0).into_iter().take(3));
                 if favoured(&self.id, &st.item) { side.push(row_of(4, vec![ui_icon("star"), para("They pay extra for these!", 145.0, col::ORANGE)])); }
                 side.push(plain().tall());
                 side.push(row_of(4, vec![dim("You get"), space(), money(each * n, false, col::GREEN)]));
-                let (slot_, all) = (self.sel as u8, st.count);
+                let (slot_, all) = (at as u8, st.count);
                 side.push(row_of(4, vec![stepper(n, 1, all, |s: &mut Shop, _, n| s.count = n), button("All", move |s: &mut Shop, _| s.count = all), primary("Sell", move |s: &mut Shop, cx| { cx.send(ClientMsg::Sell { slot: slot_, count: n }); cx.sfx("coin"); s.count = 1; }).key("go").grow()]));
             }
+            if side.is_empty() && !able.is_empty() { side.push(nothing("Sold! What else can they take off your paws?", 150.0)); }
             if able.is_empty() { nothing("Nothing here to sell. Shells and fish are a good start.", 180.0) } else {
                 scroll("sell", grid(10, 1, able.into_iter().map(|(i, s)| {
                     let mut l = Look::stack(Some(s));
-                    l.on = i == self.sel;
+                    l.on = self.sel.is(&i);
                     if favoured(&self.id, &s.item) { l.mark = Some("bar_fill_gold"); }
-                    slot(l, Some(call(move |s: &mut Shop, cx| if s.sel == i { cx.keep() } else { s.sel = i; s.count = 1; })), move |s: &mut Shop, _| s.sel = i).key(&format!("sell {i}"))
+                    slot(l, Some(call(move |s: &mut Shop, cx| s.look(i, cx))), move |s: &mut Shop, cx| s.choose(i, cx)).key(&format!("sell {i}"))
                 }).collect()))
             }
         } else {
-            self.sel = self.sel.min(self.stock.len().saturating_sub(1));
-            if let Some(l) = self.stock.get(self.sel) {
+            self.sel.settle(|i| *i < self.stock.len(), Some(0));
+            if let Some(l) = self.sel.get().and_then(|i| self.stock.get(*i)) {
                 let sun = l.currency == Currency::Sunstones;
                 let purse = if sun { me.sunstones } else { me.pebbles };
                 let afford = purse / l.price.max(1);
@@ -64,7 +78,7 @@ impl Screen for Shop {
                     let sun = l.currency == Currency::Sunstones;
                     let poor = (if sun { me.sunstones } else { me.pebbles }) < l.price;
                     let name = text::item_name(&l.item);
-                    line(20.0, i == self.sel, move |p| {
+                    line(20.0, self.sel.is(&i), move |p| {
                         let w = p.size.x;
                         let shut = l.locked.is_some();
                         p.item_x(&l.item, 4.0, 2.0, 1.0, if shut { Color::from_rgba(1.0, 1.0, 1.0, 0.45) } else { Color::WHITE });
@@ -74,7 +88,7 @@ impl Screen for Shop {
                             p.ui(if sun { "icon_sunstone" } else { "icon_pebble" }, w - 20.0, 2.0);
                             p.text_r(w - 22.0, 7.0, &price, if poor { col::RED } else { col::INK });
                         }
-                    }, Some(call(move |s: &mut Shop, cx| if s.sel == i { cx.keep() } else { s.sel = i; s.count = 1; })), move |s: &mut Shop, _| s.sel = i).key(&format!("buy {i}"))
+                    }, Some(call(move |s: &mut Shop, cx| s.look(i, cx))), move |s: &mut Shop, cx| s.choose(i, cx)).key(&format!("buy {i}"))
                 }).collect()))
             }
         };

@@ -221,6 +221,7 @@ pub fn need(what: &str, have: u32, want: u32, w: f32) -> Gd<Control> {
 /// Common wiring: sounds, hover moves focus, focus scrolls into view for keys and pads.
 fn wire(b: &mut Gd<Button>, focus: Option<Callback>, press: Callback) {
     b.set_action_mode(base_button::ActionMode::PRESS);
+    if focus.is_some() { b.set_meta("pick", &true.to_variant()); }
     b.signals().pressed().connect(move || { sfx("ui_click"); push(Queued::Call(press.clone())); });
     let mut me = b.clone();
     b.signals().mouse_entered().connect(move || if mouse_mode() && me.get_focus_mode() == FocusMode::ALL && !me.has_focus() { me.grab_focus(); });
@@ -337,6 +338,11 @@ pub fn draw_slot(p: &mut Painter, x: f32, y: f32, l: &Look) {
     if let Some(m) = l.mark { p.ui(m, x + 1.0, y + 1.0); }
 }
 
+/// What the pointer is over, whatever button is held.
+pub fn hovered() -> Option<Gd<Control>> {
+    let tree = godot::classes::Engine::singleton().get_main_loop()?.try_cast::<godot::classes::SceneTree>().ok()?;
+    tree.get_root().gui_get_hovered_control()
+}
 pub fn right_click() -> bool { godot::classes::Input::singleton().is_mouse_button_pressed(godot::global::MouseButton::RIGHT) }
 pub fn shift_held() -> bool { godot::classes::Input::singleton().is_key_pressed(godot::global::Key::SHIFT) }
 

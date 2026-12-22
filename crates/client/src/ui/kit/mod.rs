@@ -5,10 +5,12 @@
 //! interface dirty and the open screen is rebuilt once at the next `update`,
 //! keeping keyboard focus and scroll positions (see `Ui::rebuild`).
 mod paint;
+mod pick;
 mod skin;
 mod widgets;
 
 pub use paint::*;
+pub use pick::*;
 pub use skin::*;
 pub use widgets::*;
 
@@ -71,6 +73,8 @@ pub struct Core {
     pub book: Book,
     pub nav: Vec<Nav>,
     pub dirty: bool,
+    /// Where the next rebuild puts the focus: a control's `key`.
+    pub focus: Option<String>,
     /// Set by a callback that did not change what is on screen.
     pub keep: bool,
     /// How friends reach us while hosting: port and password.
@@ -108,6 +112,8 @@ impl Cx<'_> {
     pub fn close_all(&mut self) { self.core.nav.push(Nav::CloseAll); }
     /// Nothing visible changed: skip the rebuild.
     pub fn keep(&mut self) { self.core.keep = true; }
+    /// After choosing from a list with keys or a pad: on to the button that does something with it.
+    pub fn on_to(&mut self, key: &str) { if !mouse_mode() { self.core.focus = Some(key.into()); } }
 }
 
 pub trait Screen: Any {
@@ -116,6 +122,10 @@ pub trait Screen: Any {
     fn msg(&mut self, m: &ServerMsg, _cx: &mut Cx) -> bool { matches!(m, ServerMsg::Me(_) | ServerMsg::World(_)) }
     fn tick(&mut self, _cx: &mut Cx, _dt: f64) {}
     fn input(&mut self, _e: &Gd<InputEvent>, _cx: &mut Cx) -> bool { false }
+    /// Pointer or focus has moved off the slots and rows that show details. True to rebuild.
+    fn left(&mut self) -> bool { false }
+    /// On its way out, whoever closed it.
+    fn closed(&mut self, _cx: &mut Cx) {}
     /// Escape / B.
     fn back(&mut self, cx: &mut Cx) { cx.close(); }
     /// The page of the satchel menu this is, for the tab strip.

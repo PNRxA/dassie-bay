@@ -2,15 +2,6 @@
 use super::*;
 use crate::ui::{UiAction, text};
 
-/// Picking stacks up and putting them down, by click, drag, keyboard or pad.
-#[derive(Default)]
-pub struct Mover {
-    /// What is in hand: from where, and how many (0 = all).
-    carry: Option<(SlotRef, u32)>,
-    /// Shown in the details pane.
-    pub sel: Option<SlotRef>,
-    over: Option<SlotRef>,
-}
 pub trait Moves: Screen {
     fn mover(&mut self) -> &mut Mover;
     /// Shift-click sends the stack here.
@@ -27,22 +18,16 @@ fn press<S: Moves>(s: &mut S, r: SlotRef, cx: &mut Cx) {
         if let Some(to) = at(r, &cx.s.me).and_then(|_| s.quick(r, cx)) { cx.send(ClientMsg::MoveStack { from: r, to, count: 0 }); }
         return;
     }
-    let m = s.mover();
-    match m.carry.take() {
-        Some((from, count)) if from != r => {
-            if half {
-                // Right-click drops one and keeps the rest in hand.
-                cx.send(ClientMsg::MoveStack { from, to: r, count: 1 });
-                let had = if count == 0 { at(from, &cx.s.me).map_or(0, |s| s.count) } else { count };
-                if had > 1 { m.carry = Some((from, had - 1)); }
-            } else { cx.send(ClientMsg::MoveStack { from, to: r, count }); m.sel = Some(r); }
-        }
-        Some(_) => {}
-        None => if let Some(st) = at(r, &cx.s.me) {
-            m.carry = Some((r, if half && st.count > 1 { st.count.div_ceil(2) } else { 0 }));
-            m.sel = Some(r);
-        },
-    }
+    let me = &cx.s.me;
+    if let Some((from, to, count)) = s.mover().press(r, half, mouse_mode(), |r| at(r, me).map_or(0, |s| s.count)) { cx.send(ClientMsg::MoveStack { from, to, count }); }
+}
+
+/// The bag or chest slot under the pointer.
+fn under_pointer() -> Option<SlotRef> {
+    let c = hovered()?;
+    let k = if c.has_meta("k") { c.get_meta("k").to_string() } else { return None };
+    let n = |s: &str| s.parse().ok();
+    k.strip_prefix('b').and_then(n).map(SlotRef::Bag).or_else(|| k.strip_prefix('s').and_then(n).map(SlotRef::Storage))
 }
 
 fn cells<S: Moves>(s: &mut S, slots: &[Option<Stack>], make: fn(u8) -> SlotRef, range: std::ops::Range<usize>, columns: i32) -> Gd<Control> {
@@ -50,7 +35,7 @@ fn cells<S: Moves>(s: &mut S, slots: &[Option<Stack>], make: fn(u8) -> SlotRef, 
     let kids = range.filter(|i| *i < slots.len()).map(|i| {
         let r_ = make(i as u8);
         let mut look = Look::stack(slots[i].as_ref());
-        look.on = s.mover().sel == Some(r_);
+        look.on = s.mover().sel.is(&r_);
         if let Some((from, n)) = carry && from == r_ {
             look.dim = n == 0;
             if n > 0 { look.count -= n.min(look.count); look.dim = look.count == 0; }
@@ -58,8 +43,7 @@ fn cells<S: Moves>(s: &mut S, slots: &[Option<Stack>], make: fn(u8) -> SlotRef, 
         let tag = match r_ { SlotRef::Bag(i) => format!("b{i}"), SlotRef::Storage(i) => format!("s{i}") };
         slot(look, Some(call(move |s: &mut S, cx| {
             let m = s.mover();
-            m.over = Some(r_);
-            if m.carry.is_some() || m.sel == Some(r_) { cx.keep(); } else { m.sel = Some(r_); }
+            if m.carry.is_some() || !m.sel.look(r_) { cx.keep(); }
         })), move |s: &mut S, cx| press(s, r_, cx)).key(&tag)
     }).collect();
     grid(columns, 1, kids)
@@ -84,11 +68,8 @@ fn in_hand(m: &Mover, me: &PlayerSave) -> Gd<Control> {
 /// Letting go of the mouse over another slot finishes a drag.
 fn drag_end<S: Moves>(s: &mut S, e: &Gd<InputEvent>, cx: &mut Cx) -> bool {
     let up = e.clone().try_cast::<godot::classes::InputEventMouseButton>().is_ok_and(|b| !b.is_pressed() && b.get_button_index() == godot::global::MouseButton::LEFT);
-    let m = s.mover();
-    if up && let (Some((from, count)), Some(over)) = (m.carry, m.over) && over != from {
-        m.carry = None;
-        m.sel = Some(over);
-        cx.send(ClientMsg::MoveStack { from, to: over, count });
+    if up && let Some((from, to, count)) = s.mover().release(under_pointer()) {
+        cx.send(ClientMsg::MoveStack { from, to, count });
         cx.sfx("ui_click");
         cx.dirty = true;
     }
@@ -130,7 +111,7 @@ pub fn item_card(id: &str, count: u32, w: f32) -> Kids {
 fn pay(me: &PlayerSave) -> Kids { vec![money(me.pebbles, false, col::INK), gap(2.0, 0.0), money(me.sunstones, true, col::INK), gap(4.0, 0.0)] }
 
 #[derive(Default)]
-pub struct Bag { pub m: Mover, confirm: bool }
+pub struct Bag { pub m: Mover, /** Asked whether to drop what is in this slot. */ confirm: Option<(u8, Id)> }
 impl Moves for Bag {
     fn mover(&mut self) -> &mut Mover { &mut self.m }
     fn quick(&self, from: SlotRef, cx: &Cx) -> Option<SlotRef> {
@@ -141,7 +122,7 @@ impl Moves for Bag {
     }
 }
 impl Bag {
-    pub fn on(slot: u8) -> Bag { Bag { m: Mover { sel: Some(SlotRef::Bag(slot)), ..Default::default() }, confirm: false } }
+    pub fn on(slot: u8) -> Bag { Bag { m: Mover::on(SlotRef::Bag(slot)), confirm: None } }
     pub fn holding(slot: u8, n: u32) -> Bag { let mut b = Bag::on(slot); b.m.carry = Some((SlotRef::Bag(slot), n)); b }
 
     fn actions(&self, slot: u8, st: &Stack, cx: &Cx) -> Kids {
@@ -159,7 +140,7 @@ impl Bag {
             ItemKind::Furniture { .. } => v.push(primary("Place", move |_: &mut Bag, cx| { cx.act(UiAction::BeginPlace { slot }); cx.close_all(); })),
             _ if d.id == "message_bottle" => v.push(primary("Open", use_it)),
             ItemKind::Seed { .. } | ItemKind::Tool { .. } if hand => v.push(primary("Hold", move |_: &mut Bag, cx| { cx.act(UiAction::SetHeldSlot(slot)); cx.close_all(); })),
-            ItemKind::Seed { .. } | ItemKind::Tool { .. } => v.push(primary("To hand", move |s: &mut Bag, cx| if let Some(to) = s.quick(SlotRef::Bag(slot), cx).or(Some(SlotRef::Bag(cx.s.held_slot))) { cx.send(ClientMsg::MoveStack { from: SlotRef::Bag(slot), to, count: 0 }); s.m.sel = Some(to); })),
+            ItemKind::Seed { .. } | ItemKind::Tool { .. } => v.push(primary("To hand", move |s: &mut Bag, cx| if let Some(to) = s.quick(SlotRef::Bag(slot), cx).or(Some(SlotRef::Bag(cx.s.held_slot))) { cx.send(ClientMsg::MoveStack { from: SlotRef::Bag(slot), to, count: 0 }); s.m.sel.press(to); })),
             _ => {}
         }
         if st.count > 1 {
@@ -167,7 +148,11 @@ impl Bag {
             v.push(button("Split", move |s: &mut Bag, _| { s.m.carry = Some((SlotRef::Bag(slot), n)); }));
         }
         if !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear) {
-            v.push(if self.confirm { danger("Really?", move |s: &mut Bag, cx| { cx.send(ClientMsg::Discard { slot }); s.confirm = false; s.m.carry = None; }) } else { button("Drop", |s: &mut Bag, _| s.confirm = true) }.key("drop"));
+            let armed = (slot, st.item.clone());
+            v.push(if self.confirm.as_ref() == Some(&armed) { danger("Really?", move |s: &mut Bag, cx| {
+                // The bag may have changed since the question was drawn.
+                if s.confirm.take().as_ref() == Some(&armed) && at(SlotRef::Bag(slot), &cx.s.me).is_some_and(|st| st.item == armed.1) { cx.send(ClientMsg::Discard { slot }); s.m.carry = None; }
+            }) } else { button("Drop", move |s: &mut Bag, _| s.confirm = Some(armed.clone())) }.key("drop"));
         }
         v
     }
@@ -175,7 +160,10 @@ impl Bag {
 impl Screen for Bag {
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let me = cx.s.me.clone();
-        if self.m.sel.is_none() { self.m.sel = Some(SlotRef::Bag(cx.s.held_slot)); }
+        self.m.sel.settle(|_| true, Some(SlotRef::Bag(cx.s.held_slot)));
+        let shown = self.m.sel.get().copied();
+        // Looking at something else, or the stack being swapped for another, takes the question back.
+        self.confirm = self.confirm.take().filter(|(i, item)| shown == Some(SlotRef::Bag(*i)) && at(SlotRef::Bag(*i), &me).is_some_and(|s| s.item == *item));
         let bag = me.inventory.slots.clone();
         let hot = cells(self, &bag, SlotRef::Bag, 0..10, 10);
         let rest = cells(self, &bag, SlotRef::Bag, 10..bag.len(), 10);
@@ -198,7 +186,7 @@ impl Screen for Bag {
         let left = col_of(3, vec![card(hot), margin(6, 0, rest), plain().tall(), row_of(7, under)]);
         // details
         let mut side: Kids = vec![];
-        if let Some(SlotRef::Bag(i)) = self.m.sel && let Some(st) = me.inventory.slots.get(i as usize).and_then(|s| s.as_ref()) {
+        if let Some(SlotRef::Bag(i)) = shown && let Some(st) = me.inventory.slots.get(i as usize).and_then(|s| s.as_ref()) {
             side.extend(item_card(&st.item, st.count, 166.0));
             side.push(plain().tall());
             let mut acts = self.actions(i, st, cx).into_iter().map(|b| b.grow()).collect::<Vec<_>>();
@@ -213,16 +201,17 @@ impl Screen for Bag {
     fn input(&mut self, e: &Gd<InputEvent>, cx: &mut Cx) -> bool {
         // The hotbar number keys send the focused stack there.
         for i in 0..10u8 {
-            if e.is_action_pressed(&format!("hotbar_{}", i + 1)) && let Some(from) = self.m.sel && from != SlotRef::Bag(i) && at(from, &cx.s.me).is_some() {
+            if e.is_action_pressed(&format!("hotbar_{}", i + 1)) && let Some(from) = self.m.sel.get().copied() && from != SlotRef::Bag(i) && at(from, &cx.s.me).is_some() {
                 self.m.carry = None;
                 cx.send(ClientMsg::MoveStack { from, to: SlotRef::Bag(i), count: 0 });
                 cx.sfx("ui_click");
                 return true;
             }
         }
-        if self.confirm && e.is_action_pressed("ui_cancel") { self.confirm = false; cx.dirty = true; return true; }
+        if self.confirm.is_some() && e.is_action_pressed("ui_cancel") { self.confirm = None; cx.dirty = true; return true; }
         drag_end(self, e, cx)
     }
+    fn left(&mut self) -> bool { self.m.carry.is_none() && self.m.sel.left() }
     fn back(&mut self, cx: &mut Cx) { if self.m.carry.take().is_some() { cx.dirty = true; } else { cx.close(); } }
     fn page(&self) -> Option<Page> { Some(Page::Bag) }
 }
@@ -247,7 +236,7 @@ impl Screen for Storage {
         let head = |n: &str, s: &[Option<Stack>]| row_of(4, vec![t(n), space(), dim(&format!("{}/{}", used(s), s.len()))]).min(200.0, 0.0);
         let left = col_of(4, vec![head("Chest", &chest), scroll("chest", cells(self, &chest, SlotRef::Storage, 0..chest.len(), 9))]).min(206.0, 0.0);
         let right = col_of(4, vec![head("Bag", &bag), scroll("bag", cells(self, &bag, SlotRef::Bag, 0..bag.len(), 9))]).min(206.0, 0.0);
-        let name = self.m.sel.and_then(|r| at(r, &me)).map_or(String::new(), |s| text::item_name(&s.item));
+        let name = self.m.sel.get().and_then(|r| at(*r, &me)).map_or(String::new(), |s| text::item_name(&s.item));
         let foot = row_of(6, vec![cut(&name, col::WOOD), hints(&[("Shift", "move across"), ("Right-click", "half")])]);
         let body = col_of(5, vec![row_of(10, vec![left, right]).tall(), foot]);
         let mut root = plain();
@@ -256,39 +245,44 @@ impl Screen for Storage {
         root
     }
     fn input(&mut self, e: &Gd<InputEvent>, cx: &mut Cx) -> bool { drag_end(self, e, cx) }
+    fn left(&mut self) -> bool { self.m.carry.is_none() && self.m.sel.left() }
     fn back(&mut self, cx: &mut Cx) { if self.m.carry.take().is_some() { cx.dirty = true; } else { cx.close(); } }
 }
 
 /// Choose something from the bag to give a neighbour.
-pub struct GiftPicker { npc: Id, sel: Option<u8> }
+pub struct GiftPicker { npc: Id, sel: Pick<u8> }
 impl GiftPicker {
-    pub fn new(npc: Id) -> GiftPicker { GiftPicker { npc, sel: None } }
-    pub fn on(npc: &str, slot: u8) -> GiftPicker { GiftPicker { npc: npc.into(), sel: Some(slot) } }
+    pub fn new(npc: Id) -> GiftPicker { GiftPicker { npc, sel: Pick::default() } }
+    pub fn on(npc: &str, slot: u8) -> GiftPicker { GiftPicker { npc: npc.into(), sel: Pick::on(slot) } }
 }
 impl Screen for GiftPicker {
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let me = &cx.s.me;
         let giftable = |i: &str| content().item(i).is_some_and(|d| !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear));
+        let mine = |i: &u8| me.inventory.slots.get(*i as usize).and_then(|s| s.as_ref()).is_some_and(|s| giftable(&s.item));
+        self.sel.settle(mine, None);
         let kids: Kids = me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().filter(|s| giftable(&s.item)).map(|s| (i as u8, s))).map(|(i, s)| {
             let mut l = Look::stack(Some(s));
-            l.on = self.sel == Some(i);
-            slot(l, Some(call(move |s: &mut GiftPicker, cx| if s.sel == Some(i) { cx.keep() } else { s.sel = Some(i) })), move |s: &mut GiftPicker, cx| {
-                if s.sel == Some(i) || !mouse_mode() { cx.send(ClientMsg::Gift { npc: s.npc.clone(), slot: i }); cx.close(); } else { s.sel = Some(i); }
+            l.on = self.sel.is(&i);
+            slot(l, Some(call(move |s: &mut GiftPicker, cx| if !s.sel.look(i) { cx.keep() })), move |s: &mut GiftPicker, cx| {
+                s.sel.press(i);
+                cx.on_to("give");
             }).key(&format!("g{i}"))
         }).collect();
         let known = known_tastes(&self.npc, me);
         let hint = if known.is_empty() { format!("You are still finding out what {} enjoys.", text::npc_name(&self.npc)) } else { format!("Fond of {}.", text::list(&known, "and")) };
         let list = if kids.is_empty() { nothing("Nothing to give just now. A flower or a shell always goes down well.", 200.0) } else { scroll("gifts", grid(9, 1, kids)) };
         let mut side = vec![row_of(6, vec![portrait(&self.npc, 1, 1.0), para(&hint, 96.0, col::SOFT)])];
-        if let Some(s) = self.sel.and_then(|i| me.inventory.slots.get(i as usize)).and_then(|s| s.as_ref()) {
+        if let Some(s) = self.sel.get().and_then(|i| me.inventory.slots.get(*i as usize)).and_then(|s| s.as_ref()) {
             side.extend(item_card(&s.item, s.count, 150.0));
             side.push(plain().tall());
-            let i = self.sel.expect("checked");
+            let i = *self.sel.get().expect("checked");
             side.push(primary("Give one", move |s: &mut GiftPicker, cx| { cx.send(ClientMsg::Gift { npc: s.npc.clone(), slot: i }); cx.close(); }).key("give"));
         }
         let body = row_of(8, vec![list, card(col_of(5, side)).min(164.0, 0.0)]);
         centred(window::<GiftPicker>(400.0, 206.0, "heart_full", &format!("A gift for {}", text::npc_name(&self.npc)), vec![], body))
     }
+    fn left(&mut self) -> bool { self.sel.left() }
 }
 
 /// Tastes the neighbour has let slip, more as you grow closer.

@@ -63,6 +63,8 @@ pub struct Hud {
     region_left: f64,
     /// Chat waiting to be sent.
     said: Option<String>,
+    /// What was being typed when a window came up in between.
+    draft: String,
 }
 
 impl Hud {
@@ -82,7 +84,7 @@ impl Hud {
         entry.set_visible(false);
         entry.set_keep_editing_on_text_submit(false);
         root.add_child(&entry);
-        Hud { stalled: false, face, entry, st, last_region: None, last_held: (0, None), region_left: 0.0, said: None }
+        Hud { stalled: false, face, entry, st, last_region: None, last_held: (0, None), region_left: 0.0, said: None, draft: String::new() }
     }
 
     pub fn reset(&mut self) {
@@ -102,10 +104,12 @@ impl Hud {
         let h = self.face.get_size().y;
         self.entry.set_position(v(6.0, h - 49.0));
         self.entry.set_size(v(190.0, 17.0));
-        self.entry.set_text("");
+        self.entry.set_text(&std::mem::take(&mut self.draft));
         self.entry.set_visible(true);
         self.entry.grab_focus();
         self.entry.edit();
+        let end = self.entry.get_text().len() as i32;
+        self.entry.set_caret_column(end);
     }
     fn close_chat(&mut self) {
         let mut s = self.st.borrow_mut();
@@ -114,6 +118,13 @@ impl Hud {
         drop(s);
         self.entry.release_focus();
         self.entry.set_visible(false);
+    }
+    pub fn chatting(&self) -> bool { self.st.borrow().chat_open }
+    /// A window opens over the chat box: put it away and keep the words for next time.
+    pub fn hush(&mut self) {
+        if !self.chatting() { return; }
+        self.draft = self.entry.get_text().to_string();
+        self.close_chat();
     }
     /// Keys while the chat box is open. Typing itself is left to the LineEdit.
     pub fn chat_input(&mut self, e: &Gd<InputEvent>) -> bool {

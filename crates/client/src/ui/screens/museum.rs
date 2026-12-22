@@ -65,14 +65,15 @@ impl Screen for Collected {
 
 /// Professor Dassington's donation desk.
 #[derive(Default)]
-pub struct Desk { sel: Option<u8> }
+pub struct Desk { sel: Pick<u8> }
 impl Screen for Desk {
+    fn left(&mut self) -> bool { self.sel.left() }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let c = content();
         let mut seen = std::collections::BTreeSet::new();
         let able: Vec<(u8, &Stack)> = cx.s.me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().map(|s| (i as u8, s)))
             .filter(|(_, s)| c.wing(&s.item).is_some() && !cx.s.me.donated.contains(&s.item) && seen.insert(s.item.clone())).collect();
-        if !able.iter().any(|a| Some(a.0) == self.sel) { self.sel = able.first().map(|a| a.0); }
+        self.sel.settle(|i| able.iter().any(|a| a.0 == *i), able.first().map(|a| a.0));
         let bars: Kids = text::WINGS.iter().map(|w| {
             let all = wing_items(*w);
             let n = all.iter().filter(|d| cx.s.world.museum.contains_key(&d.id)).count();
@@ -87,10 +88,9 @@ impl Screen for Desk {
         }).collect();
         let left = col_of(3, vec![row_of(6, vec![portrait("dassington", 1, 1.0), para(if able.is_empty() { "Nothing new today? No matter. Curiosity keeps." } else { "Oh! Oh my. Is that for us?" }, 98.0, col::INK)]), col_of(1, bars)]);
         let right = if able.is_empty() { nothing("Bring fish, bugs, fossils, shells, minerals and relics you haven't given yet.", 190.0) } else {
-            let kids = able.iter().map(|(i, s)| { let i = *i; slot(Look { on: self.sel == Some(i), ..Look::of(&s.item) }, Some(call(move |s: &mut Desk, cx| if s.sel == Some(i) { cx.keep() } else { s.sel = Some(i) })), move |s: &mut Desk, cx| if mouse_mode() { s.sel = Some(i) } else { give(i, cx) }).key(&format!("d{i}")) }).collect();
+            let kids = able.iter().map(|(i, s)| { let i = *i; slot(Look { on: self.sel.is(&i), ..Look::of(&s.item) }, Some(call(move |s: &mut Desk, cx| if !s.sel.look(i) { cx.keep() })), move |s: &mut Desk, cx| { s.sel.press(i); cx.on_to("give"); }).key(&format!("d{i}")) }).collect();
             let mut v = vec![scroll("give", grid(9, 1, kids))];
-            if let Some(st) = self.sel.and_then(|i| cx.s.me.inventory.slots.get(i as usize)).and_then(|s| s.as_ref()) {
-                let i = self.sel.expect("checked");
+            if let Some((i, st)) = self.sel.get().and_then(|i| able.iter().find(|a| a.0 == *i)).copied() {
                 let mut k: Kids = item_card(&st.item, 1, 196.0).into_iter().take(2).collect();
                 if let Some(by) = cx.s.world.museum.get(&st.item) { k.push(para(&format!("{by}'s is on display. A second specimen is just as welcome, for the study drawers."), 196.0, col::SOFT)); }
                 k.push(primary("Donate it", move |_: &mut Desk, cx| give(i, cx)).key("give"));
