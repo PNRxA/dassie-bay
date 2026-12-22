@@ -1,6 +1,6 @@
 //! What the player can do right now: targets, tools and furniture placement.
 use super::paint::*;
-use super::{World, actor};
+use super::{Stroll, World, actor};
 use crate::state::ClientState;
 use dassie_shared::*;
 use godot::classes::{Input, InputEvent, InputEventJoypadButton, InputEventJoypadMotion, InputEventKey, InputEventMouse, InputEventMouseButton};
@@ -27,6 +27,9 @@ pub fn tool_slot(s: &ClientState, kind: ToolKind) -> Option<u8> {
     if s.held().and_then(|h| tool_of(&h.item)).is_some_and(|t| t.0 == kind) { return Some(s.held_slot); }
     s.me.inventory.slots.iter().enumerate().filter_map(|(i, x)| tool_of(&x.as_ref()?.item).filter(|t| t.0 == kind).map(|t| (t.1, i as u8))).max().map(|t| t.1)
 }
+
+/// Only these can be in hand. A tool deeper in the bag works all the same: the message names its slot.
+fn in_hotbar(slot: u8) -> bool { slot < 10 }
 
 /// How far off furniture can be set down with the mouse, tiles.
 const PLACE_RANGE: f32 = 5.0;
@@ -84,7 +87,7 @@ impl World {
         let Some(kind) = s.me.inventory.slots.get(slot as usize).and_then(|q| tool_of(&q.as_ref()?.item)) else { return };
         // The server keeps the same pause between swings.
         self.cooldown = actor::ACT_TIME;
-        if slot != s.held_slot { self.want_slot = Some(slot); }
+        if slot != s.held_slot && in_hotbar(slot) { self.want_slot = Some(slot); }
         let b = self.pred.body;
         let d = v2(x as f32 + 0.5 - b.x, y as f32 + 0.5 - b.y);
         if d.length() > 0.4 { self.facing = facing(d); }
@@ -127,9 +130,9 @@ impl World {
         let far = (m - v2(self.pred.body.x, self.pred.body.y)).length() > if decorating { PLACE_RANGE } else { REACH + 0.6 };
         let tool = s.held().and_then(|h| tool_of(&h.item)).map(|t| t.0);
         if tool == Some(ToolKind::FishingRod) && self.map.is_some_and(|q| q.terrain(m.x.floor() as i32, m.y.floor() as i32).is_swim()) { return self.use_held(s, false); }
-        if far { self.walk_to = Some((m, 12.0)); return; }
+        if far { self.walk_to = Some(Stroll::new(m, 12.0)); return; }
         if self.aim_click(s, !decorating) { return; }
-        if s.held().is_some_and(|h| matches!(content().item(&h.item).map(|d| &d.kind), Some(ItemKind::Tool { .. } | ItemKind::Seed { .. } | ItemKind::Furniture { .. }))) { self.use_held(s, false); } else { self.walk_to = Some((m, 6.0)); }
+        if s.held().is_some_and(|h| matches!(content().item(&h.item).map(|d| &d.kind), Some(ItemKind::Tool { .. } | ItemKind::Seed { .. } | ItemKind::Furniture { .. }))) { self.use_held(s, false); } else { self.walk_to = Some(Stroll::new(m, 6.0)); }
     }
 
     /// The tile in front of our feet.
@@ -470,5 +473,18 @@ impl World {
         self.p.rect(self.ground, px, py, w as f32 * PX, h as f32 * PX, Color { a: 0.28, ..tint });
         self.corner_box(px, py, w as f32 * PX, h as f32 * PX, Color { a: 0.9, ..tint });
         if let Some(f) = self.furniture_frame(&item, rot) { list.push((y + 1) as f32 * PX + 0.5, sprite(f, 0, v2(px, (y + 1) as f32 * PX), false, tint)); }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn tools_deep_in_the_bag_work_without_leaving_the_hotbar() {
+        let mut s = ClientState::default();
+        s.me.inventory.slots = vec![None; 40];
+        s.me.inventory.slots[15] = Some(Stack { item: "axe_2".into(), count: 1 });
+        assert_eq!(tool_slot(&s, ToolKind::Axe), Some(15));
+        assert!(!in_hotbar(15) && in_hotbar(9) && !in_hotbar(10));
     }
 }

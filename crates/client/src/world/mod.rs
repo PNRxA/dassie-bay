@@ -72,6 +72,8 @@ pub struct World {
     cells: HashMap<(i32, i32), Vec<u32>>,
     season: Option<Season>,
     blocked: Blocked,
+    /// Something solid came or went: work `blocked` out again before anyone next moves.
+    stale: bool,
     tracks: HashMap<EntityId, Track>,
     pred: Predictor,
     clock: ServerClock,
@@ -101,7 +103,7 @@ pub struct World {
     mouse_mode: bool,
     want_slot: Option<u8>,
     /// Walk to a clicked spot.
-    walk_to: Option<(Vector2, f32)>,
+    walk_to: Option<Stroll>,
     cast: Option<Vector2>,
     race: Option<(Id, usize)>,
     song: bool,
@@ -116,6 +118,18 @@ pub struct World {
     attract: bool,
     attract_t: f32,
     out: Vec<ClientMsg>,
+}
+
+/// Walking to a clicked spot: seconds left to get there, and how long we have been getting nowhere.
+struct Stroll { to: Vector2, left: f32, stalled: f32 }
+impl Stroll {
+    fn new(to: Vector2, left: f32) -> Stroll { Stroll { to, left, stalled: 0.0 } }
+    /// One tick at `speed`. False to give up: out of time, or up against something for half a second.
+    fn go_on(&mut self, speed: f32) -> bool {
+        self.left -= TICK_DT;
+        self.stalled = if speed < 0.3 { self.stalled + TICK_DT } else { 0.0 };
+        self.left > 0.0 && self.stalled < 0.5
+    }
 }
 
 /// Scripted input for tests: held direction and run flag.
@@ -143,7 +157,7 @@ impl World {
         World {
             root, p, art, actors: Actors::default(), terrain, ground, sorted, above, glow, over, iris, cams: [cam_a, cam_b],
             iris_m, lights, sky, audio, fx: Effects::new(), map: None, zone: String::new(), props: vec![], cells: HashMap::new(), season: None,
-            blocked: Blocked::default(), tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, acc: 0.0,
+            blocked: Blocked::default(), stale: false, tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, acc: 0.0,
             facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cost: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
             fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
             want_slot: None, walk_to: None, cast: None, race: None, song: false, settings: settings.clone(), script: Script::default(),
@@ -165,6 +179,8 @@ impl World {
     pub fn reset(&mut self) {
         self.map = None;
         self.zone.clear();
+        // The title sets its own scene again.
+        (self.attract, self.attract_t) = (false, 0.0);
         self.tracks.clear();
         self.fx.clear();
         self.falling.clear();
@@ -177,21 +193,20 @@ impl World {
         let Some(map) = content().map(&s.zone.template) else { godot_error!("unknown map `{}`", s.zone.template); return };
         let moved = v2(s.zone.x, s.zone.y) - v2(self.pred.body.x, self.pred.body.y);
         // A burrow that has just been enlarged keeps its name but is a different map.
-        let same = self.zone == s.zone.zone && self.map.is_some_and(|m| std::ptr::eq(m, map));
+        let same = same_place(self.map, &self.zone, map, &s.zone.zone);
         let resumed = same && moved.length() < 6.0;
         self.zone = s.zone.zone.clone();
         self.map = Some(map);
         self.pred.reset(s.zone.x, s.zone.y);
         self.tracks.clear();
-        let t = self.clock.now(self.now);
+        let t = self.clock.stamp(self.now);
         for e in s.entities.values() { self.tracks.insert(e.id, Track::new(t, pose_of(e))); }
         (self.ghost, self.aim, self.walk_to, self.act) = (None, None, None, None);
         self.falling.clear();
         self.shaking.clear();
         if !same {
             self.season = None;
-            self.cells.clear();
-            for (i, o) in map.objects.iter().enumerate() { self.cells.entry((o.x.div_euclid(CELL), o.y.div_euclid(CELL))).or_default().push(i as u32); }
+            self.cells = cells_of(map);
         }
         self.refresh_props(s);
         if !resumed {
@@ -232,10 +247,12 @@ impl World {
         let done = |id: &str| s.project_done(id);
         for (p, o) in self.props.iter_mut().zip(&map.objects) { p.present = object_present(o, &done); p.state = ObjectState::Ready; }
         for (i, st) in &s.zone.objects { if let Some(p) = self.props.get_mut(*i as usize) { p.state = *st; } }
-        self.rebuild_blocked(s);
+        self.stale = true;
     }
 
-    fn rebuild_blocked(&mut self, s: &ClientState) {
+    /// Bring the collision set up to date: once for everything that changed since anyone last moved.
+    fn collide(&mut self, s: &ClientState) {
+        if !std::mem::take(&mut self.stale) { return; }
         let Some(map) = self.map else { return };
         self.blocked = blocked_of(content(), map, s);
     }
@@ -243,10 +260,13 @@ impl World {
     pub fn on_msg(&mut self, m: &ServerMsg, s: &mut ClientState) {
         let px = |x: f32, y: f32| v2(x * PX, y * PX);
         match m {
-            ServerMsg::Welcome { .. } => { if self.attract { self.attract = false; self.map = None; self.zone.clear(); } self.clock = ServerClock::default(); self.race = None; self.cast = None; }
+            ServerMsg::Welcome { .. } => { if self.attract { self.attract = false; self.map = None; self.zone.clear(); } self.clock = ServerClock::default(); self.race = None; self.cast = None; self.song(None); }
+            // Whoever is still looking at the song, it is over.
+            ServerMsg::SongEnd { .. } => self.song(None),
             ServerMsg::EnterZone(_) => self.enter(s),
             ServerMsg::Snapshot(snap) => {
                 self.clock.observe(snap.tick, self.now);
+                self.collide(s);
                 if let Some(map) = self.map { self.pred.reconcile(&Env { map, blocked: &self.blocked, caps: &s.caps }, snap.ack, snap.body); }
                 let t = snap.tick as f64 * TICK_DT as f64;
                 for (id, x, y, facing, anim) in &snap.moved {
@@ -255,7 +275,7 @@ impl World {
                 }
             }
             ServerMsg::EntityEnter(e) | ServerMsg::EntityUpdate(e) => {
-                let t = self.clock.now(self.now);
+                let t = self.clock.stamp(self.now);
                 self.tracks.entry(e.id).or_insert_with(|| Track::new(t, pose_of(e)));
             }
             ServerMsg::EntityLeave(id) => { self.tracks.remove(id); }
@@ -273,9 +293,10 @@ impl World {
                     }
                     _ => {}
                 }
-                self.rebuild_blocked(s);
+                // A few knocks change nothing about where one can walk.
+                self.stale |= (before == ObjectState::Depleted) != (*state == ObjectState::Depleted);
             }
-            ServerMsg::Placed(_) | ServerMsg::PlacedGone(_) => self.rebuild_blocked(s),
+            ServerMsg::Placed(_) | ServerMsg::PlacedGone(_) => self.stale = true,
             ServerMsg::World(WorldUpdate::Project(..)) => self.refresh_props(s),
             ServerMsg::Fx { fx, x, y, entity } => {
                 let at = entity.filter(|e| *e != s.my_entity).and_then(|e| s.entities.get(&e)).map_or(px(*x, *y), |e| px(e.x, e.y));
@@ -399,6 +420,7 @@ impl World {
     fn simulate(&mut self, map: &'static WorldMap, s: &mut ClientState, dt: f32, input: bool) {
         if let Some(a) = &mut self.act { *a += dt; if *a > actor::ACT_TIME { self.act = None; } }
         self.cooldown -= dt;
+        self.collide(s);
         self.acc = (self.acc + dt).min(TICK_DT * 8.0);
         while self.acc >= TICK_DT {
             self.acc -= TICK_DT;
@@ -430,11 +452,9 @@ impl World {
             let v = v.normalized() * v.length().max(0.45);
             return ((v.x * 127.0) as i8, (v.y * 127.0) as i8, run);
         }
-        let Some((to, left)) = self.walk_to else { return (0, 0, false) };
-        let d = to - v2(self.pred.body.x, self.pred.body.y);
-        let stuck = left < 1.5 && self.pred.body.vx.hypot(self.pred.body.vy) < 0.3;
-        if d.length() < 0.2 || left <= 0.0 || stuck { self.walk_to = None; return (0, 0, false); }
-        self.walk_to = Some((to, left - TICK_DT));
+        let Some(w) = &mut self.walk_to else { return (0, 0, false) };
+        let d = w.to - v2(self.pred.body.x, self.pred.body.y);
+        if d.length() < 0.2 || !w.go_on(self.pred.body.vx.hypot(self.pred.body.vy)) { self.walk_to = None; return (0, 0, false); }
         // Look a step ahead and slide around corners.
         let dir = d.normalized();
         let ok = |a: f32| { let q = dir.rotated(a) * 0.7 + v2(self.pred.body.x, self.pred.body.y); passable(map, &self.blocked, &s.caps, q.x.floor() as i32, q.y.floor() as i32) };
@@ -539,7 +559,7 @@ impl World {
         let lights = &mut self.lights;
         self.fx.draw(&mut self.p, &mut self.art, self.above, self.glow, &mut |p, r, c| lights.add(p, r, c));
         let region = s.region.as_deref().unwrap_or("");
-        if outdoors { self.ambience(map, s, area, t, hour, region); }
+        if outdoors { self.ambience(map, s, area, t, dt, hour, region); }
 
         let scene = Scene { weather: s.world.weather, season: s.time().season(), hour, region, outdoors, shake_ok: self.settings.screen_shake };
         let water = |x: f32, y: f32| map.terrain(x.floor() as i32, y.floor() as i32).is_swim();
@@ -694,7 +714,9 @@ impl World {
         let mut plates: Vec<Plate> = vec![];
         for e in s.entities.values() {
             let mine = e.id == s.my_entity;
-            let pose = if mine { self.own_pose(map, s, me) } else { self.tracks.get_mut(&e.id).map_or(pose_of(e), |k| k.sample(play)) };
+            let (pose, act) = if mine { (self.own_pose(map, s, me), self.act) } else {
+                self.tracks.get_mut(&e.id).map_or((pose_of(e), None), |k| { let p = k.sample(play); (p, k.swing(p.anim, play, actor::ACT_TIME)) })
+            };
             let pos = v2(pose.x * PX, pose.y * PX);
             if !area.grow(64.0).contains_point(pos) { continue; }
             let phase = (e.id % 97) as f32 * 0.37;
@@ -706,7 +728,7 @@ impl World {
                 EntityKind::Player { appearance: a, held, name, title, .. } => {
                     let sp = species(a.species);
                     let body = format!("player_{sp}");
-                    let look = Look { sheet: format!("{body}_{}", a.palette % 8), body: &body, wearing: Some(a), held: held.as_deref(), act: if mine { self.act } else { None }, phase, color: WHITE };
+                    let look = Look { sheet: format!("{body}_{}", a.palette % 8), body: &body, wearing: Some(a), held: held.as_deref(), act, phase, color: WHITE };
                     let h = self.actors.draw(&mut self.art, &mut sub, pos, pose, &look, t);
                     if map.dark && !mine { self.lights.add(pos - v2(0.0, 9.0), 3.0, rgba(0xffe2b0, 0.7)); }
                     let head = pos - v2(0.0, h);
@@ -825,7 +847,8 @@ impl World {
     }
 
     /// Glints on water, fireflies, festival skies.
-    fn ambience(&mut self, map: &WorldMap, s: &ClientState, area: Rect2, t: f32, hour: f32, region: &str) {
+    #[allow(clippy::too_many_arguments)]
+    fn ambience(&mut self, map: &WorldMap, s: &ClientState, area: Rect2, t: f32, dt: f32, hour: f32, region: &str) {
         let night = !(5.5..19.0).contains(&hour);
         let wet = matches!(s.world.weather, Weather::Rain | Weather::Storm);
         let (x0, y0) = ((area.position.x / PX) as i32 - 1, (area.position.y / PX) as i32 - 1);
@@ -863,12 +886,12 @@ impl World {
         let at = v2(spot.x * PX, spot.y * PX);
         if !area.grow(260.0).contains_point(at) { return; }
         match f.activity {
-            FestivalActivity::Fireworks if self.rng.f() < 0.018 => {
+            FestivalActivity::Fireworks if self.rng.f() < 1.08 * dt => {
                 let q = at + v2(self.rng.range(-170.0, 170.0), self.rng.range(-40.0, 60.0));
                 self.fx.play(Fx::Firework, q);
                 self.audio.at("firework", q, 0.8);
             }
-            FestivalActivity::Lanterns if night && self.rng.f() < 0.02 => {
+            FestivalActivity::Lanterns if night && self.rng.f() < 1.2 * dt => {
                 let q = v2(area.position.x + self.rng.f() * area.size.x, area.position.y + self.rng.f() * area.size.y);
                 let sea = map.terrain((q.x / PX) as i32, (q.y / PX) as i32).is_swim();
                 if sea || self.rng.f() < 0.3 { self.fx.lantern_adrift(q, sea); }
@@ -900,6 +923,16 @@ impl World {
 
 fn blip(s: Species) -> &'static str { match s { Species::Dinosaur => "chat_blip_dino", Species::Seal => "chat_blip_seal", Species::Hyrax => "chat_blip_hyrax" } }
 fn pose_of(e: &EntityInfo) -> Pose { Pose { x: e.x, y: e.y, facing: e.facing, anim: e.anim } }
+
+/// Still in the same place? A burrow that has just been enlarged keeps its name but is a different map.
+fn same_place(was: Option<&WorldMap>, was_zone: &str, map: &WorldMap, zone: &str) -> bool { was_zone == zone && was.is_some_and(|m| std::ptr::eq(m, map)) }
+
+/// Objects by where they stand, so drawing and reaching only look nearby.
+fn cells_of(map: &WorldMap) -> HashMap<(i32, i32), Vec<u32>> {
+    let mut cells: HashMap<_, Vec<u32>> = HashMap::new();
+    for (i, o) in map.objects.iter().enumerate() { cells.entry((o.x.div_euclid(CELL), o.y.div_euclid(CELL))).or_default().push(i as u32); }
+    cells
+}
 
 /// Exactly the server's collision set, derived from mirrored state.
 pub fn blocked_of(c: &Content, map: &WorldMap, s: &ClientState) -> Blocked {
@@ -947,6 +980,36 @@ mod tests {
         let at = |age, harvested| crop_stage(&d, &Soil { x: 0, y: 0, watered: false, crop: None, age, harvested, owner: 1 });
         assert_eq!([0, 1, 2, 3, 4, 5, 9].map(|a| at(a, false)), [0, 1, 1, 2, 2, 3, 3]);
         assert_eq!((at(3, true), at(5, true)), (2, 3));
+    }
+
+    /// Enlarged while inside: same zone, other map, and the way out has moved.
+    #[test]
+    fn a_bigger_burrow_is_a_new_place_with_its_door_in_reach() {
+        let c = content();
+        let door = |m: &WorldMap, cells: &HashMap<(i32, i32), Vec<u32>>| {
+            let i = m.objects.iter().position(|o| matches!(c.objects.get(&o.kind).map(|d| &d.interact), Some(Interact::Door { .. }))).expect("a way out") as u32;
+            let o = &m.objects[i as usize];
+            cells.get(&(o.x.div_euclid(CELL), o.y.div_euclid(CELL))).is_some_and(|v| v.contains(&i))
+        };
+        let homes: Vec<&WorldMap> = (1..=4).map(|n| c.map(&format!("home_{n}")).unwrap()).collect();
+        for w in homes.windows(2) {
+            assert!(!same_place(Some(w[0]), "home:1", w[1], "home:1"));
+            assert!(same_place(Some(w[1]), "home:1", w[1], "home:1"));
+            assert!(!same_place(Some(w[1]), "home:1", w[1], "home:2"));
+            assert!(door(w[1], &cells_of(w[1])));
+        }
+        assert!(!same_place(None, "", homes[0], ""));
+        assert!(!door(homes[2], &cells_of(homes[1])), "why the old index will not do");
+    }
+
+    #[test]
+    fn walking_to_a_click_gives_up_against_a_wall() {
+        let ticks = |speed: f32| { let mut w = Stroll::new(Vector2::ZERO, 12.0); (1..).find(|_| !w.go_on(speed)).unwrap() as f32 * TICK_DT };
+        assert!((0.4..0.7).contains(&ticks(0.0)));
+        assert!((11.8..12.2).contains(&ticks(4.0)));
+        // Slow for a moment, as when setting off or rounding a corner, is no reason to stop.
+        let mut w = Stroll::new(Vector2::ZERO, 12.0);
+        for i in 0..100 { assert!(w.go_on(if i % 10 < 8 { 0.0 } else { 3.0 })); }
     }
 
     #[test]

@@ -152,6 +152,8 @@ impl App {
                     }
                     if (self.cli.shot.is_some() || !self.script.steps.is_empty()) && let ServerMsg::Notice { text, .. } = &*m { godot_print!("notice: {text}"); }
                     if let Some(w) = &mut self.world { w.on_msg(&m, &mut self.state); }
+                    // Away for long, the server has forgotten what was in our hand.
+                    if matches!(*m, ServerMsg::Welcome { .. }) && self.state.held_slot != 0 { self.send(ClientMsg::Hold(self.state.held_slot)); }
                     let state = std::mem::take(&mut self.state);
                     if matches!(*m, ServerMsg::Welcome { .. }) && self.phase != Phase::Playing { self.set_phase(Phase::Playing); }
                     self.ui().on_msg(&m, &state);

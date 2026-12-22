@@ -96,6 +96,9 @@ impl ServerClock {
         self.shown = if off.abs() > 1.0 { self.shown + off } else { self.shown + dt * (1.0 + (off * 2.0).clamp(-0.3, 0.3)) };
     }
     pub fn now(&self, now: f64) -> f64 { now + self.offset.unwrap_or(0.0) }
+    /// When something the server said between snapshots happened. Before the first snapshot nobody knows, and our own
+    /// time would be nonsense to compare with: that is the distant past, so the first real news always wins.
+    pub fn stamp(&self, now: f64) -> f64 { if self.offset.is_some() { self.now(now) } else { f64::NEG_INFINITY } }
     /// The moment to draw others at.
     pub fn play(&self) -> f64 { self.shown }
 }
@@ -104,9 +107,9 @@ impl ServerClock {
 pub struct Pose { pub x: f32, pub y: f32, pub facing: Facing, pub anim: Anim }
 
 /// Buffered track of one remote entity, sampled in the recent past.
-pub struct Track { samples: VecDeque<(f64, Pose)> }
+pub struct Track { samples: VecDeque<(f64, Pose)>, /** When the swing on show began. */ swing: Option<f64> }
 impl Track {
-    pub fn new(t: f64, p: Pose) -> Track { Track { samples: [(t, p)].into() } }
+    pub fn new(t: f64, p: Pose) -> Track { Track { samples: [(t, p)].into(), swing: None } }
     pub fn push(&mut self, t: f64, p: Pose) {
         let gap = SNAPSHOT_EVERY as f64 * TICK_DT as f64;
         if let Some(&(lt, lp)) = self.samples.back() {
@@ -122,9 +125,15 @@ impl Track {
         while self.samples.len() > 1 && self.samples[1].0 <= t { self.samples.pop_front(); }
         let (t0, a) = self.samples[0];
         let Some(&(t1, b)) = self.samples.get(1) else { return a };
-        if t <= t0 { return a; }
+        if t <= t0 || t0 == f64::NEG_INFINITY { return a; }
         let k = ((t - t0) / (t1 - t0)) as f32;
         Pose { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, ..if k > 0.5 { b } else { a } }
+    }
+    /// Seconds into the swing `anim` (just sampled at `t`) is showing, over and over while they keep at it.
+    pub fn swing(&mut self, anim: Anim, t: f64, length: f32) -> Option<f32> {
+        if anim != Anim::Act { self.swing = None; return None; }
+        let from = *self.swing.get_or_insert(t);
+        Some((t - from).max(0.0) as f32 % length)
     }
 }
 
@@ -224,6 +233,40 @@ mod tests {
         for (name, (lo, hi)) in [("perfect", watched(|_| 0.02)), ("jitter", watched(|i| 0.075 + wobble(i))), ("stalls", watched(|i| 0.075 + wobble(i) + if i % 43 == 0 { 0.2 } else { 0.0 }))] {
             assert!(lo > 0.55 && hi < 1.45, "{name}: {lo:.2}..{hi:.2} of the real pace");
         }
+    }
+
+    /// Your game has been open for ten minutes; the bay you join has just woken up, or been restarted.
+    #[test]
+    fn a_young_server_does_not_freeze_the_neighbours() {
+        let pose = |x| Pose { x, y: 0.0, facing: Facing::Right, anim: Anim::Walk };
+        let (mut clock, mut now) = (ServerClock::default(), 600.0);
+        clock.advance(now, 0.016);
+        let mut track = Track::new(clock.stamp(now), pose(3.0));
+        assert_eq!(track.sample(clock.play()).x, 3.0);
+        for i in 0..20u64 {
+            now += SNAPSHOT_EVERY as f64 * TICK_DT as f64;
+            let tick = 1 + i * SNAPSHOT_EVERY;
+            clock.observe(tick, now);
+            track.push(tick as f64 * TICK_DT as f64, pose(3.0 + 0.1 * (i + 1) as f32));
+            clock.advance(now, SNAPSHOT_EVERY as f64 * TICK_DT as f64);
+            let x = track.sample(clock.play()).x;
+            assert!(x.is_finite() && x >= 3.0, "{x}");
+        }
+        let x = track.sample(clock.play()).x;
+        assert!(x > 4.5, "still at {x}");
+        // Once the clock is known, stamps are server time.
+        assert!((clock.stamp(now) - 39.0 * TICK_DT as f64).abs() < 0.2 * SNAPSHOT_EVERY as f64);
+    }
+
+    #[test]
+    fn others_swing_for_as_long_as_they_act() {
+        let mut t = Track::new(0.0, Pose { x: 0.0, y: 0.0, facing: Facing::Down, anim: Anim::Idle });
+        assert_eq!(t.swing(Anim::Idle, 1.0, 0.3), None);
+        assert_eq!(t.swing(Anim::Act, 1.1, 0.3), Some(0.0));
+        assert!((t.swing(Anim::Act, 1.3, 0.3).unwrap() - 0.2).abs() < 1e-4);
+        assert!((t.swing(Anim::Act, 1.5, 0.3).unwrap() - 0.1).abs() < 1e-4);
+        assert_eq!(t.swing(Anim::Walk, 1.6, 0.3), None);
+        assert_eq!(t.swing(Anim::Act, 2.0, 0.3), Some(0.0));
     }
 
     #[test]

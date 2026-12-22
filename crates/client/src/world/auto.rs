@@ -24,6 +24,7 @@ impl World {
 
     /// Dry ways are preferred. False if there is none to within `near` tiles.
     pub fn go(&mut self, s: &ClientState, to: Vector2, near: f32) -> bool {
+        self.collide(s);
         let Some(map) = self.map else { return false };
         let start = (self.pred.body.x.floor() as i32, self.pred.body.y.floor() as i32);
         let mut from = HashMap::from([(start, (0u32, start))]);
