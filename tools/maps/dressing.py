@@ -21,7 +21,7 @@ def dress(m, level):
     s((R("P")) & (road < 8), {"palm_tree": 3, "coconut_palm": 1}, .05, 4, on="s")
 
     # Sunrise Beach: palms at the back of the sand, shells of life at the front.
-    s(R("S"), {"palm_tree": 6, "coconut_palm": 2, "banana_tree": .6}, np.where(shore > 5, .10 + grove * .3, .01) * calm, 3, on="gs")
+    s(R("S"), {"palm_tree": 6, "coconut_palm": 2, "banana_tree": .6}, np.where(shore > 5, .025 + grove * .2, .008) * calm, 3, on="gs")
     s(R("S"), {"tall_grass": 4, "flower_patch": 3, "berry_bush": .6, "prickly_pear_cactus": .5}, (n2 > .5) * .35, 1, on="g")
     s(R("S"), {"small_rock": 3, "big_rock": 1, "log_pile": .4}, .012, 4, on="s")
     s(R("S") | R("L") | R("P"), {"seaweed_patch": 3, "kelp_bed": 2, "coral_patch": 3}, (n3 > .5) * (shore == 0) * .16, 2, on="w")
@@ -34,7 +34,7 @@ def dress(m, level):
 
     # Kopje Highlands: bare warm rock, aloes and thorn trees; ore gets better with height.
     K = R("K")
-    s(K, {"acacia_tree": 6, "baobab_small": 1, "marula_tree": .8, "prickly_pear_cactus": 2}, (.05 + grove * .25) * calm, 3, on="gr")
+    s(K, {"acacia_tree": 6, "baobab_small": 1, "marula_tree": .8, "prickly_pear_cactus": 2}, (.012 + grove * .16) * calm, 3, on="gr")
     s(K, {"small_rock": 5, "big_rock": 4, "boulder_mossy": 3}, (.02 + (n2 > .58) * .14), 2, on="gr")
     s(K & (level == 1), {"copper_node": 4, "coal_node": 3, "clay_mound": 1, "small_rock": 2}, .022, 4, on="gr")
     s(K & (level == 2), {"copper_node": 3, "coal_node": 3, "iron_node": 4, "geode_rock": .5}, .032, 4, on="gr")
@@ -43,14 +43,14 @@ def dress(m, level):
 
     # Fern Vale: walls of green with winding clearings.
     J = R("V")
-    s(J, {"fern_tree": 7, "palm_tree": 2, "banana_tree": 1, "mango_tree": .8, "bamboo_clump": 3, "fig_tree": .6}, (.12 + grove * .6) * calm, 2, on="jg")
-    s(J, {"fern_clump": 6, "tall_grass": 2, "flower_patch": 1.4}, (.08 + (n2 > .5) * .4), 1, on="jg")
+    s(J, {"fern_tree": 7, "palm_tree": 2, "banana_tree": 1, "mango_tree": .8, "bamboo_clump": 3, "fig_tree": .6}, (.025 + grove * .4) * calm, 2, on="jg")
+    s(J, {"fern_clump": 6, "tall_grass": 2, "flower_patch": 1.4}, (.04 + (n2 > .54) * .32), 1, on="jg")
     s(J, {"boulder_mossy": 3, "amber_node": 2, "big_rock": 1, "raspberry_bush": 1, "clay_mound": 1, "bones_decor": .5, "stump": .6}, .022, 4, on="jg")
     s(J, {"lily_pads": 4, "reed_clump": 3}, .12, 2, on="w")
 
     # Whisper Woods: the thickest trees, mushrooms and moss.
     F = R("W")
-    s(F, {"pine_tree": 7, "birch_tree": 3, "oak_tree": 3}, (.16 + grove * .6) * calm, 2, on="fg")
+    s(F, {"pine_tree": 7, "birch_tree": 3, "oak_tree": 3}, (.04 + grove * .45) * calm, 2, on="fg")
     s(F, {"fern_clump": 4, "mushroom_ring": .5, "tall_grass": 2, "flower_patch": 1, "glow_shroom": .7}, (.05 + (n2 > .52) * .3), 1, on="fg")
     s(F, {"boulder_mossy": 3, "stump": 2, "blueberry_wild": 2, "raspberry_bush": 1, "log_pile": 1, "small_rock": 1}, .025, 3, on="fg")
     s(F, {"lily_pads": 4, "reed_clump": 3}, .14, 2, on="w")
@@ -60,12 +60,12 @@ def dress(m, level):
     s(X, {"basalt_node": 5, "coal_node": 3, "small_rock": 1, "big_rock": 1.5}, (.02 + (n2 > .56) * .09), 2, on="bdr")
     s(X & (level >= 3), {"iron_node": 3, "gold_node": 2.4, "geode_rock": 2, "crystal_node": 1}, .03, 4, on="bdr")
     s(X & (level >= 4), {"star_crystal": 1, "gold_node": 2}, .02, 6, on="bdr")
-    s(X & (level <= 2), {"acacia_tree": 3, "prickly_pear_cactus": 3, "pine_tree": 1.5}, (.03 + grove * .16) * calm, 3, on="bd")
+    s(X & (level <= 2), {"acacia_tree": 3, "prickly_pear_cactus": 3, "pine_tree": 1.5}, (.01 + grove * .1) * calm, 3, on="bd")
     s(X, {"steam_vent": 1, "tall_grass": 1.4}, .02, 3, on="bd")
 
     # Moonlit Lagoon: willowy birches and things that glow.
     G = R("L")
-    s(G, {"birch_tree": 5, "pine_tree": 3, "fern_tree": 1, "peach_tree": .4}, (.05 + grove * .45) * calm, 3, on="gf")
+    s(G, {"birch_tree": 5, "pine_tree": 3, "fern_tree": 1, "peach_tree": .4}, (.012 + grove * .3) * calm, 3, on="gf")
     s(G, {"glow_shroom": 4, "fern_clump": 2, "flower_patch": 3, "tall_grass": 3}, (.05 + (n2 > .52) * .3), 1, on="gf")
     s(G, {"crystal_cluster": 1.5, "boulder_mossy": 2, "amethyst_node": .8, "crystal_node": .8, "berry_bush": 1, "stump": 1}, .018, 4, on="gf")
     s(G & (m.yy > 184) & (m.yy < 222) & (m.xx > 24) & (m.xx < 88), {"lily_pads": 3, "reed_clump": 3}, .15, 2, on="w")
