@@ -67,7 +67,7 @@ pub fn fixture() -> Content {
     let any = |item: &str, habitat: &str| json!({"item": item, "weight": 10, "habitat": habitat, "size": [10.0, 30.0], "difficulty": 2});
     let c = Content {
         items: list::<ItemDef>(items).into_iter().map(|d| (d.id.clone(), d)).collect(),
-        fish: list(json!([any("sardine", "shore"), any("perch", "river"), any("tuna", "deep")])),
+        fish: list(json!([any("sardine", "shore"), any("perch", "pond"), any("tuna", "deep")])),
         bugs: list(json!([{"item": "monarch", "weight": 10, "habitat": "flying", "size": [4.0, 9.0], "difficulty": 5, "regions": ["clover_meadow"]}])),
         forage: list(json!([
             {"item": "daisy", "weight": 10, "regions": ["clover_meadow"]}, {"item": "scallop", "weight": 10, "regions": ["sunrise_beach"]},
