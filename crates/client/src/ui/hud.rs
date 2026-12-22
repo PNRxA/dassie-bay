@@ -335,7 +335,8 @@ fn tracked(s: &ClientState) -> Option<Tracked> {
     let d = content().quests.get(id)?;
     let p = q.active.get(id)?;
     let (mut step, n) = text::quest_step(d, p, &s.world.big_dig);
-    if p.ready && let Some(who) = text::quest_npc(d, p) { step = about(step, &who, s); }
+    let talk = d.steps.get(p.step).is_some_and(|q| matches!(q.goal, Goal::Talk { .. }));
+    if (p.ready || talk) && let Some(who) = text::quest_npc(d, p) { step = about(step, &who, s); }
     Some((d.name.clone(), step, n, p.ready))
 }
 
@@ -509,10 +510,16 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
     }
 }
 
+fn toast_lines(t: &Toast) -> Vec<String> { text::wrap(&t.text, if big() { 178.0 } else { 150.0 } - if t.icon.is_some() { 20.0 } else { 0.0 }, &read_width) }
+
 fn toasts(p: &mut Painter, st: &Shown, w: f32) {
     let mut y: f32 = if st.race.is_some() || st.s.quest.is_some() { if big() { 91.0 } else { 72.0 } } else { 8.0 };
-    // Under a fanfare, not behind it.
-    if !st.fanfares.is_empty() { y = y.max(if big() { 128.0 } else { 116.0 }); }
+    // Under a fanfare, not behind it, as far down as they still all fit.
+    if !st.fanfares.is_empty() {
+        let tall: f32 = st.toasts.iter().map(|t| toast_lines(t).len() as f32 * read_line() + 12.0).sum::<f32>() + if st.s.ask.is_some() { 60.0 } else { 0.0 };
+        let low: f32 = if big() { 128.0 } else { 116.0 };
+        y = y.max(low.min(p.size.y - 6.0 - tall));
+    }
     // Somebody waiting for an answer stays put, on top, and takes no key but its own.
     if let Some((name, left)) = &st.s.ask {
         let k = super::keys::any_hint("trade");
@@ -534,7 +541,7 @@ fn toasts(p: &mut Painter, st: &Shown, w: f32) {
     for t in &st.toasts {
         let k = presence(now() - t.born, TOAST_TIME);
         let ix = if t.icon.is_some() { 20.0 } else { 0.0 };
-        let lines = text::wrap(&t.text, if big() { 178.0 } else { 150.0 } - ix, &read_width);
+        let lines = toast_lines(t);
         let tw = lines.iter().map(|l| read_width(l)).fold(0.0, f32::max) + ix + 15.0;
         let th = (lines.len() as f32 * read_line() + 9.0).max(if ix > 0.0 { 22.0 } else { 0.0 });
         let x = (w - (tw + 5.0) * k).round();

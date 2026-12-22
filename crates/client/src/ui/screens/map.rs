@@ -68,12 +68,19 @@ fn region_centres(m: &WorldMap) -> Vec<(Id, f32, f32)> {
 fn whereabouts(npc: &str, s: &ClientState) -> Option<(&'static str, (f32, f32))> {
     let (n, m) = (content().npcs.get(npc)?, content().maps.get("overworld")?);
     if s.zone.zone == "overworld" && let Some(e) = s.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id, .. } if id == npc)) { return Some(("overworld", (e.x, e.y))); }
+    // On the day of a festival everybody is there.
+    if let Some(p) = s.world.festival.as_ref().and_then(|f| m.spots.get(&content().festivals.get(f)?.spot)) { return Some(("overworld", (p.x, p.y))); }
+    let (e, _) = diary(n, s)?;
+    let p = if e.zone == "overworld" { m.spots.get(&e.spot) } else { m.spots.get(&format!("door_{}", e.zone)) }?;
+    Some((&e.zone, (p.x, p.y)))
+}
+/// What a neighbour's diary says for now, and the hour it changes.
+fn diary(n: &'static NpcDef, s: &ClientState) -> Option<(&'static ScheduleDef, u32)> {
     let wet = matches!(s.world.weather, Weather::Rain | Weather::Storm | Weather::Snow) && !n.rainy_schedule.is_empty();
     let day = if wet { &n.rainy_schedule } else { &n.schedule };
     let h = s.time().hour();
     let e = day.iter().rfind(|e| e.hour <= h).or(day.last())?;
-    let p = if e.zone == "overworld" { m.spots.get(&e.spot) } else { m.spots.get(&format!("door_{}", e.zone)) }?;
-    Some((&e.zone, (p.x, p.y)))
+    Some((e, day.iter().find(|e| e.hour > h).or(day.first())?.hour))
 }
 fn npc_spot(npc: &str, s: &ClientState) -> Option<(f32, f32)> { whereabouts(npc, s).map(|w| w.1) }
 /// Corners of the bay that people know by name, closer than a region.
@@ -81,6 +88,7 @@ const CORNERS: [(&str, &str); 10] = [("dock", "The dock"), ("dock_end", "The end
     ("farm_gate", "Tilly's farm"), ("farm_barn", "Tilly's farm"), ("beach_fire", "The beach campfire"), ("baobab_roots", "The great baobab"), ("tidepools", "The tidepools")];
 /// "Town Hall", "The dock" or "Burrow Lane": where to look for a neighbour just now.
 pub fn npc_place(npc: &str, s: &ClientState) -> Option<String> {
+    if let Some((e, until)) = content().npcs.get(npc).and_then(|n| diary(n, s)) && e.activity == NpcActivity::Sleep && s.world.festival.is_none() { return Some(format!("asleep until {until}:00")); }
     let (zone, (x, y)) = whereabouts(npc, s)?;
     if zone != "overworld" { return content().maps.get(zone).map(|m| m.name.clone()); }
     let m = content().maps.get(zone)?;

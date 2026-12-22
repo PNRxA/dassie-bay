@@ -13,7 +13,7 @@
   ],
   "steps": [
    {
-    "text": "Say hello to Nibbles in the general store, just west of the plaza",
+    "text": "Say hello to Nibbles, just west of the plaza",
     "goal": {"type": "talk", "npc": "nibbles"},
     "say": [
      "Bronwyn sent you? A NEW CUSTOMER! I mean a new neighbour! I mean both! I had a welcome bun for you! It was a long morning! It was a VERY welcome bun!",
@@ -21,7 +21,7 @@
     ]
    },
    {
-    "text": "Meet Granny Kopje by the baobab, north of here. Your map shows her",
+    "text": "Meet Granny Kopje, north of here. Your map shows her",
     "goal": {"type": "talk", "npc": "granny"},
     "say": [
      "So you're the one Bronwyn wrote to. Hm. Cold hands, good ears. You'll stay, I think.",
@@ -306,11 +306,11 @@
    "You hear that water? After seven years asleep, that was the first thing in this village to wake up. So, sit. This one isn't about a goat.",
    "Four Pearls hung in the baobab's hollow. Tide, Sun, Ember, Frost. The founders put them there: a seal, a hyrax, a dinosaur, and one between them.",
    "While she had them, she hummed. Then came the storm, the Big Blow. In the morning the Pearls were gone, and she was asleep.",
-   "Folk say she's dead wood. But young Parker swears he hears something. Go and ask him, would you? You've got the ears for it."
+   "Folk say she's dead wood. The Professor's read up on it, and young Parker swears he still hears something. Go and ask them. You've got the ears."
   ],
   "steps": [
    {
-    "text": "Go and stand under the great tree on Burrow Lane",
+    "text": "Walk up Burrow Lane, where the great tree sleeps",
     "goal": {"type": "visit", "region": "burrow_lane"}
    },
    {
@@ -323,8 +323,8 @@
    }
   ],
   "complete": [
-   "Granny believes me? Huh. Okay. Come here, friend. Put your hand flat on the bark. Lower. Now don't listen. Just sort of... be there.",
-   "... Feel that? One note. It takes her about a minute to breathe it. She's not gone. She's really, really asleep.",
+   "Granny believes me? Huh. Okay. Come close, friend. I'll play you what I hear when my hand's on her bark. Don't listen hard. Just... be there.",
+   "... Mmmmmmm. That's it. One note. It takes her about a minute to breathe it. She's not gone. She's really, really asleep.",
    "I've been playing it back to her every night for seven years. I thought if she could hear somebody else was up, she might come round."
   ],
   "reward": {

@@ -1,7 +1,8 @@
 # The first hour
 
 What a new player, alone, in a new bay, is told, does and gets. It is worked out from the content, the map distances and the clock;
-**it has not been timed with real players**, so treat the minutes as give or take a third. Change it together with Act 1.
+**it has not been timed with real players**, so treat the minutes as give or take a third. A scripted player has been through it once
+(see "Timed once"). Change it together with Act 1.
 
 **The clock.** One real second is one game minute. A new bay starts on day 1 of spring at 08:00. Night falls at 18:00 (minute 10), and from
 then a bed skips to 06:00. The timeline assumes the player sleeps soon after dark. Days 1 and 2 are always sunny.
@@ -9,7 +10,8 @@ then a bed skips to 06:00. The timeline assumes the player sleeps soon after dar
 ## Rules
 1. Nothing in Act 1 before the bridge needs a wait for tomorrow, a season or a kind of weather.
 2. One new system at a time, and each reward lets you try the next thing at once.
-3. Every step says where, from the plaza. The map pins the neighbour; the tracker names who would like a word next.
+3. Every step says where, from the plaza. The map pins the neighbour; the tracker names who would like a word next, and where they are
+   at this hour (or until when they sleep). Side quests never take the story's place there.
 4. Something small and lovely that nobody asked for, early.
 
 ## Minute by minute
@@ -18,7 +20,7 @@ then a bed skips to 06:00. The timeline assumes the player sleeps soon after dar
 | 0-2 | Bronwyn's welcome: say hello to Nibbles, just west of the plaza | Plaza to the store, a few seconds. Pat the travel post | A letter with 5 apples and a chair; 500 pebbles, tools and 10 turnip seeds to start with | Walking, talking, shops |
 | 2-4 | Nibbles: pat travel posts, go up to Granny, north | About 55 tiles up Burrow Lane, past its travel post | | Fast travel, the map |
 | 4-5 | Granny: tell Bronwyn | Back by travel post | 200 pebbles, chair, table, flower | Friendship |
-| 5-7 | Granny: the round door in the baobab is yours. Place two things | Home | 100 pebbles, rug, candles. Granny explains the bed | Decorating, sleep |
+| 5-7 | Granny: the round door in the baobab is yours. Place two things | Home | 100 pebbles, rug, candles. Granny explains the bed (her own favours wait until after The Sleeping Tree) | Decorating, sleep |
 | 7-12 | Stig, in the workshop east of the plaza: chop three trees, craft anything | Trees along Burrow Lane, then his workbench | 150 pebbles, 6 planks, 10 stone, the Kopje Seat recipe | Tools, crafting |
 | 10-13 | Stig: Parker plays at sundown. `side_first_song`: any score will do | The plaza stage, 18:00 to 21:00 | 100 pebbles, honey toast | **Surprise: a first song** |
 | 13 | Granny's tip | Bed, straight to 06:00 | | A new day |
@@ -31,6 +33,32 @@ then a bed skips to 06:00. The timeline assumes the player sleeps soon after dar
 | 48-60 | Ankie: fell five trees, give to the bridge east of the village | The river board | 350 pebbles, hardwood | The first long goal |
 
 At the end of the hour there is a home, a crop, an egg in the nest, a friend or two, a mystery, and a bridge to build.
+
+## Timed once
+A script with real key presses in a new solo bay, doing only what the game said, from character creation (20 seconds allowed) to the bridge.
+It reads every page at 3.6 words a second, runs straight to places and knows where they are; its own fumbles were taken off, and the build
+was changed and reloaded on the way. So this is the **shortest** honest time, not a typical one. The egg was skipped, the song was sung.
+
+| Done | Plan | Script |
+|---|---|---|
+| Nibbles met | 2 | 1:20 |
+| Granny met | 4 | 2:15 |
+| Welcome to the Bay | 5 | 3:20 |
+| Room in the Roots | 7 | 5:25 |
+| Sticks and Stones | 12 | 8:20 |
+| First song | 13 | 10:55 |
+| In bed, day 1 | 13 | 11:35 |
+| Soil and Sunshine | 18 | 13:45 |
+| Something Fishy (about 12 seconds a fish) | 26 | 16:00 |
+| Small Wonders | 34 | 19:05 |
+| One gift to the fountain | 40 | 20:40 |
+| Fountain full, everything missing bought | 40 | 22:35 |
+| The Sleeping Tree | 48 | 26:05 |
+| One gift to the bridge | 60 | 29:10 |
+| Bridge full, wood and stone gathered alone | later | 35:55 |
+
+The plan leaves a person about twice the script's time, which is room for looking around. The slowest stretch was stone for the bridge:
+rocks are far apart round the village, and Nibbles' 7 pebbles apiece is the short way.
 
 ## The sums
 - **The fountain** takes 500 pebbles, 20 wood, 30 stone and 6 clay. If every bit of that is bought it comes to about 1,040 pebbles.
