@@ -198,7 +198,7 @@ impl Screen for MapScreen {
         let middle = self.look.or(me).unwrap_or((mw / 2.0, mh / 2.0));
         self.look = Some(middle);
         let view = chart_view(cx, w, h, if self.zoom { 3.0 } else { 1.0 }, middle, pins, None);
-        let foot = row_of(6, vec![button(if self.zoom { "Whole bay" } else { "Closer" }, |s: &mut MapScreen, _| s.zoom = !s.zoom).key("zoom"), cut(&note, col::SOFT).mid(), hints(&[("WASD", "look around")])]);
+        let foot = row_of(6, vec![button(if self.zoom { "Whole bay" } else { "Closer" }, |s: &mut MapScreen, _| s.zoom = !s.zoom).key("zoom"), cut(&note, col::SOFT).mid(), hints(&[(&keys::walk_hint(), "look around")])]);
         let seen = s.me.regions_seen.len();
         page_window::<MapScreen>(Page::Map, &if s.bay.is_empty() { "The bay".to_string() } else { s.bay.clone() }, vec![dim(&format!("{seen} {} found ", if seen == 1 { "place" } else { "places" }))], col_of(4, vec![view, foot]))
     }

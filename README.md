@@ -55,12 +55,21 @@ The first start compiles the game and imports the assets, which takes some minut
 | Map | M | D-pad up |
 | Quests, crafting, neighbours, collection | J, C, F, K | LB and RB flip through the open menu |
 | Emotes | G | D-pad down |
+| Visitors, or answer someone who asks to trade | Y | D-pad left |
 | Chat | Enter or T | |
 | Photo | P or F12 | D-pad right |
 | Full screen | F11 | |
 | Pause, back | Esc | Start, B |
 
-Buttons are named as on an Xbox pad. The game has the same list under Settings, Controls.
+Buttons are named as on an Xbox pad; the game shows the ones on yours. Every key and button except Esc, Start, F11, the
+number keys and the sticks can be changed under Settings, Controls, and prompts follow.
+
+**Photos** leave out the clock, hotbar and name tags. They are saved in a `photos` folder, and a note says where.
+
+**Comfort** (in Settings) has large text for talk, letters, quests, chat and signs; calm pictures without flashes, wobbles or
+sliding windows; tap to run instead of holding the key; always run; and gentle minigames.
+
+Somewhere you can't get out of? Pause, then "Stuck? Pop back to the plaza".
 
 ## Play together
 Weather, time, the museum, crops and building projects belong to everyone in a bay. Your quests, friendships, bag and home are your own.

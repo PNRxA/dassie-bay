@@ -1,6 +1,8 @@
 //! Immediate drawing on any Control, used for HUD, minigames, icons and slots.
 use super::skin::*;
 use crate::atlas::{Atlas, Frame, atlas};
+use super::big;
+use crate::ui::keys::{self, Glyph};
 use crate::ui::text;
 use dassie_shared::*;
 use godot::classes::{Control, FontFile, Texture2D};
@@ -179,14 +181,48 @@ impl Painter {
         }
     }
 
-    /// A keycap with its label, e.g. for prompts; returns its width.
+    /// Words to read, in the size the player likes; `y` is the top of the capitals.
+    pub fn read(&mut self, x: f32, y: f32, s: &str, c: Color) { if big() { self.title(x, y, s, c); } else { self.text(x, y, s, c); } }
+
+    /// A keycap with its label, or a gamepad button (see `keys::label`); returns its width.
     pub fn key(&mut self, x: f32, y: f32, k: &str) -> f32 {
-        let w = (width(k) + 6.0).max(12.0);
+        let w = cap_width(k);
+        if let Some(g) = keys::glyph(k) { self.pad_button(x, y, w, g); return w; }
         self.nine("key", r(x, y, w, 13.0));
         self.text_c(x + w / 2.0 + 0.5, y + 2.0, k, col::INK);
         w
     }
 }
+
+impl Painter {
+    fn pad_button(&mut self, x: f32, y: f32, w: f32, g: Glyph) {
+        let (cx, cy) = (x + 6.0, y + 6.0);
+        let face = |p: &mut Painter, c: Color| { p.disc(cx, cy, 6.5, col::DARK); p.disc(cx, cy, 5.5, c); };
+        match g {
+            Glyph::Round(l, c) => { face(self, hex(c)); self.text_c(cx + 0.5, cy - 3.0, l, col::CREAM); }
+            Glyph::Cross => { face(self, hex(0x3a3049)); for i in -2..=2 { for s in [-1.0, 1.0] { self.rect(r(cx + i as f32 - 0.5, cy + i as f32 * s - 0.5, 1.0, 1.0), hex(0x9ec3ee)); } } }
+            Glyph::Circle => { face(self, hex(0x3a3049)); self.disc(cx, cy, 3.5, hex(0xf2917e)); self.disc(cx, cy, 2.4, hex(0x3a3049)); }
+            Glyph::Square => { face(self, hex(0x3a3049)); self.rect(r(cx - 3.0, cy - 3.0, 6.0, 6.0), hex(0xe7a9d3)); self.rect(r(cx - 2.0, cy - 2.0, 4.0, 4.0), hex(0x3a3049)); }
+            Glyph::Triangle => { face(self, hex(0x3a3049)); for i in 0..4 { let h = i as f32; self.rect(r(cx - 1.0 - h, cy - 3.0 + h, 1.0, 1.0), hex(0x8fd0a5)); self.rect(r(cx + h, cy - 3.0 + h, 1.0, 1.0), hex(0x8fd0a5)); } self.rect(r(cx - 4.0, cy + 1.0, 8.0, 1.0), hex(0x8fd0a5)); }
+            Glyph::Dpad(lit) => {
+                self.rect(r(x + 4.0, y, 5.0, 13.0), col::DARK);
+                self.rect(r(x, y + 4.0, 13.0, 5.0), col::DARK);
+                let (dx, dy) = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)][lit as usize % 4];
+                for (ox, oy) in [(4.0, 0.0), (-4.0, 0.0), (0.0, 4.0), (0.0, -4.0), (0.0, 0.0)] { self.rect(r(x + 5.0 + ox, y + 5.0 + oy, 3.0, 3.0), if (ox, oy) == (dx * 4.0, dy * 4.0) { col::GOLD } else { hex(0x6b5f7d) }); }
+            }
+            Glyph::Stick => { self.disc(cx, cy, 6.5, col::DARK); self.disc(cx, cy, 5.5, hex(0x6b5f7d)); self.disc(cx, cy - 1.0, 3.5, col::CREAM); self.disc(cx, cy - 1.0, 2.0, col::SAND); }
+            Glyph::Word(l) => { self.boxed(r(x, y, w, 12.0), hex(0x6b5f7d), col::DARK, 3); self.text_c(x + w / 2.0 + 0.5, y + 3.0, l, col::CREAM); }
+        }
+    }
+}
+/// Room a key or button takes in a line of hints.
+pub fn cap_width(k: &str) -> f32 {
+    match keys::glyph(k) { Some(Glyph::Word(l)) => (width(l) + 7.0).max(13.0), Some(_) => 13.0, None => (width(k) + 6.0).max(12.0) }
+}
+
+/// Words to read: how wide, and how far apart the lines are.
+pub fn read_width(s: &str) -> f32 { if big() { title_width(s) } else { width(s) } }
+pub fn read_line() -> f32 { if big() { 16.0 } else { 11.0 } }
 
 pub fn ui_frame(key: &str) -> Option<Frame> { atlas("ui")?.frame(key) }
 

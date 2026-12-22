@@ -62,13 +62,13 @@ impl Screen for QuestLog {
                 cut_title(&d.name, col::WOOD),
                 tc(&format!("{} from {}", match d.kind { QuestKind::Main => "Bay story", QuestKind::Friendship => "Friendship", QuestKind::Side => "Favour" }, text::npc_name(&d.giver)), col::ORANGE),
             ]).grow().mid()]));
-            let mut inner: Kids = vec![para(&d.summary, 226.0, col::INK)];
+            let mut inner: Kids = vec![read_para(&d.summary, 226.0, col::INK)];
             let p = q.active.get(&d.id);
             for (i, s) in d.steps.iter().enumerate() {
                 let now_ = p.map_or(d.steps.len(), |p| if p.ready { d.steps.len() } else { p.step });
                 if i > now_ { break; }
                 let tick = ui_icon(if i < now_ { "check_on" } else { "check_off" });
-                let mut words = vec![para(&s.text, 200.0, if i < now_ { col::SOFT } else { col::INK })];
+                let mut words = vec![read_para(&s.text, 200.0, if i < now_ { col::SOFT } else { col::INK })];
                 let n = text::goal_count(&s.goal);
                 if i == now_ && n > 1 {
                     let have = p.map_or(0, |p| p.count).min(n);
@@ -104,7 +104,7 @@ impl Screen for Dailies {
             let act = if t_.claimed { row_of(3, vec![ui_icon("check_on"), dim("Thank you!")]) } else if done { primary("Collect", move |_: &mut Dailies, cx| { cx.send(ClientMsg::ClaimDaily(id.clone())); cx.sfx("coin"); }).key(&format!("claim {}", t_.id)) } else {
                 row_of(4, vec![progress(have as f32 / n as f32, 50.0, 7.0, col::LEAF), dim(&format!("{}/{}", text::commas(have), text::commas(n)))])
             };
-            tinted_card(if t_.claimed { hex(0xf1e2bb) } else { col::CREAM }, hex(0xe2c796), col_of(3, vec![row_of(4, vec![para(&d.text, 220.0, if t_.claimed { col::FAINT.darkened(0.1) } else { col::INK }).grow().mid(), act.mid()]), rewards(&d.reward, 300.0)]))
+            tinted_card(if t_.claimed { hex(0xf1e2bb) } else { col::CREAM }, hex(0xe2c796), col_of(3, vec![row_of(4, vec![read_para(&d.text, 220.0, if t_.claimed { col::FAINT.darkened(0.1) } else { col::INK }).grow().mid(), act.mid()]), rewards(&d.reward, 300.0)]))
         }).collect();
         let body = if kids.is_empty() { nothing("The board is bare. New notes go up at dawn.", 200.0) } else { scroll("dailies", col_of(4, kids)) };
         centred(window::<Dailies>(370.0, 222.0, "icon_quest", "Today's odd jobs", vec![dim("Fresh notes every dawn "), ], body))

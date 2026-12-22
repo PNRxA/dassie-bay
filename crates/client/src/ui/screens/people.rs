@@ -87,7 +87,7 @@ impl Screen for Players {
             let mut row = vec![info];
             let id = p_.id;
             if mine { let (w, c) = hud::ping_word(cx.ping); row.push(tc(&w, c).mid()); } else {
-                let asked = cx.trade_asks.iter().any(|a| a.0 == id);
+                let asked = cx.trade_asks.iter().any(|a| a.from == id);
                 row.push(if asked { primary("Trade now", move |_: &mut Players, cx| ask(id, cx)) } else { button("Trade", move |_: &mut Players, cx| { ask(id, cx); cx.sfx("ui_click"); }) }.key(&format!("t{id}")).mid());
             }
             rows.push(tinted_card(if mine { col::CREAM } else { hex(0xf6e4b8) }, hex(0xe2c796), row_of(6, row)));
@@ -107,26 +107,12 @@ impl Screen for Players {
     }
     fn page(&self) -> Option<Page> { Some(Page::Players) }
 }
-fn ask(id: PlayerId, cx: &mut Cx) { cx.trade_asks.retain(|a| a.0 != id); cx.send(ClientMsg::TradeRequest(id)); }
+pub fn ask(id: PlayerId, cx: &mut Cx) { cx.trade_asks.retain(|a| a.from != id); cx.send(ClientMsg::TradeRequest(id)); }
 /// Zone id in words.
 pub fn place_name(zone: &str) -> String {
     if zone.starts_with("home:") { return "In a burrow".into(); }
     if zone == "overworld" { return "Out and about".into(); }
     text::region_name(zone)
-}
-
-pub struct TradeAsk { pub from: PlayerId, pub name: String }
-impl Screen for TradeAsk {
-    fn build(&mut self, _cx: &mut Cx) -> Gd<Control> {
-        let id = self.from;
-        centred(boxed("panel", margin(6, 4, col_of(7, vec![
-            para_c(&format!("{} would like to trade with you.", self.name), 190.0, col::INK),
-            row_of(4, vec![primary("Let's trade", move |_: &mut TradeAsk, cx| { ask(id, cx); cx.close(); }).grow().first(), button("Not now", |s: &mut TradeAsk, cx| s.back(cx)).grow()]),
-        ]))))
-    }
-    fn back(&mut self, cx: &mut Cx) { let id = self.from; cx.trade_asks.retain(|a| a.0 != id); cx.send(ClientMsg::TradeAccept(false)); cx.close(); }
-    fn dims(&self) -> bool { false }
-    fn hud(&self) -> bool { true }
 }
 
 pub struct Trade { st: TradeState, mine: Vec<(u8, u32)>, pebbles: u32 }

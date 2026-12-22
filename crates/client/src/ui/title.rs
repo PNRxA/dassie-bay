@@ -1,6 +1,7 @@
 //! Title screen, character creator, hosting and joining, and connection states.
 use super::kit::*;
 use super::{Profile, UiAction, book, scene, screens, text};
+use crate::local;
 use dassie_shared::*;
 use godot::classes::Control;
 use godot::prelude::*;
@@ -25,7 +26,8 @@ pub struct Title {
     port: Option<String>,
     password: Option<String>,
     address: Option<String>,
-    join_password: String,
+    /// Typed here and now; the ones we remember are looked up by address.
+    join_password: Option<String>,
     error: String,
     look: Option<Profile>,
     delete: Option<usize>,
@@ -49,15 +51,44 @@ fn label_row(name: &str, field: Gd<Control>) -> Gd<Control> { row_of(6, vec![t(n
 impl Title {
     pub fn at(mode: Mode) -> Title { Title { mode, ..Default::default() } }
 
-    fn go(&mut self, mode: Mode) { self.mode = mode; self.error.clear(); self.delete = None; }
+    fn go(&mut self, mode: Mode) { self.mode = mode; self.error.clear(); self.bay.clear(); (self.address, self.join_password) = (None, None); self.delete = None; }
     /// Everyone makes a character before their first bay.
     fn play(&mut self, then: Then, cx: &mut Cx) {
         if cx.book.created { self.go(match then { Then::Bays => Mode::Bays, Then::Host => Mode::Host, Then::Join => Mode::Join, Then::Back => Mode::Main }); }
         else { self.then = then; self.look = None; self.go(Mode::Creator); }
     }
+    /// Open a bay by name, making it if there is none.
     fn start(&mut self, bay: &str, public: bool, cx: &mut Cx) {
         let bay = clean_text(bay, 24);
         if bay.is_empty() { self.error = "Every bay needs a name.".into(); return; }
+        // A new one never moves in on an old one, however alike the names are.
+        let (bay, file) = match cx.book.bay(&bay).cloned() {
+            Some(b) if !b.file.is_empty() => (b.name, b.file),
+            Some(b) => { let f = local::file_of(&b.name); (b.name, f) }
+            None => { let f = local::new_file(&bay); (bay, f) }
+        };
+        self.open(bay, file, public, cx);
+    }
+    /// Make a bay; if the name is taken, suggest another instead of opening that one.
+    fn start_new(&mut self, cx: &mut Cx) {
+        let bay = clean_text(&self.bay, 24);
+        if let Some(old) = cx.book.bay(&bay).map(|b| b.name.clone()) {
+            self.bay = cx.book.free_name(&bay, 24);
+            self.error = format!("You already have a bay called {old}. How about this?");
+            return;
+        }
+        // Saves that the address book has lost sight of.
+        let old = local::old_file(&bay);
+        let lost = [local::new_file(&bay), old].into_iter().find(|f| local::saved(f) && !cx.book.bays.iter().any(|b| b.file == *f || b.file.is_empty() && local::old_file(&b.name) == *f));
+        if let Some(f) = lost.filter(|_| !bay.is_empty()) {
+            cx.book.played_bay(&bay, &f);
+            self.error = format!("There is already a bay called {bay} on this computer. It is back in your list; this name is still free.");
+            self.bay = cx.book.free_name(&bay, 24);
+            return;
+        }
+        self.start(&bay, false, cx);
+    }
+    fn open(&mut self, bay: String, file: String, public: bool, cx: &mut Cx) {
         let profile = cx.book.profile.clone();
         let (mut port, mut password) = (0, String::new());
         if public {
@@ -67,8 +98,8 @@ impl Title {
             (cx.book.host_port, cx.book.host_password) = (port, password.clone());
         }
         cx.hosting = public.then(|| (port, password.clone()));
-        cx.book.played_bay(&bay);
-        let a = UiAction::StartLocal { bay, public, port, password, profile };
+        cx.book.played_bay(&bay, &file);
+        let a = UiAction::StartLocal { bay, file, public, port, password, profile };
         cx.retry = Some(a.clone());
         cx.act(a);
     }
@@ -118,13 +149,13 @@ impl Title {
         centred(window::<Title>(270.0, 180.0, "icon_home", "Your bays", vec![], body))
     }
 
-    fn new_bay(&mut self, _cx: &mut Cx) -> Gd<Control> {
-        if self.bay.is_empty() { self.bay = "Dassie Bay".into(); }
+    fn new_bay(&mut self, cx: &mut Cx) -> Gd<Control> {
+        if self.bay.is_empty() { self.bay = cx.book.free_name("Dassie Bay", 24); }
         let body = col_of(7, vec![
             para("What shall we call it? Your friends will see this name when they visit.", 230.0, col::SOFT),
-            entry_with(&self.bay, "Bay name", 24, false, |s: &mut Title, v| s.bay = v, |s: &mut Title, cx| { let b = s.bay.clone(); s.start(&b, false, cx); }).first(),
+            entry_with(&self.bay, "Bay name", 24, false, |s: &mut Title, _, v| s.bay = v, |s: &mut Title, cx| s.start_new(cx)).first(),
             self.error_line(),
-            row_of(4, vec![primary("Set sail", |s: &mut Title, cx| { let b = s.bay.clone(); s.start(&b, false, cx); }).grow(), button("Back", |s: &mut Title, _| s.go(Mode::Bays)).grow()]),
+            row_of(4, vec![primary("Set sail", |s: &mut Title, cx| s.start_new(cx)).grow(), button("Back", |s: &mut Title, _| s.go(Mode::Bays)).grow()]),
         ]);
         centred(window::<Title>(250.0, 0.0, "icon_travel", "A new bay", vec![], body))
     }
@@ -154,9 +185,14 @@ impl Title {
     fn join_page(&mut self, cx: &mut Cx) -> Gd<Control> {
         let now_ = book::unix_now();
         let recent = cx.book.servers.clone();
-        if self.address.is_none() { self.address = Some(recent.first().map_or(String::new(), |s| s.address.clone())); self.join_password = recent.first().map_or(String::new(), |s| s.password.clone()); }
+        if self.address.is_none() { self.address = Some(recent.first().map_or(String::new(), |s| s.address.clone())); }
         let addr = self.address.clone().unwrap_or_default();
-        let go = |s: &mut Title, cx: &mut Cx| { let (a, p) = (s.address.clone().unwrap_or_default(), s.join_password.clone()); s.join(a, p, cx); };
+        let password = self.join_password.clone().unwrap_or_else(|| cx.book.password_for(&addr));
+        let go = |s: &mut Title, cx: &mut Cx| {
+            let a = s.address.clone().unwrap_or_default();
+            let p = s.join_password.clone().unwrap_or_else(|| cx.book.password_for(&a));
+            s.join(a, p, cx);
+        };
         let mut rows: Kids = vec![];
         for (i, b) in recent.into_iter().enumerate() {
             let (name, ago) = (b.address.clone(), book::ago(now_, b.played));
@@ -168,8 +204,13 @@ impl Title {
         }
         let empty = rows.is_empty();
         let body = col_of(5, vec![
-            label_row("Address", entry_with(&addr, "play.example.org or 192.168.1.24", 100, false, |s: &mut Title, v| s.address = Some(v), go).first()),
-            label_row("Password", entry_with(&self.join_password, "If they set one", 32, true, |s: &mut Title, v| s.join_password = v, go)),
+            label_row("Address", entry_with(&addr, "play.example.org or 192.168.1.24", 100, false, |s: &mut Title, cx, v| {
+                // The dots below belong to the address they were saved with, and go when it does.
+                let old = cx.book.password_for(s.address.as_deref().unwrap_or(""));
+                if s.join_password.is_none() && old != cx.book.password_for(&v) { cx.dirty = true; }
+                s.address = Some(v);
+            }, go).first()),
+            label_row("Password", entry_with(&password, "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go)),
             self.error_line(),
             dim(if empty { "" } else { "Visited before" }),
             scroll("servers", col_of(2, rows)),
@@ -183,7 +224,7 @@ impl Title {
             let mut p = cx.book.profile.clone();
             if !cx.book.created && p.appearance.wearing.is_empty() { p.appearance.wearing.insert(WearSlot::Head, "straw_hat".into()); }
             // There is no typing on a gamepad, so offer a name to go with.
-            if p.name.is_empty() && crate::ui::hud::pad() { p.name = PET_NAMES[godot::classes::Time::singleton().get_ticks_msec() as usize % PET_NAMES.len()].into(); }
+            if p.name.is_empty() && super::keys::pad() { p.name = PET_NAMES[godot::classes::Time::singleton().get_ticks_msec() as usize % PET_NAMES.len()].into(); }
             self.look = Some(p);
         }
         let me = self.look.clone().expect("set above");
@@ -235,7 +276,7 @@ impl Title {
             col_of(4, vec![preview, para_c(perk, 110.0, col::SOFT), plain().tall()]).min(112.0, 0.0),
             col_of(4, vec![
                 dim("Your name"),
-                entry_with(&me.name, "Name", 16, false, |s: &mut Title, v| if let Some(l) = &mut s.look { l.name = v; }, done).first(),
+                entry_with(&me.name, "Name", 16, false, |s: &mut Title, _, v| if let Some(l) = &mut s.look { l.name = v; }, done).first(),
                 self.error_line(),
                 dim("You are a…"),
                 row_of(3, species),

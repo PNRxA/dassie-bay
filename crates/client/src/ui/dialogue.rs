@@ -8,7 +8,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 const TEXT_W: f32 = 300.0;
-const LINES: usize = 4;
+/// Lines to a page; fewer when they are large.
+fn lines() -> usize { if big() { 3 } else { 4 } }
 /// Characters per second.
 const SPEED: f32 = 46.0;
 
@@ -18,7 +19,7 @@ pub struct Talk { pages: Vec<Vec<String>>, page: usize, shown: f32, blip: usize 
 impl Talk {
     /// Long pages are split so nothing is ever cut off.
     pub fn new(pages: &[String], w: f32, width: &dyn Fn(&str) -> f32) -> Talk {
-        let pages: Vec<Vec<String>> = pages.iter().flat_map(|p| text::wrap(p, w, width).chunks(LINES).map(<[String]>::to_vec).collect::<Vec<_>>()).collect();
+        let pages: Vec<Vec<String>> = pages.iter().flat_map(|p| text::wrap(p, w, width).chunks(lines()).map(<[String]>::to_vec).collect::<Vec<_>>()).collect();
         Talk { pages: if pages.is_empty() { vec![vec!["…".into()]] } else { pages }, page: 0, shown: 0.0, blip: 0 }
     }
     fn len(&self) -> usize { self.pages[self.page].iter().map(|l| l.chars().count()).sum() }
@@ -51,7 +52,7 @@ pub struct DialogueBox { d: Dialogue, talk: Rc<RefCell<Talk>>, stage: Stage, /**
 
 impl DialogueBox {
     pub fn new(d: Dialogue) -> DialogueBox {
-        let talk = Talk::new(&d.pages, TEXT_W, &width);
+        let talk = Talk::new(&d.pages, TEXT_W, &read_width);
         let mood = Rc::new(RefCell::new(d.mood));
         DialogueBox { d, talk: Rc::new(RefCell::new(talk)), stage: Stage::Talking, done: vec![], mood }
     }
@@ -62,7 +63,7 @@ impl DialogueBox {
         while !self.talk.borrow().last() || !self.talk.borrow().typed() { self.talk.borrow_mut().next(); }
         self
     }
-    fn say(&mut self, pages: &[String]) { *self.talk.borrow_mut() = Talk::new(pages, TEXT_W, &width); }
+    fn say(&mut self, pages: &[String]) { *self.talk.borrow_mut() = Talk::new(pages, TEXT_W, &read_width); }
     fn waiting(&self) -> bool { matches!(self.stage, Stage::Talking | Stage::Offer(_)) }
     fn has_choices(&self) -> bool { self.d.can_gift || self.d.shop.is_some() || self.offers().next().is_some() }
     fn offers(&self) -> impl Iterator<Item = &Id> { self.d.offers.iter().filter(|o| !self.done.contains(o)) }
@@ -119,7 +120,7 @@ impl DialogueBox {
 
 fn choice<S: Screen>(icon: &str, s: &str, f: impl Fn(&mut S, &mut Cx) + 'static) -> Gd<Control> {
     let (icon, s) = (icon.to_string(), s.to_string());
-    let c = button("", f).min(width(&s) + 36.0, 20.0).right().key(&s);
+    let c = button("", f).min(read_width(&s) + 36.0, 20.0).right().key(&s);
     animate(&c);
     let me = c.clone();
     on_draw(c, move |p| {
@@ -129,7 +130,7 @@ fn choice<S: Screen>(icon: &str, s: &str, f: impl Fn(&mut S, &mut Cx) + 'static)
             if now() % 0.8 < 0.4 { p.ui_c("icon_play", -7.0, h / 2.0); } else { p.ui_c("icon_play", -6.0, h / 2.0); }
         }
         if icon.is_empty() || !p.ui_c(&icon, 14.0, h / 2.0) { p.text(11.0, 6.0, "·", col::BARK); }
-        p.text(27.0, 6.0, &s, col::BARK);
+        p.read(27.0, if big() { 4.0 } else { 6.0 }, &s, col::BARK);
     })
 }
 
@@ -164,7 +165,7 @@ impl Screen for DialogueBox {
             for (i, l) in t.pages[t.page].iter().enumerate() {
                 let n = l.chars().count();
                 let part: String = l.chars().take(left).collect();
-                p.text(x + 83.0, top + i as f32 * 12.0, &part, col::INK);
+                p.read(x + 83.0, top + i as f32 * if big() { 16.0 } else { 12.0 }, &part, col::INK);
                 left = left.saturating_sub(n);
             }
             if waiting && t.typed() {
@@ -231,7 +232,7 @@ mod tests {
     fn pages_split_type_and_turn() {
         let long = "one two three four five six seven eight nine ten ".repeat(6);
         let mut t = Talk::new(&["Hi!".into(), long], 120.0, &w);
-        assert!(t.pages.len() > 2 && t.pages.iter().all(|p| p.len() <= LINES));
+        assert!(t.pages.len() > 2 && t.pages.iter().all(|p| p.len() <= lines()));
         assert!(!t.typed());
         assert!(t.next() && t.typed() && t.page == 0);
         assert!(t.next() && t.page == 1 && !t.typed());

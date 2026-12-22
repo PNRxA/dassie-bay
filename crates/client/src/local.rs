@@ -4,8 +4,6 @@ use crate::config::Overrides;
 use dassie_server::game::Game;
 use dassie_server::{JoinHook, ServerConfig, ServerHandle, start};
 use dassie_shared::*;
-use godot::classes::ProjectSettings;
-use godot::obj::Singleton;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -15,23 +13,20 @@ pub struct Local(ServerHandle);
 impl Local {
     /// Start a bay on this computer and return it with the URL to connect to.
     /// Solo listens on loopback on any free port; hosting listens to everyone.
-    pub fn start(bay: &str, public: bool, port: u16, password: &str, over: &Overrides) -> Result<(Local, String), String> {
+    pub fn start(bay: &str, file: &str, public: bool, port: u16, password: &str, over: &Overrides) -> Result<(Local, String), String> {
         let port = if port == 0 { DEFAULT_PORT } else { port };
         let config = ServerConfig {
             bay_name: bay.to_string(),
             bind: public.then(|| SocketAddr::from((Ipv4Addr::UNSPECIFIED, port))),
             password: if public { password.to_string() } else { String::new() },
-            db_path: Some(save_path(bay)),
+            db_path: Some(save_path(file)),
             on_join: (*over != Overrides::default()).then(|| { let o = over.clone(); JoinHook(Arc::new(move |g, p| apply(g, p, &o))) }),
             farewell: Some("The host has gone home, so the bay is closed for now. Everything you did is saved there.".into()),
             ..Default::default()
         };
         let server = start(config).map_err(|e| {
             tracing::error!("{e:#}");
-            let why = format!("{e:#}");
-            if why.contains("listening on") { format!("Port {port} is already busy. Is another bay open on this computer?") }
-            else if why.contains("another server") { "This bay is already open in another window.".into() }
-            else { format!("The bay couldn't open: {e}") }
+            trouble(&format!("{e:#}"), port)
         })?;
         let url = format!("ws://127.0.0.1:{}/", server.addr().port());
         Ok((Local(server), url))
@@ -41,18 +36,41 @@ impl Local {
     pub fn stop(self) { self.0.shutdown(); }
 }
 
-/// `user://saves/<name>.db`, one file per bay.
-fn save_path(bay: &str) -> PathBuf {
-    let dir = ProjectSettings::singleton().globalize_path("user://saves").to_string();
-    PathBuf::from(dir).join(format!("{}.db", file_stem(bay)))
+/// Why a bay would not open, in words that point the right way.
+fn trouble(why: &str, port: u16) -> String {
+    let has = |w: &[&str]| w.iter().any(|w| why.contains(w));
+    if has(&["listening on"]) { format!("Port {port} is already busy. Is another bay open on this computer?") }
+    else if has(&["newer version"]) { "This bay was last played with a newer version of the game. Update the game and it will open again. Nothing in it has been touched.".into() }
+    else if has(&["database is locked", "database table is locked"]) { "This bay is already open in another window.".into() }
+    else if has(&["not a database", "malformed", "reading the"]) { "This bay's save file is damaged and cannot be read. It has been left just as it is, in the saves folder.".into() }
+    else if has(&["disk is full", "full"]) { "There is no room left on the disk to open the bay.".into() }
+    else { format!("The bay couldn't open: {why}") }
 }
 
-/// Safe on every file system, and different for different names.
-fn file_stem(bay: &str) -> String {
-    let s: String = bay.trim().to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).take(40).collect();
-    let s = s.trim_matches('-').to_string();
-    if s.is_empty() || !bay.is_ascii() { let h = bay.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3)); format!("bay-{s}{h:x}") } else { s }
+/// `user://saves/<file>.db`, one file per bay.
+fn save_path(file: &str) -> PathBuf { crate::config::real("user://saves").join(format!("{file}.db")) }
+/// Is there a save by that name on this computer?
+pub fn saved(file: &str) -> bool { save_path(file).exists() }
+
+/// The save file for a new bay: legible, safe on every file system, and different for different names.
+pub fn new_file(bay: &str) -> String {
+    let h = bay.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
+    format!("{}-{:010x}", plain(bay).unwrap_or_else(|| "bay".into()), (h ^ h >> 40) & 0xff_ffff_ffff)
 }
+/// How files were named before: without the hash, so that names alike in letters shared one.
+pub fn old_file(bay: &str) -> String {
+    match plain(bay) {
+        Some(s) if bay.is_ascii() => s,
+        s => format!("bay-{}{:x}", s.unwrap_or_default(), bay.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))),
+    }
+}
+/// Letters and digits of the name, if it has any that every file system knows.
+fn plain(bay: &str) -> Option<String> {
+    let s: String = bay.trim().to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).take(40).collect();
+    Some(s.trim_matches('-').to_string()).filter(|s| !s.is_empty())
+}
+/// The file of a bay we only know by name: the old kind if there is one, else the new kind.
+pub fn file_of(bay: &str) -> String { let old = old_file(bay); if saved(&old) { old } else { new_file(bay) } }
 
 /// Test overrides, straight into the game state.
 fn apply(g: &mut Game, p: PlayerId, o: &Overrides) {
@@ -87,10 +105,32 @@ fn apply(g: &mut Game, p: PlayerId, o: &Overrides) {
 mod tests {
     use super::*;
     #[test]
-    fn save_names() {
-        assert_eq!(file_stem("Dassie Bay"), "dassie-bay");
-        assert_eq!(file_stem("../../etc/x"), "etc-x");
-        assert!(file_stem("Дасси").starts_with("bay-") && file_stem("Дасси") != file_stem("Тюлень"));
-        assert!(!file_stem("  ").is_empty());
+    fn every_name_has_a_file_of_its_own() {
+        let names = ["Our Bay", "our bay", "Our-Bay", "Our Bay!", "Дасси", "Тюлень", "Con", "aux", "../../etc/x", "  ", "", "🦭"];
+        let files: std::collections::BTreeSet<String> = names.iter().map(|n| new_file(n)).collect();
+        assert_eq!(files.len(), names.len());
+        for f in &files { assert!(f.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') && !["con", "aux"].contains(&f.as_str()), "{f}"); }
+        // Bays from before are found under the names they were given then.
+        assert_eq!(old_file("Dassie Bay"), "dassie-bay");
+        assert_eq!(old_file("../../etc/x"), "etc-x");
+        assert!(old_file("Дасси").starts_with("bay-") && old_file("Дасси") != old_file("Тюлень") && !old_file("  ").is_empty());
+    }
+
+    #[test]
+    fn a_bay_that_will_not_open_says_why() {
+        let dir = crate::disk::tests::Dir::new("bays");
+        let config = |f: &str| ServerConfig { db_path: Some(dir.0.join(f)), ..Default::default() };
+        let why = |f: &str| start(config(f)).err().map(|e| trouble(&format!("{e:#}"), 1)).expect("must not open");
+        let first = start(config("a.db")).expect("opens");
+        assert!(why("a.db").contains("another window"), "{}", why("a.db"));
+        first.shutdown();
+        // A later version leaves its layout number in the file's header.
+        let mut bytes = std::fs::read(dir.0.join("a.db")).unwrap();
+        bytes[60..64].copy_from_slice(&999u32.to_be_bytes());
+        std::fs::write(dir.0.join("new.db"), &bytes).unwrap();
+        assert!(why("new.db").contains("newer version"), "{}", why("new.db"));
+        std::fs::write(dir.0.join("bad.db"), "turnips ".repeat(1000)).unwrap();
+        assert!(why("bad.db").contains("damaged"), "{}", why("bad.db"));
+        assert!(trouble("listening on 0.0.0.0:7: address in use", 7).contains("Port 7"));
     }
 }

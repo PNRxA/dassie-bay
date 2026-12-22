@@ -15,6 +15,8 @@ use std::rc::Rc;
 
 const TOAST_TIME: f64 = 5.0;
 const FANFARE_TIME: f64 = 4.2;
+/// How long the bay remembers that somebody asked to trade.
+pub const ASK_TIME: f64 = 30.0;
 
 struct Toast { icon: Option<String>, text: String, colour: Color, born: f64 }
 
@@ -48,7 +50,7 @@ struct Shown {
 /// The parts of the game state the HUD draws, copied once per frame.
 #[derive(Default, Clone)]
 struct Snapshot {
-    time: f64, weather: Weather, pebbles: u32, sunstones: u32, hotbar: Vec<Option<Stack>>, held: usize, prompt: Option<String>, mail: usize,
+    time: f64, weather: Weather, pebbles: u32, sunstones: u32, hotbar: Vec<Option<Stack>>, held: usize, prompt: Option<String>, ask: Option<(String, f32)>, mail: usize,
     quest: Option<Tracked>, buffs: Vec<Buff>, chat: Vec<(String, String)>, festival: Option<String>,
 }
 
@@ -292,6 +294,7 @@ impl Hud {
         st.hover_slot = if visible && mouse_mode() { slot_at(self.face.get_size(), mouse) } else { None };
         st.s = Snapshot {
             time: s.world.time, weather: s.world.weather, pebbles: s.me.pebbles, sunstones: s.me.sunstones, hotbar: s.me.inventory.slots.iter().take(10).cloned().collect(), held: s.held_slot as usize,
+            ask: core.trade_asks.last().map(|a| (a.name.clone(), ((a.until - t) / ASK_TIME) as f32)),
             prompt: if visible { s.prompt.clone() } else { None }, mail: s.me.mail.iter().filter(|l| !l.read).count(), quest: tracked(s), buffs: s.me.buffs.clone(),
             chat: s.chat.iter().rev().take(6).rev().cloned().collect(), festival: s.world.festival.as_ref().and_then(|f| content().festivals.get(f)).map(|f| f.name.clone()),
         };
@@ -334,6 +337,7 @@ fn slot_at(size: Vector2, m: Vector2) -> Option<usize> {
 
 /// Ease that pops in and slides out: 0..=1.
 fn presence(age: f64, life: f64) -> f32 {
+    if calm() { return if age < life { 1.0 } else { 0.0 }; }
     let i = (age / 0.18).min(1.0);
     let o = ((life - age) / 0.25).clamp(0.0, 1.0);
     let k = (1.0 - (1.0 - i) * (1.0 - i)).min(o);
@@ -348,10 +352,10 @@ fn draw(p: &mut Painter, st: &Shown) {
     clock(p, st);
     if let Some(q) = &st.s.quest && st.race.is_none() && st.fanfares.is_empty() { quest(p, w, q); }
     if let Some(r) = &st.race { race(p, w, h, r); }
+    chat(p, st, h);
     hotbar(p, st, w, h);
     toasts(p, st, w);
     gains(p, st, w, h);
-    chat(p, st, h);
     region(p, st, w);
     if let Some(f) = st.fanfares.front() { fanfare(p, w, f, now() - st.fanfare_at); }
     if let Some((a, t)) = st.sleeping {
@@ -417,24 +421,24 @@ fn clock(p: &mut Painter, st: &Shown) {
         p.text_c(bx + 11.0, y + 18.0, &text::left(b.seconds), col::CREAM);
     }
     if st.stalled {
-        p.disc(116.0, 12.0, 4.0, if (now() * 2.0) as i64 % 2 == 0 { col::CORAL } else { col::RED });
+        p.disc(116.0, 12.0, 4.0, if calm() || (now() * 2.0) as i64 % 2 == 0 { col::CORAL } else { col::RED });
         p.text_o(123.0, 9.0, "Waiting for the bay…", col::CREAM, col::DARK);
     }
 }
 
 fn quest(p: &mut Painter, w: f32, (name, step, n, ready): &Tracked) {
-    let bw = 150.0;
+    let (bw, lh) = (if big() { 180.0 } else { 150.0 }, read_line());
     let x = w - bw - 5.0;
     let count = n.map(|(a, b)| format!("{}/{}", text::commas(a), text::commas(b)));
-    let lines = text::wrap(step, bw - 14.0, &width);
+    let lines = text::wrap(step, bw - 14.0, &read_width);
     let lines = &lines[..lines.len().min(3)];
-    let bh = 20.0 + lines.len() as f32 * 11.0 + if count.is_some() { 11.0 } else { 0.0 };
+    let bh = 20.0 + lines.len() as f32 * lh + if count.is_some() { 11.0 } else { 0.0 };
     glass(p, r(x, 5.0, bw, bh), 1.0);
     if !p.ui(if *ready { "marker_done" } else { "marker_quest" }, x + 6.0, 6.0) { p.text(x + 6.0, 10.0, "!", col::GOLD); }
     p.text_fit(x + 21.0, 10.0, bw - 28.0, name, col::GOLD);
-    for (i, l) in lines.iter().enumerate() { p.text(x + 7.0, 22.0 + i as f32 * 11.0, l, col::CREAM); }
+    for (i, l) in lines.iter().enumerate() { p.read(x + 7.0, 22.0 + i as f32 * lh, l, col::CREAM); }
     if let (Some(c), Some((a, b))) = (count, n) {
-        let y = 23.0 + lines.len() as f32 * 11.0;
+        let y = 23.0 + lines.len() as f32 * lh;
         let cw = width(&c);
         p.bar(r(x + 7.0, y, bw - 21.0 - cw, 6.0), *a as f32 / (*b).max(1) as f32, col::LEAF);
         p.text_r(x + bw - 6.0, y - 1.0, &c, col::CREAM);
@@ -463,34 +467,51 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
         glass(p, r(((w - tw) / 2.0).floor(), line - 8.0, tw, 17.0), 1.0);
         p.text((w - tw) / 2.0 + 7.0, line - 3.0, &format!("{s}{dots}"), col::CREAM);
     } else if let Some(s) = st.s.prompt.as_ref().filter(|s| st.race.is_none() || !s.starts_with("Race:")) {
-        let k = if mouse_mode() || !pad() { "E" } else { "A" };
-        let tw = width(s) + 27.0;
+        let k = super::keys::any_hint("interact");
+        let kw = cap_width(&k);
+        let tw = read_width(s) + kw + 15.0;
         let px = ((w - tw) / 2.0).floor();
         let mut py = (h * 0.72).min(line - 8.0).floor();
         // Hop over the player when a small room puts them behind it.
         if (py - 2.0..py + 44.0).contains(&st.feet) { py = (st.feet - 58.0).floor(); }
         glass(p, r(px, py, tw, 19.0), 1.0);
-        p.key(px + 4.0, py + 3.0, k);
-        p.text(px + 20.0, py + 6.0, s, col::CREAM);
+        p.key(px + 4.0, py + 3.0, &k);
+        p.read(px + kw + 8.0, py + if big() { 4.0 } else { 6.0 }, s, col::CREAM);
     }
 }
-/// Is a gamepad connected and in use?
-pub fn pad() -> bool { !mouse_mode() && !godot::classes::Input::singleton().get_connected_joypads().is_empty() }
 
 fn toasts(p: &mut Painter, st: &Shown, w: f32) {
-    let mut y = if st.s.quest.is_some() || st.race.is_some() { 72.0 } else { 8.0 };
+    let mut y = if st.s.quest.is_some() || st.race.is_some() { if big() { 88.0 } else { 72.0 } } else { 8.0 };
+    // Somebody waiting for an answer stays put, on top, and takes no key but its own.
+    if let Some((name, left)) = &st.s.ask {
+        let k = super::keys::any_hint("trade");
+        let who = text::wrap(&format!("{name} would like to trade"), 140.0, &read_width);
+        let kw = cap_width(&k);
+        let tw = who.iter().map(|l| read_width(l)).fold(width("Trade") + kw + 4.0, f32::max) + 35.0;
+        let th = who.len() as f32 * read_line() + 25.0;
+        let x = w - tw - 5.0;
+        p.boxed(r(x, y, tw, th), col::CREAM, col::PURPLE, 3);
+        p.rect(r(x + 1.0, y + 3.0, 2.0, th - 6.0), col::PURPLE);
+        p.ui("icon_friends", x + 6.0, y + 5.0);
+        for (i, l) in who.iter().enumerate() { p.read(x + 27.0, y + 6.0 + i as f32 * read_line(), l, col::INK); }
+        let ky = y + th - 18.0;
+        p.key(x + 27.0, ky, &k);
+        p.text(x + 31.0 + kw, ky + 3.0, "Trade", col::PURPLE);
+        p.rect(r(x + 4.0, y + th - 3.0, ((tw - 8.0) * left.clamp(0.0, 1.0)).round(), 1.0), col::LILAC);
+        y += th + 3.0;
+    }
     for t in &st.toasts {
         let k = presence(now() - t.born, TOAST_TIME);
         let ix = if t.icon.is_some() { 20.0 } else { 0.0 };
-        let lines = text::wrap(&t.text, 150.0 - ix, &width);
-        let tw = lines.iter().map(|l| width(l)).fold(0.0, f32::max) + ix + 15.0;
-        let th = (lines.len() as f32 * 11.0 + 9.0).max(if ix > 0.0 { 22.0 } else { 0.0 });
+        let lines = text::wrap(&t.text, 150.0 - ix, &read_width);
+        let tw = lines.iter().map(|l| read_width(l)).fold(0.0, f32::max) + ix + 15.0;
+        let th = (lines.len() as f32 * read_line() + 9.0).max(if ix > 0.0 { 22.0 } else { 0.0 });
         let x = (w - (tw + 5.0) * k).round();
         p.boxed(r(x, y, tw, th), col::CREAM, t.colour, 3);
         p.rect(r(x + 1.0, y + 3.0, 2.0, th - 6.0), t.colour);
         if let Some(i) = &t.icon && !p.ui(i, x + 6.0, y + (th - 16.0) / 2.0) { p.item(i, x + 6.0, y + ((th - 16.0) / 2.0).floor()); }
-        let ty = y + ((th - lines.len() as f32 * 11.0) / 2.0).floor() + 2.0;
-        for (i, l) in lines.iter().enumerate() { p.text(x + ix + 8.0, ty + i as f32 * 11.0, l, col::INK); }
+        let ty = y + ((th - lines.len() as f32 * read_line()) / 2.0).floor() + 2.0;
+        for (i, l) in lines.iter().enumerate() { p.read(x + ix + 8.0, ty + i as f32 * read_line(), l, col::INK); }
         y += (th + 3.0) * k;
     }
 }
@@ -513,24 +534,24 @@ fn chat(p: &mut Painter, st: &Shown, h: f32) {
     let age = now() - st.chat_at;
     let a = if st.chat_open { 1.0 } else { ((9.0 - age) / 1.0).clamp(0.0, 1.0) as f32 };
     if a <= 0.0 || st.s.chat.is_empty() { return; }
-    let cw = 190.0;
+    let (cw, lh) = (190.0, read_line());
     // Newest at the bottom, whole messages only, clear of the hotbar.
     let mut lines: Vec<(Option<String>, String)> = vec![];
     for (from, t) in &st.s.chat {
-        let head = if from.is_empty() { String::new() } else { format!("{}: ", text::ellipsize(from, 70.0, &width)) };
-        for (i, l) in text::wrap(&format!("{head}{t}"), cw - 12.0, &width).into_iter().enumerate() {
+        let head = if from.is_empty() { String::new() } else { format!("{}: ", text::ellipsize(from, 90.0, &read_width)) };
+        for (i, l) in text::wrap(&format!("{head}{t}"), cw - 12.0, &read_width).into_iter().enumerate() {
             lines.push(if i == 0 && !head.is_empty() { (Some(head.trim_end().to_string()), l) } else { (None, l) });
         }
     }
-    let cut = lines.len().saturating_sub(7);
+    let cut = lines.len().saturating_sub(if big() { 5 } else { 7 });
     let lines = &lines[cut..];
-    let bh = lines.len() as f32 * 11.0 + 8.0;
+    let bh = lines.len() as f32 * lh + 8.0;
     let y = h - if st.chat_open { 51.0 } else { 43.0 } - bh;
     glass(p, r(6.0, y, cw, bh), a);
     for (i, (from, l)) in lines.iter().enumerate() {
-        let ly = y + 6.0 + i as f32 * 11.0;
-        p.text(12.0, ly, l, fade(col::CREAM, a));
-        if let Some(f) = from { p.text(12.0, ly, f, fade(col::GOLD, a)); }
+        let ly = y + 6.0 + i as f32 * lh;
+        p.read(12.0, ly, l, fade(col::CREAM, a));
+        if let Some(f) = from { p.read(12.0, ly, f, fade(col::GOLD, a)); }
     }
 }
 

@@ -10,6 +10,7 @@ mod fishing;
 #[cfg(debug_assertions)]
 mod gallery;
 mod hud;
+mod keys;
 mod kit;
 mod reel;
 mod rhythm;
@@ -20,9 +21,7 @@ mod title;
 
 use crate::state::ClientState;
 use dassie_shared::*;
-use godot::classes::{CanvasLayer, Control, Input, InputEvent, InputEventJoypadButton, InputEventKey, InputEventMouse, InputMap, LineEdit, ScrollContainer, TextEdit};
-use godot::global::{JoyButton, Key};
-use godot::obj::NewGd;
+use godot::classes::{CanvasLayer, Control, Input, InputEvent, InputEventMouse, LineEdit, ScrollContainer, TextEdit};
 use godot::prelude::*;
 use kit::{Core, Cx, Nav, Queued, Screen};
 use std::any::Any;
@@ -32,7 +31,7 @@ use std::any::Any;
 pub enum UiAction {
     Send(ClientMsg),
     /// Start the embedded server. `public` listens on the LAN/internet as well.
-    StartLocal { bay: String, public: bool, port: u16, password: String, profile: Profile },
+    StartLocal { bay: String, /** Name of its save file. */ file: String, public: bool, port: u16, password: String, profile: Profile },
     Join { address: String, password: String, profile: Profile },
     Leave,
     Quit,
@@ -57,14 +56,20 @@ pub struct Settings {
     pub sfx: f32,
     pub ambience: f32,
     pub fullscreen: bool,
-    pub screen_shake: bool,
-    pub ui_scale: u8,
+    /// No lightning or camera flashes, no wobbling trees, no windows sliding in.
+    pub calm: bool,
+    /// 0 regular, 1 large.
+    pub text_size: u8,
     pub always_run: bool,
+    /// Press run once to start and once more to stop.
+    pub tap_run: bool,
     /// Choir and fishing are easier and slower.
     pub gentle_minigames: bool,
+    /// Keys and buttons that differ from the usual ones.
+    pub keys: keys::Binds,
 }
 impl Default for Settings {
-    fn default() -> Self { Settings { music: 0.7, sfx: 0.8, ambience: 0.6, fullscreen: false, screen_shake: true, ui_scale: 1, always_run: false, gentle_minigames: false } }
+    fn default() -> Self { Settings { music: 0.7, sfx: 0.8, ambience: 0.6, fullscreen: false, calm: false, text_size: 0, always_run: false, tap_run: false, gentle_minigames: false, keys: Default::default() } }
 }
 
 /// Connection phase, driven by the app.
@@ -120,7 +125,8 @@ impl Ui {
     pub fn new(layer: Gd<CanvasLayer>, settings: Settings) -> Ui { Ui::with_book(layer, settings, book::Book::load()) }
 
     fn with_book(mut layer: Gd<CanvasLayer>, settings: Settings, book: book::Book) -> Ui {
-        menu_keys();
+        keys::apply(&settings.keys);
+        kit::comfort(&settings);
         let skin = kit::skin();
         let mut root = kit::full(kit::plain());
         root.set_theme(&skin.theme);
@@ -129,7 +135,7 @@ impl Ui {
         let hud = hud::Hud::new(&mut root);
         let screens = kit::full(kit::plain());
         root.add_child(&screens);
-        let core = Core { actions: vec![], settings, book, nav: vec![], dirty: false, focus: None, keep: false, hosting: None, retry: None, trade_asks: vec![], ping: None };
+        let core = Core { actions: vec![], settings, book, nav: vec![], dirty: false, focus: None, keep: false, hosting: None, retry: None, trade_asks: vec![], draft: None, ping: None };
         let mut ui = Ui { core, root, screens, stack: vec![], hud, phase: Phase::Playing, deaf: 0.0, ping: Ping::default(), off: None, in_list: false, bed: Bedtime::default() };
         ui.set_phase(Phase::Title);
         ui
@@ -187,6 +193,7 @@ impl Ui {
         let lying = s.entities.get(&s.my_entity).is_some_and(|e| e.anim == Anim::Sleep);
         if self.bed.due(lying, self.stack.is_empty(), kit::now()) { self.core.nav.push(Nav::Open(Box::new(screens::Asleep { since: kit::now() }))); }
         if let Some(o) = self.stack.last_mut() { o.screen.tick(&mut Cx { s, core: &mut self.core }, dt); }
+        self.core.trade_asks.retain(|a| a.until > kit::now() && s.world.players.iter().any(|p| p.id == a.from));
         self.navigate(s);
         // A press must land on the control it started on.
         let held = Input::singleton().is_mouse_button_pressed(godot::global::MouseButton::LEFT);
@@ -246,12 +253,12 @@ impl Ui {
         }
         if !quiet {
             if !matches!(self.phase, Phase::Title) || self.stack.len() > 1 { self.core.actions.push(UiAction::PlaySfx("ui_open")); }
-            holder.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.0));
+            holder.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, if kit::calm() { 1.0 } else { 0.0 }));
             holder.create_tween().tween_property(&holder, "modulate:a", &1.0.to_variant(), 0.12);
         }
         self.stack.push(Open { screen, holder, content: None });
         self.rebuild(s);
-        if !quiet && let Some(c) = &mut self.stack.last_mut().expect("just pushed").content {
+        if !quiet && !kit::calm() && let Some(c) = &mut self.stack.last_mut().expect("just pushed").content {
             let to = c.get_position();
             c.set_position(to + Vector2::new(0.0, 6.0));
             let mut p = c.create_tween().tween_property(&*c, "position", &to.to_variant(), 0.14);
@@ -356,8 +363,17 @@ impl Ui {
 
     /// First refusal on input events (unhandled ones reach the world). True = consumed.
     pub fn input(&mut self, e: &Gd<InputEvent>, s: &ClientState) -> bool {
+        let by_mouse = kit::mouse_mode();
         if e.clone().try_cast::<InputEventMouse>().is_ok() { kit::set_mouse_mode(true); }
-        else if e.is_pressed() { kit::set_mouse_mode(false); }
+        else if e.is_pressed() { kit::set_mouse_mode(false); if keys::touched(e) || by_mouse && keys::pad() { self.core.dirty = true; } }
+        // Waiting to hear which key an action should have.
+        if let Some(o) = self.stack.last_mut() && o.screen.listening() { return o.screen.input(e, &mut Cx { s, core: &mut self.core }); }
+        if e.is_action_pressed("fullscreen") {
+            self.core.settings.fullscreen = !self.core.settings.fullscreen;
+            self.core.actions.push(UiAction::SettingsChanged(self.core.settings.clone()));
+            self.core.dirty = true;
+            return true;
+        }
         if self.hud.chat_input(e) { return true; }
         // Every other key belongs to the letter being typed, not to a menu.
         if self.hud.chatting() { return false; }
@@ -372,7 +388,7 @@ impl Ui {
                 return true;
             }
             if let Some(page) = self.stack.last().and_then(|o| o.screen.page()) && self.stack.len() == 1 && !typing {
-                if let Some(to) = screens::page_key(e) {
+                if let Some(to) = screens::page_key(e).filter(|_| !keys::steers(e)) {
                     if to == page { cx.close(); } else { screens::open_page(to, &mut cx); }
                     return true;
                 }
@@ -387,6 +403,9 @@ impl Ui {
         if self.phase != Phase::Playing { return false; }
         let mut cx = Cx { s, core: &mut self.core };
         if self.hud.input(e, &mut cx) { return true; }
+        if pressed("photo") { cx.act(UiAction::TakePhoto); return true; }
+        // The same key answers the last one who asked.
+        if pressed("trade") && let Some(a) = cx.trade_asks.last().map(|a| a.from) { screens::ask(a, &mut cx); return true; }
         if pressed("menu_pause") { cx.open(screens::Pause); return true; }
         if pressed("menu_emotes") { cx.open(screens::Emotes); return true; }
         if let Some(p) = screens::page_key(e) { screens::open_page(p, &mut cx); return true; }
@@ -424,23 +443,6 @@ fn meta(c: &Gd<Control>, k: &str) -> String { if c.has_meta(k) { c.get_meta(k).t
 fn walk(c: &Gd<Control>, f: &mut dyn FnMut(&Gd<Control>)) {
     f(c);
     for k in c.get_children().iter_shared() { if let Ok(k) = k.try_cast::<Control>() { walk(&k, f); } }
-}
-
-/// Menus also follow WASD, and E confirms like Enter does.
-fn menu_keys() {
-    let mut map = InputMap::singleton();
-    for (action, key) in [("ui_left", Key::A), ("ui_right", Key::D), ("ui_up", Key::W), ("ui_down", Key::S), ("ui_accept", Key::E)] {
-        let mut k = InputEventKey::new_gd();
-        k.set_physical_keycode(key);
-        if map.has_action(action) && !map.action_has_event(action, &k) { map.action_add_event(action, &k); }
-    }
-    // The engine's own menu actions know the d-pad and the stick, but no button that says yes or no.
-    for (action, button) in [("ui_accept", JoyButton::A), ("ui_cancel", JoyButton::B)] {
-        let mut b = InputEventJoypadButton::new_gd();
-        b.set_button_index(button);
-        b.set_device(-1);
-        if map.has_action(action) && !map.action_has_event(action, &b) { map.action_add_event(action, &b); }
-    }
 }
 
 #[cfg(test)]

@@ -111,7 +111,9 @@ fn sliced(a: &Atlas, key: &str, pad: (f32, f32)) -> Option<Gd<StyleBox>> {
 
 impl Skin {
     fn new() -> Skin {
-        let (body, title) = (font("body", BODY), font("title", TITLE));
+        let (body, mut title) = (font("body", BODY), font("title", TITLE));
+        // Arrows and notes exist only in the small one.
+        title.set_fallbacks(&[body.clone().upcast::<godot::classes::Font>()].into_iter().collect());
         let mut s = Skin { body, title, theme: Theme::new_gd(), boxes: Default::default(), sheets: Default::default() };
         s.fill_theme();
         s

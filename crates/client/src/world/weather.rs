@@ -22,7 +22,7 @@ pub struct Sky { mist: Layer, clouds: Layer, mist_m: Gd<godot::classes::ShaderMa
 
 /// What kind of place the camera is over.
 #[derive(Clone, Copy, PartialEq)]
-pub struct Scene<'a> { pub weather: Weather, pub season: Season, pub hour: f32, pub region: &'a str, pub outdoors: bool, pub shake_ok: bool }
+pub struct Scene<'a> { pub weather: Weather, pub season: Season, pub hour: f32, pub region: &'a str, pub outdoors: bool, pub calm: bool }
 
 impl Sky {
     pub fn new(p: &mut Painter, root: Rid, order: i32) -> Sky {
@@ -170,7 +170,7 @@ impl Sky {
             self.next_flash -= dt;
             if self.next_flash < 0.0 {
                 self.next_flash = 7.0 + 14.0 * hashf((t * 10.0) as i32, 0, 81);
-                self.flash = if s.shake_ok { 0.75 } else { 0.25 };
+                self.flash = if s.calm { 0.0 } else { 0.75 };
                 return true;
             }
         }

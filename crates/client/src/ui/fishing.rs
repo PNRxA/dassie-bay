@@ -27,6 +27,8 @@ impl Fishing {
     }
 }
 
+fn score(end: Option<Outcome>) -> u8 { if let Some(Outcome::Landed(s)) = end { s } else { 0 } }
+
 impl Screen for Fishing {
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let v_ = self.v.clone();
@@ -39,7 +41,7 @@ impl Screen for Fishing {
         if let Some((o, at)) = v.end {
             if now() - at > 0.9 && !self.sent {
                 self.sent = true;
-                cx.send(ClientMsg::FishResult { score: if let Outcome::Landed(s) = o { s } else { 0 } });
+                cx.send(ClientMsg::FishResult { score: score(Some(o)) });
                 cx.close();
             }
             return;
@@ -66,7 +68,8 @@ impl Screen for Fishing {
     fn back(&mut self, cx: &mut Cx) {
         if self.sent { return; }
         self.sent = true;
-        cx.send(ClientMsg::FishResult { score: 0 });
+        // Hurrying the ending along keeps the fish that is already on the bank.
+        cx.send(ClientMsg::FishResult { score: score(self.v.borrow().end.map(|e| e.0)) });
         cx.close();
     }
     fn msg(&mut self, m: &ServerMsg, cx: &mut Cx) -> bool { if matches!(m, ServerMsg::FishEnd { .. }) { self.sent = true; cx.close(); } false }
@@ -117,7 +120,9 @@ fn draw(p: &mut Painter, vw: &View, me: &Appearance) {
     }
     // fish
     let dash = g.mood == Mood::Dashing;
-    let shake = match g.mood { Mood::Calm => 0.0, Mood::Wiggling => (t * 38.0).sin() * 1.6, Mood::Dashing => (t * 52.0).sin() * 1.2 };
+    let shake = match g.mood {
+        _ if calm() => 0.0,
+        Mood::Calm => 0.0, Mood::Wiggling => (t * 38.0).sin() * 1.6, Mood::Dashing => (t * 52.0).sin() * 1.2 };
     let fx = (sx + 62.0 + g.distance * (sw - 96.0) + shake).round();
     let landed = matches!(vw.end, Some((Outcome::Landed(_), _)));
     let jump = vw.end.map_or(0.0, |(_, at)| ((now() - at) as f32 * 3.6).min(std::f32::consts::PI).sin() * 26.0);
@@ -158,10 +163,10 @@ fn draw(p: &mut Painter, vw: &View, me: &Appearance) {
         _ => ("Easy now…", col::ORANGE),
     };
     p.text(gx + 1.0, y + 108.0, words, c);
-    let key = if super::hud::pad() { "A" } else { "E" };
+    let key = super::keys::any_hint("interact");
     let s = "hold to wind";
-    let kw = width(s) + 18.0;
-    p.key(x + bw - 14.0 - kw, y + 106.0, key);
+    let kw = width(s) + cap_width(&key) + 6.0;
+    p.key(x + bw - 14.0 - kw, y + 106.0, &key);
     p.text_r(x + bw - 13.0, y + 109.0, s, col::SOFT);
 }
 
@@ -179,4 +184,13 @@ fn fish(p: &mut Painter, x: f32, y: f32, s: f32, t: f32, fast: bool) {
     let tail = x + n as f32 - 1.0;
     for i in 0..5 { let q = i as f32; p.rect(r(tail + q, y - q + wag * q / 4.0, 1.0, q * 2.0), dark); }
     p.rect(r(x + 1.0, y - 1.0, 1.0, 1.0), col::CREAM);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_landed_fish_counts_however_the_ending_is_cut_short() {
+        assert_eq!([Some(Outcome::Landed(87)), Some(Outcome::Escaped), Some(Outcome::Going), None].map(score), [87, 0, 0, 0]);
+    }
 }

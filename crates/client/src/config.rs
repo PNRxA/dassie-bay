@@ -16,11 +16,21 @@ pub fn real(path: &str) -> PathBuf { ProjectSettings::singleton().globalize_path
 
 pub fn load_settings() -> Settings {
     let whole = |t: &str| serde_json::from_str::<Settings>(t).ok();
-    match disk::read(&real(SETTINGS), whole, whole) {
+    match disk::read(&real(SETTINGS), whole, salvage_settings) {
         Ok(Read::Good(s) | Read::Rescued(s)) => s,
         Ok(_) => Settings::default(),
         Err(e) => { godot_warn!("{SETTINGS}: {e}"); Settings::default() }
     }
+}
+/// Whatever still makes sense: one odd value must not cost the others.
+fn salvage_settings(text: &str) -> Option<Settings> {
+    let serde_json::Value::Object(old) = serde_json::from_str(text).ok()? else { return None };
+    let serde_json::Value::Object(mut good) = serde_json::to_value(Settings::default()).ok()? else { return None };
+    for (k, v) in old {
+        let was = good.insert(k.clone(), v);
+        if serde_json::from_value::<Settings>(good.clone().into()).is_err() { match was { Some(w) => good.insert(k, w), None => good.remove(&k) }; }
+    }
+    serde_json::from_value(good.into()).ok()
 }
 pub fn save_settings(s: &Settings) {
     if let Err(e) = disk::write(&real(SETTINGS), &json(s)) { godot_warn!("cannot save {SETTINGS}: {e}"); }
@@ -171,6 +181,13 @@ mod tests {
         assert_eq!((c.over.at, c.over.hour, c.over.season, c.over.weather), (Some((12.0, 3.5)), Some(19.0), Some(Season::Autumn), Some(Weather::Rain)));
         assert_eq!(c.script, ["right:2", "interact"]);
         assert_eq!(parse_cli(&["--at".into(), "plaza".into()]).over.spot.as_deref(), Some("plaza"));
+    }
+
+    #[test]
+    fn one_odd_setting_costs_only_itself() {
+        let s = salvage_settings(r#"{"music":0.1,"calm":true,"screen_shake":false,"keys":{"interact":[{"juggle":3}]},"text_size":"huge"}"#).unwrap();
+        assert_eq!(s, Settings { music: 0.1, calm: true, ..Default::default() });
+        assert_eq!(salvage_settings("music"), None);
     }
 
     #[test]

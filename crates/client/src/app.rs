@@ -40,6 +40,8 @@ pub struct App {
     script: ScriptRun,
 }
 
+const PHOTOS: &str = "user://photos";
+
 /// Progress through `--script`.
 #[derive(Default)]
 struct ScriptRun {
@@ -99,12 +101,6 @@ impl INode for App {
     }
 
     fn input(&mut self, e: Gd<InputEvent>) {
-        if e.is_action_pressed("fullscreen") {
-            self.settings.fullscreen = !self.settings.fullscreen;
-            apply_window(&self.settings);
-            config::save_settings(&self.settings);
-            return;
-        }
         let state = std::mem::take(&mut self.state);
         let used = self.ui().input(&e, &state);
         self.state = state;
@@ -168,7 +164,7 @@ impl App {
     fn act(&mut self, a: UiAction) {
         match a {
             UiAction::Send(m) => self.send(m),
-            UiAction::StartLocal { bay, public, port, password, profile } => self.start_local(bay, public, port, password, profile),
+            UiAction::StartLocal { bay, file, public, port, password, profile } => self.start_local(bay, file, public, port, password, profile),
             UiAction::Join { address, password, profile } => self.join(address, password, profile),
             UiAction::Leave => { self.leave(); self.set_phase(Phase::Title); }
             UiAction::Quit => self.quit(),
@@ -178,18 +174,23 @@ impl App {
             UiAction::PlaySong(t) => if let Some(w) = &mut self.world { w.song(t) },
             UiAction::SettingsChanged(s) => { if let Some(w) = &mut self.world { w.settings(&s); } apply_window(&s); config::save_settings(&s); self.settings = s; }
             UiAction::TakePhoto => {
-                let _ = DirAccess::make_dir_recursive_absolute("user://photos");
+                // One at a time: the last one is still developing.
+                if self.shots.iter().any(|s| s.0.starts_with(PHOTOS)) { return; }
+                let _ = DirAccess::make_dir_recursive_absolute(PHOTOS);
                 let stamp = Time::singleton().get_datetime_string_from_system().to_string().replace([':', 'T'], "-");
+                let path = (1..).map(|n| format!("{PHOTOS}/dassie-bay-{stamp}{}.png", if n > 1 { format!("-{n}") } else { String::new() })).find(|p| !config::real(p).exists()).expect("a free name");
                 if let Some(l) = &mut self.layer { l.set_visible(false); }
-                self.shots.push((format!("user://photos/dassie-bay-{stamp}.png"), 2));
+                if let Some(w) = &mut self.world { w.posing = true; }
+                self.shots.push((path, 2));
             }
         }
     }
 
-    fn start_local(&mut self, bay: String, public: bool, port: u16, password: String, profile: Profile) {
+    #[allow(clippy::too_many_arguments)]
+    fn start_local(&mut self, bay: String, file: String, public: bool, port: u16, password: String, profile: Profile) {
         self.leave();
         self.set_phase(Phase::Connecting(if public { "Opening the bay...".into() } else { "Waking up the bay...".into() }));
-        match Local::start(&bay, public, port, &password, &self.cli.over) {
+        match Local::start(&bay, &file, public, port, &password, &self.cli.over) {
             Ok((l, url)) => { self.local = Some(l); self.connect(url, password, profile); }
             Err(e) => self.set_phase(Phase::Failed(e)),
         }
@@ -236,7 +237,7 @@ impl App {
             if let Some(w) = &mut self.world { w.preview(&mut self.state, &c.over, &p); }
             self.set_phase(Phase::Playing);
         } else if let Some(a) = c.join { self.join(a, c.password, p); }
-        else if c.solo { self.start_local(c.save.unwrap_or_else(|| "Dassie Bay".into()), c.host, 0, c.password, p); }
+        else if c.solo { let bay = c.save.unwrap_or_else(|| "Dassie Bay".into()); let file = crate::local::file_of(&bay); self.start_local(bay, file, c.host, 0, c.password, p); }
     }
 }
 
@@ -250,11 +251,13 @@ impl App {
             let img = self.base().get_viewport().and_then(|v| v.get_texture()).and_then(|t| t.get_image());
             let ok = img.is_some_and(|i| i.save_png(&path) == godot::global::Error::OK);
             if !ok { godot_warn!("could not save {path}"); }
-            if path.starts_with("user://photos") {
+            if path.starts_with(PHOTOS) {
                 if let Some(l) = &mut self.layer { l.set_visible(!self.cli.hide_ui); }
-                if let Some(w) = &mut self.world { w.flash(); w.audio.ui("sparkle"); }
-                let text = if ok { "Photo saved to your album!" } else { "The photo couldn't be saved." };
-                let m = ServerMsg::Notice { kind: if ok { NoticeKind::Good } else { NoticeKind::Warn }, text: text.into(), icon: None };
+                if let Some(w) = &mut self.world { w.posing = false; w.flash(); w.audio.ui("sparkle"); }
+                let at = config::real(&path);
+                let folder = at.parent().unwrap_or(&at).display().to_string();
+                let text = if ok { format!("Photo saved as {} in {folder}", at.file_name().unwrap_or_default().to_string_lossy()) } else { format!("The photo couldn't be saved in {folder}") };
+                let m = ServerMsg::Notice { kind: if ok { NoticeKind::Good } else { NoticeKind::Warn }, text, icon: Some("icon_camera".into()) };
                 let state = std::mem::take(&mut self.state);
                 self.ui().on_msg(&m, &state);
                 self.state = state;

@@ -156,6 +156,19 @@ pub fn para_c(s: &str, w: f32, c: Color) -> Gd<Control> {
     let l: Gd<Control> = l.upcast();
     l.min(w, 0.0)
 }
+/// Like `para`, in the size the player likes to read. For places that can grow or scroll.
+pub fn read_para(s: &str, w: f32, c: Color) -> Gd<Control> { reading(&text::wrap(s, w, &read_width).join("\n"), c).upcast() }
+pub fn read_para_c(s: &str, w: f32, c: Color) -> Gd<Control> {
+    let mut l = reading(&text::wrap(s, w, &read_width).join("\n"), c);
+    l.set_horizontal_alignment(HorizontalAlignment::CENTER);
+    let l: Gd<Control> = l.upcast();
+    l.min(w, 0.0)
+}
+fn reading(s: &str, c: Color) -> Gd<Label> {
+    let mut l = label(s, c, big());
+    if big() { l.add_theme_constant_override("line_spacing", -1); }
+    l
+}
 /// An empty-state message with a little sprig of encouragement.
 pub fn nothing(s: &str, w: f32) -> Gd<Control> {
     let c = para_c(s, w, col::SOFT);
@@ -346,8 +359,8 @@ pub fn hovered() -> Option<Gd<Control>> {
 pub fn right_click() -> bool { godot::classes::Input::singleton().is_mouse_button_pressed(godot::global::MouseButton::RIGHT) }
 pub fn shift_held() -> bool { godot::classes::Input::singleton().is_key_pressed(godot::global::Key::SHIFT) }
 
-pub fn entry<S: Screen>(value: &str, hint: &str, max: i32, f: impl Fn(&mut S, String) + 'static) -> Gd<Control> { entry_with(value, hint, max, false, f, |_: &mut S, _| {}) }
-pub fn entry_with<S: Screen>(value: &str, hint: &str, max: i32, secret: bool, f: impl Fn(&mut S, String) + 'static, submit: impl Fn(&mut S, &mut Cx) + 'static) -> Gd<Control> {
+pub fn entry<S: Screen>(value: &str, hint: &str, max: i32, f: impl Fn(&mut S, String) + 'static) -> Gd<Control> { entry_with(value, hint, max, false, move |s: &mut S, _, v| f(s, v), |_: &mut S, _| {}) }
+pub fn entry_with<S: Screen>(value: &str, hint: &str, max: i32, secret: bool, f: impl Fn(&mut S, &mut Cx, String) + 'static, submit: impl Fn(&mut S, &mut Cx) + 'static) -> Gd<Control> {
     let mut e = LineEdit::new_alloc();
     e.set_text(value);
     e.set_caret_column(value.chars().count() as i32);
@@ -358,27 +371,55 @@ pub fn entry_with<S: Screen>(value: &str, hint: &str, max: i32, secret: bool, f:
     let f = Rc::new(f);
     e.signals().text_changed().connect(move |s| {
         let (f, s) = (f.clone(), s.to_string());
-        push(Queued::Call(call(move |me: &mut S, cx| { f(me, s.clone()); cx.keep(); })));
+        push(Queued::Call(call(move |me: &mut S, cx| { cx.keep(); f(me, cx, s.clone()); })));
     });
     let submit = call(submit);
     e.signals().text_submitted().connect(move |_| push(Queued::Call(submit.clone())));
     let c: Gd<Control> = e.upcast();
     c.grow()
 }
-pub fn entry_long<S: Screen>(value: &str, hint: &str, w: f32, h: f32, f: impl Fn(&mut S, String) + 'static) -> Gd<Control> {
+/// Several lines, at most `max` characters, with a counter once there are not many left.
+pub fn entry_long<S: Screen>(value: &str, hint: &str, max: usize, w: f32, h: f32, f: impl Fn(&mut S, String) + 'static) -> Gd<Control> {
     let mut e = TextEdit::new_alloc();
     e.set_text(value);
     e.set_placeholder(hint);
     e.set_line_wrapping_mode(godot::classes::text_edit::LineWrappingMode::BOUNDARY);
     e.set_context_menu_enabled(false);
-    let me = e.clone();
+    if big() { e.add_theme_font_override("font", &skin().title); e.add_theme_font_size_override("font_size", TITLE); }
+    let mut me = e.clone();
     let f = Rc::new(f);
     e.signals().text_changed().connect(move || {
-        let (f, s) = (f.clone(), me.get_text().to_string());
+        let mut s = me.get_text().to_string();
+        let over = s.chars().count().saturating_sub(max);
+        if over > 0 {
+            // Take back what was just typed or pasted, where it was typed.
+            let (line, col) = (me.get_caret_line(), me.get_caret_column());
+            let at = s.split('\n').take(line as usize).map(|l| l.chars().count() + 1).sum::<usize>() + col as usize;
+            let (cut, line, col) = trim_at(&s, at, over);
+            s = cut;
+            me.set_text(&s);
+            me.set_caret_line(line as i32);
+            me.set_caret_column(col as i32);
+            sfx("ui_error");
+        }
+        let f = f.clone();
         push(Queued::Call(call(move |me: &mut S, cx| { f(me, s.clone()); cx.keep(); })));
     });
-    let c: Gd<Control> = e.upcast();
-    c.min(w, h)
+    let c: Gd<Control> = e.clone().upcast();
+    on_draw(c.min(w, h), move |p| {
+        let left = max.saturating_sub(e.get_text().to_string().chars().count());
+        if left <= max / 5 { let s = p.size; p.text_r(s.x - 5.0, s.y - 11.0, &left.to_string(), if left == 0 { col::RED } else { col::SOFT }); }
+    })
+}
+/// Removes the `over` characters before `at`; returns the rest and the caret's line and column.
+fn trim_at(s: &str, at: usize, over: usize) -> (String, usize, usize) {
+    let all: Vec<char> = s.chars().collect();
+    let at = at.min(all.len());
+    let from = at.saturating_sub(over);
+    let to = (from + over).min(all.len());
+    let kept: String = all[..from].iter().chain(&all[to..]).collect();
+    let before: String = all[..from].iter().collect();
+    (kept, before.matches('\n').count(), before.rsplit('\n').next().unwrap_or("").chars().count())
 }
 
 pub fn slider<S: Screen>(value: f32, f: impl Fn(&mut S, &mut Cx, f32) + 'static) -> Gd<Control> {
@@ -444,10 +485,11 @@ fn margin_r(right: i32, kid: Gd<Control>) -> Gd<Control> {
 /// Key hints along the bottom of a window: ("E", "Pick up").
 pub fn hints(list: &[(&str, &str)]) -> Gd<Control> {
     let list: Vec<(String, String)> = list.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
-    let w = list.iter().map(|(a, b)| (width(a) + 6.0).max(12.0) + 3.0 + width(b) + 9.0).sum::<f32>();
+    let w = list.iter().map(|(a, b)| cap_width(a) + 3.0 + width(b) + 9.0).sum::<f32>();
     paint(w, 14.0, move |p| {
         let mut x = 0.0;
         for (k, s) in &list {
+            if k.is_empty() { continue; }
             x += p.key(x, 0.0, k) + 3.0;
             p.text(x, 3.0, s, col::SOFT);
             x += width(s) + 9.0;
@@ -467,4 +509,18 @@ pub fn window<S: Screen>(w: f32, h_: f32, icon: &str, title: &str, extra: Kids, 
     head.push(x.key("close"));
     let head = row_of(5, head).min(0.0, 18.0);
     boxed("panel", col_of(4, vec![head, body.tall()])).min(w, h_)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::trim_at;
+    #[test]
+    fn a_full_page_takes_back_what_was_just_typed() {
+        // "Dear Nia\nhello" with xy typed after "Nia".
+        assert_eq!(trim_at("Dear Niaxy\nhello", 10, 2), ("Dear Nia\nhello".into(), 0, 8));
+        assert_eq!(trim_at("a\nbcdef", 6, 2), ("a\nbcf".into(), 1, 2));
+        assert_eq!(trim_at("äöü", 3, 1), ("äö".into(), 0, 2));
+        // Pasted over the start: still never longer than allowed.
+        assert_eq!(trim_at("abcdef", 1, 3).0.len(), 3);
+    }
 }

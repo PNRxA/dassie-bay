@@ -12,7 +12,7 @@ const PATH: &str = "user://address_book.json";
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Bay { pub name: String, /** unix seconds */ pub played: u64 }
+pub struct Bay { pub name: String, /** unix seconds */ pub played: u64, /** Its save file; empty for bays from before files were noted. */ pub file: String }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Server { pub address: String, pub password: String, pub played: u64 }
@@ -67,9 +67,24 @@ impl Book {
         let text = serde_json::to_string_pretty(self).expect("book serializes");
         if let Err(e) = disk::write_kept(&real(PATH), &text, |t| serde_json::from_str::<Book>(t).is_ok()) { godot_warn!("cannot save {PATH}: {e}"); }
     }
-    pub fn played_bay(&mut self, name: &str) {
+    /// The bay a player means by this name, however they write it.
+    pub fn bay(&self, name: &str) -> Option<&Bay> { self.bays.iter().find(|b| b.name == name).or_else(|| self.bays.iter().find(|b| b.name.trim().to_lowercase() == name.trim().to_lowercase())) }
+    /// `name`, or the first of "name 2", "name 3"… that is not taken, at most `max` letters long.
+    pub fn free_name(&self, name: &str, max: usize) -> String {
+        if self.bay(name).is_none() { return name.into(); }
+        // "Dassie Bay 2" is followed by "Dassie Bay 3", not "Dassie Bay 2 2".
+        let stem = name.trim_end_matches(|c: char| c.is_ascii_digit()).trim_end();
+        let stem = if stem.is_empty() { name } else { stem };
+        (2..).map(|n| { let n = format!(" {n}"); format!("{}{n}", stem.chars().take(max - n.len()).collect::<String>().trim_end()) }).find(|n| self.bay(n).is_none()).expect("numbers do not run out")
+    }
+    /// The password last used at this address, and nowhere else.
+    pub fn password_for(&self, address: &str) -> String {
+        let a = address.trim();
+        self.servers.iter().find(|s| s.address.eq_ignore_ascii_case(a)).map_or(String::new(), |s| s.password.clone())
+    }
+    pub fn played_bay(&mut self, name: &str, file: &str) {
         self.bays.retain(|b| b.name != name);
-        self.bays.insert(0, Bay { name: name.into(), played: unix_now() });
+        self.bays.insert(0, Bay { name: name.into(), played: unix_now(), file: file.into() });
         self.save();
     }
     pub fn joined(&mut self, address: &str, password: &str) {
@@ -102,6 +117,26 @@ mod tests {
     #[test]
     fn agos() {
         assert_eq!([0, 120, 7200, 86_400, 260_000].map(|d| ago(1_000_000, 1_000_000 - d)), ["just now", "2 minutes ago", "2 hours ago", "1 day ago", "3 days ago"]);
+    }
+    #[test]
+    fn new_bays_get_a_name_of_their_own() {
+        let named = |v: &[&str]| Book { bays: v.iter().map(|n| Bay { name: n.to_string(), ..Default::default() }).collect(), ..Default::default() };
+        assert_eq!(named(&[]).free_name("Dassie Bay", 24), "Dassie Bay");
+        assert_eq!(named(&["Dassie Bay"]).free_name("dassie bay ", 24), "dassie bay 2");
+        assert_eq!(named(&["Dassie Bay", "Dassie Bay 2"]).free_name("Dassie Bay 2", 24), "Dassie Bay 3");
+        let long = "A name of twenty-four le";
+        let b = named(&[long]);
+        let n = b.free_name(long, 24);
+        assert!(n.chars().count() <= 24 && n.ends_with(" 2") && b.bay(&n).is_none());
+        // Exactly as written comes before merely alike.
+        assert_eq!(named(&["our bay", "Our Bay"]).bay("Our Bay").map(|b| b.name.as_str()), Some("Our Bay"));
+        assert!(named(&["Our Bay"]).bay("Our Bay!").is_none());
+    }
+    #[test]
+    fn a_password_goes_only_where_it_was_given() {
+        let b = Book { servers: vec![Server { address: "play.friends.org".into(), password: "sunbeam".into(), played: 0 }], ..Default::default() };
+        assert_eq!(b.password_for(" Play.Friends.org"), "sunbeam");
+        for other in ["", "play.friends.org:9000", "play.friends.or", "play.friends.org.evil.net", "192.168.1.24"] { assert_eq!(b.password_for(other), "", "{other}"); }
     }
     /// A friend who types only the host's address must find the door.
     #[test]

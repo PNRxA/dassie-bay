@@ -104,11 +104,14 @@ pub struct World {
     want_slot: Option<u8>,
     /// Walk to a clicked spot.
     walk_to: Option<Stroll>,
+    legs: Legs,
     cast: Option<Vector2>,
     race: Option<(Id, usize)>,
     song: bool,
     settings: Settings,
     pub script: Script,
+    /// A photo is being taken: no names, arrows or markers.
+    pub posing: bool,
     /// Tiles still to walk, for scripted tests.
     #[cfg(debug_assertions)]
     route: std::collections::VecDeque<(i32, i32)>,
@@ -129,6 +132,19 @@ impl Stroll {
         self.left -= TICK_DT;
         self.stalled = if speed < 0.3 { self.stalled + TICK_DT } else { 0.0 };
         self.left > 0.0 && self.stalled < 0.5
+    }
+}
+
+/// The run key: held, or tapped on and off.
+#[derive(Default)]
+struct Legs { down: bool, on: bool }
+impl Legs {
+    fn run(&mut self, down: bool, tap: bool) -> bool {
+        if down && !std::mem::replace(&mut self.down, down) { self.on = !self.on; }
+        self.down = down;
+        // Ready to start afresh if the setting is changed meanwhile.
+        if !tap { self.on = false; }
+        if tap { self.on } else { down }
     }
 }
 
@@ -160,7 +176,7 @@ impl World {
             blocked: Blocked::default(), stale: false, tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, acc: 0.0,
             facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cost: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
             fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
-            want_slot: None, walk_to: None, cast: None, race: None, song: false, settings: settings.clone(), script: Script::default(),
+            want_slot: None, walk_to: None, legs: Legs::default(), cast: None, race: None, song: false, settings: settings.clone(), script: Script::default(), posing: false,
             #[cfg(debug_assertions)]
             route: Default::default(),
             #[cfg(debug_assertions)]
@@ -173,7 +189,7 @@ impl World {
     pub fn take_slot(&mut self) -> Option<u8> { self.want_slot.take() }
     pub fn settings(&mut self, s: &Settings) { self.settings = s.clone(); self.audio.settings(s); }
     pub fn song(&mut self, track: Option<String>) { self.song = track.is_some(); self.audio.song(track); }
-    pub fn flash(&mut self) { self.sky.flash = 1.0; }
+    pub fn flash(&mut self) { if !self.settings.calm { self.sky.flash = 1.0; } }
 
     /// Back to the title.
     pub fn reset(&mut self) {
@@ -442,10 +458,10 @@ impl World {
         if self.script.dir != (0.0, 0.0) { return ((self.script.dir.0 * 127.0) as i8, (self.script.dir.1 * 127.0) as i8, self.script.run); }
         #[cfg(debug_assertions)]
         if input && let Some(d) = self.follow_route() { return d; }
-        if !input { self.walk_to = None; return (0, 0, false); }
         let i = Input::singleton();
+        if !input { (self.walk_to, self.legs.down) = (None, i.is_action_pressed("run")); return (0, 0, false); }
         let v = i.get_vector_ex("move_left", "move_right", "move_up", "move_down").deadzone(0.25).done();
-        let run = i.is_action_pressed("run") != self.settings.always_run;
+        let run = self.legs.run(i.is_action_pressed("run"), self.settings.tap_run) != self.settings.always_run;
         if v.length_squared() > 0.01 {
             self.walk_to = None;
             // Ease stick input so a light tilt still walks at a pleasant pace.
@@ -561,7 +577,7 @@ impl World {
         let region = s.region.as_deref().unwrap_or("");
         if outdoors { self.ambience(map, s, area, t, dt, hour, region); }
 
-        let scene = Scene { weather: s.world.weather, season: s.time().season(), hour, region, outdoors, shake_ok: self.settings.screen_shake };
+        let scene = Scene { weather: s.world.weather, season: s.time().season(), hour, region, outdoors, calm: self.settings.calm };
         let water = |x: f32, y: f32| map.terrain(x.floor() as i32, y.floor() as i32).is_swim();
         let thunder = self.sky.render(&mut self.p, &mut self.art, self.above, cam, view, scene, dt, &water);
         if thunder { self.audio.thunder(me); }
@@ -629,7 +645,7 @@ impl World {
                     let mut building = false;
                     if o.kind.starts_with("house_") || o.kind.starts_with("cottage_") || o.kind == "great_baobab" { building = true; }
                     if q.def.is_some_and(|d| d.flat) { self.p.tex(self.ground, sp.tex, sp.dst, sp.src, WHITE); continue; }
-                    if let Some(k) = self.shaking.get(&i) { sp.rot = (k * 55.0).sin() * 0.05 * (1.0 - k / 0.35); sp.pivot = anchor + v2(solid.0.max(1) as f32 * PX / 2.0, 0.0); }
+                    if let Some(k) = self.shaking.get(&i).filter(|_| !self.settings.calm) { sp.rot = (k * 55.0).sin() * 0.05 * (1.0 - k / 0.35); sp.pivot = anchor + v2(solid.0.max(1) as f32 * PX / 2.0, 0.0); }
                     // Walk-through scenery sits a little behind its tile's front edge; gates and caves behind whoever enters.
                     let y = if solid.0 > 0 { anchor.y } else if o.kind.starts_with("door_") || o.kind == "moon_gate_open" { anchor.y - PX } else { anchor.y - 5.0 };
                     // See-through when it hides us.
@@ -785,7 +801,7 @@ impl World {
             let at = at.round();
             let bubble = self.fx.draw_bubble(&mut self.p, &mut self.art, self.over, id, at - v2(0.0, if mine { 4.0 } else { 6.0 }));
             if mine { self.fx.draw_popups(&mut self.p, &mut self.art, self.over, at - v2(0.0, if bubble { 26.0 } else { 0.0 })); continue; }
-            if bubble { continue; }
+            if bubble || self.posing { continue; }
             let lh = self.p.line_h();
             let mut y = at.y - 2.0;
             if !name.is_empty() {
@@ -973,6 +989,13 @@ fn house_lights(l: &mut Lights, w: f32, anchor: Vector2, on: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn running_is_held_or_tapped() {
+        let go = |keys: &[u8], tap: bool| { let mut l = Legs::default(); keys.iter().map(|k| l.run(*k == 1, tap) as u8).collect::<Vec<_>>() };
+        assert_eq!(go(&[0, 1, 1, 0, 1, 0], false), [0, 1, 1, 0, 1, 0]);
+        assert_eq!(go(&[0, 1, 1, 0, 0, 1, 1, 0], true), [0, 1, 1, 1, 1, 0, 0, 0]);
+    }
 
     #[test]
     fn crop_stages() {

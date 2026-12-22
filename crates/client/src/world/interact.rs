@@ -319,6 +319,7 @@ impl World {
     }
 
     pub(super) fn draw_aim(&mut self, map: &'static WorldMap, s: &ClientState, t: f32, list: &mut SortList) {
+        if self.posing { return; }
         if self.ghost.is_some() { self.update_ghost(map, s); self.draw_ghost(t, list); return; }
         if let Some(a) = &self.aim {
             // A little bouncing bracket under the target.

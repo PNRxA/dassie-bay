@@ -106,7 +106,7 @@ impl Screen for NestScreen {
         }).collect();
         let right = if let Some((id, n)) = &self.naming {
             let done = { let id = id.clone(); move |s: &mut NestScreen, cx: &mut Cx| { if let Some((_, n)) = s.naming.take() { cx.send(ClientMsg::NameCompanion { id: id.clone(), name: clean_text(&n, 16) }); } } };
-            col_of(6, vec![para(&format!("What will you call your {}?", text::companion_name(id).to_lowercase()), 210.0, col::INK), entry_with(n, "A good name", 16, false, |s: &mut NestScreen, v| if let Some(n) = &mut s.naming { n.1 = v; }, done.clone()).key("name"), row_of(4, vec![primary("Perfect", done).grow(), button("Never mind", |s: &mut NestScreen, _| s.naming = None).grow()])])
+            col_of(6, vec![para(&format!("What will you call your {}?", text::companion_name(id).to_lowercase()), 210.0, col::INK), entry_with(n, "A good name", 16, false, |s: &mut NestScreen, _, v| if let Some(n) = &mut s.naming { n.1 = v; }, done.clone()).key("name"), row_of(4, vec![primary("Perfect", done).grow(), button("Never mind", |s: &mut NestScreen, _| s.naming = None).grow()])])
         } else if rows.is_empty() { nothing("Hatch an egg and someone small will want to follow you everywhere.", 190.0) } else { scroll("pals", col_of(3, rows)) };
         centred(window::<NestScreen>(452.0, 204.0, "heart_full", "The nest", vec![], row_of(10, vec![card(left).min(162.0, 0.0), right.grow()])))
     }

@@ -58,6 +58,9 @@ impl INode for UiGallery {
             ui.core.hosting = None;
             ui.core.ping = Some(24);
             ui.hud.reset();
+            super::keys::pretend(None);
+            super::kit::set_mouse_mode(true);
+            super::kit::comfort(&Settings::default());
             ui.update(&self.state, dt);
             ui.take_actions();
             let zone = ServerMsg::EnterZone(Box::new(self.state.zone.clone()));
@@ -66,7 +69,7 @@ impl INode for UiGallery {
         }
         self.frame += 1;
         world.frame(&mut self.state, dt, false, true);
-        if name == "hud" { self.state.prompt = Some("Talk to Tilly".into()); }
+        if name.starts_with("hud") && !name.contains("race") { self.state.prompt = Some("Talk to Tilly".into()); }
         ui.update(&self.state, dt);
         ui.take_actions();
         if self.frame == 16 {
@@ -81,6 +84,7 @@ impl INode for UiGallery {
 
 fn open(ui: &mut Ui, s: impl Screen) { ui.core.nav.push(Nav::Open(Box::new(s))); }
 fn msg(ui: &mut Ui, s: &mut ClientState, m: ServerMsg) { s.apply(&m); ui.on_msg(&m, s); }
+fn large() { super::kit::comfort(&Settings { text_size: 1, ..Default::default() }); }
 fn at_title(ui: &mut Ui, m: title::Mode) { ui.phase = super::Phase::Title; open(ui, title::Title::at(m)); }
 
 const SHOTS: &[(&str, Setup)] = &[
@@ -94,6 +98,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("reconnecting", |u, _| open(u, title::Reconnecting { attempt: 3 })),
     ("failed", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: "This bay has a different version of the game. Ask your friend which one they are playing.".into() }); }),
     ("hud", |u, s| { msg(u, s, ServerMsg::Chat { from: "Juniper".into(), entity: Some(1), text: "turnip soup at mine tonight?".into() }); u.hud.toast(Some("mackerel".into()), "New in your collection: Mackerel", super::kit::col::GOLD); u.on_msg(&ServerMsg::Gained(vec![("wood".into(), 3), ("sardine".into(), 1)]), s); }),
+    ("hud_large", |u, s| { large(); msg(u, s, ServerMsg::Chat { from: "Juniper".into(), entity: Some(1), text: "turnip soup at mine tonight?".into() }); msg(u, s, ServerMsg::Notice { kind: NoticeKind::Info, text: "The bakery opens at 8 am.".into(), icon: None }); s.prompt = Some("Talk to Tilly".into()); }),
     ("hud_region", |_, s| s.region = Some("fern_vale".into())),
     ("hud_toasts", |u, s| {
         for (k, t, i) in [(NoticeKind::Info, "The bakery opens at 8 am.", None), (NoticeKind::Good, "Friends helped finish the old wooden bridge over the river!", Some("wood")), (NoticeKind::Warn, "Your bag is full.", None), (NoticeKind::Social, "Maximilian has joined the bay.", None)] { msg(u, s, ServerMsg::Notice { kind: k, text: t.into(), icon: i.map(Into::into) }); }
@@ -126,14 +131,18 @@ const SHOTS: &[(&str, Setup)] = &[
     ("neighbours", |u, _| open(u, Neighbours::on("tilly"))),
     ("neighbours_unmet", |u, _| open(u, Neighbours::on("rexford"))),
     ("players", |u, _| open(u, Players)),
-    ("players_host", |u, _| { u.core.hosting = Some((DEFAULT_PORT, "sunbeam".into())); u.core.trade_asks = vec![(2, "Nia".into())]; open(u, Players); }),
-    ("trade_ask", |u, s| { u.core.trade_asks.clear(); msg(u, s, ServerMsg::TradeRequested { from: 2, name: "Maximilian".into() }); }),
+    ("players_host", |u, _| { u.core.hosting = Some((DEFAULT_PORT, "sunbeam".into())); u.core.trade_asks = vec![ask("Nia", 3)]; open(u, Players); }),
+    ("hud_trade", |u, s| { u.core.trade_asks.clear(); msg(u, s, ServerMsg::TradeRequested { from: 2, name: "Maximilian".into() }); }),
+    ("hud_trade_pad", |u, s| { super::keys::pretend(Some(super::keys::Face::Xbox)); super::kit::set_mouse_mode(false); u.core.trade_asks.clear(); msg(u, s, ServerMsg::TradeRequested { from: 2, name: "Maximilian".into() }); }),
     ("trade", |u, _| open(u, Trade::staged(TradeState { with: "Maximilian".into(), mine: TradeSide { pebbles: 200, items: vec![st("wood", 12), st("turnip", 5)], accepted: false }, theirs: TradeSide { pebbles: 0, items: vec![st("luna_moth", 1), st("moonstone", 2), st("straw_hat", 1)], accepted: true }, rev: 1 }, vec![(10, 12), (16, 5)]))),
     ("map", |u, _| open(u, MapScreen::default())),
     ("map_close", |u, _| open(u, MapScreen::close_up())),
     ("travel", |u, _| open(u, TravelScreen::default())),
     ("mail", |u, _| open(u, MailBox::on(3))),
     ("mail_write", |u, _| open(u, Compose::staged())),
+    ("mail_large", |u, _| { large(); open(u, MailBox::on(3)); }),
+    ("mail_write_large", |u, _| { large(); open(u, Compose::staged()); }),
+    ("quests_large", |u, _| { large(); open(u, QuestLog::default()); }),
     ("homes", |u, _| open(u, Homes { list: vec![home(1, "Juniper", true, true), home(2, "Maximilian", true, true), home(3, "Nia", false, true), home(4, "Bo", false, false)] })),
     ("upgrade", |u, _| open(u, Upgrade { tier: Some(2), pebbles: 5000, items: vec![("wood".into(), 60), ("stone".into(), 40), ("clay".into(), 20)] })),
     ("nest", |u, _| open(u, NestScreen::default())),
@@ -146,13 +155,17 @@ const SHOTS: &[(&str, Setup)] = &[
     ("pause", |u, _| open(u, Pause)),
     ("confirm", |u, _| { let yes: Callback = std::rc::Rc::new(|_, _| {}); open(u, Confirm::new("Leave the bay?", "Everything is saved as you go. The bay will wait for you.", "Set sail", yes)); }),
     ("settings", |u, _| open(u, SettingsScreen::default())),
-    ("controls", |u, _| open(u, SettingsScreen { controls: true })),
+    ("controls", |u, _| open(u, SettingsScreen::controls())),
+    ("controls_asking", |u, _| open(u, SettingsScreen::asking("interact"))),
+    ("controls_sony", |u, _| { super::keys::pretend(Some(super::keys::Face::Sony)); open(u, SettingsScreen::controls()); }),
+    ("comfort", |u, _| open(u, SettingsScreen::comfort())),
     ("credits", |u, _| open(u, Credits)),
     ("emotes", |u, _| open(u, Emotes)),
     ("sign", |u, _| open(u, Sign { text: "Fern Vale\nMind the ferns. They were here first.".into() })),
     ("asleep", |u, s| { if let Some(e) = s.entities.get_mut(&s.my_entity) { e.anim = Anim::Sleep; } s.zone.entities.iter_mut().for_each(|e| if e.id == 1 { e.anim = Anim::Sleep }); open(u, Asleep { since: super::kit::now() - 3.0 }); }),
     ("song_picker", |u, _| open(u, SongPicker::default())),
     ("dialogue_typing", |u, _| open(u, dialogue::DialogueBox::new(talk(vec!["Morning, poppet! The turnips came up overnight, every last one of them, and I haven't got enough aprons to carry them home in."])))),
+    ("dialogue_large", |u, _| { large(); open(u, dialogue::DialogueBox::new(talk(vec!["Lovely day for it, whatever it is. The turnips came up overnight, every last one of them."])).staged(None)); }),
     ("dialogue_choices", |u, _| { open(u, dialogue::DialogueBox::new(talk(vec!["Lovely day for it, whatever it is."])).staged(None)); }),
     ("dialogue_offer", |u, _| if let Some(q) = content().quests.values().find(|q| q.giver == "tilly") { open(u, dialogue::DialogueBox::new(talk(vec![""])).staged(Some(q.id.clone()))); }),
     ("dialogue_seal", |u, _| { let d = dialogue::DialogueBox::new(Dialogue { npc: "nerida".into(), pages: vec!["The tide brought something odd in last night. It hummed. I hummed back.".into()], shop: Some("bait_shop".into()), can_gift: true, mood: 1, ..Default::default() }).staged(None); open(u, d); }),
@@ -161,6 +174,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("choir_results", |u, _| open(u, choir::Choir::staged_results(vec![("Juniper".into(), 94), ("Maximilian".into(), 88), ("Nia".into(), 61)]))),
 ];
 
+fn ask(name: &str, from: PlayerId) -> super::kit::Ask { super::kit::Ask { from, name: name.into(), until: super::kit::now() + 20.0 } }
 fn st(i: &str, n: u32) -> Stack { Stack { item: i.into(), count: n } }
 fn home(id: u32, name: &str, online: bool, open: bool) -> HomeEntry { HomeEntry { id, name: name.into(), online, open } }
 fn talk(pages: Vec<&str>) -> Dialogue {
@@ -174,7 +188,7 @@ fn sample_book() -> book::Book {
     let now = book::unix_now();
     book::Book {
         profile: super::Profile { name: "Juniper".into(), appearance: look(Species::Hyrax, 2, &[(WearSlot::Head, "straw_hat")]), token: String::new() }, created: true,
-        bays: vec![book::Bay { name: "Dassie Bay".into(), played: now - 3600 }, book::Bay { name: "Turnip Cove".into(), played: now - 86400 * 3 }],
+        bays: vec![book::Bay { name: "Dassie Bay".into(), played: now - 3600, ..Default::default() }, book::Bay { name: "Turnip Cove".into(), played: now - 86400 * 3, ..Default::default() }],
         servers: vec![book::Server { address: format!("192.168.1.24:{DEFAULT_PORT}"), password: String::new(), played: now - 7200 }, book::Server { address: "bay.example.org".into(), password: "sunbeam".into(), played: now - 86400 * 9 }],
         host_port: DEFAULT_PORT, host_password: "sunbeam".into(), fake: true,
     }

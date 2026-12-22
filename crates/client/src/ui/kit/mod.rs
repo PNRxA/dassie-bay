@@ -48,6 +48,16 @@ pub fn advance_clock(dt: f64) { CLOCK.set(CLOCK.get() + dt); }
 pub fn mouse_mode() -> bool { MOUSE.get() }
 pub fn set_mouse_mode(on: bool) { MOUSE.set(on); }
 
+thread_local! {
+    static BIG: Cell<bool> = const { Cell::new(false) };
+    static CALM: Cell<bool> = const { Cell::new(false) };
+}
+/// Larger lettering for everything that is read in sentences.
+pub fn big() -> bool { BIG.get() }
+/// No flashes, wobbles or sliding about.
+pub fn calm() -> bool { CALM.get() }
+pub fn comfort(s: &Settings) { BIG.set(s.text_size > 0); CALM.set(s.calm); }
+
 pub fn animate(c: &Gd<Control>) { ANIMATED.with_borrow_mut(|v| v.push(c.clone())); }
 pub fn redraw_animated() {
     ANIMATED.with_borrow_mut(|v| {
@@ -82,10 +92,15 @@ pub struct Core {
     /// The last way we tried to get into a bay.
     pub retry: Option<UiAction>,
     /// Players who asked to trade and have not been answered.
-    pub trade_asks: Vec<(PlayerId, String)>,
+    pub trade_asks: Vec<Ask>,
+    /// The letter being written, until the bird is really on its way.
+    pub draft: Option<super::screens::Draft>,
     /// Round trip to the server in milliseconds.
     pub ping: Option<u32>,
 }
+
+/// Somebody would like to trade.
+pub struct Ask { pub from: PlayerId, pub name: String, pub until: f64 }
 
 pub enum Nav {
     /// Replace whatever is open.
@@ -124,6 +139,8 @@ pub trait Screen: Any {
     fn input(&mut self, _e: &Gd<InputEvent>, _cx: &mut Cx) -> bool { false }
     /// Pointer or focus has moved off the slots and rows that show details. True to rebuild.
     fn left(&mut self) -> bool { false }
+    /// Every key goes to this screen's `input` first, even those with a job elsewhere.
+    fn listening(&self) -> bool { false }
     /// On its way out, whoever closed it.
     fn closed(&mut self, _cx: &mut Cx) {}
     /// Escape / B.

@@ -11,7 +11,8 @@ use std::rc::Rc;
 
 /// Seconds a note is visible before it is due.
 const AHEAD: f64 = 2.4;
-const LANES: [(u32, &str, &str); 4] = [(0xd95d5b, "D", "←"), (0xe0ab42, "F", "↓"), (0x54b09a, "J", "↑"), (0x9a78bd, "K", "→")];
+const LANES: [u32; 4] = [0xd95d5b, 0xe0ab42, 0x54b09a, 0x9a78bd];
+const NOTES: [&str; 4] = ["note_0", "note_1", "note_2", "note_3"];
 
 struct View { chart: Chart, name: String, /** clock time of beat 0 */ zero: f64, singers: Vec<String>, flash: [f64; 4], word: (f64, usize, &'static str, Color), held: [bool; 4], frozen: Option<f64>, beat: f64 }
 impl View { fn t(&self) -> f64 { self.frozen.unwrap_or(now() - self.zero) } }
@@ -60,8 +61,8 @@ impl Screen for Choir {
         let t = v.t();
         if t >= 0.0 && !self.playing { self.playing = true; if let Some(tr) = &self.track { cx.act(UiAction::PlaySong(Some(tr.clone()))); } }
         // Holds are read from the keys themselves so a lost key-up cannot stick.
-        for l in 0..4 {
-            let down = Input::singleton().is_action_pressed(["note_0", "note_1", "note_2", "note_3"][l]);
+        for (l, note) in NOTES.into_iter().enumerate() {
+            let down = Input::singleton().is_action_pressed(note);
             if v.held[l] && !down { v.chart.release(l, t); }
             v.held[l] = down;
         }
@@ -76,12 +77,12 @@ impl Screen for Choir {
         // On a gamepad B is a note, so Start is the way out.
         if e.is_action_pressed("menu_pause") { self.back(cx); return true; }
         let mut v = self.v.borrow_mut();
-        for l in 0..4 {
-            if !e.is_action_pressed(["note_0", "note_1", "note_2", "note_3"][l]) { continue; }
+        for (l, note) in NOTES.into_iter().enumerate() {
+            if !e.is_action_pressed(note) { continue; }
             let t = v.t();
             v.flash[l] = now();
             if let Some((i, j)) = v.chart.press(l, t) {
-                cx.sfx(["note_0", "note_1", "note_2", "note_3"][v.chart.notes[i].lane]);
+                cx.sfx(NOTES[v.chart.notes[i].lane]);
                 let lane = v.chart.notes[i].lane;
                 v.word = match j { Judge::Lovely => (now(), lane, "Lovely", col::GOLD), _ => (now(), lane, "Good", hex(0xb9ecdf)) };
             }
@@ -112,7 +113,7 @@ impl Screen for Choir {
     fn play(&self) -> Vec<(&'static str, bool)> {
         let v = self.v.borrow();
         let t = v.t();
-        (0..4).map(|l| (["note_0", "note_1", "note_2", "note_3"][l], v.chart.notes.iter().any(|n| n.lane == l && t >= n.at - 0.02 && t < n.end.max(n.at + 0.06)))).collect()
+        (0..4).map(|l| (NOTES[l], v.chart.notes.iter().any(|n| n.lane == l && t >= n.at - 0.02 && t < n.end.max(n.at + 0.06)))).collect()
     }
 }
 
@@ -131,7 +132,7 @@ fn draw(p: &mut Painter, vw: &View) {
     let right = x + bw - 10.0;
     let speed = (right - hit) as f64 / AHEAD;
     let pulse = 1.0 - (t.rem_euclid(vw.beat) / vw.beat) as f32;
-    for (l, (c, k, arrow)) in LANES.into_iter().enumerate() {
+    for (l, c) in LANES.into_iter().enumerate() {
         let c = hex(c);
         let my = ly(l) + lane_h / 2.0 - 2.0;
         p.rect(r(x + 8.0, ly(l), bw - 16.0, lane_h - 3.0), hex(if l % 2 == 0 { 0x3a3049 } else { 0x403651 }));
@@ -150,7 +151,8 @@ fn draw(p: &mut Painter, vw: &View) {
         // the ring to aim for
         p.disc(hit, my, 12.0 + pulse * 1.5, fade(c, 0.35 + lit * 0.5));
         p.disc(hit, my, 9.0, hex(0x2b2438));
-        p.text_c(hit + 0.5, my - 3.0, if super::hud::pad() { arrow } else { k }, c.lightened((0.3 + lit * 0.5) as f64));
+        let k = super::keys::any_hint(NOTES[l]);
+        if super::keys::glyph(&k).is_some() { p.key((hit - cap_width(&k) / 2.0).round(), my - 6.0, &k); } else { p.text_c(hit + 0.5, my - 3.0, &k, c.lightened((0.3 + lit * 0.5) as f64)); }
     }
     for n in &vw.chart.notes {
         let nx = hit + ((n.at - t) * speed) as f32;
@@ -158,7 +160,7 @@ fn draw(p: &mut Painter, vw: &View) {
         if ex < hit - 30.0 { continue; }
         if nx > right + 10.0 { break; }
         let my = ly(n.lane) + lane_h / 2.0 - 2.0;
-        let c = hex(LANES[n.lane].0);
+        let c = hex(LANES[n.lane]);
         let (from, alpha) = match n.state { State::Coming => (nx, 1.0), State::Holding(_) => (hit, 1.0), State::Done(Judge::Missed, _) => (nx, 0.3), State::Done(..) => continue };
         if n.end > n.at {
             let (a, b) = (from.max(hit - 20.0), ex.min(right));

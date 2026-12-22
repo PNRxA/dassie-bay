@@ -26,6 +26,7 @@ pub use shop::*;
 use super::choir::Choir;
 use super::dialogue::DialogueBox;
 use super::fishing::Fishing;
+use super::keys;
 use super::kit::*;
 use dassie_shared::*;
 use godot::classes::{Control, InputEvent};
@@ -37,7 +38,7 @@ use std::any::Any;
 pub enum Page { Bag, Craft, Quests, Map, Neighbours, Collection, Journal, Players }
 const PAGES: [(Page, &str, &str, &str); 8] = [
     (Page::Bag, "icon_bag", "Bag", "menu_bag"), (Page::Craft, "icon_craft", "Crafting", "menu_craft"), (Page::Quests, "icon_quest", "Quests", "menu_quests"), (Page::Map, "icon_map", "Map", "menu_map"),
-    (Page::Neighbours, "heart_full", "Neighbours", "menu_friends"), (Page::Collection, "icon_museum", "Collection", "menu_collection"), (Page::Journal, "star", "Journal", ""), (Page::Players, "icon_friends", "Visitors", ""),
+    (Page::Neighbours, "heart_full", "Neighbours", "menu_friends"), (Page::Collection, "icon_museum", "Collection", "menu_collection"), (Page::Journal, "star", "Journal", ""), (Page::Players, "icon_friends", "Visitors", "trade"),
 ];
 impl Page {
     fn index(self) -> usize { PAGES.iter().position(|p| p.0 == self).expect("listed") }
@@ -81,10 +82,10 @@ fn hub(page: Page, body: Gd<Control>) -> Gd<Control> {
     let mut row = vec![gap(8.0, 0.0)];
     row.extend(tabs);
     row.push(space());
-    let (a, b) = if crate::ui::hud::pad() { ("LB", "RB") } else { ("Z", "X") };
+    let (a, b) = (keys::any_hint("hotbar_prev"), keys::any_hint("hotbar_next"));
     row.push(paint(95.0, 14.0, move |p| {
-        let x = p.key(0.0, 3.0, a) + 2.0;
-        let x = x + p.key(x, 3.0, b) + 4.0;
+        let x = p.key(0.0, 3.0, &a) + 2.0;
+        let x = x + p.key(x, 3.0, &b) + 4.0;
         p.text_o(x, 6.0, "flip pages", col::CREAM, col::DARK);
     }));
     // The strip overlaps the window's top edge so the open tab joins it.
@@ -115,11 +116,11 @@ pub fn on_msg(m: &ServerMsg, cx: &mut Cx, top: Option<&dyn Any>) {
         ServerMsg::SongStart { song, singers, lead_in } => { let g = cx.settings.gentle_minigames; cx.open(Choir::new(song, singers.clone(), *lead_in, g)); }
         ServerMsg::Trade(Some(t)) => if !top.is_some_and(|t| t.is::<Trade>()) { cx.open(Trade::new(t.clone())); },
         ServerMsg::Trade(None) => if top.is_some_and(|t| t.is::<Trade>()) { cx.close(); },
-        // Never interrupt anything; the visitors page lists requests too.
+        // Never interrupt anything: the HUD shows it with a key of its own, and the visitors page lists it too.
         ServerMsg::TradeRequested { from, name } => {
-            cx.trade_asks.retain(|a| a.0 != *from);
-            cx.trade_asks.push((*from, name.clone()));
-            if top.is_none() { cx.open(TradeAsk { from: *from, name: name.clone() }); }
+            cx.trade_asks.retain(|a| a.from != *from);
+            cx.trade_asks.push(Ask { from: *from, name: name.clone(), until: now() + crate::ui::hud::ASK_TIME });
+            cx.sfx("sparkle");
         }
         _ => {}
     }

@@ -50,9 +50,18 @@ fn take(g: &mut Game, p: PlayerId, id: u32) {
     g.sync_letter(p, id);
 }
 
+/// A letter keeps its lines, and is no longer than 400 characters in all.
+fn clean_body(body: &str) -> String {
+    let lines: Vec<String> = body.lines().map(|l| clean_text(l, 400)).collect();
+    // Gaps between paragraphs are fine, a page of nothing is not.
+    let mut out = String::new();
+    for l in lines { if l.is_empty() && (out.is_empty() || out.ends_with("\n\n")) { continue; } out.push_str(&l); out.push('\n'); }
+    out.trim_end().chars().take(400).collect::<String>().trim_end().to_string()
+}
+
 fn send(g: &mut Game, p: PlayerId, to: &str, subject: &str, body: &str, slots: &[(u8, u32)]) {
     let c = g.c;
-    let (subject, body) = (clean_text(subject, 40), clean_text(body, 400));
+    let (subject, body) = (clean_text(subject, 40), clean_body(body));
     let slots = bag::merge(slots);
     if subject.is_empty() && body.is_empty() && slots.is_empty() || slots.len() > MAX_STACKS { return; }
     let Some(them) = g.find_player(to) else { return g.notice(p, NoticeKind::Warn, "Pterry has never heard of anybody by that name.") };
@@ -108,6 +117,13 @@ mod tests {
     fn post(g: &mut Game, p: PlayerId, to: &str, slots: &[(u8, u32)]) {
         g.tick += 100;
         dispatch(g, p, ClientMsg::SendMail { to: to.into(), subject: "Hi\n".into(), body: "x".repeat(9999), slots: slots.to_vec() });
+    }
+
+    #[test]
+    fn letters_keep_their_lines() {
+        assert_eq!(clean_body("Dear Bo,\r\n\r\n\n\nplease take some.\u{7} \n\n\n"), "Dear Bo,\n\nplease take some.");
+        assert_eq!(clean_body("\n \n\u{200b}\n"), "");
+        assert_eq!(clean_body(&"a\n".repeat(900)).chars().count(), 399);
     }
 
     #[test]
