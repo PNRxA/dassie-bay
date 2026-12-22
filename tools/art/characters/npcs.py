@@ -1,7 +1,7 @@
 """The twenty-four neighbours."""
 import wear
 from folk import ARM_FRONT, Dino, Hyrax, Quad, Seal
-from kit import INK, WHITE, col, ell, grid, limb, mix, poly, ramp, rows, spans
+from kit import INK, WHITE, ell, flipx, limb, mix, poly, ramp, rows, spans
 
 BONE = "wood:1 sand:2 sand:3 white:2 white:3"
 WHT = wear.WHT
@@ -692,10 +692,22 @@ class Saltwick(Seal):
 
     def sleep(self, cv, d, p):
         g = self.g
+        coat = "ink:0 water:0 water:0.6 water:1 water:2"
+        if d == "side":
+            cv.part(flipx(limb([(30, g - 2), (36, g - 7)], 1.7, 2.2)), self.fur)
+            body = {q for q in flipx(limb([(8, g - 8), (20, g - 8), (34, g - 1)], 9, 2)) if q[1] <= g}
+            cv.part(body, self.fur)
+            cv.part({q for q in body if q[0] > 3}, coat)
+            hy = g - len(self.HSIDE) - 2
+            cv.part(rows(hy, self.HSIDE + [(12, 21)], 7), self.fur)
+            self.face_side(cv, 7, hy, p)
+            self.flipper(cv, 13, g - 8, "down", ARM_FRONT, -1)
+            self.an.update(head=[22, hy])
+            return
         cv.part(limb([(30, g - 2), (36, g - 7)], 1.7, 2.2), self.fur)
         body = {q for q in limb([(8, g - 8), (20, g - 8), (34, g - 1)], 9, 2) if q[1] <= g}
         cv.part(body, self.fur)
-        cv.part({q for q in body if q[0] < 28}, "ink:0 water:0 water:0.6 water:1 water:2")
+        cv.part({q for q in body if q[0] < 28}, coat)
         hx, hy = 7, g - 15
         cv.part(spans(hx, hy, self.HEAD + [16]), self.fur)
         if d != "up":

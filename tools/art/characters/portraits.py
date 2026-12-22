@@ -1,7 +1,7 @@
 """48x48 busts. The sprites are redrawn at double resolution: every part's mask is smoothed up (EPX),
 then shaded and outlined with fine pixels, and eyes, brows and mouths are drawn by mood."""
-from folk import Pose
-from kit import INK, N4, WHITE, Canvas, Image, bbox, col, grow, mix, ramp
+from folk import Pose, Quad
+from kit import INK, WHITE, Canvas, Image, bbox, mix
 from npcs import NPCS
 
 MOODS = ("neutral", "happy", "sad")
@@ -33,6 +33,7 @@ def up(m):
 class HiCanvas(Canvas):
     """Keeps the sprite-size canvas (for clips) and paints a double-size twin."""
     hires = True
+    mid = 16
 
     def __init__(self, w, h=None, mood="neutral"):
         super().__init__(w, h)
@@ -67,9 +68,7 @@ class HiCanvas(Canvas):
     # -- fine features
     def eye(self, x, y, w, h, lid, fur):
         """w x h sprite pixels -> a glossy eye with a coloured glow; closed arcs when happy."""
-        self.flat_lo = None
         X, Y, W, H = 2 * x, 2 * y, 2 * w, 2 * h
-        left = x < 16
         if self.mood == "happy":
             mid = Y + H // 2
             arc = {0: 3, 1: 2, 2: 1, 3: 0}
@@ -86,18 +85,23 @@ class HiCanvas(Canvas):
         self.hi.flat(m, INK)
         glow = mix(fur[2], INK, .45)
         self.hi.flat({(a, b) for a, b in m if b >= Y + H - 3 and X < a < X + W - 1}, glow)
-        self.hi.flat({(X + 1 + i, Y + 1 + j) for i in (0, 1) for j in (0, 1, 2)} | {(X + 3, Y + 1), (X + 3, Y + 2)}, WHITE)
-        self.hi.flat({(X + W - 2, Y + H - 3), (X + W - 3, Y + H - 3)}, mix(glow, WHITE, .6))
-        if self.mood == "sad":
-            # heavy lids sloping down to the outside, brows pinched up in the middle, a tear waiting
+        sad = self.mood == "sad"
+        s = 2 if sad else 0
+        self.hi.flat({(X + 1 + i, Y + 1 + s + j) for i in (0, 1) for j in range(2 if sad else 3)}
+                     | (set() if sad else {(X + 3, Y + 1), (X + 3, Y + 2)}), WHITE)
+        self.hi.flat({(X + W - 2, Y + H - 2), (X + W - 3, Y + H - 2)}, mix(glow, WHITE, .6))
+        if sad:
+            # lids sloping down to the outside, brows pinched up in the middle, a tear waiting
+            outer = 1 if x + w / 2 > self.mid else -1
             for i in range(W):
-                k = i if left else W - 1 - i        # 0 = outer edge
-                n = max(0, 3 - k * 3 // W)
+                k = W - 1 - i if outer > 0 else i       # 0 = outer edge
+                n = 2 if k < W // 3 else 1
                 self.hi.flat({(X + i, Y + j) for j in range(n)}, fur[2])
                 self.hi.flat({(X + i, Y + n)}, lid)
-                yy = Y - 3 + (2 - k * 4 // W)
-                self.hi.flat({(X + i, yy), (X + i, yy + 1)}, lid)
-            self.hi.flat({(X + (1 if left else W - 2), Y + H - 1), (X + (1 if left else W - 2), Y + H)}, "ice:2")
+                yy = Y - 2 - k // 2
+                self.hi.flat({(X + i, yy)} | ({(X + i, yy + 1)} if k > 1 else set()), lid)
+            tx = X + W - 2 if outer > 0 else X + 1
+            self.hi.flat({(tx, Y + H - 1), (tx, Y + H)}, "ice:2")
 
     def mouth(self, m, colour, fur):
         """Replace the sprite's closed mouth with a finer curve."""
@@ -120,22 +124,47 @@ class HiCanvas(Canvas):
 def bust(who, mood):
     cv = HiCanvas(who.size, mood=mood)
     who.cx, who.g, who.an = 16, 28, {}
-    p = Pose(mouth=mood == "happy", eye="happy" if mood == "happy" else "open")
+    quad = isinstance(who, Quad) and who.top > 0      # the low ones settle down for the picture
+    p = Pose("sit" if quad else "idle", mouth=mood == "happy", eye="happy" if mood == "happy" else "open")
     who.front(cv, p)
     for m, k in cv.late:
         cv.hi.flat(m, k)
     who.dress(cv, "down", p)
     hx, hy = who.an["head"]
-    dx, dy = getattr(who, "bust", (0, 0))
-    ox, oy = 2 * hx - 24 + dx, 2 * hy - 15 + dy
+    cv.hi.finish()
+    ox = 2 * hx - 24
+    oy = max(2 * hy - 18, min(b for a, b in cv.hi.px if ox <= a < ox + 48) - 2)
+    if quad:
+        oy = min(oy, 2 * who.g + 3 - 48)
     if mood == "sad":
         oy -= 1
-    cv.hi.finish()
     im = Image.new("RGBA", (48, 48))
     for (x, y), v in cv.hi.px.items():
         if 0 <= x - ox < 48 and 0 <= y - oy < 48:
             im.putpixel((x - ox, y - oy), tuple(v))
-    return im
+    return biggest(im)
+
+
+def biggest(im):
+    """Drop slivers of tails and batons that the crop left floating."""
+    left = {(x, y) for x in range(48) for y in range(48) if im.getpixel((x, y))[3]}
+    best = set()
+    while left:
+        todo, blob = [left.pop()], set()
+        while todo:
+            p = todo.pop()
+            blob.add(p)
+            for a in (-1, 0, 1):
+                for b in (-1, 0, 1):
+                    q = (p[0] + a, p[1] + b)
+                    if q in left:
+                        left.remove(q)
+                        todo.append(q)
+        best = max(best, blob, key=len)
+    out = Image.new("RGBA", (48, 48))
+    for p in best:
+        out.putpixel(p, im.getpixel(p))
+    return out
 
 
 def portraits():

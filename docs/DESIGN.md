@@ -64,6 +64,7 @@ tile** (object footprint goes right and up).
 - `crops`: `<crop id>_<stage>` 16x24 (stage 0 = sprout seeds .. last ripe), `soil_dry`, `soil_wet`.
 - `critters`: bugs in world `bug_<id>` (n=2, fps 6), critters `<id>` (n=2..4), companions `<id>_down|_up|_side`
   (n=4, side faces right), `fish_shadow_small|big`, `dig_spot`.
+  Here `ox,oy` = where the creature touches the ground (fliers have `oy` below the sprite, so they hover); draw at the entity's position.
 - `ui`: 9-slice panels and widgets: `panel` (24x24, 8 px corners), `panel_dark`, `button`, `button_hover`,
   `button_pressed`, `slot`, `slot_selected`, `bubble` (dialogue), `nameplate`, `bar_bg`, `bar_fill`, `heart_full|half|empty`, `star`,
   `cursor`, `icon_<bag|quest|map|craft|friends|museum|mail|settings|camera|chat|emote|home|clock|pebble|sunstone|fish|bug|fossil|shell|mineral|relic>`,
@@ -99,7 +100,8 @@ Players: `player_<species>_<palette 0..7>`. NPCs: `npc_<id>` (distinct silhouett
 client infers frame size from height/3).
 Wearables: atlas `wear`: `<item id>_down|_up|_side`. `characters/anchors.json`: `{"player_dinosaur": {"head": [[x,y] * 16 cols] * 3 rows, "neck": ..., "back": ...}, ...}`
 giving the pixel where the wearable's (ox,oy) goes; `null` hides it. It also has `"hand"` (tool hand; null when hidden).
-Column 1 is a blink: hold column 0 for a few seconds, show column 1 for ~0.15 s. Back items draw behind when facing down.
+Column 1 is a blink: hold column 0 for a few seconds, show column 1 for ~0.15 s.
+Wear order: back item first when facing down, else after the body; then neck, then head. Back items draw behind when facing down.
 
 **Audio** `game/assets/audio/`: `music/<region music>_day.ogg|_night.ogg`, `music/<interior music>.ogg`, `music/title.ogg`,
 `music/festival.ogg`, `songs/<track>.ogg`, `sfx/<name>.wav` (each Fx name, ui_click, ui_open, ui_close, ui_hover, ui_error, coin, bite, reel, catch, escape,

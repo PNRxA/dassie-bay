@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 import wear
-from kit import (INK, WHITE, Canvas, Image, col, ell, grid, limb, mirror, mix, move, ramp, rows, shifted, spans,
+from kit import (INK, WHITE, Canvas, Image, col, ell, flipx, limb, mix, ramp, rows, shifted, spans,
                  submerge)
 
 DIRS = ("down", "up", "side")
@@ -87,6 +87,10 @@ class Folk:
             im = submerge(im, dy, self.waterline + self.size - 32, p.f)
         elif dy:
             im = shifted(im, 0, dy)
+        if p.kind == "swim":        # whatever hangs below the chin is under water
+            self.an.update(neck=None, back=None)
+        if self.an.get("back"):     # capes stop at the ground when their owner crouches
+            self.an["back"][1] = min(self.an["back"][1], 19)
         an = {k: ([v[0] + (self.size - 32) // 2, v[1] + dy + self.size - 32] if v else None) for k, v in self.an.items()}
         return im, an
 
@@ -106,7 +110,7 @@ class Folk:
             else:
                 wear.ALL[name](cv, at[0], at[1], d)
         if self.an.get("head"):
-            self.trim(cv, d if p.kind != "sleep" or d == "up" or isinstance(self, Quad) else "down", *self.an["head"], p)
+            self.trim(cv, d, *self.an["head"], p)
 
     def trim(self, cv, d, x, y, p):
         """Extra details at the head anchor, over everything."""
@@ -332,6 +336,19 @@ class Dino(Folk):
     def sleep(self, cv, d, p):
         """Curled up on the ground, tail around the toes, chin down."""
         g = self.g
+        if d == "side":
+            ox = 3 if self.size == 32 else 7
+            hy = g + 1 - len(self.SIDE)
+            if self.sleep_spikes:
+                for a, b in ((5, g - 9), (10, g - 12)):
+                    cv.part(ell(a, b, 2, 2), self.accent)
+            cv.part(rows(g - 11, [(9, 16), (6, 19), (4, 21), (3, 22), (2, 23), (2, 23), (2, 23), (2, 23), (2, 23), (2, 23), (3, 22), (4, 20)]), self.fur)
+            cv.part(limb([(3, g - 4), (6, g - 1), (14, g - 1)], 2.4, 1), self.fur)
+            self.spikes_side(cv, ox, hy)
+            cv.part(rows(hy, self.SIDE, ox), self.fur)
+            self.face_side(cv, ox, hy, p)
+            self.an.update(head=[15 + ox, hy])
+            return
         body = rows(g - 11, [(16, 22), (13, 25), (11, 27), (10, 28), (9, 29), (9, 29), (9, 29), (9, 29), (9, 29), (9, 29),
                              (10, 28), (12, 27)])
         for a, b in ((26, g - 9), (21, g - 12)) if self.sleep_spikes else ():
@@ -653,6 +670,18 @@ class Seal(Folk):
     def sleep(self, cv, d, p):
         """Flopped on the belly, chin on the sand."""
         g = self.g
+        if d == "side":
+            for m in (limb([(24, g - 2), (28, g - 6)], 1.4, 1.6), limb([(24, g - 1), (28, g - 1)], 1.4, 1.5)):
+                cv.part(flipx(m), self.fur)
+            body = {q for q in flipx(limb([(11, g - 5), (18, g - 5), (25, g - 1)], 6, 1.5)) if q[1] <= g}
+            cv.part(body, self.fur)
+            self.torso(cv, "side", -2, g - 9, body)
+            hy = g + 1 - len(self.HSIDE)
+            cv.part(rows(hy, self.HSIDE, 3), self.fur, sep=.6)
+            self.face_side(cv, 3, hy, p)
+            self.flipper(cv, 13, g - 5, "down", ARM_SIDE, -1)
+            self.an.update(head=[18, hy])
+            return
         cv.part(limb([(24, g - 2), (28, g - 6)], 1.4, 1.6), self.fur)
         cv.part(limb([(24, g - 1), (28, g - 1)], 1.4, 1.5), self.fur)
         body = {q for q in limb([(11, g - 5), (18, g - 5), (25, g - 1)], 6, 1.5) if q[1] <= g}
@@ -825,6 +854,17 @@ class Hyrax(Folk):
     def sleep(self, cv, d, p):
         """A perfect furry loaf."""
         g = self.g
+        if d == "side":
+            cv.part(rows(g - 11, [(9, 16), (6, 19), (4, 21), (3, 22), (2, 23), (2, 23), (2, 23), (2, 23), (2, 23), (2, 23), (2, 22), (4, 20)]), self.fur)
+            cv.flat(rows(g - 9, [(8, 10), (7, 11), (8, 10)]), ramp(self.accent)[3])
+            cv.part(rows(g - 2, [(7, 12), (6, 13), (6, 13)]), self.snout_ramp())
+            hy = g + 1 - len(self.HSIDE)
+            cv.part(rows(hy, self.HSIDE, 3), self.fur)
+            self.tuft(cv, 19, hy)
+            self.ear_side(cv, 3, hy)
+            self.face_side(cv, 3, hy, p)
+            self.an.update(head=[18, hy])
+            return
         body = rows(g - 11, [(15, 22), (12, 25), (10, 27), (9, 28), (8, 29), (8, 29), (8, 29), (8, 29), (8, 29), (8, 29), (9, 29),
                              (11, 27)])
         cv.part(body, self.fur)

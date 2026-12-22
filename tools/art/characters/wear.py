@@ -5,7 +5,7 @@ neck: first row under the chin
 back: just below that; back items are drawn behind the body when facing down
 NPC accessories reuse the same drawings.
 """
-from kit import INK, WHITE, Canvas, bbox, col, ell, grid, limb, mix, poly, ramp, rows, spans
+from kit import INK, WHITE, Canvas, bbox, ell, limb, mix, ramp, rows, spans
 
 GOLD = "yellow"
 WHT = "ink:2 white:0 white:1 white:2 white:3"
