@@ -123,6 +123,26 @@ impl WorldMap {
 #[derive(Clone, Debug, Default)]
 pub struct Blocked(pub HashSet<(i32, i32)>);
 
+impl Blocked {
+    /// The full blocked set of a zone, from state both sides hold: present map objects that are not
+    /// `Depleted`, plus furniture (rugs and wall items never block). Call it again after any change.
+    pub fn build<'a>(
+        c: &Content, map: &WorldMap, done: &dyn Fn(&str) -> bool, depleted: &dyn Fn(u32) -> bool,
+        placed: impl IntoIterator<Item = &'a crate::Placed>,
+    ) -> Blocked {
+        let mut b = HashSet::new();
+        for (i, o) in map.objects.iter().enumerate() {
+            if object_present(o, done) && !depleted(i as u32) { b.extend(object_tiles(c, o)); }
+        }
+        for p in placed {
+            if let Some(crate::ItemKind::Furniture { placement: crate::Placement::Floor | crate::Placement::Surface, size, .. }) = c.item(&p.item).map(|d| &d.kind) {
+                b.extend(footprint(*size, p.rot, p.x, p.y));
+            }
+        }
+        Blocked(b)
+    }
+}
+
 /// Is a map object present, given the completed projects?
 pub fn object_present(o: &MapObject, done: &dyn Fn(&str) -> bool) -> bool {
     o.if_project.as_deref().is_none_or(done) && !o.unless_project.as_deref().is_some_and(done)
