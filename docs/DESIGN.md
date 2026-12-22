@@ -28,7 +28,7 @@ Acts: 1 Arrival (village, beach, meadow) → 2 Fern Vale and the bridge (Sun Pea
 - 1 real second = 1 game minute; day = 24 min; season = 10 days. "New day" work happens at 05:00.
 - The world pauses while nobody is online.
 - Species perks (minor, never gating): dinosaurs dig/chop with one fewer hit, seals swim 25% faster,
-  hyraxes run 8% faster on land and get Toasty twice as fast.
+  hyraxes run 8% faster on land and get Toasty twice as fast, and when picking by hand find one more in four.
 - Traversal: `flippers` = Deep water, `climbing_claws` = Vines, `lantern` = light in dark zones. Flippers from
   Coralie's act 1 quest; claws in act 2; lantern from Stig before the tide caves.
 - Money: early day earns ~300–600 pebbles; tier 2 tools 2,000; tier 3 8,000; home tiers 2/3/4: 3k/12k/40k + materials.
@@ -38,6 +38,15 @@ Acts: 1 Arrival (village, beach, meadow) → 2 Fern Vale and the bridge (Sun Pea
 - Under water (`underwater` maps) everybody swims, needs no gear and has no air to watch. Fish there drift about and are caught with the net.
 - The herd: 4, 6 or 8 animals by paddock tier. They give produce every day or two, and up to three rounds wait for you. Bond and mood never fall, and nothing is lost by
   staying away. Friends may brush, never collect.
+- **Favours.** From three hearts on every neighbour has one small thing to ask a season, every year. At most three are open to a player at a time, worked out by `shared/favours.rs` on both
+  sides and never stored. Somebody with a quest to offer keeps theirs for later, and the next in line has their place. A favour never expires and can be put down. One that says "go and see" wants
+  a walk: 25 steps from whoever asked, or in from another region.
+- **Tea.** At six hearts a neighbour can be invited, once a day, from 8 to 20 o'clock. They set out when the host is in; it counts once both are there, and an invitation is over at dawn. The map tells everybody
+  whose burrow they are in. `tea_after` in a neighbour's file names a quest without which they do not come. A line with `tea` needs one matching piece in the room, so its tag has to hold for each piece that has it.
+- **Albums** are achievements with a list of things to have found once. What was found before counts, and nothing is handed in.
+- **Colours and room styles.** Furniture with `paint` comes in plain and five colours, free. It is the owner's to paint, and paint comes off when the piece is picked up. Each room of a big burrow
+  has its own wallpaper and floor; without, it looks like the main room.
+- **Sites of projects to come** are kept free: no furniture and no beds where something will stand once the bay has built it. What stood there before there were plans goes to its owner by post on the day.
 - Things done together emit one event each (pot, see-saw, big dig, map, visit). Alone, a barrel, a neighbour or a few more days fill the empty seat.
 - Scenes play on one player's screen only; the world is not touched. A reward is paid once.
 - Two calendars: the bay's year decides about festivals, a player's own days (`min_days`, `stayed`) about anything that says "we know each other".
@@ -55,9 +64,10 @@ tools/          Python generators for art, audio and maps (outputs are committed
 
 ### Kinds of map
 Every map in `content/maps` is a template for a zone. The overworld and the caves exist once. `home_1..4` and `ranch_1..3` exist once per player, as `home:<player>` and
-`ranch:<player>`; the owner's tier picks the template, and one open door (`home.open`) governs both. Two optional flags in the JSON:
+`ranch:<player>`; the owner's tier picks the template, and one open door (`home.open`) governs both. Three optional fields in the JSON:
 - `underwater`: everybody floats, there is no weather, and only spawn rules that *name* its region apply; `content/dives` takes the place of bugs and fish.
 - `outdoors`: sun, night and weather as on the overworld. Ring such a map with trees.
+- `rooms`: rectangles `[x, y, w, h]`, walls included, which can have a wallpaper and a floor of their own. The first is room 1; everything outside them is room 0, the main one.
 A door is an object `door_<zone>` with a spot of the same name beside it, and neighbours find their way by that name.
 
 ### Scenes
@@ -67,7 +77,8 @@ A door is an object `door_<zone>` with a spot of the same name beside it, and ne
 ### Windows
 Every window of the client passes `ui/turns.rs`, which knows who may take the screen from whom: what is going on right now (a scene, a fish on the line, a song, a trade) keeps
 it until it is over, and whatever else comes waits its turn. A new `Screen` has to say which `Window` it is, and a table test covers every pair. In lists, what was pressed stays
-chosen and pointing only shows; `kit::looks` does both halves of that.
+chosen and pointing only shows; `kit::looks` does both halves of that. Esc and B take one step at a time (`Screen::back`), the × closes the window (`Screen::shut`). A text field
+that has the focus is being written in, however one got there.
 
 ## Asset contract
 All textures nearest-filtered, 16 px tiles, base viewport 480x270 integer-scaled UI and world.
@@ -94,7 +105,7 @@ tile** (object footprint goes right and up).
 - `ui`: 9-slice panels and widgets: `panel` (24x24, 8 px corners), `panel_dark`, `button`, `button_hover`,
   `button_pressed`, `slot`, `slot_selected`, `bubble` (dialogue), `nameplate`, `bar_bg`, `bar_fill`, `heart_full|half|empty`, `star`,
   `cursor`, `icon_<bag|quest|map|craft|friends|museum|mail|settings|camera|chat|emote|home|clock|pebble|sunstone|fish|bug|fossil|shell|mineral|relic>`,
-  `weather_<weather>`, `season_<season>`, `buff_<kind>`, `skill_<skill>`, `emote_<emote>`, `icon_ranch`, `icon_treasure`, `stamp_0..7` (visitors' book), `marker_quest|marker_done|marker_birthday`,
+  `weather_<weather>`, `season_<season>`, `buff_<kind>`, `skill_<skill>`, `emote_<emote>`, `icon_ranch`, `icon_treasure`, `icon_<favour|album|today|tea|paint>`, `stamp_0..7` (visitors' book), `marker_quest|marker_done|marker_birthday`,
   `note_0..3` (choir lanes), `medal_gold|silver|bronze`, `logo` (title, ~240x90).
 - `fx`: `<fx snake_case>` animations (chop, tree_fall, mine, ... every `Fx`), `bubble`, `bubble_helmet`, `caustics`, `rain`, `snow`, `leaf`, `petal`, `ember`, `firefly_glow`, `shadow`, `light` (64x64 radial).
 - `portraits`: npc id, 48x48, n=3: neutral, happy, sad.
@@ -137,6 +148,6 @@ Wear order: back item first when facing down, else after the body; then neck, th
 `music/festival.ogg`, `songs/<track>.ogg`, `sfx/<name>.wav` (each Fx name, ui_click, ui_open, ui_close, ui_hover, ui_error, coin, bite, reel, catch, escape,
 quest_new, quest_done, level_up, achievement, chat_blip_dino, chat_blip_seal, chat_blip_hyrax, step_grass, step_sand, step_stone, step_wood, step_snow, swim, door, note_0..3, countdown,
 race_go, mail), `ambience/<waves|birds|crickets|rain|wind|cave|jungle|underwater>.ogg`. Loops are seamless.
-The herd has a voice each, `sfx/herd_<kind>.wav`, and the visitors' book `sfx/stamp.wav`. The Sunken Garden and the ranch have `music/garden.ogg` and `music/ranch.ogg` by day, without a
+The herd has a voice each, `sfx/herd_<kind>.wav`, and the visitors' book `sfx/stamp.wav`; `knock` and `cup` are for tea, `page_turn` for the albums. The Sunken Garden and the ranch have `music/garden.ogg` and `music/ranch.ogg` by day, without a
 suffix so that a map can name them, and `garden_night`, `ranch_night`.
 Region music stems: village (pebble_village, burrow_lane), beach (sunrise_beach, open_sea), meadow, kopje, jungle, woods, ice, ember, lagoon. Interior stems: shop, museum, home, cave, hall, spa.

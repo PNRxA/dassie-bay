@@ -1,7 +1,8 @@
 # Passing by, dropping in
 
-The plan for the third round. Nothing in it is built yet. It is written to be built from: where a number or an id stands here, use it. Read [DESIGN.md](DESIGN.md), [IDS.md](IDS.md),
-[STORY.md](STORY.md) and [BALANCE.md](BALANCE.md) first; [EXPANSION.md](EXPANSION.md) is the round before this one.
+The record of the third round. **All of it has landed.** This file keeps the plan and the reasons; for what is true today look at the code, [DESIGN.md](DESIGN.md) (rules, kinds of map, assets),
+[IDS.md](IDS.md) (ids), [STORY.md](STORY.md) (who says what, and why) and [BALANCE.md](BALANCE.md) (numbers). Where something was built differently, the text says so ("As built", "What came out
+differently"). [EXPANSION.md](EXPANSION.md) is the round before this one.
 
 **The finding.** The first weeks are full. After them the bay still pays, but it stops *asking*: every quest happens once, seventeen of twenty-six neighbours have nothing left to give at ten
 hearts, and a burrow is finished when its furniture is down. So this round adds no region, no skill and no neighbour. It makes the people, the house and the bay that are there go on.
@@ -67,7 +68,7 @@ stranger, and that is all. Next spring she asks again, and starts with "You agai
   /// Season number since the bay began: day_index / DAYS_PER_SEASON. The midnight day, as `GameTime::season` uses.
   pub fn season_no(t: GameTime) -> u32;
   /// Favours this player may be asked now, at most OPEN, in order. `meets` answers the other requirements.
-  pub fn open(c: &Content, s: &PlayerSave, t: GameTime, meets: &dyn Fn(&Requirement) -> bool) -> Vec<Id>;
+  pub fn open(c: &Content, s: &PlayerSave, t: GameTime, meets: &dyn Fn(&Requirement) -> bool, busy: &dyn Fn(&str) -> bool) -> Vec<Id>;
   pub const OPEN: usize = 3;
   pub const PER_DAY: usize = 3;
   ```
@@ -143,6 +144,8 @@ Chat fatigue: `OPEN` is the knob; 2 is still a good game.
 **As built.** As above, and: `QuestStep.say_again` goes with `offer_again` and `complete_again`. A favour that midnight takes away while it is being offered ends in a kind word. The tracker on the screen suggests real quests only;
 favours are found by the marker and on the Today page, or it would never be quiet. The Done tab lists favours too, with how often they were done. `playthrough.rs` does all 104 within a year; it checks that each pays at least its reward,
 because a chest dug up on the way pays as well; the exact price is checked in `story.rs`.
+`open` takes one more question, whether a neighbour is busy with a quest of another kind: those are passed over before the three are counted, or a season with three storytellers at the head of the list would have
+no favours at all. A `visit` asked for by somebody who stands in that very place needs a walk of 25 steps away from them, or leaving and coming back.
 
 ---
 
@@ -233,6 +236,8 @@ neighbour where the schedule wants them; a save without any new field looks as b
 - **From the chest to the floor**: the storage window has a "Furniture" filter and "Place". "Put away" leaves the hotbar alone.
 - **Outdoors it is 160**: 1,280 pieces, and eight people moving and painting as fast as they are allowed, take p99 2 ms. Dawn took 50 ms at first, because every tile where something might grow asked every piece; `placement::covered` now looks at what stands near.
 - **Tea.** They set out a few seconds after the host is in. If the host goes out before they arrive, the invitation waits again until its three minutes are over. Nobody is asked away from somebody else's table. A bigger burrow, or a sofa where they meant to sit, makes them look for another place.
+  The turn of the day is used up when guest and host are both in, not when the guest arrives; with nobody in, the guest goes and the invitation waits. At dawn all invitations are over except for whoever is at
+  the table. Dulse does not come before `supper_on_the_sand` (`tea_after` in her file). Other players' maps, friend lists and quest trackers say whose burrow a guest is in.
 - `--drive` moves the real pointer as well: a piece in hand follows that, not the events.
 
 ---
@@ -259,6 +264,7 @@ Same `ProjectDef`, same boards, same `if_project` objects as the ten that exist.
 - **As built.** Cheaper than first planned (see "Sum"). The code of the three sites is in `tools/maps/places.py`, not `overworld.py`, so that nothing that was there before moves. They clear only loose decoration. `Map.save` sorts objects, so new ones are not at the end of the list; `restore.rs` finds the old ones by kind and place.
   The terrace keeps the bench that always stood there, so it ends up with four. The see-saw is on the southern tip, at (256, 220). The stage has a lamp of its own, `crystal_lamp`, four of them, because `crystal_cluster` looked like something to mine. Its benches stand below it, as in the choir hall.
   `real_world.rs` gives to all three boards, then walks to every new object and checks that no spot was cut off.
+  Until a place is built its ground is kept free of furniture and beds. Pieces that stood there before the plans did are posted to their owners when it is finished, by the same code that looks after old saves.
 
 ---
 
@@ -301,7 +307,8 @@ Goals `Goal::Favours { count }` (sum of `times`) and `Goal::Albums { count }`, b
 Tests: every album item exists and can be found, cooked or grown; no item twice in one album; a save with everything found gets its albums on joining, once, and the other players get **one** line about it, not twenty.
 Risk: that catching-up. Grant quietly on the first join (`check(.., None)` from `on_join`), as one summed notice.
 
-**As built.** The summed notice comes whenever two or more were earned before joining; a single one has its fanfare. An album page also says how to learn a recipe that one does not know yet, and names what one can cook already.
+**As built.** Things from the diving bell's garden say where they are found as well. "New in your collection" goes by whether it is new, since a hyrax may find two at once.
+The summed notice comes whenever two or more were earned before joining; a single one has its fanfare. An album page also says how to learn a recipe that one does not know yet, and names what one can cook already.
 
 ---
 
@@ -364,13 +371,16 @@ Favour(Id, Favour), Tea(Option<Id>)                         // who is coming; No
 ```
 Plain enums and structs, no `tag`, no skipped fields. `any_message` in `systems/mod.rs` must make all of them. `ClientState` mirrors `favours`, `rooms` and `tea`. That is all: albums, projects, scenes and small paws need **no** message.
 
+**As built.** One more at the end of `WorldUpdate`, `Tea { npc, host }`: a neighbour has set out for tea with this player, or is about their own day again (`None`). Nobody outside the burrow could know otherwise.
+That made `PROTOCOL_VERSION` 8; version 7 was never released.
+
 ### Content (JSON only)
 ```rust
 QuestKind::Favour;  QuestDef { offer_again: Vec<String>, complete_again: Vec<String> }     // optional; only for favours (tested)
                       QuestStep { say_again: Vec<String> }                                 // the same, for `say`
 Goal::Album { items: Vec<Id> }, Goal::Albums { count: u32 }, Goal::Favours { count: u32 }  // standing
 Requirement::Achievement { achievement: Id }                                               // in shops: "Finish the album A Spring Basket first"
-LineDef.tea: Option<String>;  ItemKind::Furniture { paint: bool }                          // optional
+LineDef.tea: Option<String>;  NpcDef.tea_after: Option<Id>;  ItemKind::Furniture { paint: bool }                          // optional
 RawMap/WorldMap { rooms: Vec<[i32; 4]> };  WorldMap::room_at(x, y) -> u8                   // optional; first match + 1, else 0
 ```
 The same commit has `favours.rs` in `shared` with its tests, the new arms in `goals.rs`, `Game::meets` and `shops::reason`, and the content checks for all of the above, so that the writers can land content from the next commit on.
