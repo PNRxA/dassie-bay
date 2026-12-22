@@ -15,7 +15,7 @@
   {"id": "grasshopper", "name": "Grasshopper", "desc": "Knees on it like you wouldn't believe.", "kind": {"type": "bug"}, "sell": 10, "tags": ["meadow"], "rarity": 1},
   {"id": "cricket", "name": "Cricket", "desc": "Plays the same note all night and expects applause. Parker always claps.", "kind": {"type": "bug"}, "sell": 12, "tags": ["meadow", "music"], "rarity": 1},
   {"id": "mantis", "name": "Mantis", "desc": "Either praying or planning. Best to be polite in both cases.", "kind": {"type": "bug"}, "sell": 48, "tags": ["garden", "clever"], "rarity": 2},
-  {"id": "orchid_mantis", "name": "Orchid Mantis", "desc": "You went to smell a flower, and the flower looked up at you.", "kind": {"type": "bug"}, "sell": 180, "tags": ["jungle", "flower", "clever", "fancy"], "rarity": 4},
+  {"id": "orchid_mantis", "name": "Orchid Mantis", "desc": "You went to smell a flower, and the flower looked up at you.", "kind": {"type": "bug"}, "sell": 180, "tags": ["jungle", "floral", "clever", "fancy"], "rarity": 4},
   {"id": "stick_insect", "name": "Stick Insect", "desc": "It has been a stick this whole time. You've probably thrown one for a dog.", "kind": {"type": "bug"}, "sell": 36, "tags": ["woods", "silly"], "rarity": 2},
   {"id": "leaf_insect", "name": "Leaf Insect", "desc": "Sways when it walks, so that you'll think there's a breeze. Total commitment.", "kind": {"type": "bug"}, "sell": 58, "tags": ["jungle", "silly"], "rarity": 2},
   {"id": "cicada", "name": "Cicada", "desc": "Waited underground for seventeen years to shout about it.", "kind": {"type": "bug"}, "sell": 20, "tags": ["woods", "music", "loud"], "rarity": 1},

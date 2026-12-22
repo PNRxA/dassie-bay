@@ -240,9 +240,9 @@ fn fits(g: &Game, zone: &str, h: Habitat, x: i32, y: i32) -> bool {
     match h {
         Habitat::Water => t.is_swim() && t != Terrain::Deep,
         Habitat::Flying | Habitat::Ground => land,
-        Habitat::Tree => land && z.at.get(&(x, y - 1)).is_some_and(|v| v.iter().any(|i| z.objects.get(i) != Some(&ObjectState::Depleted)
-            && g.c.objects.get(&z.template.objects[*i as usize].kind)
-                .is_some_and(|d| matches!(d.interact, Interact::Node { tool: ToolKind::Axe, .. } | Interact::Pick { .. }) && d.solid.0 > 0))),
+        Habitat::Tree => land && z.template.objects.iter().enumerate().any(|(i, o)| (o.x, o.y + 1) == (x, y)
+            && z.objects.get(&(i as u32)) != Some(&ObjectState::Depleted)
+            && g.c.objects.get(&o.kind).is_some_and(|d| matches!(d.interact, Interact::Node { tool: ToolKind::Axe, .. } | Interact::Pick { .. }) && d.solid.0 > 0)),
     }
 }
 

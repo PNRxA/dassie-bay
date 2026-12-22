@@ -137,19 +137,21 @@ impl WorldMap {
         Some(match near {
             Some((x, y)) if self.is_sea(x, y) => "shore",
             Some(_) => "pond",
-            None if region == "whisper_woods" => "pond",
+            None if region == "whisper_woods" || !self.body_exceeds(x, y, Terrain::Water, 220) => "pond",
             None => "river",
         })
     }
 
-    /// Is this deep tile part of a large body of deep water?
-    fn is_sea(&self, x: i32, y: i32) -> bool {
-        const POND_MAX: usize = 300;
+    /// Is this deep tile part of a large body of deep water, or one that leaves the map?
+    fn is_sea(&self, x: i32, y: i32) -> bool { self.body_exceeds(x, y, Terrain::Deep, 300) }
+
+    /// Is the patch of `t` around a tile larger than `max` tiles, or does it touch the map's edge?
+    fn body_exceeds(&self, x: i32, y: i32, t: Terrain, max: usize) -> bool {
         let (mut seen, mut todo) = (HashSet::from([(x, y)]), vec![(x, y)]);
         while let Some((x, y)) = todo.pop() {
-            if seen.len() > POND_MAX { return true; }
+            if seen.len() > max || x == 0 || y == 0 || x == self.width - 1 || y == self.height - 1 { return true; }
             for p in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
-                if self.terrain(p.0, p.1) == Terrain::Deep && seen.insert(p) { todo.push(p); }
+                if self.terrain(p.0, p.1) == t && seen.insert(p) { todo.push(p); }
             }
         }
         false

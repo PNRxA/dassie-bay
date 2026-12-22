@@ -86,5 +86,9 @@
   {"item": "ghost_murex", "regions": ["sunrise_beach", "seal_skerries", "tide_caves"], "weather": ["fog"], "weight": 9},
   {"item": "ghost_murex", "regions": ["tide_caves"], "seasons": ["autumn", "winter"], "weight": 2},
   {"item": "rainbow_abalone", "regions": ["seal_skerries"], "seasons": ["winter"], "weight": 2},
-  {"item": "rainbow_abalone", "regions": ["moonlit_lagoon", "sunrise_beach"], "weather": ["starfall"], "weight": 6}
+  {"item": "rainbow_abalone", "regions": ["moonlit_lagoon", "sunrise_beach"], "weather": ["starfall"], "weight": 6},
+  {"item": "basalt_chunk", "regions": ["ember_caves"], "weight": 35},
+  {"item": "coal", "regions": ["ember_caves"], "weight": 30},
+  {"item": "moss", "regions": ["crystal_grotto"], "weight": 30},
+  {"item": "amethyst", "regions": ["crystal_grotto"], "weight": 5}
 ]

@@ -3,8 +3,6 @@
 Draws with the real tiles and atlas, following the client's dual-grid rules; `--blocks` is a quick colour-block view."""
 import functools
 import json
-import os
-import pathlib
 import sys
 
 import numpy as np
@@ -15,7 +13,7 @@ from lib import ROOT, SIZES, load_solids
 sys.path.insert(0, str(ROOT / "tools/art"))
 from palette import c  # noqa: E402
 
-ASSETS = pathlib.Path(os.environ.get("ASSETS", ROOT / "game/assets"))
+ASSETS = ROOT / "game/assets"
 NAMES = dict(zip(" DwhsdgmjfrbnipkCvFWcL", "void deep water hot_spring sand dirt grass meadow jungle forest rock basalt snow ice path plank cliff vines floor wall cave_floor lava".split()))
 ORDER = "deep water hot_spring lava sand dirt rock basalt cave_floor ice snow grass meadow forest jungle path floor plank".split()
 LIQUID = {"deep", "water", "hot_spring", "lava"}

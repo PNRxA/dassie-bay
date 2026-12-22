@@ -20,7 +20,7 @@
   "rainy_schedule": [
    {"hour": 8, "spot": "counter", "zone": "museum", "activity": "work"},
    {"hour": 18, "spot": "entry", "zone": "post_office", "activity": "idle"},
-   {"hour": 20, "spot": "entry", "zone": "town_hall", "activity": "sit"},
+   {"hour": 20, "spot": "entry", "zone": "bakery", "activity": "sit"},
    {"hour": 23, "spot": "home_dassington", "activity": "sleep"}
   ],
   "lines": [
@@ -91,8 +91,7 @@
    "3": {
     "items": [
      ["bone_table", 1]
-    ],
-    "recipes": ["painting_hyrax"]
+    ]
    },
    "4": {
     "pebbles": 300,

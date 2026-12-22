@@ -19,7 +19,7 @@
    {"hour": 21, "spot": "home_pip", "activity": "sleep"}
   ],
   "rainy_schedule": [
-   {"hour": 9, "spot": "wing_shells", "zone": "museum", "activity": "wander"},
+   {"hour": 9, "spot": "entry", "zone": "museum", "activity": "wander"},
    {"hour": 12, "spot": "entry", "zone": "bakery", "activity": "sit"},
    {"hour": 14, "spot": "entry", "zone": "general_store", "activity": "wander"},
    {"hour": 17, "spot": "entry", "zone": "post_office", "activity": "idle"},
@@ -90,10 +90,10 @@
     ]
    },
    "4": {
+    "pebbles": 200,
     "items": [
      ["seal_sundae", 2]
-    ],
-    "recipes": ["seal_sundae", "painting_bay"]
+    ]
    },
    "5": {
     "items": [

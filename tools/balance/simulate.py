@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Expected income per game day at each stage of the game, computed from /content.
+
+    python3 tools/balance/simulate.py           print the tables
+    python3 tools/balance/simulate.py --write   also refresh them in docs/BALANCE.md
+
+The play assumptions (seconds per action, share of the day spent earning) are at
+the top; everything else comes from the JSON the game ships.
+"""
+import json, sys
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DAY = 1440  # real seconds
+# Seconds per action, walking between things included.
+T = dict(forage=8, bush=6, tree=9, rock=9, fish=21, bug=15, dig=22, plot=3.2, harvest=1.5)
+REEL_SUCCESS = 0.85
+WEATHER = dict(sunny=.45, cloudy=.2, rain=.13, windy=.1, fog=.07, storm=.04, starfall=.01)
+# What you can cast into from dry land, by region.
+WATER = dict(pebble_village=["shore"], sunrise_beach=["shore"], clover_meadow=["river"], kopje_highlands=["river"], whisper_woods=["pond"],
+             fern_vale=["river"], open_sea=["deep"], seal_skerries=["shore", "deep"], emberpeak=["hot_spring"], moonlit_lagoon=["pond"],
+             tide_caves=["cave"], ember_caves=["hot_spring"], crystal_grotto=["cave"])
+HOURS = range(7, 24)
+
+# share: fraction of the day spent on each activity. What is missing is chatting,
+# decorating, quests, sunbathing and generally having a nice time.
+STAGES = [
+    dict(name="Week 1: arrival", season="spring", tier=1, plots=12, cooked=.0,
+         regions=["pebble_village", "burrow_lane", "sunrise_beach", "clover_meadow"],
+         crops=["turnip", "carrot", "potato"],
+         share=dict(forage=.08, fish=.10, bug=.05, tree=.03, rock=.02, dig=.02)),
+    dict(name="Weeks 2-3: finding your feet", season="summer", tier=1, plots=24, cooked=.25,
+         regions=["sunrise_beach", "clover_meadow", "kopje_highlands", "whisper_woods"],
+         crops=["tomato", "corn", "sunflower"],
+         share=dict(forage=.07, fish=.13, bug=.06, tree=.03, rock=.05, dig=.03)),
+    dict(name="Weeks 4-7: settled in", season="autumn", tier=2, plots=40, cooked=.4,
+         regions=["fern_vale", "whisper_woods", "kopje_highlands", "open_sea", "tide_caves", "sunrise_beach"],
+         crops=["pumpkin", "yam", "grape", "cranberry"],
+         share=dict(forage=.05, fish=.15, bug=.06, tree=.02, rock=.09, dig=.03)),
+    dict(name="Week 8 on: thriving", season="summer", tier=3, plots=60, cooked=.5,
+         regions=["fern_vale", "emberpeak", "ember_caves", "seal_skerries", "open_sea", "crystal_grotto", "moonlit_lagoon", "kopje_highlands"],
+         crops=["watermelon", "starfruit", "blueberry_bush", "tomato"],
+         share=dict(forage=.04, fish=.16, bug=.07, tree=.01, rock=.12, dig=.04)),
+]
+# What a working player sinks into, in pebbles.
+GOALS = [("a tier 2 tool", 2000), ("home tier 2", 3000), ("a tier 3 tool", 8000), ("home tier 3", 12000), ("home tier 4", 40000)]
+
+
+def load(name):
+    return [d for f in sorted((ROOT / "content" / name).glob("*.json")) for d in json.loads(f.read_text())]
+
+
+ITEMS = {d["id"]: d for d in load("items")}
+SELL = {k: d["sell"] for k, d in ITEMS.items()}
+OBJECTS = {d["id"]: d for d in load("objects")}
+CROPS = {d["id"]: d for d in load("crops")}
+SEED_PRICE = {s["item"]: s["price"] for sh in load("shops") if sh["id"] == "seed_stall" for s in sh["stock"]}
+
+
+def hour_in(w, h):
+    a, b = w
+    return a <= h < b if a <= b else h >= a or h < b
+
+
+def expected(rules, region, season, habitat=None):
+    """Mean sale value of one spawn, averaged over waking hours and weather."""
+    total = 0
+    for h in HOURS:
+        for wx, p in WEATHER.items():
+            ok = [r for r in rules if region in r.get("regions", [region]) and season in r.get("seasons", [season])
+                  and hour_in(r.get("hours", [0, 24]), h) and wx in r.get("weather", [wx]) and habitat in (None, r.get("habitat"))]
+            w = sum(r["weight"] for r in ok)
+            if w: total += p * sum(r["weight"] * SELL[r["item"]] for r in ok) / w
+    return total / len(HOURS)
+
+
+def drops_value(d):
+    return sum((x["min"] + x["max"]) / 2 * x["chance"] * SELL[x["item"]] for x in d)
+
+
+def nodes_by_region():
+    out = {}
+    for f in (ROOT / "content" / "maps").glob("*.json"):
+        m = json.loads(f.read_text())
+        for o in m["objects"]:
+            region = m["region_key"].get(m["regions"][o["y"]][o["x"]]) if m.get("regions") else m["id"]
+            out.setdefault(region, Counter())[o["kind"]] += 1
+    return out
+
+
+def mean(v):
+    v = [x for x in v if x]
+    return sum(v) / len(v) if v else 0
+
+
+def crop_per_plot_day(cid):
+    c = CROPS[cid]
+    grow, regrow, season = sum(c["stages"]), c.get("regrow_days"), 10
+    harvests = 1 + (season - 1 - grow) // regrow if regrow else (season - 1) // grow
+    seeds = SEED_PRICE[c["seed"]] * (1 if regrow else harvests)
+    return (harvests * sum(c["yields"]) / 2 * SELL[c["produce"]] - seeds) / season
+
+
+def simulate(st, nodes):
+    rules = {n: load(n) for n in ("fish", "bugs", "forage", "digs")}
+    s, R, out = st["season"], st["regions"], {}
+    n = lambda k: st["share"][k] * DAY / T[k]
+    double = 1 + .04 * (st["tier"] * 3 - 2)
+    out["Forage and shells"] = n("forage") * mean(expected(rules["forage"], r, s) for r in R) * double
+    fishing = mean(mean(expected(rules["fish"], r, s, h) for h in WATER.get(r, [])) for r in R)
+    out["Fishing"] = n("fish") * REEL_SUCCESS * fishing
+    out["Bugs"] = n("bug") * .8 * mean(expected(rules["bugs"], r, s) for r in R)
+    out["Digging"] = n("dig") * mean(expected(rules["digs"], r, s) for r in R)
+    for key, tool in (("tree", "axe"), ("rock", "pickaxe")):
+        found = Counter()
+        for r in R:
+            for k, c in nodes.get(r, {}).items():
+                it = OBJECTS[k]["interact"]
+                if it["type"] == "node" and it["tool"] == tool and it["tier"] <= st["tier"]: found[k] += c
+                if key == "tree" and it["type"] == "pick": found[k] += c
+        # A player heads for the better half of what is around.
+        vals = sorted((drops_value(OBJECTS[k]["interact"]["drops"]) for k, c in found.items() for _ in range(c)), reverse=True)
+        vals = vals[: max(1, len(vals) // 2)]
+        out["Trees and bushes" if key == "tree" else "Mining"] = min(n(key), len(vals) / 2) * mean(vals) * double
+    crops = st["plots"] * mean(crop_per_plot_day(c) for c in st["crops"])
+    out["Crops, after seeds"] = crops
+    out["Cooking"] = crops * st["cooked"] * .45
+    out["Daily tasks"] = 3 * mean(d["reward"]["pebbles"] for d in load("dailies"))
+    return out
+
+
+def main():
+    nodes = nodes_by_region()
+    res = [simulate(st, nodes) for st in STAGES]
+    L = ["| Pebbles per day | " + " | ".join(s["name"] for s in STAGES) + " |", "|---|" + "---:|" * len(STAGES)]
+    for k in res[0]: L.append(f"| {k} | " + " | ".join(str(round(r[k])) for r in res) + " |")
+    totals = [sum(r.values()) for r in res]
+    L.append("| **Total** | " + " | ".join(f"**{t:.0f}**" for t in totals) + " |")
+    L.append("| Without crops or dailies | " + " | ".join(f"{t - r['Crops, after seeds'] - r['Cooking'] - r['Daily tasks']:.0f}" for t, r in zip(totals, res)) + " |")
+    L += ["", "| Days of income for | " + " | ".join(s["name"].split(":")[0] for s in STAGES) + " |", "|---|" + "---:|" * len(STAGES)]
+    for g, p in GOALS: L.append(f"| {g} ({p:,}) | " + " | ".join(f"{p / t:.1f}" for t in totals) + " |")
+    L += ["", "| Crop | Seed | Sells | Days | Again after | Profit per plot per day |", "|---|---:|---:|---:|---:|---:|"]
+    for c in sorted(CROPS, key=lambda c: -crop_per_plot_day(c)):
+        d = CROPS[c]
+        L.append(f"| {d['name']} | {SEED_PRICE[d['seed']]} | {SELL[d['produce']]} x {d['yields'][0]}-{d['yields'][1]} | {sum(d['stages'])} | {d.get('regrow_days', '')} | {crop_per_plot_day(c):.1f} |")
+    text = "\n".join(L)
+    print(text)
+    if "--write" in sys.argv:
+        p = ROOT / "docs" / "BALANCE.md"
+        a, b = "<!-- simulated -->", "<!-- /simulated -->"
+        t = p.read_text()
+        p.write_text(t[: t.index(a) + len(a)] + "\n" + text + "\n" + t[t.index(b):])
+
+
+main()

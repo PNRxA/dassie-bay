@@ -10,17 +10,17 @@
   "likes": ["tag:wood", "plank", "beeswax", "pinecone", "pancakes"],
   "dislikes": ["porcelain_seal", "glass", "ice_table"],
   "schedule": [
-   {"hour": 7, "spot": "orchard", "activity": "wander"},
-   {"hour": 9, "spot": "counter_2", "zone": "workshop", "activity": "work"},
-   {"hour": 18, "spot": "farm_barn", "activity": "idle"},
+   {"hour": 7, "spot": "farm_gate", "activity": "wander"},
+   {"hour": 9, "spot": "entry", "zone": "workshop", "activity": "work"},
+   {"hour": 17, "spot": "plaza", "activity": "work"},
+   {"hour": 19, "spot": "farm_barn", "activity": "idle"},
    {"hour": 20, "spot": "beach_fire", "activity": "sit"},
    {"hour": 22, "spot": "home_ankie", "activity": "sleep"}
   ],
   "rainy_schedule": [
-   {"hour": 7, "spot": "farm_barn", "activity": "idle"},
-   {"hour": 9, "spot": "counter_2", "zone": "workshop", "activity": "work"},
-   {"hour": 18, "spot": "farm_barn", "activity": "work"},
-   {"hour": 20, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 8, "spot": "entry", "zone": "workshop", "activity": "work"},
+   {"hour": 18, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 20, "spot": "entry", "zone": "general_store", "activity": "idle"},
    {"hour": 22, "spot": "home_ankie", "activity": "sleep"}
   ],
   "lines": [

@@ -15,13 +15,14 @@
    {"hour": 15, "spot": "ember_springs", "activity": "sit"},
    {"hour": 17, "spot": "kopje_mine", "activity": "work"},
    {"hour": 19, "spot": "kopje_lookout", "activity": "sit"},
+   {"hour": 21, "spot": "beach_fire", "activity": "sit"},
    {"hour": 23, "spot": "home_boulder", "activity": "sleep"}
   ],
   "rainy_schedule": [
    {"hour": 7, "spot": "kopje_mine", "activity": "work"},
    {"hour": 13, "spot": "entry", "zone": "general_store", "activity": "idle"},
    {"hour": 16, "spot": "entry", "zone": "workshop", "activity": "idle"},
-   {"hour": 19, "spot": "wing_minerals", "zone": "museum", "activity": "idle"},
+   {"hour": 19, "spot": "entry", "zone": "bakery", "activity": "sit"},
    {"hour": 22, "spot": "home_boulder", "activity": "sleep"}
   ],
   "lines": [

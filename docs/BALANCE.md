@@ -1,0 +1,107 @@
+# Balance
+
+How money, time and rewards fit together. Tables marked *simulated* come from `tools/balance/simulate.py`; run it with
+`--write` after changing prices, spawns or drops. `crates/shared/tests/content.rs` enforces the hard rules below.
+
+## Shape
+A game day is 24 real minutes. The simulation assumes a relaxed player who spends 30 to 45% of it on things that earn, and
+the rest on neighbours, quests, decorating and lying on rocks.
+
+- **Week 1** should feel comfortable straight away: 300 to 600 pebbles from pottering about, plus crops and daily tasks.
+  A first tier 2 tool is about three days off, the first home upgrade about four.
+- **Growth comes from new places and better tools**, not from repeating the same thing faster. Forage, bugs and digging stay
+  roughly level all game, so a stroll is always worth a stroll. Fishing, mining and crops grow with tiers and regions.
+- **No activity is compulsory.** Any one of them can pay for the whole game; it only takes a little longer.
+- **There is always something to save for** until the 40,000 pebble burrow, then golden statues and the museum.
+
+<!-- simulated -->
+| Pebbles per day | Week 1: arrival | Weeks 2-3: finding your feet | Weeks 4-7: settled in | Week 8 on: thriving |
+|---|---:|---:|---:|---:|
+| Forage and shells | 137 | 122 | 130 | 134 |
+| Fishing | 123 | 163 | 295 | 476 |
+| Bugs | 48 | 80 | 85 | 121 |
+| Digging | 75 | 128 | 112 | 139 |
+| Trees and bushes | 94 | 93 | 81 | 46 |
+| Mining | 19 | 109 | 566 | 1391 |
+| Crops, after seeds | 99 | 236 | 518 | 854 |
+| Cooking | 0 | 27 | 93 | 192 |
+| Daily tasks | 148 | 148 | 148 | 148 |
+| **Total** | **743** | **1105** | **2028** | **3500** |
+| Without crops or dailies | 496 | 694 | 1268 | 2306 |
+
+| Days of income for | Week 1 | Weeks 2-3 | Weeks 4-7 | Week 8 on |
+|---|---:|---:|---:|---:|
+| a tier 2 tool (2,000) | 2.7 | 1.8 | 1.0 | 0.6 |
+| home tier 2 (3,000) | 4.0 | 2.7 | 1.5 | 0.9 |
+| a tier 3 tool (8,000) | 10.8 | 7.2 | 3.9 | 2.3 |
+| home tier 3 (12,000) | 16.1 | 10.9 | 5.9 | 3.4 |
+| home tier 4 (40,000) | 53.8 | 36.2 | 19.7 | 11.4 |
+
+| Crop | Seed | Sells | Days | Again after | Profit per plot per day |
+|---|---:|---:|---:|---:|---:|
+| Starfruit | 600 | 280 x 1-2 | 6 | 3 | 24.0 |
+| Pumpkin | 110 | 290 x 1-1 | 6 |  | 18.0 |
+| Watermelon | 100 | 260 x 1-1 | 6 |  | 16.0 |
+| Cabbage | 50 | 120 x 1-1 | 4 |  | 14.0 |
+| Yam | 42 | 100 x 1-1 | 4 |  | 11.6 |
+| Winter Squash | 75 | 190 x 1-1 | 5 |  | 11.5 |
+| Grape | 75 | 25 x 2-3 | 4 | 2 | 11.2 |
+| Cranberry | 55 | 22 x 2-3 | 4 | 2 | 11.0 |
+| Pepper | 45 | 34 x 1-2 | 4 | 2 | 10.8 |
+| Corn | 55 | 36 x 1-2 | 4 | 2 | 10.7 |
+| Potato | 18 | 28 x 2-3 | 4 |  | 10.4 |
+| Strawberry | 70 | 38 x 1-2 | 4 | 2 | 10.1 |
+| Dino Kale | 40 | 90 x 1-1 | 4 |  | 10.0 |
+| Tomato | 50 | 32 x 1-2 | 4 | 2 | 9.4 |
+| Sunflower | 38 | 85 x 1-1 | 4 |  | 9.4 |
+| Wheat | 10 | 16 x 2-3 | 3 |  | 9.0 |
+| Frost Kale | 30 | 75 x 1-1 | 4 |  | 9.0 |
+| Rooibos | 28 | 72 x 1-1 | 4 |  | 8.8 |
+| Eggplant | 60 | 48 x 1-2 | 4 | 3 | 8.4 |
+| Snow Radish | 16 | 42 x 1-1 | 3 |  | 7.8 |
+| Carrot | 15 | 40 x 1-1 | 3 |  | 7.5 |
+| Blueberry Bush | 60 | 9 x 4-6 | 4 | 2 | 7.5 |
+| Turnip | 12 | 35 x 1-1 | 3 |  | 6.9 |
+| Ice Lettuce | 13 | 30 x 1-1 | 2 |  | 6.8 |
+| Parsley | 9 | 22 x 1-1 | 2 |  | 5.2 |
+<!-- /simulated -->
+
+A crop's profit assumes planting on the first day of a season and one crop per plot. Friends watering for each other, double
+drops from skill and rain all improve on it. Starfruit is the reward for reaching Farming 5: it costs the most and pays best.
+
+## Hard rules (tested)
+1. **Buying is never a way to make money.** Every pebble price is at least 1.25 x the sale value. Shops pay a 20% bonus on what
+   they favour, so 1.25 keeps even the best case below cost.
+2. **Nor is buying, crafting and selling.** The cheapest way to buy or craft each item, following whole chains of recipes, must
+   cost at least 1.25 x its sale value. Materials in shops cost 4 to 6 x what they sell for; crafting adds 10 to 60%. Shops are
+   for when you need three more planks on a wet Tuesday.
+3. **Crafting is never a loss.** An output always sells for more than its cheapest ingredients. Cooking adds 35 to 60%, more for
+   harder recipes, on top of the buff. Tools, gear, eggs and quest items cannot be sold, so they cannot be lost.
+4. **Everything has a source and a use.**
+
+## Prices
+| | Sells for | Notes |
+|---|---|---|
+| Common / uncommon fish | 8-50 / 40-75 | difficulty 1-3 / 3-5 |
+| Rare / epic / legendary fish | 85-150 / 190-420 / 460-1,200 | epics need a place, season and hour; legendaries usually need weather too |
+| Bugs | 6-30 / 34-65 / 80-150 / 180-240 / 380-850 | same ladder, a little lower: no minigame |
+| Shells and flowers | 7-45, rare 60-120, treasures 240-500 | |
+| Fossils and relics | 20-320, relics 60-520 | the first of each belongs in the museum |
+| Fruit from trees | 5-10 | hundreds of trees in the bay, so low; cook it |
+| Tools | tier 2: 1,600-2,000; tier 3: 8,000 | or craft them from bars for the cost of an afternoon's mining |
+| Furniture | shop price is 3.5-4.5 x sale value | crafting is far cheaper and most of the fun |
+
+## Sunstones
+Three daily tasks give 2 or 3 each: about 6 or 7 a day, so 60 to 70 a season, plus achievements (about 600 in all, most of them
+long-term) and festivals. Selkie's cheap things cost 3 to 15 (every day or two), recipe cards 15 to 45 (a few times a season),
+eggs 25 to 60. Every egg can also be dug up in the right region, so sunstones are a shortcut and never a gate.
+
+Daily tasks pay little in pebbles on purpose: they should suggest something nice to do, not be a job.
+
+## Skills
+Every skill unlocks recipes from level 2, with the last golden pieces at level 9. Early levels come quickly (100 xp, then 300,
+600, ...). Friendship recipes sit at levels 2 to 7 with the neighbour who would naturally teach them.
+
+## Races
+Medal times are based on the fastest walkable route at running speed (6.6 tiles/s, 4.8 swimming). Gold allows about 20% over a
+perfect line, silver 60%, bronze is for finishing with a smile. Seals have an edge in the Bay Swim; hyraxes everywhere on land.

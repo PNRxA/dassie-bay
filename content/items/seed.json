@@ -10,7 +10,7 @@
   {"id": "pepper_seeds", "name": "Pepper Seeds", "desc": "Small seeds with big opinions. A summer crop that keeps on giving.", "kind": {"type": "seed", "crop": "pepper"}, "sell": 11, "tags": ["garden"], "rarity": 1},
   {"id": "sunflower_seeds", "name": "Sunflower Seeds", "desc": "You could eat them, or you could wait four days and have your own sun. Summer.", "kind": {"type": "seed", "crop": "sunflower"}, "sell": 9, "tags": ["garden"], "rarity": 1},
   {"id": "watermelon_seeds", "name": "Watermelon Seeds", "desc": "The very seeds you spat across the garden, but on purpose this time. Summer.", "kind": {"type": "seed", "crop": "watermelon"}, "sell": 25, "tags": ["garden"], "rarity": 1},
-  {"id": "blueberry_seeds", "name": "Blueberry Seeds", "desc": "Grows into a neat little bush that fruits all summer long and stains everything you own.", "kind": {"type": "seed", "crop": "blueberry_bush"}, "sell": 20, "tags": ["garden"], "rarity": 1},
+  {"id": "blueberry_seeds", "name": "Blueberry Seeds", "desc": "Grows into a neat little bush that fruits all summer long and stains everything you own.", "kind": {"type": "seed", "crop": "blueberry_bush"}, "sell": 15, "tags": ["garden"], "rarity": 1},
   {"id": "pumpkin_seeds", "name": "Pumpkin Seeds", "desc": "Clear some space. No, more than that. Autumn.", "kind": {"type": "seed", "crop": "pumpkin"}, "sell": 27, "tags": ["garden"], "rarity": 1},
   {"id": "eggplant_seeds", "name": "Eggplant Seeds", "desc": "They grow up to be purple and dramatic. Summer and autumn, with repeat performances.", "kind": {"type": "seed", "crop": "eggplant"}, "sell": 15, "tags": ["garden"], "rarity": 1},
   {"id": "grape_seeds", "name": "Grape Seeds", "desc": "Climbs anything that stands still. Pick again and again all autumn.", "kind": {"type": "seed", "crop": "grape"}, "sell": 18, "tags": ["garden"], "rarity": 1},
@@ -23,5 +23,5 @@
   {"id": "ice_lettuce_seeds", "name": "Ice Lettuce Seeds", "desc": "Ready in two days. Rustles in the packet like tiny ice skates. Winter.", "kind": {"type": "seed", "crop": "ice_lettuce"}, "sell": 3, "tags": ["garden"], "rarity": 1},
   {"id": "rooibos_seeds", "name": "Rooibos Seeds", "desc": "From the high slopes, where the hyraxes keep the kettle on. Any season but winter.", "kind": {"type": "seed", "crop": "rooibos"}, "sell": 7, "tags": ["garden"], "rarity": 1},
   {"id": "dino_kale_seeds", "name": "Dino Kale Seeds", "desc": "An heirloom variety, by which we mean sixty-six million years. Any season but winter.", "kind": {"type": "seed", "crop": "dino_kale"}, "sell": 10, "tags": ["garden"], "rarity": 1},
-  {"id": "starfruit_seeds", "name": "Starfruit Seeds", "desc": "They twinkle in the packet. Slow and pricey, and worth staying up for. Summer.", "kind": {"type": "seed", "crop": "starfruit"}, "sell": 105, "tags": ["garden"], "rarity": 1}
+  {"id": "starfruit_seeds", "name": "Starfruit Seeds", "desc": "They twinkle in the packet. Slow and pricey, and worth staying up for. Summer.", "kind": {"type": "seed", "crop": "starfruit"}, "sell": 150, "tags": ["garden"], "rarity": 1}
 ]

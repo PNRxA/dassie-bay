@@ -3,7 +3,7 @@
 use crate::game::*;
 use crate::social;
 use dassie_shared::*;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 pub const OVERWORLD: &str = "overworld";
 const UNLOAD_AFTER_TICKS: u64 = 30 * TICK_HZ as u64;
@@ -29,13 +29,8 @@ pub fn ensure(g: &mut Game, zone: &str) -> bool {
     };
     let objects: BTreeMap<_, _> = g.world.depleted.iter().filter(|(z, i, _)| z == zone && (*i as usize) < template.objects.len())
         .map(|(_, i, _)| (*i, ObjectState::Depleted)).collect();
-    let mut at: HashMap<(i32, i32), Vec<ObjectIdx>> = HashMap::new();
-    for (i, o) in template.objects.iter().enumerate() {
-        at.entry((o.x, o.y)).or_default().push(i as ObjectIdx);
-        for t in object_tiles(g.c, o).filter(|t| *t != (o.x, o.y)) { at.entry(t).or_default().push(i as ObjectIdx); }
-    }
     g.zones.insert(zone.into(), Zone {
-        id: zone.into(), template, blocked: Blocked::default(), at, objects, entities: BTreeMap::new(),
+        id: zone.into(), template, blocked: Blocked::default(), objects, entities: BTreeMap::new(),
         owner: home_owner(zone), last_used: g.tick,
     });
     rebuild_blocked(g, zone);

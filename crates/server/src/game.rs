@@ -107,8 +107,6 @@ pub struct Zone {
     pub id: Id,
     pub template: &'static WorldMap,
     pub blocked: Blocked,
-    /// Map objects by the tiles they stand on (anchor and solid footprint), present or not.
-    pub at: HashMap<(i32, i32), Vec<ObjectIdx>>,
     pub objects: BTreeMap<ObjectIdx, ObjectState>,
     pub entities: BTreeMap<EntityId, Entity>,
     /// Home owner for "home:<id>".

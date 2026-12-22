@@ -65,7 +65,7 @@ fn bite(g: &mut Game, p: PlayerId) {
     let big = shadow.and_then(|s| g.entity(&zone, s)).map(|e| matches!(e.kind, EntityKind::FishShadow { big: true }));
     let luck = g.has_buff(p, BuffKind::Luck).min(3) + tier.saturating_sub(1) + match big { Some(true) => 4, Some(false) => 1, None => 0 };
     let (tx, ty) = (x.floor() as i32, y.floor() as i32);
-    let place = map.fish_habitat(tx, ty).unwrap_or("shore");
+    let place = water_kind(map, tx, ty);
     let (px, py) = pl.tile();
     let region = super::spawning::region_of(g, map, tx, ty).or_else(|| super::spawning::region_of(g, map, px, py));
     let hour = g.time().hour();
@@ -119,6 +119,9 @@ pub fn walked(g: &mut Game, p: PlayerId) {
     if g.players.get(&p).and_then(|pl| pl.fishing.as_ref()).is_some_and(|c| g.tick > c.since + GRACE) { cancel(g, p); }
 }
 
+/// Habitat name for a water tile; the rules live next to the maps.
+pub fn water_kind(map: &WorldMap, x: i32, y: i32) -> &'static str { map.fish_habitat(x, y).unwrap_or("shore") }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -132,6 +135,13 @@ mod tests {
     fn wait_bite(g: &mut Game, rx: &mut tokio::sync::mpsc::Receiver<ServerMsg>) {
         for _ in 0..400 { run(g, 1); if drain(rx).iter().any(|m| matches!(m, ServerMsg::Bite { .. })) { return; } }
         panic!("no bite");
+    }
+
+    #[test]
+    fn waters_have_kinds() {
+        let g = game();
+        let m = g.c.map("overworld").unwrap();
+        assert_eq!((water_kind(m, 13, 15), water_kind(m, 30, 5), water_kind(m, 37, 5)), ("pond", "shore", "deep"));
     }
 
     #[test]

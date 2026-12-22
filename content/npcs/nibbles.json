@@ -11,16 +11,16 @@
   "dislikes": ["driftwood", "coprolite", "sand_flea"],
   "schedule": [
    {"hour": 7, "spot": "market", "activity": "work"},
-   {"hour": 8, "spot": "counter", "zone": "general_store", "activity": "work"},
+   {"hour": 9, "spot": "counter", "zone": "general_store", "activity": "work"},
+   {"hour": 18, "spot": "market", "activity": "work"},
    {"hour": 20, "spot": "plaza_stage", "activity": "wander"},
-   {"hour": 21, "spot": "fountain", "activity": "sit"},
+   {"hour": 21, "spot": "beach_fire", "activity": "sit"},
    {"hour": 23, "spot": "home_nibbles", "activity": "sleep"}
   ],
   "rainy_schedule": [
-   {"hour": 7, "spot": "entry", "zone": "general_store", "activity": "work"},
    {"hour": 8, "spot": "counter", "zone": "general_store", "activity": "work"},
-   {"hour": 20, "spot": "entry", "zone": "bakery", "activity": "sit"},
-   {"hour": 22, "spot": "home_nibbles", "activity": "sleep"}
+   {"hour": 19, "spot": "entry", "zone": "bakery", "activity": "sit"},
+   {"hour": 21, "spot": "home_nibbles", "activity": "sleep"}
   ],
   "lines": [
    {"text": "Welcome welcome WELCOME to Nibbles' General Store! First visit? That's ten percent off! Off what? We'll find out together!", "intro": true},

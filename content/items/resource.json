@@ -9,7 +9,7 @@
   {"id": "coal", "name": "Coal", "desc": "Very, very old fern. Try not to think about whose lunch it was.", "kind": {"type": "resource"}, "sell": 5, "tags": ["stone", "ember"], "rarity": 1},
   {"id": "copper_ore", "name": "Copper Ore", "desc": "Rock with orange freckles. Stig calls it 'beginner's gold' and means it kindly.", "kind": {"type": "resource"}, "sell": 8, "tags": ["metal"], "rarity": 1},
   {"id": "iron_ore", "name": "Iron Ore", "desc": "Heavy enough that your bag sighs. Smells like a storm about to happen.", "kind": {"type": "resource"}, "sell": 16, "tags": ["metal"], "rarity": 2},
-  {"id": "gold_ore", "name": "Gold Ore", "desc": "It glitters even in the dark, which is showing off, frankly.", "kind": {"type": "resource"}, "sell": 45, "tags": ["metal", "shiny"], "rarity": 3},
+  {"id": "gold_ore", "name": "Gold Ore", "desc": "It glitters even in the dark, which is showing off, frankly.", "kind": {"type": "resource"}, "sell": 38, "tags": ["metal", "shiny"], "rarity": 3},
   {"id": "copper_bar", "name": "Copper Bar", "desc": "Warm as a teapot and nearly the same colour. Rings beautifully when dropped on your toe.", "kind": {"type": "resource"}, "sell": 40, "tags": ["metal", "bar", "shiny"], "rarity": 2},
   {"id": "iron_bar", "name": "Iron Bar", "desc": "Dependable, straightforward, slightly cold. Stig wrote it a birthday card once.", "kind": {"type": "resource"}, "sell": 75, "tags": ["metal", "bar"], "rarity": 2},
   {"id": "gold_bar", "name": "Gold Bar", "desc": "Soft, gleaming and far too heavy to juggle. Three dassies have tried.", "kind": {"type": "resource"}, "sell": 190, "tags": ["metal", "bar", "shiny"], "rarity": 4},

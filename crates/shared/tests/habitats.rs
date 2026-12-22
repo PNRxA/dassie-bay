@@ -13,13 +13,15 @@ fn water_has_the_habitat_you_would_expect() {
     };
     near("woods_pond", "pond");
     near("dock", "shore");
-    near("vale_falls", "river");
     near("ember_springs", "hot_spring");
     near("lagoon_shore", "pond");
     near("tidepools", "shore");
     let mut seen = std::collections::BTreeMap::new();
     for y in 0..m.height { for x in 0..m.width { if let Some(h) = m.fish_habitat(x, y) { *seen.entry(h).or_insert(0) += 1; } } }
     for h in ["shore", "river", "pond", "deep", "hot_spring"] { assert!(seen.get(h).is_some_and(|n| *n > 40), "{h}: {seen:?}"); }
+    for r in ["fern_vale", "clover_meadow"] {
+        assert!((0..m.height).any(|y| (0..m.width).any(|x| m.fish_habitat(x, y) == Some("river") && m.region_at(x, y).is_some_and(|q| q == r))), "{r}");
+    }
     for c in ["tide_caves", "crystal_grotto"] {
         let m = content().map(c).unwrap();
         assert!((0..m.height).any(|y| (0..m.width).any(|x| m.fish_habitat(x, y) == Some("cave"))), "{c}");

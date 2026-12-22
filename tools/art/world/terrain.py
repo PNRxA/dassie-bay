@@ -136,7 +136,7 @@ GRASSY = {
     # name: season -> (base, dim, light, side, low)
     "grass": dict(spring=("#a5d672", "#93c96b", "#c3e58b", "grass2", "grass1"),
                   summer=("#97cb6c", "#86bf68", "#b5db7c", "grass2", "grass1"),
-                  autumn=("#c6c46a", "#b6b35f", "#dcd980", "#97924f", "#6f6c46"),
+                  autumn=("#cfc26a", "#c0ad5f", "#e3d680", "#a3904e", "#7d6a45"),
                   winter=("#e3ecee", "#d0e0e8", "#fbfcf8", "#a9c6d6", "#7fa3bd")),
     "meadow": dict(spring=("#b9de78", "#a6d270", "#d6ee98", "#8cc068", "#6fae62"),
                    summer=("#b1d673", "#9fca6d", "#cfe78c", "#84b964", "#69a85f"),
@@ -315,7 +315,7 @@ def stones(name="path", colors=("#d6c3a0", "#dfcdac", "#eaddbf"), gap="#b89c79",
     dist = np.stack([np.hypot((XX - x), (YY - y) * 1.15) for x, y, _ in seeds])
     order = np.sort(dist, 0)
     own = np.argmin(dist, 0)
-    stone = ((order[1] - order[0]) > 1.4) & (order[0] < 3.9)
+    stone = (order[1] - order[0]) > 1.5
     cs = [h(v) for v in colors]
 
     def fn(mask):

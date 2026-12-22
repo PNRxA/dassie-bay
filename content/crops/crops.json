@@ -4,7 +4,7 @@
   {"id": "potato", "name": "Potato", "seed": "potato_seeds", "produce": "potato", "stages": [1, 1, 1, 1], "seasons": ["spring"], "yields": [2, 3]},
   {"id": "strawberry", "name": "Strawberry", "seed": "strawberry_seeds", "produce": "strawberry", "stages": [1, 1, 1, 1], "regrow_days": 2, "seasons": ["spring"], "yields": [1, 2]},
   {"id": "parsley", "name": "Parsley", "seed": "parsley_seeds", "produce": "parsley", "stages": [1, 1], "seasons": ["spring", "summer"], "yields": [1, 1]},
-  {"id": "cabbage", "name": "Cabbage", "seed": "cabbage_seeds", "produce": "cabbage", "stages": [1, 1, 2, 1], "seasons": ["spring"], "yields": [1, 1]},
+  {"id": "cabbage", "name": "Cabbage", "seed": "cabbage_seeds", "produce": "cabbage", "stages": [1, 1, 1, 1], "seasons": ["spring"], "yields": [1, 1]},
   {"id": "tomato", "name": "Tomato", "seed": "tomato_seeds", "produce": "tomato", "stages": [1, 1, 1, 1], "regrow_days": 2, "seasons": ["summer"], "yields": [1, 2]},
   {"id": "corn", "name": "Corn", "seed": "corn_seeds", "produce": "corn", "stages": [1, 1, 1, 1], "regrow_days": 2, "seasons": ["summer", "autumn"], "yields": [1, 2]},
   {"id": "pepper", "name": "Pepper", "seed": "pepper_seeds", "produce": "pepper", "stages": [1, 1, 1, 1], "regrow_days": 2, "seasons": ["summer"], "yields": [1, 2]},

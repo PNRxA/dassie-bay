@@ -189,6 +189,7 @@
   {"kind": "stalagmite", "x": 50, "y": 25},
   {"kind": "gold_node", "x": 80, "y": 25},
   {"kind": "basalt_node", "x": 72, "y": 26},
+  {"kind": "bones_decor", "x": 80, "y": 26},
   {"kind": "stalagmite", "x": 6, "y": 27},
   {"kind": "coal_node", "x": 15, "y": 27},
   {"kind": "bones_decor", "x": 72, "y": 27},

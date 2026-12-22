@@ -1,6 +1,6 @@
 [
   {"id": "friendship_bracelet", "name": "Friendship Bracelet", "desc": "Knotted by hand, slightly wonky. The wonky bit is where you were laughing.", "kind": {"type": "gift"}, "sell": 45, "tags": ["cozy", "cute", "handmade"], "rarity": 2},
-  {"id": "flower_bouquet", "name": "Flower Bouquet", "desc": "Seven sorts of flower and one very surprised ladybird.", "kind": {"type": "gift"}, "sell": 60, "tags": ["flower", "cute", "fancy"], "rarity": 2},
+  {"id": "flower_bouquet", "name": "Flower Bouquet", "desc": "Seven sorts of flower and one very surprised ladybird.", "kind": {"type": "gift"}, "sell": 60, "tags": ["floral", "cute", "fancy"], "rarity": 2},
   {"id": "shell_necklace", "name": "Shell Necklace", "desc": "It clicks softly when you walk, like the sea clearing its throat.", "kind": {"type": "gift"}, "sell": 70, "tags": ["ocean", "beach", "handmade", "fancy"], "rarity": 2},
   {"id": "plush_dino", "name": "Plush Dino", "desc": "Stuffed with wool and good intentions. Its arms are just the right size for its arms.", "kind": {"type": "gift"}, "sell": 110, "tags": ["plush", "cute", "dino", "toy"], "rarity": 2},
   {"id": "plush_seal", "name": "Plush Seal", "desc": "A perfect loaf of a thing. Squeeze it and it honks. You'll squeeze it again.", "kind": {"type": "gift"}, "sell": 110, "tags": ["plush", "cute", "seal", "toy"], "rarity": 2},

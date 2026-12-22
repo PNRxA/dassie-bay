@@ -25,8 +25,11 @@ fn is_depleted(g: &Game, zone: &str, idx: ObjectIdx) -> bool {
 fn node_at(g: &Game, p: PlayerId, zone: &str, tool: ToolKind, x: i32, y: i32) -> Option<ObjectIdx> {
     let z = g.zones.get(zone)?;
     let mut other = None;
-    for i in z.at.get(&(x, y))?.iter().copied() {
-        let Some(Interact::Node { tool: t, .. }) = g.c.objects.get(&z.template.objects[i as usize].kind).map(|d| &d.interact) else { continue };
+    for (i, o) in z.template.objects.iter().enumerate() {
+        if (o.x - x).abs() > 8 || (o.y - y).abs() > 8 { continue; }
+        let Some(Interact::Node { tool: t, .. }) = g.c.objects.get(&o.kind).map(|d| &d.interact) else { continue };
+        if (o.x, o.y) != (x, y) && !object_tiles(g.c, o).any(|t| t == (x, y)) { continue; }
+        let i = i as ObjectIdx;
         if is_depleted(g, zone, i) || !g.object_in_reach(p, i) { continue; }
         if *t == tool { return Some(i); }
         other = Some(i);

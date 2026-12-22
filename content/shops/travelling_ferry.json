@@ -10,6 +10,8 @@
     "stock": [
       {"item": "mango", "price": 75},
       {"item": "banana", "price": 48},
+      {"item": "top_hat", "price": 820},
+      {"item": "surfboard", "price": 680},
       {"item": "captain_hat", "price": 1800, "requires": {"type": "friendship", "npc": "saltwick", "level": 6}},
       {"item": "recipe_seal_sundae", "price": 1200, "requires": {"type": "friendship", "npc": "saltwick", "level": 3}},
       {"item": "recipe_festival_dumplings", "price": 1400}
@@ -19,10 +21,8 @@
       {"item": "recipe_starfruit_sorbet", "price": 1800},
       {"item": "recipe_bonsai", "price": 1100},
       {"item": "recipe_pumpkin_hat", "price": 1300, "seasons": ["autumn"]},
-      {"item": "top_hat", "price": 820},
       {"item": "viking_helm", "price": 780},
       {"item": "royal_cloak", "price": 4200, "requires": {"type": "project", "project": "mend_ferry"}},
-      {"item": "surfboard", "price": 680},
       {"item": "guitar_back", "price": 800},
       {"item": "guitar_stand", "price": 780},
       {"item": "music_stand", "price": 240},
@@ -54,7 +54,7 @@
       {"item": "plush_dino", "price": 390},
       {"item": "plush_seal", "price": 390},
       {"item": "plush_hyrax", "price": 390},
-      {"item": "starfruit_seeds", "price": 480, "seasons": ["summer"], "requires": {"type": "skill", "skill": "farming", "level": 4}}
+      {"item": "starfruit_seeds", "price": 680, "seasons": ["summer"], "requires": {"type": "skill", "skill": "farming", "level": 4}}
     ]
   }
 ]

@@ -7,7 +7,7 @@
   "bio": "Parker's head is a trombone, and Parker is very relaxed about it. Plays long low notes in the evening and waits a while to see what comes back. Lately, something has.",
   "birthday": ["summer", 5],
   "loves": ["music_box", "mango_smoothie", "ancient_whistle", "bamboo", "cicada"],
-  "likes": ["tag:music", "conch", "banana", "bronze_bell", "fern_frond", "cricket"],
+  "likes": ["conch", "banana", "bronze_bell", "fern_frond", "cricket"],
   "dislikes": ["wall_clock", "spicy_ramen", "volcano_lamp"],
   "schedule": [
    {"hour": 9, "spot": "choir_rocks", "activity": "sing"},
@@ -86,20 +86,17 @@
     "pebbles": 200,
     "items": [
      ["mango_smoothie", 3]
-    ],
-    "recipes": ["guitar_stand"]
+    ]
    },
    "4": {
     "items": [
      ["headphones", 1]
-    ],
-    "recipes": ["guitar_back"]
+    ]
    },
    "5": {
     "items": [
      ["guitar_stand", 1]
-    ],
-    "recipes": ["drum_kit"]
+    ]
    },
    "6": {
     "pebbles": 400,
@@ -110,8 +107,7 @@
    "7": {
     "items": [
      ["drum_kit", 1]
-    ],
-    "recipes": ["gramophone"]
+    ]
    },
    "8": {
     "sunstones": 4,

@@ -22,7 +22,7 @@ def main():
     ap.add_argument("--sheets")
     ap.add_argument("atlases", nargs="*")
     a = ap.parse_args()
-    for name in a.atlases or COLS:
+    for name in a.atlases or [n for n in COLS if (HERE / f"{n}.py").exists()]:
         b = AtlasBuilder(name)
         importlib.import_module(name).build(b.add)
         b.save()
