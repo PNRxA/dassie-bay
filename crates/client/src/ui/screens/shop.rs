@@ -29,7 +29,8 @@ impl Screen for Shop {
         let tabs = row_of(3, vec![
             chip("Buy", !self.selling, |s: &mut Shop, _| { s.selling = false; s.sel = Pick::default(); s.count = 1; }), chip("Sell", self.selling, |s: &mut Shop, _| { s.selling = true; s.sel = Pick::default(); s.count = 1; }), space(),
         ]);
-        let mut side: Kids = vec![];
+        let (mut side, mut foot): (Kids, Kids) = (vec![], vec![]);
+        let sw = if big() { 188.0 } else { 166.0 };
         let list = if self.selling {
             let able: Vec<(usize, &Stack)> = me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().map(|s| (i, s))).filter(|(_, s)| c.item(&s.item).is_some_and(|d| d.sell > 0 && !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear))).collect();
             let was = self.sel.get().copied();
@@ -39,12 +40,11 @@ impl Screen for Shop {
             if let Some((at, st)) = at.and_then(|i| able.iter().find(|a| a.0 == i)).copied() {
                 let n = self.count.clamp(1, st.count);
                 let each = sell_price(&self.id, &st.item);
-                side.extend(item_card(&st.item, 1, 166.0).into_iter().take(3));
-                if favoured(&self.id, &st.item) { side.push(row_of(4, vec![ui_icon("star"), para("They pay extra for these!", 145.0, col::ORANGE)])); }
-                side.push(plain().tall());
-                side.push(row_of(4, vec![dim("You get"), space(), money(each * n, false, col::GREEN)]));
+                side.extend(item_card(&st.item, 1, sw).into_iter().take(3));
+                if favoured(&self.id, &st.item) { side.push(row_of(4, vec![ui_icon("star"), para("They pay extra for these!", sw - 21.0, col::ORANGE)])); }
+                foot.push(row_of(4, vec![dim("You get"), space(), money(each * n, false, col::GREEN)]));
                 let (slot_, all) = (at as u8, st.count);
-                side.push(row_of(4, vec![stepper(n, 1, all, |s: &mut Shop, _, n| s.count = n), button("All", move |s: &mut Shop, _| s.count = all), primary("Sell", move |s: &mut Shop, cx| { cx.send(ClientMsg::Sell { slot: slot_, count: n }); cx.sfx("coin"); s.count = 1; }).key("go").grow()]));
+                foot.push(row_of(4, vec![stepper(n, 1, all, |s: &mut Shop, _, n| s.count = n), button("All", move |s: &mut Shop, _| s.count = all), primary("Sell", move |s: &mut Shop, cx| { cx.send(ClientMsg::Sell { slot: slot_, count: n }); cx.sfx("coin"); s.count = 1; }).key("go").grow()]));
             }
             if side.is_empty() && !able.is_empty() { side.push(nothing("Sold! What else can they take off your paws?", 150.0)); }
             if able.is_empty() { nothing("Nothing here to sell. Shells and fish are a good start.", 180.0) } else {
@@ -63,13 +63,12 @@ impl Screen for Shop {
                 let afford = purse / l.price.max(1);
                 let max = afford.min(c.item(&l.item).map_or(1, |d| d.stack)).max(1);
                 let n = self.count.clamp(1, max);
-                side.extend(item_card(&l.item, 1, 166.0).into_iter().take(3));
+                side.extend(item_card(&l.item, 1, sw).into_iter().take(3));
                 side.push(dim(&format!("You have {}", cx.s.count(&l.item))));
-                side.push(plain().tall());
-                if let Some(why) = &l.locked { side.push(row_of(4, vec![ui_icon("icon_lock"), para(why, 145.0, col::RED)])); } else {
-                    side.push(row_of(4, vec![dim("Total"), space(), money(l.price * n, sun, if afford == 0 { col::RED } else { col::INK })]));
+                if let Some(why) = &l.locked { foot.push(row_of(4, vec![ui_icon("icon_lock"), para(why, sw - 21.0, col::RED)])); } else {
+                    foot.push(row_of(4, vec![dim("Total"), space(), money(l.price * n, sun, if afford == 0 { col::RED } else { col::INK })]));
                     let item = l.item.clone();
-                    side.push(row_of(4, vec![stepper(n, 1, max, |s: &mut Shop, _, n| s.count = n), primary("Buy", move |s: &mut Shop, cx| { cx.send(ClientMsg::Buy { shop: s.id.clone(), item: item.clone(), count: n }); cx.sfx("coin"); s.count = 1; }).key("go").off(afford == 0).grow()]));
+                    foot.push(row_of(4, vec![stepper(n, 1, max, |s: &mut Shop, _, n| s.count = n), primary("Buy", move |s: &mut Shop, cx| { cx.send(ClientMsg::Buy { shop: s.id.clone(), item: item.clone(), count: n }); cx.sfx("coin"); s.count = 1; }).key("go").off(afford == 0).grow()]));
                 }
             }
             if self.stock.is_empty() { nothing("Sold out! Come back tomorrow.", 180.0) } else {
@@ -92,12 +91,12 @@ impl Screen for Shop {
                 }).collect()))
             }
         };
-        let body = row_of(8, vec![col_of(4, vec![tabs, list]).grow(), card(col_of(4, side)).min(180.0, 0.0)]);
+        let body = row_of(8, vec![col_of(4, vec![tabs, list]).grow(), card(details(side, foot)).min(sw + 14.0, 0.0)]);
         let hello = def.map_or(String::new(), |d| d.greeting.clone());
         let head = row_of(6, vec![portrait(def.map_or("nibbles", |d| d.npc.as_str()), 1, 1.0).min(48.0, 48.0), {
-            boxed("bubble", para(&hello, 330.0, col::INK)).mid()
+            boxed("bubble", para(&hello, if big() { 380.0 } else { 330.0 }, col::INK)).mid()
         }]);
         let purse: Kids = vec![money(me.pebbles, false, col::INK), gap(2.0, 0.0), money(me.sunstones, true, col::INK), gap(4.0, 0.0)];
-        centred(col_of(2, vec![head, window::<Shop>(436.0, 206.0, "icon_buy", &name, purse, body)]))
+        centred(col_of(2, vec![head, window_below::<Shop>(50.0, 436.0, 206.0, "icon_buy", &name, purse, body)]))
     }
 }

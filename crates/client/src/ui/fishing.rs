@@ -33,7 +33,7 @@ impl Screen for Fishing {
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let v_ = self.v.clone();
         let me = cx.s.me.appearance.clone();
-        full(anim(0.0, 0.0, move |p| draw(p, &v_.borrow(), &me)))
+        full(anim(0.0, 0.0, move |p| small(|| draw(p, &v_.borrow(), &me))))
     }
     fn tick(&mut self, cx: &mut Cx, dt: f64) {
         if self.frozen { return; }
@@ -162,12 +162,12 @@ fn draw(p: &mut Painter, vw: &View, me: &Appearance) {
         _ if g.tension < g.sweet.0 => ("Wind it in", col::INK),
         _ => ("Easy now…", col::ORANGE),
     };
-    p.text(gx + 1.0, y + 108.0, words, c);
+    p.read(gx + 1.0, y + if super::kit::big() { 107.0 } else { 108.0 }, words, c);
     let key = super::keys::any_hint("interact");
     let s = "hold to wind";
-    let kw = width(s) + cap_width(&key) + 6.0;
+    let kw = read_width(s) + cap_width(&key) + 6.0;
     p.key(x + bw - 14.0 - kw, y + 106.0, &key);
-    p.text_r(x + bw - 13.0, y + 109.0, s, col::SOFT);
+    p.read(x + bw - 12.0 - read_width(s), y + if super::kit::big() { 107.0 } else { 109.0 }, s, col::SOFT);
 }
 
 /// A shadowy fish facing left, `s` px in half-length-ish units.

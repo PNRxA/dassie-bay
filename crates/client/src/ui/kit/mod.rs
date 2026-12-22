@@ -65,13 +65,30 @@ pub fn pointer_moved() {
 
 thread_local! {
     static BIG: Cell<bool> = const { Cell::new(false) };
+    static SMALL: Cell<bool> = const { Cell::new(false) };
     static CALM: Cell<bool> = const { Cell::new(false) };
+    /// Size of the screen in our pixels.
+    static VIEW: Cell<Vector2> = const { Cell::new(Vector2::new(480.0, 270.0)) };
+    /// What did not fit, for the gallery to complain about.
+    static SPILT: RefCell<Option<std::collections::BTreeSet<String>>> = const { RefCell::new(None) };
 }
-/// Larger lettering for everything that is read in sentences.
+/// Larger lettering for everything that is read.
 pub fn big() -> bool { BIG.get() }
+/// The size text is drawn and measured in right now: large if the player likes it so, except on keys, slots and in the minigames.
+pub fn large() -> bool { BIG.get() && !SMALL.get() }
+/// Signs and numbers that belong to a picture of a fixed size keep the small lettering.
+pub fn small<R>(f: impl FnOnce() -> R) -> R { let was = SMALL.replace(true); let r = f(); SMALL.set(was); r }
+/// A width that holds as many words in either lettering, as far as the screen allows.
+pub fn wide(w: f32) -> f32 { if big() { (w * 1.2).floor() } else { w } }
+pub fn view() -> Vector2 { VIEW.get() }
+pub fn set_view(v: Vector2) { VIEW.set(v); }
 /// No flashes, wobbles or sliding about.
 pub fn calm() -> bool { CALM.get() }
-pub fn comfort(s: &Settings) { BIG.set(s.text_size > 0); CALM.set(s.calm); }
+pub fn comfort(s: &Settings) { BIG.set(s.text_size > 0); CALM.set(s.calm); skin().lettering(large()); }
+
+/// From here on, remember text that runs out of its place; returns what did so far.
+pub fn spilt() -> Vec<String> { SPILT.with_borrow_mut(|s| s.replace(Default::default())).into_iter().flatten().collect() }
+fn spill(what: impl FnOnce() -> String) { SPILT.with_borrow_mut(|s| if let Some(s) = s { s.insert(what()); }); }
 
 pub fn animate(c: &Gd<Control>) { ANIMATED.with_borrow_mut(|v| v.push(c.clone())); }
 pub fn redraw_animated() {

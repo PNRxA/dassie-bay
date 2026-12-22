@@ -92,12 +92,16 @@ fn free(slots: &[Option<Stack>], item: &str, range: std::ops::Range<usize>) -> O
 pub fn item_card(id: &str, count: u32, w: f32) -> Kids {
     let Some(d) = content().item(id) else { return vec![t(&text::item_name(id))] };
     let (icon, name, kind, rarity) = (d.id.clone(), d.name.clone(), text::kind_name(&d.kind), d.rarity);
-    let head = paint(w, 24.0, move |p| {
+    // A long name in large lettering gets a line of its own.
+    let long = big() && width(&name) > w - 29.0;
+    let title = name.clone();
+    let head = rows(w, 24.0, move |p| {
         p.boxed(r(0.0, 0.0, 24.0, 24.0), col::CREAM, hex(0xe2c796), 3);
         p.item(&icon, 4.0, 4.0);
-        p.text_fit(29.0, 3.0, w - 29.0, &name, col::WOOD);
-        p.text(29.0, 14.0, &if rarity > 1 { format!("{kind} · {}", text::rarity_name(rarity)) } else { kind.to_string() }, match rarity { 5 => col::ORANGE, 4 => col::PURPLE, 3 => col::BLUE, _ => col::SOFT });
+        if !long { p.text_fit(29.0, 3.0, w - 29.0, &name, col::WOOD); }
+        p.text_fit(29.0, if long { 8.0 } else { 14.0 }, w - 29.0, &if rarity > 1 { format!("{kind} · {}", text::rarity_name(rarity)) } else { kind.to_string() }, match rarity { 5 => col::ORANGE, 4 => col::PURPLE, 3 => col::BLUE, _ => col::SOFT });
     });
+    let head = if long { col_of(2, vec![para(&title, w, col::WOOD), head]) } else { head };
     let mut v = vec![head, para(&d.desc, w, col::INK)];
     match &d.kind {
         ItemKind::Food { buff: Some(b), seconds, .. } => { let (k, n, what) = text::buff_info(*b); v.push(row_of(4, vec![ui_icon(k), para(&format!("{n} for {}: {}", text::left(*seconds as f32), what.to_lowercase()), w - 22.0, col::TEAL)])); }
@@ -112,7 +116,13 @@ pub fn item_card(id: &str, count: u32, w: f32) -> Kids {
         },
         _ => {}
     }
-    if d.sell > 0 { v.push(row_of(3, vec![dim("Sells for"), money(d.sell, false, col::INK), dim(&if count > 1 { format!("each, {} in all", text::commas(d.sell * count)) } else { String::new() })])); }
+    if d.sell > 0 { 
+        let all = if count > 1 { format!("each, {} in all", text::commas(d.sell * count)) } else { String::new() };
+        let mut line = vec![dim("Sells for"), money(d.sell, false, col::INK)];
+        if !big() { line.push(dim(&all)); }
+        v.push(row_of(3, line));
+        if big() && count > 1 { v.push(dim(&all)); }
+    }
     v
 }
 
@@ -191,16 +201,16 @@ impl Screen for Bag {
         if !gear.is_empty() { under.push(col_of(1, vec![dim("Gear"), row_of(2, gear)]).mid()); }
         under.push(space());
         under.push(button("Sort", |s: &mut Bag, cx| { s.m.carry = None; cx.send(ClientMsg::SortInventory); }).mid());
-        let left = col_of(3, vec![card(hot), margin(6, 0, rest), plain().tall(), row_of(7, under)]);
+        let left = col_of(3, vec![card(hot), margin(6, 0, rest), plain().tall(), row_of(if big() { 4 } else { 7 }, under)]);
         // details
         let mut side: Kids = vec![];
+        let mut foot: Kids = vec![];
         if let Some(SlotRef::Bag(i)) = shown && let Some(st) = me.inventory.slots.get(i as usize).and_then(|s| s.as_ref()) {
-            side.extend(item_card(&st.item, st.count, 166.0));
-            side.push(plain().tall());
+            side.extend(item_card(&st.item, st.count, if big() { 188.0 } else { 166.0 }));
             let mut acts = self.actions(i, st, cx).into_iter().map(|b| b.grow()).collect::<Vec<_>>();
-            while !acts.is_empty() { let n = acts.len().min(3); side.push(row_of(3, acts.drain(..n).collect())); }
+            while !acts.is_empty() { let n = acts.len().min(3); foot.push(row_of(3, acts.drain(..n).collect())); }
         } else { side.push(nothing("An empty pocket, full of promise.", 150.0)); }
-        let body = row_of(8, vec![left, card(col_of(5, side)).grow()]);
+        let body = row_of(8, vec![left, card(details(side, foot)).grow()]);
         let mut root = plain();
         root.add_child(&page_window::<Bag>(Page::Bag, "Bag", pay(&me), body));
         root.add_child(&in_hand(&self.m, &me));
@@ -279,15 +289,15 @@ impl Screen for GiftPicker {
         }).collect();
         let known = known_tastes(&self.npc, me);
         let hint = if known.is_empty() { format!("You are still finding out what {} enjoys.", text::npc_name(&self.npc)) } else { format!("Fond of {}.", text::list(&known, "and")) };
-        let list = if kids.is_empty() { nothing("Nothing to give just now. A flower or a shell always goes down well.", 200.0) } else { scroll("gifts", grid(9, 1, kids)) };
-        let mut side = vec![row_of(6, vec![portrait(&self.npc, 1, 1.0), para(&hint, 96.0, col::SOFT)])];
+        let list = if kids.is_empty() { nothing("Nothing to give just now. A flower or a shell always goes down well.", 200.0) } else { scroll("gifts", grid(if big() { 11 } else { 9 }, 1, kids)) };
+        let mut foot: Kids = vec![];
+        let mut side = vec![row_of(6, vec![portrait(&self.npc, 1, 1.0), para(&hint, wide(96.0), col::SOFT)])];
         if let Some(s) = self.sel.get().and_then(|i| me.inventory.slots.get(*i as usize)).and_then(|s| s.as_ref()) {
-            side.extend(item_card(&s.item, s.count, 150.0));
-            side.push(plain().tall());
+            side.extend(item_card(&s.item, s.count, wide(150.0)));
             let i = *self.sel.get().expect("checked");
-            side.push(primary("Give one", move |s: &mut GiftPicker, cx| { cx.send(ClientMsg::Gift { npc: s.npc.clone(), slot: i }); cx.close(); }).key("give"));
+            foot.push(primary("Give one", move |s: &mut GiftPicker, cx| { cx.send(ClientMsg::Gift { npc: s.npc.clone(), slot: i }); cx.close(); }).key("give"));
         }
-        let body = row_of(8, vec![list, card(col_of(5, side)).min(164.0, 0.0)]);
+        let body = row_of(8, vec![list, card(details(side, foot)).min(wide(164.0), 0.0)]);
         centred(window::<GiftPicker>(400.0, 206.0, "heart_full", &format!("A gift for {}", text::npc_name(&self.npc)), vec![], body))
     }
     fn left(&mut self) -> bool { self.sel.left() }

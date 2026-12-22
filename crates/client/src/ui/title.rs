@@ -46,7 +46,7 @@ fn logo() -> Gd<Control> {
         if !p.ui("logo", 0.0, bob) { let w = p.size.x; p.title_oc(w / 2.0, 24.0, "Dassie Bay", col::GOLD, col::BARK); }
     }).center()
 }
-fn label_row(name: &str, field: Gd<Control>) -> Gd<Control> { row_of(6, vec![t(name).min(62.0, 0.0).mid(), field]) }
+fn label_row(name: &str, field: Gd<Control>) -> Gd<Control> { row_of(6, vec![t(name).min(wide(62.0), 0.0).mid(), field]) }
 
 impl Title {
     pub fn at(mode: Mode) -> Title { Title { mode, ..Default::default() } }
@@ -116,7 +116,7 @@ impl Title {
     fn main(&mut self, cx: &mut Cx) -> Gd<Control> {
         let mut b: Kids = vec![];
         if let Some(bay) = cx.book.bays.first().cloned() && cx.book.created {
-            let name = text::ellipsize(&bay.name, 90.0, &width);
+            let name = text::ellipsize(&bay.name, wide(90.0), &width);
             b.push(primary(&format!("Continue {name}"), move |s: &mut Title, cx| s.start(&bay.name, false, cx)).first());
             b.push(button("Your bays", |s: &mut Title, cx| s.play(Then::Bays, cx)));
         } else { b.push(primary("Start a new bay", |s: &mut Title, cx| s.play(Then::Bays, cx)).first()); }
@@ -144,7 +144,7 @@ impl Title {
             }, None, move |s: &mut Title, cx| s.start(&open, false, cx)).key(&format!("bay {i}"));
             rows.push(row);
         }
-        if rows.is_empty() { rows.push(gap(0.0, 20.0)); rows.push(para_c("No bays yet. Every good story starts with a ferry ride.", 220.0, col::SOFT).center()); }
+        if rows.is_empty() { rows.push(gap(0.0, 20.0)); rows.push(para_c("No bays yet. Every good story starts with a ferry ride.", wide(220.0), col::SOFT).center()); }
         let body = col_of(5, vec![scroll("bays", col_of(3, rows)), row_of(4, vec![primary("New bay", |s: &mut Title, _| s.go(Mode::NewBay)).grow(), button("Back", |s: &mut Title, _| s.go(Mode::Main)).grow()])]);
         centred(window::<Title>(270.0, 180.0, "icon_home", "Your bays", vec![], body))
     }
@@ -152,14 +152,14 @@ impl Title {
     fn new_bay(&mut self, cx: &mut Cx) -> Gd<Control> {
         if self.bay.is_empty() { self.bay = cx.book.free_name("Dassie Bay", 24); }
         let body = col_of(7, vec![
-            para("What shall we call it? Your friends will see this name when they visit.", 230.0, col::SOFT),
+            para("What shall we call it? Your friends will see this name when they visit.", wide(230.0), col::SOFT),
             entry_with(&self.bay, "Bay name", 24, false, |s: &mut Title, _, v| s.bay = v, |s: &mut Title, cx| s.start_new(cx)).first(),
             self.error_line(),
             row_of(4, vec![primary("Set sail", |s: &mut Title, cx| s.start_new(cx)).grow(), button("Back", |s: &mut Title, _| s.go(Mode::Bays)).grow()]),
         ]);
         centred(window::<Title>(250.0, 0.0, "icon_travel", "A new bay", vec![], body))
     }
-    fn error_line(&self) -> Gd<Control> { if self.error.is_empty() { gap(0.0, 0.0) } else { para(&self.error, 240.0, col::RED) } }
+    fn error_line(&self) -> Gd<Control> { if self.error.is_empty() { gap(0.0, 0.0) } else { para(&self.error, wide(230.0), col::RED) } }
 
     fn host(&mut self, cx: &mut Cx) -> Gd<Control> {
         if self.bay.is_empty() { self.bay = cx.book.bays.first().map_or_else(|| "Dassie Bay".into(), |b| b.name.clone()); }
@@ -173,7 +173,7 @@ impl Title {
             label_row("Port", row_of(6, vec![entry(&port, &DEFAULT_PORT.to_string(), 5, |s: &mut Title, v| s.port = Some(v)), space()])),
             card(col_of(3, vec![
                 row_of(5, vec![dim("At home, friends join"), tc(&format!("{shown}:{port}"), col::ORANGE), space()]),
-                para("From further away, open this port on your router and share your public address. The bay is open while you are playing.", 270.0, col::SOFT),
+                para("From further away, open this port on your router and share your public address. The bay is open while you are playing.", wide(270.0), col::SOFT),
             ])),
             self.error_line(),
             plain().tall(),
@@ -273,7 +273,7 @@ impl Title {
             s.go(match then { Then::Back => Mode::Main, Then::Bays => if cx.book.bays.is_empty() { Mode::NewBay } else { Mode::Bays }, Then::Host => Mode::Host, Then::Join => Mode::Join });
         };
         let body = row_of(10, vec![
-            col_of(4, vec![preview, para_c(perk, 110.0, col::SOFT), plain().tall()]).min(112.0, 0.0),
+            col_of(4, vec![preview, para_c(perk, wide(110.0), col::SOFT), plain().tall()]).min(wide(112.0), 0.0),
             col_of(4, vec![
                 dim("Your name"),
                 entry_with(&me.name, "Name", 16, false, |s: &mut Title, _, v| if let Some(l) = &mut s.look { l.name = v; }, done).first(),
@@ -340,7 +340,7 @@ impl Screen for Reconnecting {
     fn build(&mut self, _cx: &mut Cx) -> Gd<Control> {
         let words = if self.attempt < 2 { "Lost sight of the bay. Paddling back…".to_string() } else { format!("Still paddling back… (try {})", self.attempt) };
         centred(boxed("panel", margin(10, 6, col_of(8, vec![
-            hc("Just a moment", col::WOOD).center(), para_c(&words, 190.0, col::INK).center(), swimmer(180.0).center(),
+            hc("Just a moment", col::WOOD).center(), para_c(&words, wide(190.0), col::INK).center(), swimmer(180.0).center(),
             dim("Your things are safe.").center(), button("Back to the title", |s: &mut Reconnecting, cx| s.back(cx)).center(),
         ]))))
     }
@@ -355,7 +355,7 @@ impl Screen for Failed {
         let mut b: Kids = vec![];
         if cx.retry.is_some() { b.push(primary("Try again", |_: &mut Failed, cx| if let Some(a) = cx.retry.clone() { cx.act(a); }).grow().first()); }
         b.push(button("Back to the title", |s: &mut Failed, cx| s.back(cx)).grow());
-        let body = col_of(8, vec![hc("The ferry turned back", col::WOOD).center(), para_c(&self.why, 230.0, col::INK).center(), row_of(4, b)]);
+        let body = col_of(8, vec![hc("The ferry turned back", col::WOOD).center(), para_c(&self.why, wide(230.0), col::INK).center(), row_of(4, b)]);
         overlay(scene::starter_cast(cx.book.created.then_some(&cx.book.profile.appearance)), vec![centred(boxed("panel", margin(10, 6, body)))])
     }
     fn back(&mut self, cx: &mut Cx) { cx.act(UiAction::Leave); }

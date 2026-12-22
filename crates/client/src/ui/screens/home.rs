@@ -12,7 +12,7 @@ impl Screen for Homes {
             line(22.0, false, move |p| {
                 let w = p.size.x;
                 p.ui_c(if open { "icon_home" } else { "icon_lock" }, 13.0, 11.0);
-                p.text_fit(27.0, 8.0, w - 110.0, &format!("{name}'s burrow"), if open { col::INK } else { col::FAINT.darkened(0.12) });
+                p.text_fit(27.0, 8.0, w - 100.0 - if big() { 14.0 } else { 10.0 }, &format!("{name}'s burrow"), if open { col::INK } else { col::FAINT.darkened(0.12) });
                 p.text_r(w - 8.0, 8.0, match (open, online) { (false, _) => "Door shut", (_, true) => "Here now", _ => "Away" }, if online && open { col::GREEN } else { col::SOFT });
             }, None, move |_: &mut Homes, cx| { cx.send(ClientMsg::EnterHome(id)); cx.close(); }).off(!open).key(&format!("h{id}"))
         }).collect();
@@ -32,7 +32,7 @@ impl Screen for Upgrade {
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let (w, title) = (300.0, "Home improvements");
         let Some(tier) = self.tier else {
-            return centred(window::<Upgrade>(w, 120.0, "icon_home", title, vec![], row_of(8, vec![portrait("ankie", 1, 1.0), para("Your burrow is as grand as they come. I couldn't add a thing without knocking something over!", 220.0, col::INK)])));
+            return centred(window::<Upgrade>(w, 120.0, "icon_home", title, vec![], row_of(8, vec![portrait("ankie", 1, 1.0), para("Your burrow is as grand as they come. I couldn't add a thing without knocking something over!", wide(220.0), col::INK)])));
         };
         let words = ["", "", "A second room to rattle about in, and space for a proper kitchen.", "Twice the floor, a big window, and somewhere to put the piano.", "The grandest burrow in the baobab. Bring friends."][tier.min(4) as usize];
         let ok = cx.s.me.pebbles >= self.pebbles && self.items.iter().all(|(i, n)| cx.s.count(i) >= *n);
@@ -40,11 +40,11 @@ impl Screen for Upgrade {
             let (have, want) = (cx.s.me.pebbles, self.pebbles);
             row_of(3, vec![money(want, false, if have >= want { col::GREEN } else { col::RED }), dim("pebbles")])
         }];
-        rows.extend(self.items.iter().map(|(i, n)| need(i, cx.s.count(i), *n, 268.0)));
+        rows.extend(self.items.iter().map(|(i, n)| need(i, cx.s.count(i), *n, wide(268.0))));
         let map_size = |t_: u32| content().maps.get(&format!("home_{t_}")).map(|m| { let n = m.ground.iter().filter(|g| **g == Terrain::Floor).count(); format!("{n} tiles") });
         let size = match (map_size(tier - 1), map_size(tier)) { (Some(a), Some(b)) => format!("Floor: {a} → {b}"), _ => String::new() };
         let body = col_of(6, vec![
-            row_of(8, vec![portrait("ankie", 1, 1.0), col_of(4, vec![para(words, 220.0, col::INK), dim(&size)])]),
+            row_of(8, vec![portrait("ankie", 1, 1.0), col_of(4, vec![para(words, wide(220.0), col::INK), dim(&size)])]),
             card(col_of(2, rows)),
             plain().tall(),
             row_of(4, vec![primary("Build it!", |_: &mut Upgrade, cx| { cx.send(ClientMsg::UpgradeHome); cx.close(); }).off(!ok).grow(), button("Not today", |s: &mut Upgrade, cx| s.back(cx)).grow()]),
@@ -60,6 +60,7 @@ impl Screen for NestScreen {
         let c = content();
         let me = &cx.s.me;
         let today = cx.s.time().day_index();
+        let lw = wide(150.0);
         let left = match &me.nest.egg {
             Some(e) => {
                 let days = match c.item(e).map(|d| &d.kind) { Some(ItemKind::Egg { days, .. }) => *days, _ => 3 };
@@ -74,7 +75,7 @@ impl Screen for NestScreen {
                         p.item_x(&egg, 49.0 + k.round() as f32, 24.0, 2.0, Color::WHITE);
                         for i in 0..26 { let x = 28.0 + i as f32 * 3.0; let y = 58.0 + ((i * 37) % 7) as f32 - ((x - 65.0) / 20.0).powi(2) * 1.4; p.rect(r(x, y, 8.0, 1.0), hex(if i % 3 == 0 { 0xe8bf8a } else { 0xc98f62 })); p.rect(r(x - 2.0, y + 3.0, 7.0, 1.0), hex(0x8f6552)); }
                     }).center(),
-                    para_c(&text::item_name(e), 150.0, col::WOOD), progress(kept as f32 / days.max(1) as f32, 130.0, 8.0, col::AMBER).center(), para_c(&words, 150.0, col::SOFT),
+                    para_c(&text::item_name(e), lw, col::WOOD), progress(kept as f32 / days.max(1) as f32, 130.0, 8.0, col::AMBER).center(), para_c(&words, lw, col::SOFT),
                     if ready { primary("Say hello", |_: &mut NestScreen, cx| { cx.send(ClientMsg::Hatch); cx.sfx("quest_done"); }).key("hatch").center() } else { gap(0.0, 0.0) },
                 ])
             }
@@ -82,7 +83,7 @@ impl Screen for NestScreen {
                 let eggs: Kids = me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().filter(|s| matches!(c.item(&s.item).map(|d| &d.kind), Some(ItemKind::Egg { .. }))).map(|s| (i as u8, s)))
                     .map(|(i, s)| slot(Look::stack(Some(s)), None, move |_: &mut NestScreen, cx| cx.send(ClientMsg::LayEgg { slot: i })).tip(&format!("Tuck in the {}", text::item_name(&s.item).to_lowercase())).key(&format!("e{i}"))).collect();
                 let none = eggs.is_empty();
-                col_of(6, vec![para_c("The nest is empty and very cosy.", 150.0, col::INK), para_c(if none { "Eggs turn up in odd places: buried, traded, or given by friends." } else { "Pick an egg to tuck in." }, 150.0, col::SOFT), grid(6, 1, eggs).center()])
+                col_of(6, vec![para_c("The nest is empty and very cosy.", lw, col::INK), para_c(if none { "Eggs turn up in odd places: buried, traded, or given by friends." } else { "Pick an egg to tuck in." }, lw, col::SOFT), grid(6, 1, eggs).center()])
             }
         };
         let rows: Kids = me.nest.companions.iter().map(|(id, nick)| {
@@ -90,13 +91,13 @@ impl Screen for NestScreen {
             let named = !nick.is_empty();
             let (key, name, kind) = (format!("{id}_down"), if nick.is_empty() { text::companion_name(id) } else { nick.clone() }, text::companion_name(id));
             let perk = c.companions.get(id).map(|d| text::buff_info(d.perk));
-            let info = paint(0.0, 30.0, move |p| {
+            let info = crate::ui::kit::rows(0.0, 30.0, move |p| {
                 let w = p.size.x;
                 p.disc(15.0, 15.0, 13.0, hex(0xf6dfa8));
                 let f = crate::atlas::atlas("critters").and_then(|a| a.frame(&key));
-                if let Some(f) = f { p.sprite("critters", &key, (now() * 5.0) as i32 % f.n, 15.0 - (f.w / 2) as f32, 27.0 - f.h as f32, 1.0, Color::WHITE); } else { p.disc(15.0, 16.0, 7.0, col::LILAC); }
+                if let Some(f) = f { { let foot = 27.0 - f.h as f32; p.sprite("critters", &key, (now() * 5.0) as i32 % f.n, 15.0 - (f.w / 2) as f32, foot, 1.0, Color::WHITE) }; } else { p.disc(15.0, 16.0, 7.0, col::LILAC); }
                 p.text_fit(33.0, 4.0, w - 35.0, &name, col::INK);
-                p.text_fit(33.0, 17.0, w - 35.0, &perk.map_or(kind.clone(), |b| if named { format!("{kind}: {}", b.1) } else { b.1.to_string() }), col::SOFT);
+                p.text_fit(33.0, 17.0, w - 35.0, &perk.map_or(kind.clone(), |b| if named && !big() { format!("{kind}: {}", b.1) } else { b.1.to_string() }), col::SOFT);
             }).grow();
             animate(&info);
             let (a, b, nick) = (id.clone(), id.clone(), nick.clone());
@@ -106,9 +107,9 @@ impl Screen for NestScreen {
         }).collect();
         let right = if let Some((id, n)) = &self.naming {
             let done = { let id = id.clone(); move |s: &mut NestScreen, cx: &mut Cx| { if let Some((_, n)) = s.naming.take() { cx.send(ClientMsg::NameCompanion { id: id.clone(), name: clean_text(&n, 16) }); } } };
-            col_of(6, vec![para(&format!("What will you call your {}?", text::companion_name(id).to_lowercase()), 210.0, col::INK), entry_with(n, "A good name", 16, false, |s: &mut NestScreen, _, v| if let Some(n) = &mut s.naming { n.1 = v; }, done.clone()).key("name"), row_of(4, vec![primary("Perfect", done).grow(), button("Never mind", |s: &mut NestScreen, _| s.naming = None).grow()])])
+            col_of(6, vec![para(&format!("What will you call your {}?", text::companion_name(id).to_lowercase()), wide(210.0), col::INK), entry_with(n, "A good name", 16, false, |s: &mut NestScreen, _, v| if let Some(n) = &mut s.naming { n.1 = v; }, done.clone()).key("name"), row_of(4, vec![primary("Perfect", done).grow(), button("Never mind", |s: &mut NestScreen, _| s.naming = None).grow()])])
         } else if rows.is_empty() { nothing("Hatch an egg and someone small will want to follow you everywhere.", 190.0) } else { scroll("pals", col_of(3, rows)) };
-        centred(window::<NestScreen>(452.0, 204.0, "heart_full", "The nest", vec![], row_of(10, vec![card(left).min(162.0, 0.0), right.grow()])))
+        centred(window::<NestScreen>(452.0, 204.0, "heart_full", "The nest", vec![], row_of(10, vec![card(left).min(lw + 12.0, 0.0), right.grow()])))
     }
     fn back(&mut self, cx: &mut Cx) { if self.naming.take().is_some() { cx.dirty = true; } else { cx.close(); } }
 }
@@ -133,7 +134,7 @@ impl Screen for Wardrobe {
             let on = ap.wearing.get(&w).cloned();
             let has = on.is_some();
             let label = on.as_ref().map_or("Nothing".into(), |i| text::item_name(i));
-            row_of(3, vec![slot(Look { item: on, ..Default::default() }, None, move |_: &mut Wardrobe, cx| if has { cx.send(ClientMsg::Unwear(w)); }).tip(if has { "Take it off" } else { "" }).key(name), { let c = cut(&label, col::SOFT); c.min(48.0, 11.0).mid() }]).min(74.0, 0.0)
+            row_of(3, vec![slot(Look { item: on, ..Default::default() }, None, move |_: &mut Wardrobe, cx| if has { cx.send(ClientMsg::Unwear(w)); }).tip(if has { "Take it off" } else { "" }).key(name), { let c = cut(&label, col::SOFT); c.min(wide(48.0), line_h()).mid() }]).min(wide(74.0), 0.0)
         }).collect();
         let wear: Kids = me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().filter(|s| matches!(content().item(&s.item).map(|d| &d.kind), Some(ItemKind::Wearable { .. }))).map(|s| (i as u8, s)))
             .map(|(i, s)| slot(Look::stack(Some(s)), None, move |_: &mut Wardrobe, cx| cx.send(ClientMsg::UseItem { slot: i, x: 0, y: 0 })).tip(&text::item_name(&s.item)).key(&format!("w{i}"))).collect();

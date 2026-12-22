@@ -62,13 +62,14 @@ impl Screen for QuestLog {
                 cut_title(&d.name, col::WOOD),
                 tc(&format!("{} from {}", match d.kind { QuestKind::Main => "Bay story", QuestKind::Friendship => "Friendship", QuestKind::Side => "Favour" }, text::npc_name(&d.giver)), col::ORANGE),
             ]).grow().mid()]));
-            let mut inner: Kids = vec![read_para(&d.summary, 226.0, col::INK)];
+            let qw = if big() { 232.0 } else { 226.0 };
+            let mut inner: Kids = vec![read_para(&d.summary, qw, col::INK)];
             let p = q.active.get(&d.id);
             for (i, s) in d.steps.iter().enumerate() {
                 let now_ = p.map_or(d.steps.len(), |p| if p.ready { d.steps.len() } else { p.step });
                 if i > now_ { break; }
                 let tick = ui_icon(if i < now_ { "check_on" } else { "check_off" });
-                let mut words = vec![read_para(&s.text, 200.0, if i < now_ { col::SOFT } else { col::INK })];
+                let mut words = vec![read_para(&s.text, qw - 26.0, if i < now_ { col::SOFT } else { col::INK })];
                 let n = text::goal_count(&s.goal);
                 if i == now_ && n > 1 {
                     let have = p.map_or(0, |p| p.count).min(n);
@@ -76,9 +77,9 @@ impl Screen for QuestLog {
                 }
                 inner.push(row_of(5, vec![tick, col_of(2, words)]));
             }
-            if p.is_some_and(|p| p.ready) { inner.push(row_of(5, vec![ui_icon("marker_done"), para(&format!("All done! Go and tell {}.", text::npc_name(d.turn_in.as_ref().unwrap_or(&d.giver))), 200.0, col::GREEN)])); }
+            if p.is_some_and(|p| p.ready) { inner.push(row_of(5, vec![ui_icon("marker_done"), para(&format!("All done! Go and tell {}.", text::npc_name(d.turn_in.as_ref().unwrap_or(&d.giver))), qw - 26.0, col::GREEN)])); }
             inner.push(dim(if self.finished { "They gave you" } else { "A thank-you" }));
-            inner.push(rewards(&d.reward, 226.0));
+            inner.push(rewards(&d.reward, qw));
             side.push(scroll("quest", col_of(4, inner)));
             if !self.finished {
                 let id = d.id.clone();
@@ -104,7 +105,7 @@ impl Screen for Dailies {
             let act = if t_.claimed { row_of(3, vec![ui_icon("check_on"), dim("Thank you!")]) } else if done { primary("Collect", move |_: &mut Dailies, cx| { cx.send(ClientMsg::ClaimDaily(id.clone())); cx.sfx("coin"); }).key(&format!("claim {}", t_.id)) } else {
                 row_of(4, vec![progress(have as f32 / n as f32, 50.0, 7.0, col::LEAF), dim(&format!("{}/{}", text::commas(have), text::commas(n)))])
             };
-            tinted_card(if t_.claimed { hex(0xf1e2bb) } else { col::CREAM }, hex(0xe2c796), col_of(3, vec![row_of(4, vec![read_para(&d.text, 220.0, if t_.claimed { col::FAINT.darkened(0.1) } else { col::INK }).grow().mid(), act.mid()]), rewards(&d.reward, 300.0)]))
+            tinted_card(if t_.claimed { hex(0xf1e2bb) } else { col::CREAM }, hex(0xe2c796), col_of(3, vec![row_of(4, vec![read_para(&d.text, wide(220.0), if t_.claimed { col::FAINT.darkened(0.1) } else { col::INK }).grow().mid(), act.mid()]), rewards(&d.reward, wide(300.0))]))
         }).collect();
         let body = if kids.is_empty() { nothing("The board is bare. New notes go up at dawn.", 200.0) } else { scroll("dailies", col_of(4, kids)) };
         centred(window::<Dailies>(370.0, 222.0, "icon_quest", "Today's odd jobs", vec![dim("Fresh notes every dawn "), ], body))
@@ -122,7 +123,7 @@ impl Screen for ProjectBoard {
             + d.items.iter().map(|(i, n)| st.items.get(i).copied().unwrap_or(0).min(*n) as f32 / (*n).max(1) as f32).sum::<f32>()) / total;
         let mut rows: Kids = vec![];
         let row = |icon: Gd<Control>, name: &str, have: u32, want: u32, step: Option<Gd<Control>>| -> Gd<Control> {
-            let mut v = vec![icon, cut(name, col::INK).mid(), progress(have as f32 / want.max(1) as f32, 54.0, 7.0, if have >= want { col::LEAF } else { col::AMBER }), { let c = tc(&format!("{}/{}", text::commas(have), text::commas(want)), if have >= want { col::GREEN } else { col::SOFT }); c.min(58.0, 0.0).mid() }];
+            let mut v = vec![icon, cut(name, col::INK).mid(), progress(have as f32 / want.max(1) as f32, 54.0, 7.0, if have >= want { col::LEAF } else { col::AMBER }), { let c = tc(&format!("{}/{}", text::commas(have), text::commas(want)), if have >= want { col::GREEN } else { col::SOFT }); c.min(wide(58.0) + if big() { 6.0 } else { 0.0 }, 0.0).mid() }];
             v.push(step.unwrap_or_else(|| gap(56.0, 0.0)));
             row_of(5, v).min(0.0, 19.0)
         };
@@ -148,7 +149,7 @@ impl Screen for ProjectBoard {
         let thanks = match (who.len(), others) { (0, 0) => "Be the first to pitch in!".into(), (0, n) => format!("{n} helping so far"), (_, 0) => format!("Helped by {}", text::list(&who, "and")), (_, n) => format!("Helped by {} and {n} more", who.join(", ")) };
         let locked: Vec<String> = d.requires.iter().filter(|q| !met(q, cx.s)).map(text::requirement).collect();
         let foot = if st.done { row_of(4, vec![ui_icon("check_on"), tc("Finished, together. Go and look!", col::GREEN)]).center() }
-            else if !locked.is_empty() { row_of(4, vec![ui_icon("icon_lock"), para(&format!("First: {}", text::list(&locked, "and")), 330.0, col::RED)]).center() }
+            else if !locked.is_empty() { row_of(4, vec![ui_icon("icon_lock"), para(&format!("First: {}", text::list(&locked, "and")), wide(330.0), col::RED)]).center() }
             else { row_of(4, vec![
                 button("Fill in what I have", move |s: &mut ProjectBoard, cx| {
                     s.pebbles = max;
@@ -161,11 +162,11 @@ impl Screen for ProjectBoard {
                 }).key("give").off(!any).grow(),
             ]) };
         let body = col_of(5, vec![
-            para(&d.desc, 366.0, col::INK),
-            row_of(6, vec![progress(part, 300.0, 10.0, col::LEAF), tc(&format!("{}%", (part * 100.0).floor() as u32), col::GREEN)]),
+            para(&d.desc, wide(366.0), col::INK),
+            row_of(6, vec![progress(part, wide(300.0), 10.0, col::LEAF), tc(&format!("{}%", (part * 100.0).floor() as u32), col::GREEN)]),
             scroll("needs", col_of(2, rows)),
-            dim(&text::ellipsize(&thanks, 366.0, &width)),
-            row_of(4, vec![ui_icon("star"), para(&d.effect, 340.0, col::PURPLE)]),
+            dim(&text::ellipsize(&thanks, wide(366.0), &width)),
+            row_of(4, vec![ui_icon("star"), para(&d.effect, wide(340.0), col::PURPLE)]),
             foot,
         ]);
         centred(window::<ProjectBoard>(390.0, 236.0, "icon_home", &d.name, vec![], body))

@@ -19,7 +19,7 @@ struct UiGallery {
     ui: Option<Ui>,
     world: Option<World>,
     state: ClientState,
-    shots: Vec<(&'static str, Setup)>,
+    shots: Vec<(String, Setup, bool)>,
     at: usize,
     frame: u32,
     dir: String,
@@ -37,7 +37,9 @@ impl INode for UiGallery {
             only = args.get(i + 2).cloned().unwrap_or_default();
         }
         DirAccess::make_dir_recursive_absolute(&self.dir);
-        self.shots = SHOTS.iter().copied().filter(|s| only.split(',').any(|o| s.0.contains(o))).collect();
+        // Everything twice: in regular and in large lettering.
+        let both = [false, true].into_iter().flat_map(|large| SHOTS.iter().map(move |s| (if large && !s.0.ends_with("_large") { format!("{}_large", s.0) } else { s.0.to_string() }, s.1, large)));
+        self.shots = both.filter(|s| !(s.0.ends_with("_large") && !s.2) && only.split(',').any(|o| s.0.contains(o))).collect();
         let root = Node2D::new_alloc();
         let mut layer = CanvasLayer::new_alloc();
         layer.set_layer(10);
@@ -50,7 +52,7 @@ impl INode for UiGallery {
     fn process(&mut self, _: f64) {
         // Fixed steps, so slow software rendering sees the same moment.
         let dt = 0.06;
-        let Some((name, setup)) = self.shots.get(self.at).copied() else {
+        let Some((name, setup, large)) = self.shots.get(self.at).cloned() else {
             // `scripts/gallery.sh` looks for this line.
             godot_print!("gallery: {} of {} pictures", self.saved, self.shots.len());
             self.base().get_tree().quit_ex().exit_code(i32::from(self.saved < self.shots.len())).done();
@@ -64,11 +66,12 @@ impl INode for UiGallery {
             ui.phase = super::Phase::Playing;
             ui.core.nav.push(Nav::CloseAll);
             ui.core.hosting = None;
+            ui.core.settings.text_size = u8::from(large);
             ui.core.ping = Some(24);
             ui.hud.reset();
             super::keys::pretend(None);
             super::kit::set_mouse_mode(true);
-            super::kit::comfort(&Settings::default());
+            super::kit::comfort(&Settings { text_size: u8::from(large), ..Default::default() });
             ui.update(&self.state, dt);
             ui.take_actions();
             let zone = ServerMsg::EnterZone(Box::new(self.state.zone.clone()));
@@ -79,8 +82,12 @@ impl INode for UiGallery {
         if name.starts_with("hud") && !name.contains("race") { self.state.prompt = Some("Talk to Tilly".into()); }
         ui.update(&self.state, dt);
         ui.take_actions();
+        // By now everything has slid into place.
+        if self.frame == 15 { super::kit::spilt(); }
         if self.frame == 16 {
             godot_print!("gallery: {name}");
+            for s in super::kit::spilt() { godot_print!("  {name}: {s}"); }
+            for s in ui.crowded() { godot_print!("  {name}: {s}"); }
             let path = format!("{}/{name}.png", self.dir);
             if let Some(im) = self.base().get_viewport().and_then(|v| v.get_texture()).and_then(|t| t.get_image()) && im.save_png(&path) == godot::global::Error::OK { self.saved += 1; }
             self.at += 1;
@@ -92,7 +99,6 @@ impl INode for UiGallery {
 
 fn open(ui: &mut Ui, s: impl Screen) { ui.core.nav.push(Nav::Open(Box::new(s))); }
 fn msg(ui: &mut Ui, s: &mut ClientState, m: ServerMsg) { s.apply(&m); ui.on_msg(&m, s); }
-fn large() { super::kit::comfort(&Settings { text_size: 1, ..Default::default() }); }
 fn at_title(ui: &mut Ui, m: title::Mode) { ui.phase = super::Phase::Title; open(ui, title::Title::at(m)); }
 
 const SHOTS: &[(&str, Setup)] = &[
@@ -106,7 +112,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("reconnecting", |u, _| open(u, title::Reconnecting { attempt: 3 })),
     ("failed", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: "This bay has a different version of the game. Ask your friend which one they are playing.".into() }); }),
     ("hud", |u, s| { msg(u, s, ServerMsg::Chat { from: "Juniper".into(), entity: Some(1), text: "turnip soup at mine tonight?".into() }); u.hud.toast(Some("mackerel".into()), "New in your collection: Mackerel", super::kit::col::GOLD); u.on_msg(&ServerMsg::Gained(vec![("wood".into(), 3), ("sardine".into(), 1)]), s); }),
-    ("hud_large", |u, s| { large(); msg(u, s, ServerMsg::Chat { from: "Juniper".into(), entity: Some(1), text: "turnip soup at mine tonight?".into() }); msg(u, s, ServerMsg::Notice { kind: NoticeKind::Info, text: "The bakery opens at 8 am.".into(), icon: None }); s.prompt = Some("Talk to Tilly".into()); }),
+    ("hud_large", |u, s| { msg(u, s, ServerMsg::Chat { from: "Juniper".into(), entity: Some(1), text: "turnip soup at mine tonight?".into() }); msg(u, s, ServerMsg::Notice { kind: NoticeKind::Info, text: "The bakery opens at 8 am.".into(), icon: None }); s.prompt = Some("Talk to Tilly".into()); }),
     ("hud_region", |_, s| s.region = Some("fern_vale".into())),
     ("hud_toasts", |u, s| {
         for (k, t, i) in [(NoticeKind::Info, "The bakery opens at 8 am.", None), (NoticeKind::Good, "Friends helped finish the old wooden bridge over the river!", Some("wood")), (NoticeKind::Warn, "Your bag is full.", None), (NoticeKind::Social, "Maximilian has joined the bay.", None)] { msg(u, s, ServerMsg::Notice { kind: k, text: t.into(), icon: i.map(Into::into) }); }
@@ -148,9 +154,6 @@ const SHOTS: &[(&str, Setup)] = &[
     ("travel", |u, _| open(u, TravelScreen::default())),
     ("mail", |u, _| open(u, MailBox::on(3))),
     ("mail_write", |u, _| open(u, Compose::staged())),
-    ("mail_large", |u, _| { large(); open(u, MailBox::on(3)); }),
-    ("mail_write_large", |u, _| { large(); open(u, Compose::staged()); }),
-    ("quests_large", |u, _| { large(); open(u, QuestLog::default()); }),
     ("homes", |u, _| open(u, Homes { list: vec![home(1, "Juniper", true, true), home(2, "Maximilian", true, true), home(3, "Nia", false, true), home(4, "Bo", false, false)] })),
     ("upgrade", |u, _| open(u, Upgrade { tier: Some(2), pebbles: 5000, items: vec![("wood".into(), 60), ("stone".into(), 40), ("clay".into(), 20)] })),
     ("nest", |u, _| open(u, NestScreen::default())),
@@ -174,7 +177,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("asleep", |u, s| { if let Some(e) = s.entities.get_mut(&s.my_entity) { e.anim = Anim::Sleep; } s.zone.entities.iter_mut().for_each(|e| if e.id == 1 { e.anim = Anim::Sleep }); open(u, Asleep { since: super::kit::now() - 3.0 }); }),
     ("song_picker", |u, _| open(u, SongPicker::default())),
     ("dialogue_typing", |u, _| open(u, dialogue::DialogueBox::new(talk(vec!["Morning, poppet! The turnips came up overnight, every last one of them, and I haven't got enough aprons to carry them home in."])))),
-    ("dialogue_large", |u, _| { large(); open(u, dialogue::DialogueBox::new(talk(vec!["Lovely day for it, whatever it is. The turnips came up overnight, every last one of them."])).staged(None)); }),
+    ("dialogue_large", |u, _| { open(u, dialogue::DialogueBox::new(talk(vec!["Lovely day for it, whatever it is. The turnips came up overnight, every last one of them."])).staged(None)); }),
     ("dialogue_choices", |u, _| { open(u, dialogue::DialogueBox::new(talk(vec!["Lovely day for it, whatever it is."])).staged(None)); }),
     ("dialogue_offer", |u, _| if let Some(q) = content().quests.values().find(|q| q.giver == "tilly") { open(u, dialogue::DialogueBox::new(talk(vec![""])).staged(Some(q.id.clone()))); }),
     ("dialogue_seal", |u, _| { let d = dialogue::DialogueBox::new(Dialogue { npc: "nerida".into(), pages: vec!["The tide brought something odd in last night. It hummed. I hummed back.".into()], shop: Some("bait_shop".into()), can_gift: true, mood: 1, ..Default::default() }).staged(None); open(u, d); }),

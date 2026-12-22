@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Opens every screen of the interface with made-up data and photographs it; fails if one panics or has no picture:
+# Opens every screen of the interface with made-up data, in both text sizes, and photographs it; fails if one panics, has no
+# picture or does not fit:
 #   scripts/gallery.sh <folder> [part of a name, ...]
 # Needs a debug build of the client (scripts/play.sh makes one). Wrap it in `xvfb-run -a` on a computer without a screen.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -20,5 +21,6 @@ wait "$pid" || code=$?
 cat "$log"
 [ "$code" -eq 0 ] || die "the gallery ended with code $code"
 if grep -qE "$TROUBLE" "$log"; then die "a screen reported errors (see above; each is named after its pictures are taken)"; fi
+if grep -E '^  [a-z_]+: (past the edge|reaches past|a list only)' "$log" >&2; then die "something does not fit (see above)"; fi
 grep -qE '^gallery: ([1-9][0-9]*) of \1 pictures$' "$log" || die "some pictures are missing"
 say "Every screen opens: $dir"

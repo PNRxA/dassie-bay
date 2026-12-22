@@ -190,8 +190,26 @@ impl Ui {
         screens::on_msg(m, &mut Cx { s, core: &mut self.core }, self.stack.last().map(|o| &*o.screen as &dyn Any));
     }
 
+    /// For the gallery: windows that reach past the screen, and lists squeezed until nothing shows.
+    #[cfg(debug_assertions)]
+    pub fn crowded(&self) -> Vec<String> {
+        let (view, mut out) = (Rect2::new(Vector2::ZERO, self.root.get_size()), vec![]);
+        let mut todo: Vec<Gd<Control>> = vec![self.root.clone()];
+        while let Some(c) = todo.pop() {
+            if !c.is_visible_in_tree() { continue; }
+            let q = c.get_global_rect();
+            let scroller = c.is_class("ScrollContainer");
+            if c.is_class("PanelContainer") && !view.grow(0.5).encloses(q) { out.push(format!("reaches past the screen: {:?} {:?}", q.position, q.size)); }
+            if scroller && q.size.y < 34.0 { out.push(format!("a list only {} high", q.size.y)); }
+            // What is in a list may be out of sight.
+            if !scroller { todo.extend(c.get_children().iter_shared().filter_map(|k| k.try_cast::<Control>().ok())); }
+        }
+        out
+    }
+
     pub fn update(&mut self, s: &ClientState, dt: f64) {
         kit::advance_clock(dt);
+        kit::set_view(self.root.get_size());
         self.deaf = (self.deaf - dt).max(0.0);
         self.measure(dt);
         self.watch_lists();

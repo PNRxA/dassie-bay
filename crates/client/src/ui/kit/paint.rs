@@ -1,7 +1,7 @@
 //! Immediate drawing on any Control, used for HUD, minigames, icons and slots.
 use super::skin::*;
 use crate::atlas::{Atlas, Frame, atlas};
-use super::big;
+use super::{big, large, small};
 use crate::ui::keys::{self, Glyph};
 use crate::ui::text;
 use dassie_shared::*;
@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-pub struct Painter { pub c: Gd<Control>, pub skin: Rc<Skin>, pub size: Vector2 }
+pub struct Painter { pub c: Gd<Control>, pub skin: Rc<Skin>, pub size: Vector2, /** Rows are drawn as for small lettering and pulled apart by this much for large. */ stretch: f32 }
 
 type Anchors = HashMap<String, HashMap<String, Vec<Vec<Option<(f32, f32)>>>>>;
 thread_local!(static ANCHORS: RefCell<Option<Rc<Anchors>>> = const { RefCell::new(None) });
@@ -30,21 +30,32 @@ pub fn v(x: f32, y: f32) -> Vector2 { Vector2::new(x, y) }
 pub enum Row { Down = 0, Up = 1, Side = 2 }
 
 impl Painter {
-    pub fn new(c: Gd<Control>) -> Painter { let size = c.get_size(); Painter { c, skin: skin(), size } }
+    pub fn new(c: Gd<Control>) -> Painter { let size = c.get_size(); Painter { c, skin: skin(), size, stretch: 1.0 } }
+    /// Everything meant for `h` pixels, spread over the height there is.
+    pub fn of_height(c: Gd<Control>, h: f32) -> Painter { let mut p = Painter::new(c); if h > 0.0 && p.size.y > h { p.stretch = p.size.y / h; p.size.y = h; } p }
+    pub fn stretched(&self) -> f32 { self.stretch }
+    /// Where something `h` tall that would be at `y` goes: its middle moves, its size stays.
+    fn y(&self, y: f32, h: f32) -> f32 { if self.stretch == 1.0 { y } else { ((y + h / 2.0) * self.stretch - h / 2.0).round() } }
 
-    pub fn rect(&mut self, q: Rect2, c: Color) { self.c.draw_rect(q, c); }
+    pub fn rect(&mut self, mut q: Rect2, c: Color) { q.position.y = self.y(q.position.y, q.size.y); self.c.draw_rect(q, c); }
     pub fn line(&mut self, a: Vector2, b: Vector2, c: Color, w: f32) { self.c.draw_line_ex(a, b, c).width(w).done(); }
     pub fn nine(&mut self, key: &'static str, q: Rect2) { let b = self.skin.sb(key); self.c.draw_style_box(&b, q); }
-    pub fn boxed(&mut self, q: Rect2, fill: Color, border: Color, radius: i32) { self.c.draw_style_box(&flat(fill, border, [1; 4], radius, (0.0, 0.0)), q); }
+    pub fn boxed(&mut self, mut q: Rect2, fill: Color, border: Color, radius: i32) {
+        // A frame round everything grows with it.
+        if q.size.y > 20.0 { q.size.y = (q.size.y * self.stretch).round(); q.position.y = (q.position.y * self.stretch).round(); } else { q.position.y = self.y(q.position.y, q.size.y); }
+        self.c.draw_style_box(&flat(fill, border, [1; 4], radius, (0.0, 0.0)), q);
+    }
 
     /// A crisp disc made of rows, so it stays pixel art at any scale.
     pub fn disc(&mut self, cx: f32, cy: f32, rad: f32, c: Color) {
         let n = rad.ceil() as i32;
+        let (cy, k) = (self.y(cy, 0.0), std::mem::replace(&mut self.stretch, 1.0));
         for y in -n..n {
             let h = y as f32 + 0.5;
             let w = (rad * rad - h * h).max(0.0).sqrt().round();
             if w > 0.0 { self.rect(r((cx - w).floor(), (cy + y as f32).floor(), w * 2.0, 1.0), c); }
         }
+        self.stretch = k;
     }
     pub fn ring(&mut self, cx: f32, cy: f32, rad: f32, c: Color, dots: i32, phase: f32) {
         for i in 0..dots {
@@ -54,10 +65,17 @@ impl Painter {
     }
 
     fn draw_text(&mut self, f: &Gd<FontFile>, size: i32, x: f32, base: f32, s: &str, c: Color) {
+        if c.a > 0.0 {
+            let (w, all) = (f.get_string_size_ex(s).font_size(size).done().x, self.c.get_size());
+            if all.x > 1.0 && (x < -1.5 || x + w > all.x + 2.5 || base - 9.0 < -2.0 || base > all.y + 1.0) { super::spill(|| format!("past the edge: {s} ({:.0}..{:.0} of {:.0}, {base:.0} of {:.0})", x, x + w, all.x, all.y)); }
+        }
         self.c.draw_string_ex(f, v(x.round(), base.round()), s).font_size(size).modulate(c).done();
     }
-    /// Body text; `y` is the top of the capitals.
-    pub fn text(&mut self, x: f32, y: f32, s: &str, c: Color) { let f = self.skin.body.clone(); self.draw_text(&f, BODY, x, y + 7.0, s, c); }
+    /// Text on one line; `y` is the top of the capitals in the small size, and large ones share their middle.
+    pub fn text(&mut self, x: f32, y: f32, s: &str, c: Color) {
+        let y = self.y(y, 7.0);
+        if large() { let f = self.skin.title.clone(); self.draw_text(&f, TITLE, x, y + 9.0, s, c); } else { let f = self.skin.body.clone(); self.draw_text(&f, BODY, x, y + 7.0, s, c); }
+    }
     pub fn text_c(&mut self, cx: f32, y: f32, s: &str, c: Color) { let w = width(s); self.text((cx - w / 2.0).round(), y, s, c); }
     pub fn text_r(&mut self, right: f32, y: f32, s: &str, c: Color) { let w = width(s); self.text(right - w + 1.0, y, s, c); }
     /// Body text outlined so it reads on any background.
@@ -66,7 +84,7 @@ impl Painter {
         self.text(x, y, s, c);
     }
     pub fn text_oc(&mut self, cx: f32, y: f32, s: &str, c: Color, o: Color) { let w = width(s); self.text_o((cx - w / 2.0).round(), y, s, c, o); }
-    pub fn title(&mut self, x: f32, y: f32, s: &str, c: Color) { let f = self.skin.title.clone(); self.draw_text(&f, TITLE, x, y + 10.0, s, c); }
+    pub fn title(&mut self, x: f32, y: f32, s: &str, c: Color) { let (f, y) = (self.skin.title.clone(), self.y(y, 10.0)); self.draw_text(&f, TITLE, x, y + 10.0, s, c); }
     pub fn title_c(&mut self, cx: f32, y: f32, s: &str, c: Color) { let w = title_width(s); self.title((cx - w / 2.0).round(), y, s, c); }
     pub fn title_oc(&mut self, cx: f32, y: f32, s: &str, c: Color, o: Color) {
         let x = (cx - title_width(s) / 2.0).round();
@@ -74,7 +92,7 @@ impl Painter {
         self.title(x, y, s, c);
     }
     /// Text cut with an ellipsis at `w` pixels.
-    pub fn text_fit(&mut self, x: f32, y: f32, w: f32, s: &str, c: Color) { let s = text::ellipsize(s, w, &width); self.text(x, y, &s, c); }
+    pub fn text_fit(&mut self, x: f32, y: f32, w: f32, s: &str, c: Color) { let all = s; let s = text::ellipsize(s, w, &width); if s != all { super::spill(|| format!("cut short: {all} -> {s}")); } self.text(x, y, &s, c); }
 
     pub fn tex(&mut self, t: &Gd<Texture2D>, to: Rect2, from: Rect2, tint: Color) { self.c.draw_texture_rect_region_ex(t, to, from).modulate(tint).done(); }
 
@@ -83,6 +101,7 @@ impl Painter {
     pub fn sprite(&mut self, sheet: &str, key: &str, frame: i32, x: f32, y: f32, scale: f32, tint: Color) -> bool {
         let Some(a) = atlas(sheet) else { return false };
         let Some(f) = a.frame(key) else { return false };
+        let y = self.y(y, f.h as f32 * scale);
         self.tex(&a.texture, r(x, y, f.w as f32 * scale, f.h as f32 * scale), Atlas::rect(f, frame), tint);
         true
     }
@@ -90,6 +109,7 @@ impl Painter {
     /// A `ui` sprite centred on a point.
     pub fn ui_c(&mut self, key: &str, cx: f32, cy: f32) -> bool {
         let Some(f) = ui_frame(key) else { return false };
+        // Middles stay middles when a row is stretched, so `ui` can do the stretching.
         self.ui(key, (cx - f.w as f32 / 2.0).floor(), (cy - f.h as f32 / 2.0).floor())
     }
 
@@ -123,6 +143,7 @@ impl Painter {
             self.text_c(x + size / 2.0, y + size / 2.0 - 3.0, &text::npc_name(key).chars().next().unwrap_or('?').to_string(), col::CREAM);
             return;
         };
+        let y = self.y(y, size);
         let off = ((f.w as f32 - size) / 2.0).floor();
         let top = (off * 0.5).floor();
         self.tex(&a.texture, r(x, y, size, size), r(f.x as f32 + off, f.y as f32 + top, size, size), Color::WHITE);
@@ -131,7 +152,7 @@ impl Painter {
     /// An NPC's head and shoulders from their walking sheet, `w` x `h`, for tight rows.
     pub fn head(&mut self, npc: &str, x: f32, y: f32, w: f32, h: f32) {
         let Some(t) = self.skin.sheet(&format!("characters/npc_{npc}.png")) else { return self.sprite_part("portraits", npc, x, y, w.min(h)) };
-        let fs = t.get_height() as f32 / 3.0;
+        let (fs, y) = (t.get_height() as f32 / 3.0, self.y(y, h));
         let top = if fs > 40.0 { 6.0 } else { 3.0 };
         self.tex(&t, r(x, y, w, h), r(((fs - w) / 2.0).floor(), top, w, h), Color::WHITE);
     }
@@ -172,13 +193,16 @@ impl Painter {
         wear(self, WearSlot::Head);
     }
 
-    pub fn bar(&mut self, q: Rect2, part: f32, c: Color) {
+    pub fn bar(&mut self, mut q: Rect2, part: f32, c: Color) {
+        q.position.y = self.y(q.position.y, q.size.y);
+        let k = std::mem::replace(&mut self.stretch, 1.0);
         self.boxed(q, hex(0xdcc292), hex(0xb98f6c), 2);
         let w = ((q.size.x - 2.0) * part.clamp(0.0, 1.0)).round();
         if w > 0.0 {
             self.rect(r(q.position.x + 1.0, q.position.y + 1.0, w, q.size.y - 2.0), c);
             self.rect(r(q.position.x + 1.0, q.position.y + 1.0, w, 1.0), c.lightened(0.35));
         }
+        self.stretch = k;
     }
 
     /// Words to read, in the size the player likes; `y` is the top of the capitals.
@@ -187,9 +211,9 @@ impl Painter {
     /// A keycap with its label, or a gamepad button (see `keys::label`); returns its width.
     pub fn key(&mut self, x: f32, y: f32, k: &str) -> f32 {
         let w = cap_width(k);
-        if let Some(g) = keys::glyph(k) { self.pad_button(x, y, w, g); return w; }
+        if let Some(g) = keys::glyph(k) { small(|| self.pad_button(x, y, w, g)); return w; }
         self.nine("key", r(x, y, w, 13.0));
-        self.text_c(x + w / 2.0 + 0.5, y + 2.0, k, col::INK);
+        small(|| self.text_c(x + w / 2.0 + 0.5, y + 2.0, k, col::INK));
         w
     }
 }
@@ -217,7 +241,7 @@ impl Painter {
 }
 /// Room a key or button takes in a line of hints.
 pub fn cap_width(k: &str) -> f32 {
-    match keys::glyph(k) { Some(Glyph::Word(l)) => (width(l) + 7.0).max(13.0), Some(_) => 13.0, None => (width(k) + 6.0).max(12.0) }
+    small(|| match keys::glyph(k) { Some(Glyph::Word(l)) => (width(l) + 7.0).max(13.0), Some(_) => 13.0, None => (width(k) + 6.0).max(12.0) })
 }
 
 /// Words to read: how wide, and how far apart the lines are.
@@ -230,6 +254,6 @@ pub fn species_colour(s: Species) -> Color {
     match s { Species::Dinosaur => col::LEAF, Species::Seal => hex(0x93bbdb), Species::Hyrax => hex(0xb98f6c) }
 }
 
-/// Pixel width of a line of body text.
-pub fn width(s: &str) -> f32 { skin().body.get_string_size_ex(s).font_size(BODY).done().x }
+/// Pixel width of a line of text, in the size it would be drawn in now.
+pub fn width(s: &str) -> f32 { if large() { return title_width(s); } skin().body.get_string_size_ex(s).font_size(BODY).done().x }
 pub fn title_width(s: &str) -> f32 { skin().title.get_string_size_ex(s).font_size(TITLE).done().x }

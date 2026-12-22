@@ -11,7 +11,8 @@ impl Screen for Journal {
         let mut tabs: Kids = ["Skills", "Achievements", "Calendar", "Records"].into_iter().enumerate().map(|(i, n)| chip(n, self.tab == i, move |s: &mut Journal, _| s.tab = i)).collect();
         tabs.push(space());
         let hours = (cx.s.me.play_seconds / 3600.0) as u32;
-        tabs.push(dim(&format!("Year {}, {hours} hours in the bay", cx.s.time().year())));
+        let year = cx.s.time().year();
+        tabs.push(dim(&if big() { format!("Year {year}, {hours} h") } else { format!("Year {year}, {hours} hours in the bay") }));
         let body = match self.tab { 0 => skills(cx), 1 => achievements(cx), 2 => self.calendar(cx), _ => records(cx) };
         page_window::<Journal>(Page::Journal, "Journal", vec![], col_of(5, vec![row_of(2, tabs), body.tall()]))
     }
@@ -25,17 +26,18 @@ fn skills(cx: &Cx) -> Gd<Control> {
         let (a, b) = (xp_for_level(lv), xp_for_level(lv + 1));
         let next = content().recipes.values().filter(|r| matches!(&r.unlock, Unlock::Skill { skill, level } if skill == sk && *level == lv + 1)).count();
         let (key, name) = (text::skill_key(*sk), text::skill_name(*sk));
-        paint(210.0, 34.0, move |p| {
-            p.boxed(r(0.0, 0.0, 210.0, 34.0), hex(0xf6e4b8), hex(0xe2c796), 3);
+        let w = if big() { 222.0 } else { 210.0 };
+        rows(w, 34.0, move |p| {
+            p.boxed(r(0.0, 0.0, w, 34.0), hex(0xf6e4b8), hex(0xe2c796), 3);
             p.disc(17.0, 17.0, 12.0, col::CREAM);
             p.ui(key, 9.0, 9.0);
             p.text(35.0, 5.0, name, col::INK);
-            p.text_r(203.0, 5.0, &format!("Level {lv}"), col::WOOD);
-            p.bar(r(35.0, 15.0, 168.0, 6.0), if lv >= 10 { 1.0 } else { (xp - a) as f32 / (b - a) as f32 }, col::LEAF);
-            p.text(35.0, 24.0, &if lv >= 10 { "Nobody does it better".to_string() } else { format!("{}/{}{}", xp - a, b - a, match next { 0 => String::new(), 1 => ", then a new recipe".into(), n => format!(", then {n} new recipes") }) }, col::SOFT);
+            p.text_r(w - 7.0, 5.0, &format!("Level {lv}"), col::WOOD);
+            p.bar(r(35.0, 15.0, w - 42.0, 6.0), if lv >= 10 { 1.0 } else { (xp - a) as f32 / (b - a) as f32 }, col::LEAF);
+            p.text(35.0, 24.0, &if lv >= 10 { "Nobody does it better".to_string() } else { format!("{}/{}{}", xp - a, b - a, match next { 0 => String::new(), 1 if big() => ", a recipe next".into(), n if big() => format!(", {n} recipes next"), 1 => ", then a new recipe".into(), n => format!(", then {n} new recipes") }) }, col::SOFT);
         })
     }).collect();
-    grid(2, 5, cells)
+    if big() { scroll("skills", grid(2, 5, cells)) } else { grid(2, 5, cells) }
 }
 
 fn achievements(cx: &Cx) -> Gd<Control> {
@@ -50,13 +52,16 @@ fn achievements(cx: &Cx) -> Gd<Control> {
         let have = col_.progress.get(&d.id).copied().unwrap_or(0).min(n);
         let tip = text::reward(&d.reward).into_iter().map(|r| r.1).collect::<Vec<_>>().join(", ");
         let full = format!("{desc}\n{}{tip}", if got { "Done! " } else { "Reward: " });
-        let mut c = paint(205.0, 45.0, move |p| {
-            p.boxed(r(0.0, 0.0, 205.0, 45.0), if got { col::CREAM } else { hex(0xf1dfb0) }, if got { col::AMBER } else { hex(0xe2c796) }, 3);
+        // Large letters take more lines, and every word is worth reading.
+        let w = if big() { 218.0 } else { 205.0 };
+        let lines = text::wrap(&desc, w - 15.0, &width);
+        let h = if big() { 28.0 + lines.len().max(2) as f32 * 14.0 } else { 45.0 };
+        let mut c = paint(w, h, move |p| {
+            p.boxed(r(0.0, 0.0, w, h), if got { col::CREAM } else { hex(0xf1dfb0) }, if got { col::AMBER } else { hex(0xe2c796) }, 3);
             if got { p.ui("medal_gold", 4.0, 4.0); } else { p.ui("star_empty", 6.0, 6.0); }
-            p.text_fit(23.0, 8.0, 176.0, &name, if got { col::WOOD } else { col::INK });
-            let lines = text::wrap(&desc, 190.0, &width);
-            for (i, l) in lines.iter().take(2).enumerate() { p.text_fit(7.0, 21.0 + i as f32 * 10.0, 190.0, l, col::SOFT); }
-            if !got && n > 1 { p.rect(r(3.0, 42.0, (199.0 * have as f32 / n as f32).round(), 1.0), col::LEAF); }
+            p.text_fit(23.0, 8.0, w - 29.0, &name, if got { col::WOOD } else { col::INK });
+            for (i, l) in lines.iter().take(if big() { 9 } else { 2 }).enumerate() { p.text_fit(7.0, if big() { 24.0 + i as f32 * 14.0 } else { 21.0 + i as f32 * 10.0 }, w - 15.0, l, col::SOFT); }
+            if !got && n > 1 { p.rect(r(3.0, h - 3.0, ((w - 6.0) * have as f32 / n as f32).round(), 1.0), col::LEAF); }
         }).tip(&full);
         c.set_mouse_filter(godot::classes::control::MouseFilter::PASS);
         c
@@ -89,14 +94,15 @@ impl Journal {
                 for (i, b) in born.iter().take(2).enumerate() { p.body(&format!("npc_{b}"), Row::Down, 0, 17.0 + i as f32 * 17.0, 61.0, 1.0, false); }
             }, Some(call(move |s: &mut Journal, cx| if s.day == Some(d) { cx.keep() } else { s.day = Some(d) })), move |s: &mut Journal, _| s.day = Some(d)).min(51.0, 66.0).key(&format!("day {d}"))
         }).collect();
+        let sw = if big() { 150.0 } else { 138.0 };
         let mut side: Kids = vec![hc(&format!("{} {day}", season.name()), col::WOOD)];
         for f in c.festivals.values().filter(|f| f.season == season && f.day == day) {
-            side.push(row_of(3, vec![ui_icon("icon_party"), para(&f.name, 118.0, col::ORANGE)]));
+            side.push(row_of(3, vec![ui_icon("icon_party"), para(&f.name, sw - 20.0, col::ORANGE)]));
             side.push(dim(&text::cap(&text::hours(f.hours))));
-            side.push(para(&f.desc, 138.0, col::INK));
+            side.push(para(&f.desc, sw, col::INK));
         }
-        for n in c.npcs.values().filter(|n| n.birthday == (season, day)) { side.push(row_of(4, vec![ui_icon("marker_birthday"), para(&format!("{}'s birthday. A gift counts triple!", n.name), 118.0, col::INK)])); }
-        if side.len() == 1 { side.push(para("Nothing in the diary. The best sort of day.", 138.0, col::SOFT)); }
+        for n in c.npcs.values().filter(|n| n.birthday == (season, day)) { side.push(row_of(4, vec![ui_icon("marker_birthday"), para(&format!("{}'s birthday. A gift counts triple!", n.name), sw - 20.0, col::INK)])); }
+        if side.len() == 1 { side.push(para("Nothing in the diary. The best sort of day.", sw, col::SOFT)); }
         row_of(8, vec![col_of(4, vec![row_of(2, seasons), grid(5, 2, cells)]), card(scroll("day", col_of(4, side))).grow()])
     }
 }
@@ -105,19 +111,20 @@ fn records(cx: &Cx) -> Gd<Control> {
     let c = content();
     let me = &cx.s.me;
     let board = |icon: &'static str, title: String, sub: String, rows: Vec<(String, String)>| -> Gd<Control> {
-        let h_ = 32.0 + rows.len().max(1) as f32 * 11.0;
+        let (w, lh) = (if big() { 218.0 } else { 208.0 }, line_h());
+        let h_ = lh * 2.0 + 10.0 + rows.len().max(1) as f32 * lh;
         let mine = me.name.clone();
-        paint(208.0, h_, move |p| {
-            p.boxed(r(0.0, 0.0, 208.0, h_), hex(0xf6e4b8), hex(0xe2c796), 3);
+        paint(w, h_, move |p| {
+            p.boxed(r(0.0, 0.0, w, h_), hex(0xf6e4b8), hex(0xe2c796), 3);
             p.ui(icon, 5.0, 4.0);
-            p.text_fit(25.0, 5.0, 178.0, &title, col::WOOD);
-            p.text_fit(25.0, 16.0, 178.0, &sub, col::SOFT);
-            if rows.is_empty() { p.text(25.0, 28.0, "No one yet. Be the first!", col::FAINT.darkened(0.12)); }
+            p.text_fit(25.0, 5.0, w - 30.0, &title, col::WOOD);
+            p.text_fit(25.0, 5.0 + lh, w - 30.0, &sub, col::SOFT);
+            if rows.is_empty() { p.text(25.0, 6.0 + lh * 2.0, "No one yet. Be the first!", col::FAINT.darkened(0.12)); }
             for (i, (n, v_)) in rows.iter().enumerate() {
-                let y = 28.0 + i as f32 * 11.0;
+                let y = 6.0 + (i + 2) as f32 * lh;
                 p.text(9.0, y, &format!("{}.", i + 1), col::SOFT);
                 p.text_fit(25.0, y, 120.0, n, if *n == mine { col::ORANGE } else { col::INK });
-                p.text_r(202.0, y, v_, col::INK);
+                p.text_r(w - 6.0, y, v_, col::INK);
             }
         })
     };

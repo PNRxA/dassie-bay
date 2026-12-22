@@ -373,18 +373,23 @@ fn clock(p: &mut Painter, st: &Shown) {
     let (icon, weather) = text::weather_info(st.s.weather);
     // A clear night has a moon, not a sun.
     let weather = if st.s.weather == Weather::Sunny && !(360..1170).contains(&t.minute_of_day()) { "Clear" } else { weather };
-    p.nine("panel", r(5.0, 5.0, 104.0, 36.0));
+    // Room for the longest season and weather in either lettering.
+    let right = if big() { 144.0 } else { 109.0 };
+    p.nine("panel", r(5.0, 5.0, right - 5.0, 36.0));
     p.ui(text::season_key(t.season()), 11.0, 11.0);
     let time = text::clock(t.minute_of_day() / 10 * 10);
     p.title(30.0, 11.0, &time, col::WOOD);
     if weather == "Clear" {
-        p.disc(94.0, 19.0, 6.5, hex(0x6f66a8));
-        p.disc(94.0, 19.0, 5.5, hex(0xfff3c4));
-        p.disc(98.0, 16.0, 5.0, hex(0x6f66a8));
-        p.disc(99.0, 15.0, 5.0, hex(0xf8e8c0));
-    } else { p.ui(icon, 86.0, 11.0); }
-    p.text(12.0, 28.0, &format!("{} {}", t.season().name(), t.day_of_season()), col::SOFT);
-    if width(weather) < 45.0 { p.text_r(102.0, 28.0, weather, col::SOFT); }
+        let x = right - 15.0;
+        p.disc(x, 19.0, 6.5, hex(0x6f66a8));
+        p.disc(x, 19.0, 5.5, hex(0xfff3c4));
+        p.disc(x + 4.0, 16.0, 5.0, hex(0x6f66a8));
+        p.disc(x + 5.0, 15.0, 5.0, hex(0xf8e8c0));
+    } else { p.ui(icon, right - 23.0, 11.0); }
+    let day = format!("{} {}", t.season().name(), t.day_of_season());
+    let y = if big() { 26.0 } else { 28.0 };
+    p.text(12.0, y, &day, col::SOFT);
+    if width(weather) + width(&day) < right - 23.0 { p.text_r(right - 7.0, y, weather, col::SOFT); }
     // purse
     let (a, b) = (text::commas(st.s.pebbles), text::commas(st.s.sunstones));
     let pw = 25.0 + width(&a);
@@ -401,7 +406,7 @@ fn clock(p: &mut Painter, st: &Shown) {
     }
     if st.s.mail > 0 {
         let bob = if !calm() && (now() * 2.0) as i64 % 4 == 0 { -1.0 } else { 0.0 };
-        glass(p, r(x, 44.0, 28.0, 15.0), 1.0);
+        glass(p, r(x, 44.0, if big() { 31.0 } else { 28.0 }, 15.0), 1.0);
         p.ui("icon_mail", x + 2.0, 43.0 + bob);
         p.text(x + 20.0, 48.0, &st.s.mail.min(9).to_string(), col::GOLD);
     }
@@ -415,14 +420,15 @@ fn clock(p: &mut Painter, st: &Shown) {
     }
     for (i, b) in st.s.buffs.iter().take(6).enumerate() {
         let (key, ..) = text::buff_info(b.kind);
-        let bx = 6.0 + i as f32 * 25.0;
-        glass(p, r(bx, y, 22.0, 27.0), 1.0);
-        p.ui(key, bx + 3.0, y + 1.0);
-        p.text_c(bx + 11.0, y + 18.0, &text::left(b.seconds), col::CREAM);
+        let (step, bw) = if big() { (34.0, 31.0) } else { (25.0, 22.0) };
+        let bx = 6.0 + i as f32 * step;
+        glass(p, r(bx, y, bw, if big() { 30.0 } else { 27.0 }), 1.0);
+        p.ui(key, bx + ((bw - 16.0) / 2.0).floor(), y + 1.0);
+        p.text_c(bx + (bw / 2.0).floor(), y + 18.0, &text::left(b.seconds), col::CREAM);
     }
     if st.stalled {
-        p.disc(116.0, 12.0, 4.0, if calm() || (now() * 2.0) as i64 % 2 == 0 { col::CORAL } else { col::RED });
-        p.text_o(123.0, 9.0, "Waiting for the bay…", col::CREAM, col::DARK);
+        p.disc(right + 7.0, 12.0, 4.0, if calm() || (now() * 2.0) as i64 % 2 == 0 { col::CORAL } else { col::RED });
+        p.text_o(right + 14.0, 9.0, "Waiting for the bay…", col::CREAM, col::DARK);
     }
 }
 
@@ -432,13 +438,13 @@ fn quest(p: &mut Painter, w: f32, (name, step, n, ready): &Tracked) {
     let count = n.map(|(a, b)| format!("{}/{}", text::commas(a), text::commas(b)));
     let lines = text::wrap(step, bw - 14.0, &read_width);
     let lines = &lines[..lines.len().min(3)];
-    let bh = 20.0 + lines.len() as f32 * lh + if count.is_some() { 11.0 } else { 0.0 };
+    let bh = 20.0 + lines.len() as f32 * lh + if count.is_some() { lh } else { 0.0 };
     glass(p, r(x, 5.0, bw, bh), 1.0);
     if !p.ui(if *ready { "marker_done" } else { "marker_quest" }, x + 6.0, 6.0) { p.text(x + 6.0, 10.0, "!", col::GOLD); }
     p.text_fit(x + 21.0, 10.0, bw - 28.0, name, col::GOLD);
     for (i, l) in lines.iter().enumerate() { p.read(x + 7.0, 22.0 + i as f32 * lh, l, col::CREAM); }
     if let (Some(c), Some((a, b))) = (count, n) {
-        let y = 23.0 + lines.len() as f32 * lh;
+        let y = 23.0 + lines.len() as f32 * lh + if big() { 2.0 } else { 0.0 };
         let cw = width(&c);
         p.bar(r(x + 7.0, y, bw - 21.0 - cw, 6.0), *a as f32 / (*b).max(1) as f32, col::LEAF);
         p.text_r(x + bw - 6.0, y - 1.0, &c, col::CREAM);
@@ -458,7 +464,7 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
     let shown = st.hover_slot.or((now() - st.held_at < 2.5).then_some(st.s.held));
     if let Some(s) = shown.and_then(|i| st.s.hotbar.get(i)).and_then(|s| s.as_ref()) {
         p.text_oc(w / 2.0, line, &text::item_name(&s.item), col::CREAM, col::DARK);
-        line -= 14.0;
+        line -= if big() { 17.0 } else { 14.0 };
     }
     if st.casting {
         let dots = ".".repeat((now() * 2.0) as usize % 4);
@@ -481,7 +487,7 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
 }
 
 fn toasts(p: &mut Painter, st: &Shown, w: f32) {
-    let mut y = if st.s.quest.is_some() || st.race.is_some() { if big() { 88.0 } else { 72.0 } } else { 8.0 };
+    let mut y = if st.race.is_some() || st.s.quest.is_some() { if big() { 91.0 } else { 72.0 } } else { 8.0 };
     // Somebody waiting for an answer stays put, on top, and takes no key but its own.
     if let Some((name, left)) = &st.s.ask {
         let k = super::keys::any_hint("trade");
@@ -503,7 +509,7 @@ fn toasts(p: &mut Painter, st: &Shown, w: f32) {
     for t in &st.toasts {
         let k = presence(now() - t.born, TOAST_TIME);
         let ix = if t.icon.is_some() { 20.0 } else { 0.0 };
-        let lines = text::wrap(&t.text, 150.0 - ix, &read_width);
+        let lines = text::wrap(&t.text, if big() { 178.0 } else { 150.0 } - ix, &read_width);
         let tw = lines.iter().map(|l| read_width(l)).fold(0.0, f32::max) + ix + 15.0;
         let th = (lines.len() as f32 * read_line() + 9.0).max(if ix > 0.0 { 22.0 } else { 0.0 });
         let x = (w - (tw + 5.0) * k).round();
@@ -574,17 +580,17 @@ fn region(p: &mut Painter, st: &Shown, w: f32) {
 fn fanfare(p: &mut Painter, w: f32, f: &Fanfare, age: f64) {
     let k = presence(age, FANFARE_TIME);
     if k <= 0.0 { return; }
-    let sub = if f.sub.is_empty() { vec![] } else { text::wrap(&f.sub, 190.0, &width) };
+    let sub = if f.sub.is_empty() { vec![] } else { text::wrap(&f.sub, wide(190.0), &width) };
     let rewards: Vec<_> = f.rewards.iter().take(6).collect();
     let icon_w = if f.portrait { 52.0 } else { 40.0 };
-    let title = text::ellipsize(&f.title, 230.0, &title_width);
+    let title = text::ellipsize(&f.title, wide(230.0), &title_width);
     // rewards run in rows of at most 230 px
     let mut rows: Vec<Vec<(&String, String, f32)>> = vec![vec![]];
     let mut rw = 0.0;
     for (icon, s) in rewards {
-        let s = text::ellipsize(s, 110.0, &width);
+        let s = text::ellipsize(s, wide(130.0), &width);
         let iw = 18.0 + width(&s) + 6.0;
-        if rw + iw > 220.0 && !rows.last().expect("one row").is_empty() { rows.push(vec![]); rw = 0.0; }
+        if rw + iw > wide(220.0) && !rows.last().expect("one row").is_empty() { rows.push(vec![]); rw = 0.0; }
         rw += iw;
         rows.last_mut().expect("one row").push((icon, s, iw));
     }
@@ -592,7 +598,8 @@ fn fanfare(p: &mut Painter, w: f32, f: &Fanfare, age: f64) {
     let row_w = rows.iter().map(|r| r.iter().map(|x| x.2).sum::<f32>()).fold(0.0, f32::max);
     let inner = [title_width(&title), width(&f.over), sub.iter().map(|l| width(l)).fold(0.0, f32::max), row_w].into_iter().fold(0.0, f32::max);
     let bw = inner + icon_w + 26.0;
-    let bh = (37.0 + sub.len() as f32 * 11.0 + rows.len() as f32 * 18.0).max(if f.portrait { 60.0 } else { 42.0 });
+    let lh = line_h();
+    let bh = (37.0 + sub.len() as f32 * lh + rows.len() as f32 * 18.0).max(if f.portrait { 60.0 } else { 42.0 });
     let x = ((w - bw) / 2.0).floor();
     let y = (30.0 * k - (1.0 - k) * (bh + 4.0)).round();
     // twinkles
@@ -612,10 +619,10 @@ fn fanfare(p: &mut Painter, w: f32, f: &Fanfare, age: f64) {
         if !p.sprite("ui", &f.icon, 0, x + 18.0, cy - 8.0, 1.0, Color::WHITE) { p.item(&f.icon, x + 18.0, cy - 8.0); }
     }
     let tx = x + icon_w + 12.0;
-    p.text(tx, y + 8.0, &f.over, col::ORANGE);
-    p.title(tx, y + 19.0, &title, col::WOOD);
+    p.text(tx, y + if big() { 7.0 } else { 8.0 }, &f.over, col::ORANGE);
+    p.title(tx, y + if big() { 21.0 } else { 19.0 }, &title, col::WOOD);
     let mut ty = y + 34.0;
-    for l in &sub { p.text(tx, ty, l, col::SOFT); ty += 11.0; }
+    for l in &sub { p.text(tx, ty + if big() { 3.0 } else { 0.0 }, l, col::SOFT); ty += lh; }
     for row in rows {
         let mut rx = tx;
         for (icon, s, iw) in row {

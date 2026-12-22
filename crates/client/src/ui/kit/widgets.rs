@@ -123,6 +123,8 @@ fn label(s: &str, c: Color, title: bool) -> Gd<Label> {
     l.set_text(s);
     l.set_mouse_filter(MouseFilter::IGNORE);
     l.add_theme_color_override("font_color", c);
+    // The theme's own lettering is the size the player likes; inside `small` it has to be said.
+    if !title && big() && !large() { l.add_theme_font_override("font", &skin().body); l.add_theme_font_size_override("font_size", BODY); }
     if title {
         l.add_theme_font_override("font", &skin().title);
         l.add_theme_font_size_override("font_size", TITLE);
@@ -139,7 +141,7 @@ pub fn cut(s: &str, c: Color) -> Gd<Control> {
     l.set_text_overrun_behavior(text_server::OverrunBehavior::TRIM_ELLIPSIS);
     l.set_clip_text(true);
     let l: Gd<Control> = l.upcast();
-    l.min(8.0, 11.0).grow()
+    l.min(8.0, line_h()).grow()
 }
 pub fn cut_title(s: &str, c: Color) -> Gd<Control> {
     let mut l = label(s, c, true);
@@ -164,11 +166,9 @@ pub fn read_para_c(s: &str, w: f32, c: Color) -> Gd<Control> {
     let l: Gd<Control> = l.upcast();
     l.min(w, 0.0)
 }
-fn reading(s: &str, c: Color) -> Gd<Label> {
-    let mut l = label(s, c, big());
-    if big() { l.add_theme_constant_override("line_spacing", -1); }
-    l
-}
+fn reading(s: &str, c: Color) -> Gd<Label> { label(s, c, false) }
+/// From one line of text to the next.
+pub fn line_h() -> f32 { if large() { 15.0 } else { 11.0 } }
 /// An empty-state message with a little sprig of encouragement.
 pub fn nothing(s: &str, w: f32) -> Gd<Control> {
     let c = para_c(s, w, col::SOFT);
@@ -309,7 +309,32 @@ pub fn line<S: Screen>(height: f32, on: bool, draw: impl Fn(&mut Painter) + 'sta
     wire(&mut b, focus, call(press));
     let mut c: Gd<Control> = b.upcast();
     if on { c.set_meta("chosen", &true.to_variant()); }
-    on_draw(c.min(0.0, height).grow(), draw)
+    c = c.min(0.0, tall(height)).grow();
+    let me = c.clone();
+    let sig = c.clone();
+    sig.signals().draw().connect(move || draw(&mut Painter::of_height(me.clone(), height)));
+    c
+}
+/// How high a row drawn for small lettering is in the present one.
+pub fn tall(height: f32) -> f32 { if !large() { height } else if height < 23.0 { height + 1.0 } else if height < 40.0 { (height * 1.32).round() } else { height } }
+/// Like `paint`, for a few lines of text in a row that grows with the lettering.
+pub fn rows(w: f32, h: f32, f: impl Fn(&mut Painter) + 'static) -> Gd<Control> {
+    let c = plain().min(w, tall(h));
+    let me = c.clone();
+    let sig = c.clone();
+    sig.signals().draw().connect(move || f(&mut Painter::of_height(me.clone(), h)));
+    c
+}
+/// Details beside a list: `foot` always in sight, and the rest scrolls if the lettering makes it long.
+pub fn details(mut kids: Kids, foot: Kids) -> Gd<Control> {
+    if big() {
+        let mut all = vec![scroll("details", col_of(4, kids))];
+        all.extend(foot);
+        return col_of(4, all);
+    }
+    kids.push(plain().tall());
+    kids.extend(foot);
+    col_of(4, kids)
 }
 
 #[derive(Clone, Default)]
@@ -353,10 +378,10 @@ pub fn draw_slot(p: &mut Painter, x: f32, y: f32, l: &Look) {
     }
     if l.count > 1 {
         let s = if l.count > 999 { "999+".into() } else { l.count.to_string() };
-        let w = width(&s);
-        p.text_o(x + SLOT - w - 2.0, y + SLOT - 10.0, &s, col::CREAM, col::DARK);
+        small(|| { let w = width(&s);
+        p.text_o(x + SLOT - w - 2.0, y + SLOT - 10.0, &s, col::CREAM, col::DARK); });
     }
-    if l.tick { p.text_o(x + SLOT - 9.0, y + SLOT - 9.0, "✓", col::GOLD, col::DARK); }
+    if l.tick { small(|| p.text_o(x + SLOT - 9.0, y + SLOT - 9.0, "✓", col::GOLD, col::DARK)); }
     if let Some(m) = l.mark { p.ui(m, x + 1.0, y + 1.0); }
 }
 
@@ -394,7 +419,6 @@ pub fn entry_long<S: Screen>(value: &str, hint: &str, max: usize, w: f32, h: f32
     e.set_placeholder(hint);
     e.set_line_wrapping_mode(godot::classes::text_edit::LineWrappingMode::BOUNDARY);
     e.set_context_menu_enabled(false);
-    if big() { e.add_theme_font_override("font", &skin().title); e.add_theme_font_size_override("font_size", TITLE); }
     let mut me = e.clone();
     let f = Rc::new(f);
     e.signals().text_changed().connect(move || {
@@ -468,7 +492,7 @@ pub fn stepper<S: Screen>(n: u32, lo: u32, hi: u32, f: impl Fn(&mut S, &mut Cx, 
     let jump = || if shift_held() || right_click() { 10 } else { 1 };
     row_of(2, vec![
         button("-", move |s: &mut S, cx| f(s, cx, n.saturating_sub(jump()).max(lo))).key("less").off(n <= lo),
-        { let mut l = label(&n.to_string(), col::INK, false); l.set_horizontal_alignment(HorizontalAlignment::CENTER); l.set_vertical_alignment(VerticalAlignment::CENTER); let l: Gd<Control> = l.upcast(); l.min(24.0, 0.0) },
+        { let mut l = label(&n.to_string(), col::INK, false); l.set_horizontal_alignment(HorizontalAlignment::CENTER); l.set_vertical_alignment(VerticalAlignment::CENTER); let l: Gd<Control> = l.upcast(); l.min(if big() { 29.0 } else { 24.0 }, 0.0) },
         button("+", move |s: &mut S, cx| g(s, cx, (n + jump()).min(hi))).key("more").off(n >= hi),
     ])
 }
@@ -507,7 +531,14 @@ pub fn hints(list: &[(&str, &str)]) -> Gd<Control> {
 }
 
 /// The standard window: heading row, body, centred on screen.
-pub fn window<S: Screen>(w: f32, h_: f32, icon: &str, title: &str, extra: Kids, body: Gd<Control>) -> Gd<Control> {
+pub fn window<S: Screen>(w: f32, h_: f32, icon: &str, title: &str, extra: Kids, body: Gd<Control>) -> Gd<Control> { window_below::<S>(0.0, w, h_, icon, title, extra, body) }
+/// How large a window of that size is with the present lettering, with `above` pixels taken by something on top of it.
+pub fn window_size(above: f32, w: f32, h: f32) -> (f32, f32) {
+    if !big() { return (w, h); }
+    let more = |x: f32, most: f32| if x > 0.0 { (x * 1.2).floor().min(most).max(x) } else { x };
+    (more(w, view().x - 6.0), more(h, view().y - 6.0 - above))
+}
+pub fn window_below<S: Screen>(above: f32, w: f32, h_: f32, icon: &str, title: &str, extra: Kids, body: Gd<Control>) -> Gd<Control> {
     let mut head: Kids = vec![];
     if ui_frame(icon).is_some() { head.push(ui_icon(icon)); }
     head.push(cut_title(title, col::WOOD));
@@ -517,6 +548,8 @@ pub fn window<S: Screen>(w: f32, h_: f32, icon: &str, title: &str, extra: Kids, 
     x.set_meta("last", &true.to_variant());
     head.push(x.key("close"));
     let head = row_of(5, head).min(0.0, 18.0);
+    // Large lettering takes what room the screen has.
+    let (w, h_) = window_size(above, w, h_);
     boxed("panel", col_of(4, vec![head, body.tall()])).min(w, h_)
 }
 

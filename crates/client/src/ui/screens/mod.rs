@@ -83,16 +83,17 @@ fn hub(page: Page, body: Gd<Control>) -> Gd<Control> {
     row.extend(tabs);
     row.push(space());
     let (a, b) = (keys::any_hint("hotbar_prev"), keys::any_hint("hotbar_next"));
-    row.push(paint(95.0, 14.0, move |p| {
+    row.push(paint(if big() { cap_width(&a) + cap_width(&b) + 8.0 } else { 95.0 }, 14.0, move |p| {
         let x = p.key(0.0, 3.0, &a) + 2.0;
         let x = x + p.key(x, 3.0, &b) + 4.0;
-        p.text_o(x, 6.0, "flip pages", col::CREAM, col::DARK);
+        // Eight tabs and large lettering leave no room for the words.
+        if !big() { p.text_o(x, 6.0, "flip pages", col::CREAM, col::DARK); }
     }));
     // The strip overlaps the window's top edge so the open tab joins it.
-    let strip = row_of(1, row).min(HUB_W, 22.0);
+    let strip = row_of(1, row).min(window_size(20.0, HUB_W, HUB_H).0, 22.0);
     centred(col_of(-2, vec![strip, body]))
 }
-fn page_window<S: Screen>(page: Page, title: &str, extra: Kids, body: Gd<Control>) -> Gd<Control> { hub(page, window::<S>(HUB_W, HUB_H, "", title, extra, body)) }
+fn page_window<S: Screen>(page: Page, title: &str, extra: Kids, body: Gd<Control>) -> Gd<Control> { hub(page, window_below::<S>(20.0, HUB_W, HUB_H, "", title, extra, body)) }
 
 /// Server messages that open a window. `top` is what is open now.
 pub fn on_msg(m: &ServerMsg, cx: &mut Cx, top: Option<&dyn Any>) {

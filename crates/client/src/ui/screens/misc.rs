@@ -9,7 +9,7 @@ impl Screen for Pause {
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let big = |icon: &str, s: &str, f: fn(&mut Pause, &mut Cx)| {
             let (icon, s) = (icon.to_string(), s.to_string());
-            on_draw(button("", f).min(176.0, 20.0).key(&s), move |p| { p.ui_c(&icon, 16.0, 10.0); p.text(31.0, 6.0, &s, col::BARK); })
+            on_draw(button("", f).min(if super::super::kit::big() { 212.0 } else { 176.0 }, 20.0).key(&s), move |p| { p.ui_c(&icon, 16.0, 10.0); p.text(31.0, 6.0, &s, col::BARK); })
         };
         let left = col_of(3, vec![
             big("icon_play", "Back to the bay", |_, cx| cx.close()).first(),
@@ -32,7 +32,7 @@ impl Screen for Pause {
         }
         let tip = TIPS[(time.day_index() as usize) % TIPS.len()];
         card_.push(plain().tall());
-        card_.push(para_c(tip, 138.0, col::SOFT));
+        card_.push(para_c(tip, wide(138.0), col::SOFT));
         centred(window::<Pause>(356.0, 0.0, "season_summer", "A little break", vec![], row_of(8, vec![left, card(col_of(4, card_)).grow()])))
     }
 }
@@ -52,7 +52,7 @@ impl Screen for Confirm {
     fn build(&mut self, _: &mut Cx) -> Gd<Control> {
         let then = self.then.clone();
         centred(boxed("panel", margin(6, 4, col_of(6, vec![
-            hc(&self.title, col::WOOD).center(), read_para_c(&self.words, 200.0, col::INK),
+            hc(&self.title, col::WOOD).center(), read_para_c(&self.words, wide(200.0), col::INK),
             row_of(4, vec![primary(&self.yes, move |_: &mut Confirm, cx| { cx.close(); push(Queued::Call(then.clone())); }).grow(), button(self.no, |s: &mut Confirm, cx| s.back(cx)).grow().first()]),
         ]))))
     }
@@ -62,7 +62,7 @@ impl Screen for Confirm {
 pub struct Note { pub title: String, pub text: String }
 impl Screen for Note {
     fn build(&mut self, _: &mut Cx) -> Gd<Control> {
-        centred(boxed("panel", margin(6, 4, col_of(6, vec![hc(&self.title, col::WOOD).center(), read_para_c(&self.text, 260.0, col::INK), primary("All right", |_: &mut Note, cx| cx.close()).min(90.0, 0.0).center().first()]))))
+        centred(boxed("panel", margin(6, 4, col_of(6, vec![hc(&self.title, col::WOOD).center(), read_para_c(&self.text, wide(260.0), col::INK), primary("All right", |_: &mut Note, cx| cx.close()).min(90.0, 0.0).center().first()]))))
     }
     fn msg(&mut self, _: &ServerMsg, _: &mut Cx) -> bool { false }
 }
@@ -78,7 +78,8 @@ impl SettingsScreen {
     pub fn asking(action: &'static str) -> SettingsScreen { SettingsScreen { wait: Some((action, false)), ..SettingsScreen::controls() } }
 
     fn key_rows(&self) -> Gd<Control> {
-        const W: f32 = 380.0;
+        let (name_w, key_w, pad_w) = columns();
+        let w_all = name_w + key_w + pad_w + 18.0;
         let binds = keys::now();
         let mut rows: Kids = vec![];
         for (i, c) in keys::CONTROLS.iter().enumerate() {
@@ -97,14 +98,14 @@ impl SettingsScreen {
                 })
             };
             let name = c.name;
-            let row = row_of(4, vec![paint(134.0, 17.0, move |p| p.text(5.0, 6.0, name, col::INK)), cell(false, 128.0), cell(true, 100.0)]);
-            rows.push(if i % 2 == 0 { tinted_row(row, W) } else { row.min(W, 19.0) });
+            let row = row_of(4, vec![paint(name_w, 17.0, move |p| p.text(5.0, 6.0, name, col::INK)), cell(false, key_w), cell(true, pad_w)]);
+            rows.push(if i % 2 == 0 { tinted_row(row, w_all) } else { row.min(w_all, 19.0) });
         }
         for (name, key, pad) in [("Choose from the hotbar", "1 – 0, wheel", None), ("Fullscreen", "F11", None), ("Pause, back", "Esc", Some([6, 1]))] {
-            rows.push(paint(W, 17.0, move |p| {
+            rows.push(paint(w_all, 17.0, move |p| {
                 p.text(5.0, 6.0, name, col::SOFT);
-                p.text(144.0, 6.0, key, col::SOFT);
-                let mut x = 275.0;
+                p.text(name_w + 10.0, 6.0, key, col::SOFT);
+                let mut x = name_w + key_w + 13.0;
                 for b in pad.into_iter().flatten() { x += p.key(x, 2.0, &keys::label(keys::Press::Button(b))) + 3.0; }
             }));
         }
@@ -135,6 +136,8 @@ impl SettingsScreen {
         cx.sfx("ui_click");
     }
 }
+/// Of the controls page: what it does, keys, buttons.
+fn columns() -> (f32, f32, f32) { if big() { (184.0, 136.0, 112.0) } else { (134.0, 128.0, 100.0) } }
 fn tinted_row(kid: Gd<Control>, w: f32) -> Gd<Control> {
     let mut p = godot::classes::PanelContainer::new_alloc();
     p.add_theme_stylebox_override("panel", &flat(hex(0xf6e4b8), hex(0xf6e4b8), [0; 4], 2, (0.0, 1.0)));
@@ -148,7 +151,7 @@ impl Screen for SettingsScreen {
         let tab = |name: &str, t_: Tab| chip(name, self.tab == t_, move |s: &mut SettingsScreen, _| (s.tab, s.wait) = (t_, None));
         let mut tabs = vec![tab("Sound and screen", Tab::Sound), tab("Comfort", Tab::Comfort), tab("Controls", Tab::Controls), space()];
         let s = cx.settings.clone();
-        let level = |name: &str, v_: f32, set: fn(&mut Settings, f32)| row_of(8, vec![t(name).min(90.0, 0.0).mid(), slider(v_, move |_: &mut SettingsScreen, cx, x| change(cx, |s| set(s, x))).key(name).grow()]);
+        let level = |name: &str, v_: f32, set: fn(&mut Settings, f32)| row_of(8, vec![t(name).min(wide(90.0), 0.0).mid(), slider(v_, move |_: &mut SettingsScreen, cx, x| change(cx, |s| set(s, x))).key(name).grow()]);
         let flip = |name: &str, note: &str, on: bool, set: fn(&mut Settings)| row_of(8, vec![toggle(on, move |_: &mut SettingsScreen, cx| change(cx, set)).key(name).mid(), t(name).mid(), cut(note, col::SOFT).mid()]);
         let body = match self.tab {
             Tab::Sound => col_of(8, vec![
@@ -156,9 +159,9 @@ impl Screen for SettingsScreen {
                 flip("Fullscreen", "or press F11", s.fullscreen, |s| s.fullscreen = !s.fullscreen),
             ]),
             Tab::Comfort => col_of(8, vec![
-                row_of(4, vec![t("Text size").min(90.0, 0.0).mid(), chip("Regular", s.text_size == 0, |_: &mut SettingsScreen, cx| change(cx, |s| s.text_size = 0)), chip("Large", s.text_size > 0, |_: &mut SettingsScreen, cx| change(cx, |s| s.text_size = 1)),
-                    cut(" talk, letters, quests, chat and signs", col::SOFT).mid()]),
-                flip("Calm pictures", "no flashes, wobbles or sliding windows", s.calm, |s| s.calm = !s.calm),
+                row_of(4, vec![t("Text size").min(wide(90.0), 0.0).mid(), chip("Regular", s.text_size == 0, |_: &mut SettingsScreen, cx| change(cx, |s| s.text_size = 0)), chip("Large", s.text_size > 0, |_: &mut SettingsScreen, cx| change(cx, |s| s.text_size = 1)),
+                    cut(" for everything there is to read", col::SOFT).mid()]),
+                flip("Calm pictures", "no flashes, blinking, wobbles or slides", s.calm, |s| s.calm = !s.calm),
                 flip("Tap to run", &format!("{} once to run, once more to walk", { let k = keys::cap("run", false); if k.is_empty() { "press".into() } else { k } }), s.tap_run, |s| s.tap_run = !s.tap_run),
                 flip("Always run", "the run key then walks", s.always_run, |s| s.always_run = !s.always_run),
                 flip("Gentle minigames", "slower fish, kinder songs", s.gentle_minigames, |s| s.gentle_minigames = !s.gentle_minigames),
@@ -172,7 +175,8 @@ impl Screen for SettingsScreen {
                     s.said = "Everything is back where it was.".into();
                 }).key("usual").off(s.keys.is_empty()));
                 let words = if self.wait.is_some() { "Press the new one now, or Esc to keep the old.".into() } else if self.said.is_empty() { "Choose one to change it.".into() } else { self.said.clone() };
-                let head = paint(380.0, 11.0, |p| { p.text(144.0, 2.0, "Keyboard", col::ORANGE); p.text(276.0, 2.0, "Gamepad", col::ORANGE); });
+                let (name_w, key_w, _) = columns();
+                let head = paint(380.0, line_h(), move |p| { p.text(name_w + 10.0, 2.0, "Keyboard", col::ORANGE); p.text(name_w + key_w + 14.0, 2.0, "Gamepad", col::ORANGE); });
                 col_of(3, vec![head, self.key_rows(), dim(&words)])
             }
         };
@@ -249,7 +253,7 @@ impl Screen for Emotes {
 pub struct Sign { pub text: String }
 impl Screen for Sign {
     fn build(&mut self, _: &mut Cx) -> Gd<Control> {
-        centred(boxed("panel", margin(12, 8, col_of(8, vec![read_para_c(&self.text, 220.0, col::WOOD), button("Right you are", |_: &mut Sign, cx| cx.close()).center()]))))
+        centred(boxed("panel", margin(12, 8, col_of(8, vec![read_para_c(&self.text, wide(220.0), col::WOOD), button("Right you are", |_: &mut Sign, cx| cx.close()).center()]))))
     }
     fn dims(&self) -> bool { false }
 }
@@ -304,19 +308,20 @@ impl Screen for SongPicker {
                 p.text_r(w - 7.0, 9.0, &best.map_or("New".into(), |b| format!("{b}%")), if best.is_some() { col::GREEN } else { col::ORANGE });
             }, Some(call(move |s: &mut SongPicker, cx| if s.sel.as_ref() == Some(&id) { cx.keep() } else { s.sel = Some(id.clone()) })), move |s: &mut SongPicker, cx| if mouse_mode() { s.sel = Some(id2.clone()) } else { sing(&id2, cx) }).key(&format!("s {}", d.id))
         }).collect();
+        let sw = wide(150.0);
         let mut side: Kids = vec![portrait("yowl", 1, 1.0).center()];
         if let Some(d) = self.sel.as_ref().and_then(|s| content().songs.get(s)) {
-            side.push(para_c(&d.name, 150.0, col::WOOD));
+            side.push(para_c(&d.name, sw, col::WOOD));
             let secs = d.notes.iter().map(|n| n.0 + n.2).fold(0.0, f32::max) * 60.0 / d.bpm.max(1) as f32;
-            side.push(para_c(&format!("{} beats a minute, {} long", d.bpm, text::clock_len(secs)), 150.0, col::SOFT));
+            side.push(para_c(&format!("{} beats a minute, {} long", d.bpm, text::clock_len(secs)), sw, col::SOFT));
             for (i, (n, s)) in cx.s.world.song_board.get(&d.id).into_iter().flatten().take(3).enumerate() { side.push(row_of(4, vec![dim(&format!("{}.", i + 1)), cut(n, col::INK), dim(&format!("{s}%"))])); }
             side.push(plain().tall());
             let id = d.id.clone();
             side.push(primary("Sing it", move |_: &mut SongPicker, cx| sing(&id, cx)).key("sing"));
-            side.push(para_c("Friends by the stage join in.", 150.0, col::SOFT));
+            side.push(para_c("Friends by the stage join in.", sw, col::SOFT));
         }
         let list = if rows.is_empty() { nothing("The songbook is being copied out. Come back soon!", 180.0) } else { scroll("songs", col_of(1, rows)) };
-        centred(window::<SongPicker>(390.0, 210.0, "emote_sing", "What shall we sing?", vec![], row_of(8, vec![list, card(col_of(4, side)).min(164.0, 0.0)])))
+        centred(window::<SongPicker>(390.0, 210.0, "emote_sing", "What shall we sing?", vec![], row_of(8, vec![list, card(col_of(4, side)).min(sw + 14.0, 0.0)])))
     }
 }
 fn sing(id: &Id, cx: &mut Cx) { cx.send(ClientMsg::StartSong(id.clone())); cx.close(); }

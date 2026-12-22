@@ -53,7 +53,7 @@ impl Screen for Choir {
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         if let Some(res) = &self.results { return results(&self.v.borrow(), res, &cx.s.me.name); }
         let v_ = self.v.clone();
-        full(anim(0.0, 0.0, move |p| draw(p, &v_.borrow())))
+        full(anim(0.0, 0.0, move |p| small(|| draw(p, &v_.borrow()))))
     }
     fn tick(&mut self, cx: &mut Cx, _dt: f64) {
         let mut v = self.v.borrow_mut();
@@ -124,8 +124,10 @@ fn draw(p: &mut Painter, vw: &View) {
     p.nine("panel_dark", r(x, y, bw, bh));
     p.title(x + 12.0, y + 11.0, &vw.name, col::GOLD);
     let score = vw.chart.score();
-    p.text_r(x + bw - 12.0, y + 9.0, &format!("{} singing", text::list(&vw.singers, "and")), hex(0xcbaee0));
-    if vw.chart.streak >= 5 { p.text_r(x + bw - 12.0, y + 20.0, &format!("{} in a row", vw.chart.streak), col::GOLD); }
+    let note = |p: &mut Painter, y: f32, s: &str, c: Color| { let s = text::ellipsize(s, bw - 40.0 - title_width(&vw.name), &read_width); p.read(x + bw - 11.0 - read_width(&s), y - if big() { 1.0 } else { 0.0 }, &s, c) };
+    let bar = bw - if big() { 110.0 } else { 86.0 };
+    note(p, y + 9.0, &format!("{} singing", text::list(&vw.singers, "and")), hex(0xcbaee0));
+    if vw.chart.streak >= 5 { note(p, y + 9.0 + line_h(), &format!("{} in a row", vw.chart.streak), col::GOLD); }
     let hit = x + 62.0;
     let lane_h = 32.0;
     let ly = |l: usize| y + 34.0 + l as f32 * lane_h;
@@ -173,11 +175,11 @@ fn draw(p: &mut Painter, vw: &View) {
     if age < 0.6 { p.text_oc(hit + 6.0, ly(lane) - 2.0 - age.max(0.0) * 10.0, word, c, col::DARK); }
     // progress
     let part = (t / vw.chart.length).clamp(0.0, 1.0) as f32;
-    p.boxed(r(x + 10.0, y + bh - 20.0, bw - 86.0, 7.0), col::DARK, col::DARK, 2);
-    p.rect(r(x + 11.0, y + bh - 19.0, ((bw - 88.0) * part).round(), 5.0), col::LILAC);
+    p.boxed(r(x + 10.0, y + bh - 20.0, bar, 7.0), col::DARK, col::DARK, 2);
+    p.rect(r(x + 11.0, y + bh - 19.0, ((bar - 2.0) * part).round(), 5.0), col::LILAC);
     let sung = vw.chart.notes.iter().filter(|n| n.at <= t).count().max(1);
     let so_far = (score as f32 * vw.chart.notes.len() as f32 / sung as f32).min(100.0) as u32;
-    p.text_r(x + bw - 12.0, y + bh - 20.0, &if t < 0.5 { "Ready".into() } else { format!("{so_far}% in tune") }, col::CREAM);
+    note(p, y + bh - 20.0, &if t < 0.5 { "Ready".into() } else { format!("{so_far}% in tune") }, col::CREAM);
     if t < 0.0 {
         let n = (-t).ceil() as i64;
         p.title_oc(x + bw / 2.0 + 20.0, y + 80.0, &if n > 3 { "Deep breath…".to_string() } else { n.to_string() }, col::GOLD, col::DARK);

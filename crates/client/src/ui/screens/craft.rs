@@ -61,29 +61,29 @@ impl Screen for CraftScreen {
         if !fam.is_empty() { left.push(row_of(2, fam)); }
         left.push(list_pane);
 
-        let mut side: Kids = vec![];
+        let (mut side, mut foot): (Kids, Kids) = (vec![], vec![]);
+        let sw = if big() { 200.0 } else { 184.0 };
         if let Some(rec) = self.sel.get().and_then(|s| c.recipes.get(s)) {
             let k = known(rec, cx);
             let n = makeable(rec, &count);
             if k {
-                let words = item_card(&rec.output, 1, 184.0);
+                let words = item_card(&rec.output, 1, sw);
                 side.extend(words.into_iter().take(3));
                 side.push(row_of(4, vec![dim("You need"), space(), dim(&format!("have {}", cx.s.count(&rec.output)))]));
-                for (w, want) in &rec.inputs { side.push(need(w, count(w), want * self.times.max(1), 184.0)); }
-                side.push(plain().tall());
+                for (w, want) in &rec.inputs { side.push(need(w, count(w), want * self.times.max(1), sw)); }
                 let times = self.times.min(n.max(1));
-                side.push(row_of(5, vec![
+                foot.push(row_of(5, vec![
                     stepper(times, 1, n.clamp(1, 99), |s: &mut CraftScreen, _, n| s.times = n),
                     primary(if rec.station == Station::Kitchen || rec.station == Station::Campfire { "Cook" } else { "Make" }, |s: &mut CraftScreen, cx| s.make(cx)).key("make").off(n == 0).grow(),
                 ]));
             } else {
                 let out = rec.output.clone();
                 side.push(paint(184.0, 56.0, move |p| { p.disc(92.0, 28.0, 26.0, hex(0xf6dfa8)); p.item_shadow(&out, 76.0, 12.0, 2.0, col::INK); }));
-                side.push(para_c("You haven't learned this one yet.", 184.0, col::SOFT));
-                side.push(para_c(&text::unlock(&rec.unlock), 184.0, col::PURPLE));
+                side.push(para_c("You haven't learned this one yet.", sw, col::SOFT));
+                side.push(para_c(&text::unlock(&rec.unlock), sw, col::PURPLE));
             }
         }
-        let body = row_of(8, vec![col_of(3, left).grow(), card(col_of(4, side)).min(198.0, 0.0)]);
+        let body = row_of(8, vec![col_of(3, left).grow(), card(details(side, foot)).min(sw + 14.0, 0.0)]);
         let title = if self.station == Station::Hand { "Crafting" } else { text::station_name(self.station) };
         if self.station == Station::Hand { page_window::<CraftScreen>(Page::Craft, title, vec![], body) }
         else { centred(window::<CraftScreen>(440.0, 230.0, if matches!(self.station, Station::Kitchen | Station::Campfire) { "skill_cooking" } else { "icon_craft" }, title, vec![], body)) }

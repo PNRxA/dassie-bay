@@ -116,7 +116,18 @@ impl Skin {
         title.set_fallbacks(&[body.clone().upcast::<godot::classes::Font>()].into_iter().collect());
         let mut s = Skin { body, title, theme: Theme::new_gd(), boxes: Default::default(), sheets: Default::default() };
         s.fill_theme();
+        s.lettering(false);
         s
+    }
+
+    /// What buttons, tooltips and entry fields are written in.
+    pub fn lettering(&self, large: bool) {
+        let mut t = self.theme.clone();
+        let (font, size) = if large { (&self.title, TITLE) } else { (&self.body, BODY) };
+        if t.get_default_font_size() == size && t.get_default_font().is_some_and(|f| f == font.clone().upcast()) { return; }
+        t.set_default_font(font);
+        t.set_default_font_size(size);
+        t.set_constant("line_spacing", "Label", if large { -1 } else { 0 });
     }
 
     /// A named box: the atlas nine-slice when it exists, else a flat drawing of the same idea.
@@ -163,8 +174,6 @@ impl Skin {
 
     fn fill_theme(&mut self) {
         let mut t = self.theme.clone();
-        t.set_default_font(&self.body);
-        t.set_default_font_size(BODY);
         let focus = flat(Color::from_rgba(0.0, 0.0, 0.0, 0.0), col::ORANGE, [1, 1, 1, 1], 2, (0.0, 0.0));
         for (state, key) in [("normal", "button"), ("hover", "button_hover"), ("pressed", "button_pressed"), ("hover_pressed", "button_pressed"), ("disabled", "button_disabled")] {
             t.set_stylebox(state, "Button", &self.sb(key));
@@ -173,7 +182,6 @@ impl Skin {
         for (n, c) in [("font_color", col::BARK), ("font_hover_color", col::BARK), ("font_focus_color", col::BARK), ("font_pressed_color", col::CREAM),
             ("font_hover_pressed_color", col::CREAM), ("font_disabled_color", hex(0xa0664a))] { t.set_color(n, "Button", c); }
         t.set_color("font_color", "Label", col::INK);
-        t.set_constant("line_spacing", "Label", 0);
         // text entry
         t.set_stylebox("normal", "LineEdit", &self.sb("input"));
         t.set_stylebox("focus", "LineEdit", &focus);

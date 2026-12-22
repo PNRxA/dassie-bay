@@ -105,6 +105,7 @@ fn chart_view(cx: &Cx, w: f32, h: f32, scale: f32, middle: (f32, f32), pins: Vec
             });
             let Some(d) = [0.0, 12.0, -12.0, 24.0, -24.0, 36.0].into_iter().find(|d| clear(py + d)) else { continue };
             py += d;
+            if n == "?" && (!(0.0..w).contains(&px) || !(4.0..h - 8.0).contains(&py)) { continue; }
             if n == "?" { p.text_oc(px, py, "?", fade(col::CREAM, 0.8), fade(col::DARK, 0.6)); continue; }
             let half = width(n) / 2.0 + 3.0;
             if py > 4.0 && py < h - 8.0 && px > -half && px < w + half { p.text_oc(px.clamp(half, w - half), py, n, col::CREAM, hex(0x4d2f2e)); }
@@ -193,12 +194,12 @@ impl Screen for MapScreen {
         }
         let me = my_place(s);
         if let Some((x, y)) = me { pins.push(Pin { x, y, what: What::Me(s.me.appearance.clone()) }); }
-        let (w, h) = (426.0, 160.0);
+        let (w, h) = if big() { (window_size(20.0, HUB_W, HUB_H).0 - 22.0, window_size(20.0, HUB_W, HUB_H).1 - 74.0) } else { (426.0, 160.0) };
         let (mw, mh) = content().maps.get("overworld").map_or((256.0, 192.0), |m| (m.width as f32, m.height as f32));
         let middle = self.look.or(me).unwrap_or((mw / 2.0, mh / 2.0));
         self.look = Some(middle);
         let view = chart_view(cx, w, h, if self.zoom { 3.0 } else { 1.0 }, middle, pins, None);
-        let foot = row_of(6, vec![button(if self.zoom { "Whole bay" } else { "Closer" }, |s: &mut MapScreen, _| s.zoom = !s.zoom).key("zoom"), cut(&note, col::SOFT).mid(), hints(&[(&keys::walk_hint(), "look around")])]);
+        let foot = row_of(6, vec![button(if self.zoom { "Whole bay" } else { "Closer" }, |s: &mut MapScreen, _| s.zoom = !s.zoom).key("zoom"), cut(&note, col::SOFT).mid(), hints(&[(&keys::walk_hint(), if big() { "look" } else { "look around" })])]);
         let seen = s.me.regions_seen.len();
         page_window::<MapScreen>(Page::Map, &if s.bay.is_empty() { "The bay".to_string() } else { s.bay.clone() }, vec![dim(&format!("{seen} {} found ", if seen == 1 { "place" } else { "places" }))], col_of(4, vec![view, foot]))
     }
@@ -232,7 +233,7 @@ impl Screen for TravelScreen {
             line(20.0, self.sel == Some(i), move |p| {
                 let w = p.size.x;
                 p.ui_c(if open { "icon_travel" } else { "icon_lock" }, 12.0, 10.0);
-                p.text_fit(25.0, 7.0, w - if here { 62.0 } else { 30.0 }, &name, if open { col::INK } else { col::FAINT.darkened(0.1) });
+                p.text_fit(25.0, 7.0, w - if here { 38.0 + width("Here") } else { 30.0 }, &name, if open { col::INK } else { col::FAINT.darkened(0.1) });
                 if here { p.text_r(w - 5.0, 7.0, "Here", col::ORANGE); }
             }, Some(call(move |s: &mut TravelScreen, cx| if s.sel == Some(i) { cx.keep() } else { s.sel = Some(i) })), move |_: &mut TravelScreen, cx| go(i, open && !here, cx)).key(&format!("p{i}"))
         }).collect();
@@ -242,7 +243,7 @@ impl Screen for TravelScreen {
         let list = if rows.is_empty() { nothing("No travel posts yet.", 130.0) } else { scroll("posts", col_of(1, rows)) };
         let can = self.sel.is_some_and(|s| Some(s) != here && cx.s.me.travel.contains(&s));
         let sel = self.sel.unwrap_or(0);
-        let left = col_of(4, vec![list, primary("Off we go", move |_: &mut TravelScreen, cx| go(sel, true, cx)).key("go").off(!can)]).min(156.0, 0.0);
+        let left = col_of(4, vec![list, primary("Off we go", move |_: &mut TravelScreen, cx| go(sel, true, cx)).key("go").off(!can)]).min(if big() { 190.0 } else { 156.0 }, 0.0);
         centred(window::<TravelScreen>(428.0, 206.0, "icon_travel", "Where to?", vec![dim("Touch a travel post once to add it ")], row_of(8, vec![left, view])))
     }
 }
