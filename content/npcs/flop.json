@@ -16,8 +16,7 @@
    {"hour": 15, "spot": "skerries_ice", "activity": "work"},
    {"hour": 18, "spot": "plaza_stage", "activity": "wander"},
    {"hour": 20, "spot": "beach_fire", "activity": "sit"},
-   {"hour": 22, "spot": "skerries_floe", "activity": "work"},
-   {"hour": 23, "spot": "home_flop", "activity": "sleep"}
+   {"hour": 22, "spot": "home_flop", "activity": "sleep"}
   ],
   "rainy_schedule": [
    {"hour": 8, "spot": "skerries_igloo", "activity": "idle"},
