@@ -62,6 +62,9 @@ impl World {
         } else if e.is_action_pressed("cancel") && self.cast.is_some() { self.out.push(ClientMsg::CancelFishing); self.cast = None; }
     }
 
+    #[cfg(debug_assertions)]
+    pub(super) fn perform_aim(&mut self, a: Aim, s: &ClientState) { self.perform(a.act, s); }
+
     fn perform(&mut self, a: Act, s: &ClientState) {
         self.walk_to = None;
         match a {
@@ -172,7 +175,7 @@ impl World {
     }
 
     /// Everything in reach with a score; lower is better.
-    fn targets(&self, map: &'static WorldMap, s: &ClientState) -> Vec<(f32, Aim)> {
+    pub(super) fn targets(&self, map: &'static WorldMap, s: &ClientState) -> Vec<(f32, Aim)> {
         let c = content();
         let me = v2(self.pred.body.x, self.pred.body.y);
         let look = dir(self.facing);

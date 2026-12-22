@@ -25,6 +25,7 @@ pub mod zones;
 pub fn dispatch(g: &mut Game, p: PlayerId, m: ClientMsg) {
     use ClientMsg as M;
     if !g.players.contains_key(&p) { return; }
+    if !matches!(m, M::Input(_) | M::Ping(_)) { movement::catch_up(g, p); }
     match m {
         M::Hello { .. } => {}
         M::Input(i) => movement::on_input(g, p, i),

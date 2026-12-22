@@ -125,4 +125,7 @@ pub trait Screen: Any {
     /// Keep the HUD visible behind.
     fn hud(&self) -> bool { false }
     fn quiet(&self) -> bool { false }
+    /// For scripted tests: what a competent player's fingers do this frame.
+    #[cfg(debug_assertions)]
+    fn play(&self) -> Vec<(&'static str, bool)> { vec![] }
 }

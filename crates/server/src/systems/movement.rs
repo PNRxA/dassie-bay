@@ -21,14 +21,31 @@ pub fn on_input(g: &mut Game, p: PlayerId, i: MoveInput) {
     pl.inputs.push_back(i);
 }
 
+/// Before anything else a player asks for, be where they were when they asked.
+pub fn catch_up(g: &mut Game, p: PlayerId) {
+    let Some(pl) = g.players.get_mut(&p) else { return };
+    let Some(z) = g.zones.get(&pl.save.zone) else { return };
+    // The last one is left for `tick`, which does the looking around and the footwork.
+    while pl.inputs.len() > 1 && pl.move_budget >= 1.0 && let Some(i) = pl.inputs.pop_front() {
+        pl.move_budget -= 1.0;
+        pl.body = step(z.template, &z.blocked, &pl.caps, pl.body, &i);
+        pl.ack = i.seq;
+        if i.dx != 0 || i.dy != 0 { pl.pose = None; }
+    }
+}
+
 pub fn tick(g: &mut Game) {
     for p in g.player_ids() {
         let Some(pl) = g.players.get_mut(&p) else { continue };
         let Some(z) = g.zones.get(&pl.save.zone) else { continue };
         pl.move_budget = (pl.move_budget + BUDGET_PER_TICK).min(BUDGET_MAX);
         pl.act_ticks = pl.act_ticks.saturating_sub(1);
+        // Late inputs arrive in a bunch. Playing them out half as fast again looks like hurrying, not teleporting.
+        let steps = match pl.inputs.len() { 0..=2 => 1, 3..=7 => 1 + g.tick as usize % 2, n => n / 3 };
         let mut last = None;
-        while pl.move_budget >= 1.0 && let Some(i) = pl.inputs.pop_front() {
+        for _ in 0..steps {
+            if pl.move_budget < 1.0 { break; }
+            let Some(i) = pl.inputs.pop_front() else { break };
             pl.move_budget -= 1.0;
             pl.body = step(z.template, &z.blocked, &pl.caps, pl.body, &i);
             pl.ack = i.seq;
@@ -92,4 +109,28 @@ pub fn caps_of(g: &Game, p: PlayerId) -> MoveCaps {
 pub fn refresh_caps(g: &mut Game, p: PlayerId) {
     let caps = caps_of(g, p);
     if let Some(pl) = g.players.get_mut(&p) && pl.caps != caps { pl.caps = caps; pl.out.send(ServerMsg::Caps(caps)); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit::*;
+
+    #[test]
+    fn a_late_bunch_hurries_and_an_action_waits_for_the_feet() {
+        let mut g = game();
+        let (p, _rx) = join(&mut g, "Ada");
+        run(&mut g, 40);
+        let bunch = |g: &mut Game, from: u32| for seq in from..from + 7 { dispatch(g, p, ClientMsg::Input(MoveInput { seq, dx: 0, dy: 127, run: false })); };
+        bunch(&mut g, 1);
+        let mut acks = vec![0];
+        for _ in 0..8 { run(&mut g, 1); acks.push(g.players[&p].ack); }
+        assert!(acks.windows(2).all(|w| w[1] - w[0] <= 2), "{acks:?}");
+        assert_eq!(acks.last(), Some(&7));
+        bunch(&mut g, 8);
+        dispatch(&mut g, p, ClientMsg::SortInventory);
+        assert_eq!(g.players[&p].ack, 13, "all but the step the next tick takes");
+        run(&mut g, 1);
+        assert_eq!(g.players[&p].ack, 14);
+    }
 }

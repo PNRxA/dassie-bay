@@ -3,6 +3,8 @@
 //! The view is redrawn every frame from `ClientState`, so state changes never
 //! need matching scene edits. Only terrain is cached, in chunks.
 mod actor;
+#[cfg(debug_assertions)]
+mod auto;
 pub mod audio;
 mod fx;
 mod interact;
@@ -24,7 +26,7 @@ use godot::prelude::*;
 use interact::{Aim, Ghost};
 use light::Lights;
 use paint::*;
-use predict::{DELAY, Env, Pose, Predictor, ServerClock, Track};
+use predict::{Env, Pose, Predictor, ServerClock, Track};
 use std::collections::HashMap;
 use terrain::Terrains;
 use weather::{Scene, Sky};
@@ -105,6 +107,11 @@ pub struct World {
     song: bool,
     settings: Settings,
     pub script: Script,
+    /// Tiles still to walk, for scripted tests.
+    #[cfg(debug_assertions)]
+    route: std::collections::VecDeque<(i32, i32)>,
+    #[cfg(debug_assertions)]
+    route_t: f32,
     /// Showing the bay behind the title screen.
     attract: bool,
     attract_t: f32,
@@ -140,6 +147,10 @@ impl World {
             facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cost: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
             fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
             want_slot: None, walk_to: None, cast: None, race: None, song: false, settings: settings.clone(), script: Script::default(),
+            #[cfg(debug_assertions)]
+            route: Default::default(),
+            #[cfg(debug_assertions)]
+            route_t: 0.0,
             attract: false, attract_t: 0.0, out: vec![],
         }
     }
@@ -306,6 +317,7 @@ impl World {
     fn frame_inner(&mut self, s: &mut ClientState, dt: f64, input: bool, live: bool) {
         let dt = dt.min(0.25);
         self.now += dt;
+        self.clock.advance(self.now, dt);
         let view = self.root.get_viewport_rect().size;
         if s.my_entity == 0 && (self.map.is_none() || self.attract) { self.title_view(s, dt as f32); }
         let Some(map) = self.map else { self.audio_title(dt as f32); return };
@@ -405,6 +417,8 @@ impl World {
 
     fn steer(&mut self, map: &WorldMap, s: &ClientState, input: bool) -> (i8, i8, bool) {
         if self.script.dir != (0.0, 0.0) { return ((self.script.dir.0 * 127.0) as i8, (self.script.dir.1 * 127.0) as i8, self.script.run); }
+        #[cfg(debug_assertions)]
+        if input && let Some(d) = self.follow_route() { return d; }
         if !input { self.walk_to = None; return (0, 0, false); }
         let i = Input::singleton();
         let v = i.get_vector_ex("move_left", "move_right", "move_up", "move_down").deadzone(0.25).done();
@@ -674,7 +688,7 @@ impl World {
     }
 
     fn draw_entities(&mut self, map: &WorldMap, s: &ClientState, me: Vector2, t: f32, area: Rect2, list: &mut SortList) {
-        let play = self.clock.now(self.now) - DELAY;
+        let play = self.clock.play();
         type Plate = (Vector2, String, Option<String>, u32, EntityId, Marker, bool);
         let mut plates: Vec<Plate> = vec![];
         for e in s.entities.values() {

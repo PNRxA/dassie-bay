@@ -54,7 +54,7 @@ async fn speeding_is_capped_but_bursts_are_forgiven() {
     let y = a.body.y;
     // Half a second of inputs at once, as after a hiccup.
     for _ in 0..15 { a.seq += 1; let seq = a.seq; a.send(ClientMsg::Input(MoveInput { seq, dx: 0, dy: 127, run: false })).await; }
-    a.idle(150).await;
+    a.idle(400).await;
     assert_eq!(a.ack, 15);
     assert!(a.body.y - y > 1.7);
     let y = a.body.y;

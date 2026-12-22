@@ -35,6 +35,8 @@ pub struct ServerConfig {
     /// Runs when someone comes online. For scripted tests of an embedded bay; the
     /// server binary has no way to set it.
     pub on_join: Option<JoinHook>,
+    /// Runs before every tick. For test tools; also out of the server binary's reach.
+    pub on_tick: Option<TickHook>,
 }
 
 #[derive(Clone)]
@@ -42,9 +44,14 @@ pub struct ServerConfig {
 pub struct JoinHook(pub Arc<dyn Fn(&mut Game, PlayerId) + Send + Sync>);
 impl std::fmt::Debug for JoinHook { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("JoinHook") } }
 
+#[derive(Clone)]
+#[allow(clippy::type_complexity)]
+pub struct TickHook(pub Arc<dyn Fn(&mut Game) + Send + Sync>);
+impl std::fmt::Debug for TickHook { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("TickHook") } }
+
 impl Default for ServerConfig {
     fn default() -> Self {
-        ServerConfig { bay_name: "Dassie Bay".into(), bind: None, password: String::new(), db_path: None, max_players: 16, pause_when_empty: true, on_join: None }
+        ServerConfig { bay_name: "Dassie Bay".into(), bind: None, password: String::new(), db_path: None, max_players: 16, pause_when_empty: true, on_join: None, on_tick: None }
     }
 }
 
@@ -142,6 +149,7 @@ struct Bay {
     writer: Option<Writer>,
     max_players: usize,
     on_join: Option<JoinHook>,
+    on_tick: Option<TickHook>,
     saved: Instant,
 }
 
@@ -163,7 +171,7 @@ impl Bay {
         // A brand new bay has nothing to fit.
         if fitting { restore::fit(&mut g, &loaded.refs, &map_hashes); }
         systems::zones::ensure(&mut g, systems::zones::OVERWORLD);
-        Bay { g, map_hashes, tokens, hashes, conns: HashMap::new(), current: HashMap::new(), writer, max_players: config.max_players.max(1), on_join: config.on_join.clone(), saved: Instant::now() }
+        Bay { g, map_hashes, tokens, hashes, conns: HashMap::new(), current: HashMap::new(), writer, max_players: config.max_players.max(1), on_join: config.on_join.clone(), on_tick: config.on_tick.clone(), saved: Instant::now() }
     }
 
     fn run(&mut self, mut rx: mpsc::Receiver<Cmd>, stop: &AtomicBool) {
@@ -171,6 +179,7 @@ impl Bay {
         let mut next = Instant::now();
         while !stop.load(Ordering::Relaxed) {
             for _ in 0..20_000 { match rx.try_recv() { Ok(c) => self.command(c), Err(_) => break } }
+            if let Some(TickHook(f)) = self.on_tick.clone() { guard("tick hook", || f(&mut self.g)); }
             guard("tick", || systems::tick(&mut self.g));
             let since = self.saved.elapsed();
             if (since >= AUTOSAVE && !self.g.players.is_empty()) || (since >= SAVE_GAP && self.g.save_now) { self.save(); }

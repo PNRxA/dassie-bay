@@ -1,0 +1,123 @@
+//! A bay with a control port, for playing through tests with real clients.
+//!
+//! `cargo run -p dassie-server --example lab -- [port] [control port] [db]`, then send lines to the control
+//! port (loopback only) and read one answer each: `time 1 9.5`, `festival egg_hunt`, `give Ann wood 20`...
+//! The shipped server has none of this.
+use dassie_server::game::Game;
+use dassie_server::systems::{self, clock, movement};
+use dassie_server::{ServerConfig, TickHook, start};
+use dassie_shared::*;
+use std::io::{BufRead, BufReader, Write};
+use std::net::{Ipv4Addr, SocketAddr, TcpListener};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Instant;
+
+struct Lab { rx: mpsc::Receiver<(String, mpsc::Sender<String>)>, speed: u32, ticks: Vec<f32>, spare: f32 }
+
+fn main() -> anyhow::Result<()> {
+    tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into())).init();
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    let port = |i: usize, d: u16| a.get(i).and_then(|p| p.parse().ok()).unwrap_or(d);
+    let (tx, rx) = mpsc::channel();
+    let lab = Mutex::new(Lab { rx, speed: 1, ticks: vec![], spare: 0.0 });
+    let server = start(ServerConfig {
+        bay_name: "Lab Bay".into(), bind: Some(SocketAddr::from((Ipv4Addr::LOCALHOST, port(0, 7401)))), db_path: a.get(2).map(Into::into), max_players: 40,
+        on_tick: Some(TickHook(Arc::new(move |g| if let Ok(mut l) = lab.lock() { l.tick(g); }))), ..Default::default()
+    })?;
+    let control = TcpListener::bind((Ipv4Addr::LOCALHOST, port(1, 7402)))?;
+    println!("lab on {}, control on {}", server.addr(), control.local_addr()?);
+    for s in control.incoming().flatten() {
+        let (tx, mut w) = (tx.clone(), s.try_clone()?);
+        std::thread::spawn(move || for line in BufReader::new(s).lines().map_while(Result::ok) {
+            let (back, answer) = mpsc::channel();
+            if tx.send((line, back)).is_err() { return; }
+            if writeln!(w, "{}", answer.recv().unwrap_or_default()).is_err() { return; }
+        });
+    }
+    Ok(())
+}
+
+impl Lab {
+    fn tick(&mut self, g: &mut Game) {
+        while let Ok((line, back)) = self.rx.try_recv() {
+            let w: Vec<&str> = line.split_whitespace().collect();
+            let _ = back.send(self.run(g, &w).unwrap_or_else(|| format!("? {line}")));
+        }
+        // Extra ticks make time fly; the usual one follows.
+        let from = Instant::now();
+        for _ in 0..self.speed.max(1) - 1 { systems::tick(g); }
+        self.spare = from.elapsed().as_secs_f32();
+        if self.speed > 1 { self.ticks.push(self.spare * 1e6 / (self.speed - 1) as f32); }
+        if self.ticks.len() > 4096 { self.ticks.drain(..2048); }
+    }
+
+    fn run(&mut self, g: &mut Game, w: &[&str]) -> Option<String> {
+        let num = |i: usize| w.get(i).and_then(|v| v.parse::<f64>().ok());
+        let who = |g: &Game| w.get(1).and_then(|n| g.find_player(n)).filter(|p| g.players.contains_key(p));
+        Some(match *w.first()? {
+            // Day of the year (0 based) and hour.
+            "time" => { g.world.time = num(1)? * MINUTES_PER_DAY as f64 + num(2)? * 60.0; clock::sync(g); g.world.time.to_string() }
+            "hour" => { g.world.time = g.time().day_index() as f64 * MINUTES_PER_DAY as f64 + num(1)? * 60.0; clock::sync(g); g.world.time.to_string() }
+            "festival" => {
+                let f = g.c.festivals.get(*w.get(1)?)?;
+                let year = num(2).unwrap_or(0.0);
+                let day = (year * 4.0 + f.season as u32 as f64) * DAYS_PER_SEASON as f64 + f.day as f64 - 1.0;
+                g.world.time = day * MINUTES_PER_DAY as f64 + f.hours.0 as f64 * 60.0 + 1.0;
+                clock::sync(g);
+                let s = g.spot("overworld", &f.spot)?;
+                format!("{} {} {}", f.spot, s.0, s.1)
+            }
+            "weather" => { g.world.weather = serde_json::from_value((*w.get(1)?).into()).ok()?; clock::sync(g); "ok".into() }
+            "dawn" => { g.skip_to_dawn(); g.world.time.to_string() }
+            "speed" => { self.speed = num(1)? as u32; self.ticks.clear(); "ok".into() }
+            "give" => { let p = who(g)?; g.c.item(w.get(2)?)?; g.give_or_mail(p, w[2], num(3).unwrap_or(1.0) as u32); "ok".into() }
+            "earn" => { let p = who(g)?; g.earn(p, num(2)? as u32, num(3).unwrap_or(0.0) as u32); "ok".into() }
+            "gear" => {
+                let p = who(g)?;
+                for i in w.get(2..)? { g.c.item(i)?; g.give(p, i, 1); }
+                movement::refresh_caps(g, p);
+                "ok".into()
+            }
+            "tp" => { let p = who(g)?; g.teleport(p, w.get(2)?, num(3)? as f32, num(4)? as f32).to_string() }
+            "spot" => { let p = who(g)?; g.teleport_spot(p, w.get(2)?, w.get(3)?).to_string() }
+            "project" => {
+                for id in w.get(1..)? {
+                    g.c.projects.get(*id)?;
+                    let s = { let s = g.world.projects.entry(id.to_string()).or_default(); s.done = true; s.clone() };
+                    g.send_all(ServerMsg::World(WorldUpdate::Project(id.to_string(), s)));
+                }
+                g.projects_changed();
+                "ok".into()
+            }
+            // Mark quests done, as if turned in, without the rewards.
+            "quest" => {
+                let p = who(g)?;
+                for id in w.get(2..)? { g.c.quests.get(*id)?; let s = g.save_mut(p)?; s.quests.active.remove(*id); s.quests.done.insert(id.to_string()); }
+                let q = g.save(p)?.quests.clone();
+                g.send(p, ServerMsg::Me(SelfUpdate::Quests(q)));
+                "ok".into()
+            }
+            "save" => { let p = w.get(1).and_then(|n| g.find_player(n))?; serde_json::to_string(g.any_save(p)?).ok()? }
+            "world" => serde_json::to_string(&g.world).ok()?,
+            "npc" => { let (z, _, x, y) = dassie_server::social::npc::whereabouts(g, w.get(1)?)?; format!("{z} {x:.1} {y:.1}") }
+            "where" => { let p = who(g)?; let pl = &g.players[&p]; format!("{} {:.3} {:.3} {:?}", pl.save.zone, pl.body.x, pl.body.y, pl.anim) }
+            "players" => g.player_ids().iter().map(|p| format!("{}:{}:{:?}", p, g.name(*p), g.players[p].lingering)).collect::<Vec<_>>().join(" "),
+            "near" => {
+                let (zone, x, y) = (*w.get(1)?, num(2)? as f32, num(3)? as f32);
+                let r = num(4).unwrap_or(16.0) as f32;
+                g.zones.get(zone)?.entities.values().filter(|e| (e.x - x).hypot(e.y - y) <= r)
+                    .map(|e| match &e.kind { EntityKind::Npc { id, .. } => format!("{id}:{:?}", e.anim), EntityKind::Pickup { item, .. } => item.clone(), k => format!("{k:?}").split([' ', '{']).next().unwrap_or("").to_string() }).collect::<Vec<_>>().join(" ")
+            }
+            "stats" => {
+                let mut t = self.ticks.clone();
+                t.sort_by(f32::total_cmp);
+                let at = |q: f32| t.get(((t.len().max(1) - 1) as f32 * q) as usize).copied().unwrap_or(0.0);
+                let rss = std::fs::read_to_string("/proc/self/statm").ok().and_then(|s| s.split(' ').nth(1)?.parse::<u64>().ok()).unwrap_or(0) * 4;
+                let kinds = g.zones.values().flat_map(|z| z.entities.values()).fold(std::collections::BTreeMap::<String, u32>::new(), |mut m, e| { *m.entry(format!("{:?}", e.kind).split([' ', '{']).next().unwrap_or("").into()).or_default() += 1; m });
+                format!("day={} tick={} avg_us={:.0} p99_us={:.0} rss_kb={rss} zones={} players={} offline={} soil={} placed={} depleted={} mail={} {kinds:?}", g.time().day_index(), g.tick, t.iter().sum::<f32>() / t.len().max(1) as f32, at(0.99),
+                    g.zones.len(), g.players.len(), g.offline.len(), g.world.soil.len(), g.world.placed.len(), g.world.depleted.len(), g.player_ids().iter().filter_map(|p| g.save(*p)).map(|s| s.mail.len()).sum::<usize>())
+            }
+            _ => return None,
+        })
+    }
+}

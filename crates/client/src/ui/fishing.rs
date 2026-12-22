@@ -73,6 +73,8 @@ impl Screen for Fishing {
     fn dims(&self) -> bool { false }
     fn hud(&self) -> bool { false }
     fn quiet(&self) -> bool { true }
+    #[cfg(debug_assertions)]
+    fn play(&self) -> Vec<(&'static str, bool)> { let v = self.v.borrow(); vec![("use_tool", v.end.is_none() && v.reel.tension < (v.reel.sweet.0 + v.reel.sweet.1) / 2.0)] }
 }
 
 fn draw(p: &mut Painter, vw: &View, me: &Appearance) {

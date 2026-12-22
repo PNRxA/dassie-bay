@@ -347,6 +347,24 @@ impl Ui {
         false
     }
 
+    #[cfg(debug_assertions)]
+    pub fn play(&self) -> Vec<(&'static str, bool)> { self.stack.last().map_or(vec![], |o| o.screen.play()) }
+    /// For scripted tests: every visible piece of text, and the middle of it on screen.
+    #[cfg(debug_assertions)]
+    pub fn words(&self) -> Vec<(String, Vector2)> {
+        let mut out = vec![];
+        let top = self.stack.last().map_or(&self.root, |o| &o.holder);
+        walk(top, &mut |c| {
+            if !c.is_visible_in_tree() { return; }
+            let text = c.clone().try_cast::<godot::classes::Label>().map(|l| l.get_text())
+                .or_else(|_| c.clone().try_cast::<godot::classes::Button>().map(|b| b.get_text()))
+                .or_else(|_| c.clone().try_cast::<LineEdit>().map(|e| if e.get_text().is_empty() { e.get_placeholder() } else { e.get_text() })).map(|t| t.to_string()).unwrap_or_default();
+            let what = if text.is_empty() && focusable(c) { format!("#{}", meta(c, "k")) } else { text };
+            if !what.is_empty() { out.push((what.replace('\n', " "), c.get_global_transform_with_canvas() * (c.get_size() / 2.0))); }
+        });
+        out
+    }
+
     /// While true the world ignores movement and tools.
     pub fn captures_input(&self) -> bool { !self.stack.is_empty() || self.deaf > 0.0 || self.hud.captures() || self.phase != Phase::Playing }
     pub fn take_actions(&mut self) -> Vec<UiAction> { std::mem::take(&mut self.core.actions) }

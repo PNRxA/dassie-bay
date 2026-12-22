@@ -5,8 +5,10 @@ use std::collections::VecDeque;
 
 /// Corrections larger than this (tiles) are teleports, not smoothed.
 const SNAP: f32 = 2.5;
-/// Playout delay for remote entities, seconds.
-pub const DELAY: f64 = 0.12;
+/// Playout delay for remote entities on a perfect line, seconds: one snapshot interval and a little.
+const DELAY: f64 = 0.1;
+/// The most we wait for a bad one.
+const MAX_DELAY: f64 = 0.55;
 
 pub struct Env<'a> { pub map: &'a WorldMap, pub blocked: &'a Blocked, pub caps: &'a MoveCaps }
 
@@ -55,6 +57,10 @@ impl Predictor {
         if self.err.0.hypot(self.err.1) > SNAP { self.err = (0.0, 0.0); self.prev = self.body; }
     }
 
+    /// How far off the drawn position currently is, tiles.
+    #[cfg(debug_assertions)]
+    pub fn off(&self) -> f32 { self.err.0.hypot(self.err.1) }
+
     /// Fade the visual error; call once per rendered frame.
     pub fn smooth(&mut self, dt: f32) {
         let k = (-14.0 * dt).exp();
@@ -68,15 +74,30 @@ impl Predictor {
     }
 }
 
-/// Maps local time to the server's tick clock.
+/// Maps local time to the server's tick clock, and decides how far in the past
+/// to show everyone else: just far enough that late snapshots still arrive in time.
 #[derive(Default)]
-pub struct ServerClock { offset: Option<f64> }
+pub struct ServerClock { offset: Option<f64>, /** Recent worst lateness, seconds */ late: f64, /** Server time others are drawn at */ shown: f64 }
 impl ServerClock {
     pub fn observe(&mut self, tick: u64, now: f64) {
         let raw = tick as f64 * TICK_DT as f64 - now;
-        self.offset = Some(match self.offset { Some(o) if (raw - o).abs() < 0.5 => o + (raw - o) * 0.08, _ => raw });
+        match self.offset {
+            Some(o) if (raw - o).abs() < 0.8 => {
+                // Fades over half a minute, so one hiccup does not slow things down for good.
+                self.late = (self.late * 0.9985).max(o - raw);
+                self.offset = Some(o + (raw - o) * 0.05);
+            }
+            _ => self.offset = Some(raw),
+        }
+    }
+    /// Once per frame: other people's time runs a little faster or slower towards where it should be, never jumping.
+    pub fn advance(&mut self, now: f64, dt: f64) {
+        let off = self.now(now) - (DELAY + self.late).min(MAX_DELAY) - self.shown;
+        self.shown = if off.abs() > 1.0 { self.shown + off } else { self.shown + dt * (1.0 + (off * 2.0).clamp(-0.3, 0.3)) };
     }
     pub fn now(&self, now: f64) -> f64 { now + self.offset.unwrap_or(0.0) }
+    /// The moment to draw others at.
+    pub fn play(&self) -> f64 { self.shown }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -178,6 +199,31 @@ mod tests {
         let n = (0..60).filter(|_| p.tick(&env, 0, 0, false).is_some()).count();
         assert!(n > 0 && n < 30, "coasts to a stop, then stops sending ({n})");
         assert_eq!((p.body.vx, p.body.vy), (0.0, 0.0));
+    }
+
+    /// Someone runs at a steady pace; their snapshots reach us through `lag`. Returns the slowest and fastest they look.
+    fn watched(lag: impl Fn(u64) -> f64) -> (f32, f32) {
+        let pose = |tick: u64| Pose { x: tick as f32 * TICK_DT * RUN_SPEED * 0.01, y: 0.0, facing: Facing::Right, anim: Anim::Run };
+        let (mut clock, mut track) = (ServerClock::default(), Track::new(0.0, pose(0)));
+        let mut last = 0.0f64;
+        let mail: Vec<(f64, u64)> = (1..900).map(|i| { let tick = i * SNAPSHOT_EVERY; last = last.max(tick as f64 * TICK_DT as f64 + lag(i)); (last, tick) }).collect();
+        let (mut next, mut was, mut range) = (0, None, (f32::MAX, 0.0f32));
+        for f in 0..60 * 55 {
+            let now = f as f64 / 60.0;
+            while mail.get(next).is_some_and(|m| m.0 <= now) { clock.observe(mail[next].1, now); track.push(mail[next].1 as f64 * TICK_DT as f64, pose(mail[next].1)); next += 1; }
+            clock.advance(now, 1.0 / 60.0);
+            let x = track.sample(clock.play()).x;
+            if let Some(w) = was.replace(x) && now > 12.0 { let v = (x - w) * 60.0 / (RUN_SPEED * 0.01); range = (range.0.min(v), range.1.max(v)); }
+        }
+        range
+    }
+
+    #[test]
+    fn others_move_evenly_however_the_line_wobbles() {
+        let wobble = |i: u64| (i * 7919 % 31) as f64 / 1000.0;
+        for (name, (lo, hi)) in [("perfect", watched(|_| 0.02)), ("jitter", watched(|i| 0.075 + wobble(i))), ("stalls", watched(|i| 0.075 + wobble(i) + if i % 43 == 0 { 0.2 } else { 0.0 }))] {
+            assert!(lo > 0.55 && hi < 1.45, "{name}: {lo:.2}..{hi:.2} of the real pace");
+        }
     }
 
     #[test]

@@ -106,6 +106,12 @@ impl Screen for Choir {
         false
     }
     fn quiet(&self) -> bool { true }
+    #[cfg(debug_assertions)]
+    fn play(&self) -> Vec<(&'static str, bool)> {
+        let v = self.v.borrow();
+        let t = v.t();
+        (0..4).map(|l| (["note_0", "note_1", "note_2", "note_3"][l], v.chart.notes.iter().any(|n| n.lane == l && t >= n.at - 0.02 && t < n.end.max(n.at + 0.06)))).collect()
+    }
 }
 
 fn draw(p: &mut Painter, vw: &View) {

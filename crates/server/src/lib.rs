@@ -17,4 +17,4 @@ pub mod systems;
 #[doc(hidden)]
 pub mod testkit;
 
-pub use server::{JoinHook, ServerConfig, ServerHandle, check_content, start, start_with};
+pub use server::{JoinHook, ServerConfig, ServerHandle, TickHook, check_content, start, start_with};

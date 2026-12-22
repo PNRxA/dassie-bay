@@ -6,6 +6,10 @@
 //! consume); the world only gets what neither wanted (`_unhandled_input`).
 //! The view is 480x270 with integer scaling but aspect "expand", so the
 //! logical size is often larger: anchor UI, never assume 480x270.
+#[cfg(debug_assertions)]
+#[path = "drive.rs"]
+mod drive;
+
 use crate::config::{self, Cli};
 use crate::local::Local;
 use crate::net::{Hello, Net, NetEvent, parse_address};
@@ -38,7 +42,12 @@ pub struct App {
 
 /// Progress through `--script`.
 #[derive(Default)]
-struct ScriptRun { steps: std::collections::VecDeque<String>, left: f64, wait: f64, on: bool }
+struct ScriptRun {
+    steps: std::collections::VecDeque<String>, left: f64, wait: f64, on: bool,
+    /// `--drive`: how much of the file has been read, and what is being logged.
+    #[cfg(debug_assertions)]
+    drive: drive::Drive,
+}
 
 #[godot_api]
 impl INode for App {
@@ -82,6 +91,8 @@ impl INode for App {
         self.state = state;
         for a in self.ui().take_actions() { self.act(a); }
         self.take_shots();
+        #[cfg(debug_assertions)]
+        self.drive(dt);
         if self.script.on { self.run_script(dt); }
     }
 
@@ -130,6 +141,8 @@ impl App {
             match e {
                 NetEvent::Msg(m) => {
                     self.state.apply(&m);
+                    #[cfg(debug_assertions)]
+                    self.script.drive.heard(&m);
                     // The colour picked at a wardrobe is ours from now on, in every bay.
                     if let ServerMsg::Me(SelfUpdate::Appearance(a)) = &*m && a.palette != self.profile.appearance.palette {
                         self.profile.appearance.palette = a.palette;
@@ -214,7 +227,7 @@ impl App {
         if let Some(n) = c.palette { p.appearance.palette = n; }
         if p.name.is_empty() { p.name = "Pebble".into(); }
         if let (true, Some(l)) = (c.hide_ui, &mut self.layer) { l.set_visible(false); }
-        self.script = ScriptRun { steps: c.script.iter().cloned().collect(), left: 0.0, wait: c.after, on: !c.script.is_empty() || c.shot.is_some() };
+        self.script = ScriptRun { steps: c.script.iter().cloned().collect(), left: 0.0, wait: c.after, on: !c.script.is_empty() || c.shot.is_some() || c.drive.is_some(), ..Default::default() };
         if c.view {
             if let Some(w) = &mut self.world { w.preview(&mut self.state, &c.over, &p); }
             self.set_phase(Phase::Playing);
@@ -254,7 +267,10 @@ impl App {
             if self.script.left > 0.0 { return; }
             if let Some(w) = &mut self.world { w.script = Default::default(); }
         }
+        #[cfg(debug_assertions)]
+        if self.script.drive.busy(self.world.as_ref()) { return; }
         let Some(step) = self.script.steps.pop_front() else {
+            if self.cli.drive.is_some() { return; }
             // Script over: the final picture, then out.
             match self.cli.shot.take() { Some(p) => self.shots.push((p, 1)), None => self.quit() }
             return;
@@ -288,6 +304,8 @@ impl App {
                 }
                 self.script.wait = 0.3;
             }
+            #[cfg(debug_assertions)]
+            _ if self.drive_step(name, arg) => {}
             action => {
                 for pressed in [true, false] {
                     let mut e = InputEventAction::new_gd();

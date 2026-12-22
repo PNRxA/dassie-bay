@@ -56,6 +56,8 @@ pub struct Cli {
     /// Steps such as `right:2,run_down:1.5,interact,use_tool,wait:1,shot:/tmp/a.png`.
     pub script: Vec<String>,
     pub hide_ui: bool,
+    /// Debug builds: keep reading script steps, one a line, from this file.
+    pub drive: Option<String>,
     pub over: Overrides,
 }
 
@@ -102,6 +104,7 @@ pub fn parse_cli(args: &[String]) -> Cli {
             "--shot" => c.shot = Some(v()),
             "--after" => c.after = v().parse().unwrap_or(6.0),
             "--script" => c.script = v().split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+            "--drive" => c.drive = cfg!(debug_assertions).then(&mut v),
             "--zone" => c.over.zone = Some(v()),
             "--at" => {
                 let v = v();
