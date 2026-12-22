@@ -14,14 +14,20 @@ you, tire you out or take your things away.
 | ![Three players in the plaza](docs/images/friends.png) | ![A chat with Moss at the hot springs](docs/images/hot-springs.png) |
 | ![The Great Baobab at night](docs/images/baobab.png) | ![Fern Vale](docs/images/fern-vale.png) |
 | ![Autumn by the farm](docs/images/autumn.png) | ![The Seal Skerries](docs/images/skerries.png) |
+| ![The kelp wood in the Sunken Garden](docs/images/sunken-garden.png) | ![Two friends fishing from the very long plank](docs/images/long-plank.png) |
 
 ## What there is to do
-- **Collect**: fish, bugs, fossils, shells, minerals and relics, with a museum to fill.
+- **Collect**: fish, bugs, fossils, shells, minerals and relics: 177 kinds, and a museum to put them in.
 - **Make**: grow crops, cook, craft, and decorate your burrow and the land around it.
-- **Get to know** 24 neighbours, each with a story of their own, birthdays and opinions about presents.
-- **Mend the bay**: a main story in six acts and nine building projects everyone contributes to.
+- **Get to know** 26 neighbours, each with a story of their own, a birthday and opinions about presents.
+- **Mend the bay**: a main story in six acts and ten building projects everyone contributes to.
 - **Join in**: nine festivals over four seasons, races, a rhythm-game choir, daily tasks, eggs to hatch and achievements.
 - **Go exploring**: village, beach, meadow, highlands, jungle, woods, ice, volcano and lagoon are one map without loading screens.
+- **Go under**: ride a diving bell down to the Sunken Garden, where somebody has been raking the paths for seven years.
+- **Keep a small herd** of shaggy, knee-high beasts on a ranch of your own. They want brushing, and come in six colours.
+- **Do things together**: cook in one big pot, fish from both ends of a very long plank, dig up something large, join two halves of a map,
+  sign each other's visitors' books. All of it works alone too, with a barrel or a neighbour for company.
+- **Stay**: neighbours who know you well have a moment to share, and from the second year the festivals have something new.
 
 One second is one minute in the bay, so a day lasts 24 minutes and a season ten days. Time waits while nobody is there.
 

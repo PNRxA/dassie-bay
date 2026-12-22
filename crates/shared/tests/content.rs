@@ -21,6 +21,25 @@ impl Drop for Problems {
     }
 }
 
+/// The front page counts right.
+#[test]
+fn the_readme_is_up_to_date() {
+    let t = std::fs::read_to_string(root().join("README.md")).unwrap().replace('\n', " ");
+    let mut p = Problems::default();
+    let kinds = c().items.keys().filter(|i| c().wing(i).is_some()).count();
+    let number = |n: usize| ["nine", "ten", "eleven", "twelve"].get(n.wrapping_sub(9)).map_or(n.to_string(), |s| s.to_string());
+    for want in [format!("{} neighbours", c().npcs.len()), format!("{} building projects", number(c().projects.len())), format!("{} festivals", number(c().festivals.len())), format!("{kinds} kinds")] {
+        p.need(t.contains(&want), || format!("README.md does not say \"{want}\""));
+    }
+}
+
+/// Whatever is netted in the garden is a swimmer of the garden, for tasks that ask for those.
+#[test]
+fn everything_in_the_dives_is_deep() {
+    let mut p = Problems::default();
+    for r in &c().dives { p.need(c().matches("tag:deep", &r.item), || format!("`{}` swims in the garden without the tag `deep`", r.item)); }
+}
+
 const CAVES: [&str; 4] = ["tide_caves", "ember_caves", "crystal_grotto", "sunken_garden"];
 /// Places every player can walk to on day one.
 const EARLY: [&str; 6] = ["pebble_village", "burrow_lane", "sunrise_beach", "clover_meadow", "kopje_highlands", "whisper_woods"];
