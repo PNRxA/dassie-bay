@@ -199,6 +199,11 @@ class Cave(Map):
 
     def finish(self):
         self.seal(self.spots["entry"])
+        # Rock faces only above open floor; everything else is plain dark.
+        solid, up = self.is_("C "), np.zeros((self.h, self.w), bool)
+        for i in (1, 2, 3): up[:-i] |= ~solid[i:]
+        self.g[solid] = " "
+        self.g[solid & up] = "C"
         self.region[self.is_("C ")] = "."
 
     def wet(self, mask, ch="w"):
@@ -235,7 +240,7 @@ def ember_caves():
     m.g[56:59, 41:44] = "c"; m.keep[54:59, 41:44] = True
     m.fill(m.noise.field(8) > .5, "b", "c"); m.fill((m.yy > 44) & (m.noise.field(6) > .55), "d", "cb")
     m.floor = m.is_("cbd"); m.region[m.floor] = "X"
-    for x, y, rx, ry in ((27, 37, 4, 2.6), (60, 33, 4, 2.6), (18, 14, 5, 2.6), (69, 11, 5, 2.4), (77, 30, 3, 4), (8, 32, 3, 3)): m.wet(m.ellipse(x, y, rx, ry, .3), "L")
+    for x, y, rx, ry in ((27, 37, 4, 2.6), (61, 37, 3, 2), (18, 14, 5, 2.6), (69, 11, 5, 2.4), (77, 30, 3, 4), (8, 32, 3, 3)): m.wet(m.ellipse(x, y, rx, ry, .3), "L")
     m.wet(m.ellipse(69, 51, 5, 2.6, .3), "w"); m.wet(m.ellipse(15, 52, 4, 2.4, .3), "h"); m.wet(m.ellipse(43, 11, 4.4, 2, .3), "h")
     m.heart(65, 14); m.spot("pool", 64, 52, 1)
     m.finish()
