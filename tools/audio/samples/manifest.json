@@ -1,0 +1,329 @@
+{
+ "discarded_credits": 3644,
+ "samples": [
+  {
+   "file": "amb_birds_b.ogg",
+   "prompt": "Quiet countryside meadow with sparse small songbirds chirping, soft and peaceful, no traffic, seamless ambience",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 24,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "credits": 240
+  },
+  {
+   "file": "amb_cave_a.ogg",
+   "prompt": "Quiet cave ambience, sparse echoing water drips into pools, soft airy resonance, calm, not scary, seamless ambience",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 24,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "credits": 240
+  },
+  {
+   "file": "amb_jungle_b.ogg",
+   "prompt": "Daytime tropical jungle, soft insects, distant exotic birds, a few frogs, gentle and calm, seamless ambience",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 24,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "credits": 240
+  },
+  {
+   "file": "amb_rain_a.ogg",
+   "prompt": "Steady gentle rain falling on leaves and grass, cosy, no thunder, seamless ambience",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 24,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "credits": 240
+  },
+  {
+   "file": "amb_waves_a.ogg",
+   "prompt": "Gentle ocean waves lapping on a sandy beach, calm sunny day, slow and relaxing, no birds, no people, seamless ambience",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 24,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "credits": 240
+  },
+  {
+   "file": "amb_wind_b.ogg",
+   "prompt": "Soft wind blowing over open highland grass, gentle slow gusts, no birds, seamless ambience",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 24,
+   "loop": true,
+   "prompt_influence": 0.5,
+   "credits": 240
+  },
+  {
+   "file": "bite_b.ogg",
+   "prompt": "A fishing float being tugged under water, quick plop, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.6,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 6
+  },
+  {
+   "file": "chop_d.ogg",
+   "prompt": "One soft axe chop into a wooden tree trunk, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.8,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 8
+  },
+  {
+   "file": "crunch_a.ogg",
+   "prompt": "One crisp bite into a fresh apple, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.6,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "credits": 6
+  },
+  {
+   "file": "dig_b.ogg",
+   "prompt": "One shovel scoop into soft soil, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.8,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 8
+  },
+  {
+   "file": "dino_blip_b.ogg",
+   "prompt": "One tiny short cute baby dinosaur coo, cartoon animal, low and soft, close dry recording, isolated, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.5,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 5
+  },
+  {
+   "file": "dino_hoot_b.ogg",
+   "prompt": "A gentle hadrosaur dinosaur hooting one long steady low note through its hollow crest, like a soft horn, clear pitch, friendly, close dry recording, isolated, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2.0,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 20
+  },
+  {
+   "file": "door_b.ogg",
+   "prompt": "A small wooden cottage door opening with a latch click, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1.0,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 10
+  },
+  {
+   "file": "escape_a.ogg",
+   "prompt": "A fish wriggling free and darting away with a small splash, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.8,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 8
+  },
+  {
+   "file": "grass_step_b.ogg",
+   "prompt": "Foley: a single shoe step pressing into dry grass, short crunchy rustle, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.5,
+   "loop": false,
+   "prompt_influence": 0.8,
+   "credits": 5
+  },
+  {
+   "file": "hyrax_blip_c.ogg",
+   "prompt": "One tiny short cute rock hyrax chirp, cartoon animal, close dry recording, isolated, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.5,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 5
+  },
+  {
+   "file": "hyrax_yowl_a.ogg",
+   "prompt": "A single small tree hyrax call, one long sustained yowl on one steady pitch, clear tone, cute and funny, close dry recording, isolated, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2.0,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 20
+  },
+  {
+   "file": "pick_clink_a.ogg",
+   "prompt": "Foley: a metal pickaxe striking stone exactly once, single bright clink with a short ring, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.6,
+   "loop": false,
+   "prompt_influence": 0.8,
+   "credits": 6
+  },
+  {
+   "file": "plant_b.ogg",
+   "prompt": "Patting soil gently with a hand once, planting a seed, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.6,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 6
+  },
+  {
+   "file": "pluck_root_c.ogg",
+   "prompt": "Yanking a leafy vegetable out of soft earth, one short tug with crumbling soil, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.6,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "credits": 6
+  },
+  {
+   "file": "reel_c.ogg",
+   "prompt": "A fishing reel winding quickly, light ratchet clicks, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1.0,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 10
+  },
+  {
+   "file": "rock_break_c.ogg",
+   "prompt": "A rock cracking and crumbling into small stones, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1.2,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "credits": 12
+  },
+  {
+   "file": "seal_arf_a.ogg",
+   "prompt": "A single friendly seal bark, one short clear 'arf', close dry recording, isolated, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1.0,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 10
+  },
+  {
+   "file": "seal_blip_c.ogg",
+   "prompt": "One tiny short cute seal pup grunt 'orf', cartoon animal, close dry recording, isolated, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.5,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 5
+  },
+  {
+   "file": "shake_b.ogg",
+   "prompt": "Shaking a leafy tree branch, leaves rustling, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1.0,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 10
+  },
+  {
+   "file": "splash_a.ogg",
+   "prompt": "One small splash of something plopping into a pond, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1.0,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 10
+  },
+  {
+   "file": "splash_b.ogg",
+   "prompt": "One small splash of something plopping into a pond, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1.0,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 10
+  },
+  {
+   "file": "step_sand_b.ogg",
+   "prompt": "One single soft footstep on dry sand, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.5,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 5
+  },
+  {
+   "file": "step_snow_a.ogg",
+   "prompt": "One single soft footstep crunching in snow, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.5,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 5
+  },
+  {
+   "file": "step_stone_d.ogg",
+   "prompt": "One single soft footstep on stone paving, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.5,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 5
+  },
+  {
+   "file": "step_wood_d.ogg",
+   "prompt": "One single soft footstep on a wooden plank floor, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.5,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 5
+  },
+  {
+   "file": "swim_a.ogg",
+   "prompt": "One gentle swimming stroke through calm water, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.9,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 9
+  },
+  {
+   "file": "swing_a.ogg",
+   "prompt": "One light quick whoosh of a bug net swinging through the air, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.5,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 5
+  },
+  {
+   "file": "till_a.ogg",
+   "prompt": "A garden hoe raking through loose soil once, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.8,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 8
+  },
+  {
+   "file": "tree_fall_b.ogg",
+   "prompt": "A small tree creaking, falling and landing softly with rustling leaves, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2.5,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "credits": 25
+  },
+  {
+   "file": "water_a.ogg",
+   "prompt": "A watering can sprinkling water on garden soil, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1.3,
+   "loop": false,
+   "prompt_influence": 0.5,
+   "credits": 13
+  }
+ ]
+}
