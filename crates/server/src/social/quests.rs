@@ -210,6 +210,7 @@ fn complete(g: &mut Game, p: PlayerId, q: &'static QuestDef) {
         let main = |id: &&Id| c.quests.get(*id).is_some_and(|q| q.kind == QuestKind::Main);
         s.quests.tracked = s.quests.active.keys().find(main).or(s.quests.active.keys().next()).cloned();
     }
+    super::dialogue::heard_news(g, p, &q.id);
     sync(g, p);
     rewards::grant(g, p, &q.reward);
     rewards::learn_earned(g, p);

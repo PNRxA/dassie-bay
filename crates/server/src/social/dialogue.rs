@@ -7,14 +7,18 @@ use std::collections::{HashMap, VecDeque};
 
 const MAX_POINTS: u32 = 1000;
 const TALK_POINTS: u32 = 10;
-/// Lines a neighbour avoids repeating to the same player.
-const MEMORY: usize = 6;
+/// How often a neighbour brings up a quest that was just finished before it becomes ordinary small talk.
+const NEWS: u32 = 2;
+const NEWS_WEIGHT: u32 = 24;
 
 #[derive(Default)]
 pub struct State {
     /// Whom each player last talked to.
     partner: HashMap<PlayerId, Id>,
+    /// Lines each player has heard from each neighbour, the latest last.
     recent: HashMap<(PlayerId, Id), VecDeque<usize>>,
+    /// Quests finished since the player arrived, and how often each neighbour has brought them up.
+    news: HashMap<(PlayerId, Id), HashMap<Id, u32>>,
 }
 
 pub fn partner(g: &Game, p: PlayerId) -> Option<&Id> { g.social.dialogue.partner.get(&p) }
@@ -80,6 +84,9 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
 
 pub fn tick(_g: &mut Game) {}
 
+/// `p` has just finished a quest: whoever has something to say about it will want to.
+pub fn heard_news(g: &mut Game, p: PlayerId, quest: &str) { g.social.dialogue.news.insert((p, quest.into()), HashMap::new()); }
+
 pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) {
     if matches!(e, GameEvent::DayStarted | GameEvent::Joined) {
         for n in g.c.npcs.values().filter(|n| is_birthday(g, n)) {
@@ -96,6 +103,7 @@ pub fn on_join(g: &mut Game, p: PlayerId) {
 pub fn on_leave(g: &mut Game, p: PlayerId) {
     g.social.dialogue.partner.remove(&p);
     g.social.dialogue.recent.retain(|(q, _), _| *q != p);
+    g.social.dialogue.news.retain(|(q, _), _| *q != p);
 }
 pub fn on_new_day(_g: &mut Game) {}
 
@@ -180,37 +188,171 @@ pub fn fill(g: &Game, p: PlayerId, text: &str) -> String {
     text.replace("{species}", species).replace("{bay}", &g.world.bay_name).replace("{name}", &s.name)
 }
 
-/// How particular a line is about when it is said; `None` if it does not fit now.
-fn fits(g: &Game, s: &PlayerSave, level: u32, l: &LineDef) -> Option<u32> {
+/// How likely a line is to be picked; `None` if it does not fit now.
+fn weigh(g: &Game, s: &PlayerSave, npc: &str, level: u32, l: &LineDef) -> Option<u32> {
     let t = g.time();
-    let mut score = 0;
-    let mut need = |ok: Option<bool>, weight: u32| match ok { None => true, Some(ok) => { score += weight; ok } };
-    let ok = !l.intro && level >= l.min_level
-        && need(l.season.map(|x| x == t.season()), 1)
-        && need(l.weather.map(|x| x == g.world.weather), 3)
-        && need(l.hours.map(|x| hour_in(x, t.hour())), 2)
-        && need(l.player_species.map(|x| x == s.appearance.species), 1)
-        && need(l.after_quest.as_ref().map(|q| s.quests.done.contains(q)), 2)
-        && need(l.festival.as_ref().map(|f| festivals::current(g).as_ref() == Some(f)), 20);
-    ok.then_some(score + (l.min_level > 0) as u32)
+    let conditions = [
+        l.season.map(|x| x == t.season()),
+        l.weather.map(|x| x == g.world.weather),
+        l.hours.map(|x| hour_in(x, t.hour())),
+        l.player_species.map(|x| x == s.appearance.species),
+        l.after_quest.as_ref().map(|q| s.quests.done.contains(q)),
+        l.festival.as_ref().map(|f| festivals::current(g).as_ref() == Some(f)),
+    ];
+    if l.intro || level < l.min_level || conditions.contains(&Some(false)) { return None; }
+    let mut weight = 1 + conditions.iter().flatten().count() as u32;
+    // Friends say what friends of their standing say, more than what they said as strangers.
+    if l.min_level > 0 { weight += 1 + 3u32.saturating_sub(level - l.min_level); }
+    let news = l.after_quest.as_ref().and_then(|q| g.social.dialogue.news.get(&(s.id, q.clone())));
+    if news.is_some_and(|told| told.get(npc).is_none_or(|n| *n < NEWS)) { weight += NEWS_WEIGHT; }
+    Some(weight)
 }
 
-/// The most particular line that has not been heard lately.
+/// Any fitting line that has not been heard lately, the more particular ones a little more often.
 fn line(g: &mut Game, p: PlayerId, n: &NpcDef) -> Option<String> {
     let s = g.save(p)?;
     let level = s.friends.get(&n.id).map_or(0, |f| f.level());
-    let fit: Vec<(usize, u32)> = n.lines.iter().enumerate().filter_map(|(i, l)| Some((i, fits(g, s, level, l)?))).collect();
+    let fit: Vec<(usize, u32)> = n.lines.iter().enumerate().filter_map(|(i, l)| Some((i, weigh(g, s, &n.id, level, l)?))).collect();
     let key = (p, n.id.clone());
-    let none = VecDeque::new();
-    let recent = g.social.dialogue.recent.get(&key).unwrap_or(&none);
-    let avoid = recent.iter().rev().take(MEMORY.min(fit.len().saturating_sub(1))).copied().collect::<Vec<_>>();
-    let fresh: Vec<&(usize, u32)> = fit.iter().filter(|(i, _)| !avoid.contains(i)).collect();
-    let best = fresh.iter().map(|f| f.1).max()?;
-    let top: Vec<usize> = fresh.iter().filter(|f| f.1 == best).map(|f| f.0).collect();
-    let i = top[g.rng.random_range(0..top.len())];
+    let heard = g.social.dialogue.recent.get(&key);
+    // The half of today's lines that was heard last sits this one out.
+    let avoid: Vec<usize> = heard.into_iter().flatten().rev().filter(|i| fit.iter().any(|f| f.0 == **i)).take(fit.len() / 2).copied().collect();
+    let mut pool: Vec<(usize, u32)> = fit.into_iter().filter(|(i, _)| !avoid.contains(i)).collect();
+    // A festival is all anybody talks about, until they have said it.
+    if pool.iter().any(|(i, _)| n.lines[*i].festival.is_some()) { pool.retain(|(i, _)| n.lines[*i].festival.is_some()); }
+    let total: u32 = pool.iter().map(|f| f.1).sum();
+    if total == 0 { return None; }
+    let mut roll = g.rng.random_range(0..total);
+    let i = pool.iter().find(|(_, w)| if roll < *w { true } else { roll -= w; false })?.0;
     let r = g.social.dialogue.recent.entry(key).or_default();
     r.retain(|x| *x != i);
     r.push_back(i);
-    if r.len() > MEMORY { r.pop_front(); }
+    if let Some(q) = &n.lines[i].after_quest && let Some(told) = g.social.dialogue.news.get_mut(&(p, q.clone())) { *told.entry(n.id.clone()).or_default() += 1; }
     Some(n.lines[i].text.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit::*;
+    use std::collections::HashSet;
+
+    fn says(text: &str) -> LineDef { serde_json::from_value(serde_json::json!({ "text": text })).unwrap() }
+
+    /// One neighbour with these lines, and a player who has reached `level` with them.
+    fn chat(lines: Vec<LineDef>, level: u32) -> (Game, PlayerId, &'static NpcDef, tokio::sync::mpsc::Receiver<ServerMsg>) {
+        let mut c = npc::tests::bay();
+        let n = c.npcs.values_mut().next().unwrap();
+        n.lines = lines;
+        let id = n.id.clone();
+        let mut g = game_with(c);
+        let (p, rx) = join(&mut g, "Ada");
+        g.save_mut(p).unwrap().friends.entry(id.clone()).or_default().points = level * 100;
+        let n = &g.c.npcs[&id];
+        (g, p, n, rx)
+    }
+
+    #[test]
+    fn every_fitting_line_turns_up_and_none_too_soon() {
+        let mut lines: Vec<LineDef> = (0..8).map(|i| says(&format!("plain {i}"))).collect();
+        lines.extend([0, 2, 4, 6].map(|l| LineDef { min_level: l, season: Some(Season::Spring), ..says(&format!("spring {l}")) }));
+        lines.push(LineDef { min_level: 9, ..says("not yet") });
+        lines.push(LineDef { season: Some(Season::Winter), ..says("winter") });
+        lines.push(LineDef { after_quest: Some("nothing_done".into()), ..says("no quest") });
+        let (mut g, p, n, _rx) = chat(lines, 6);
+        assert_eq!(g.time().season(), Season::Spring);
+        let heard: Vec<String> = (0..300).map(|_| line(&mut g, p, n).unwrap()).collect();
+        assert_eq!(heard.iter().collect::<HashSet<_>>().len(), 12, "all that fit, none that don't");
+        for w in heard.windows(7) { assert_eq!(w.iter().collect::<HashSet<_>>().len(), 7, "half of them pass before one returns"); }
+        let count = |t: &str| heard.iter().filter(|h| *h == t).count();
+        assert!(count("spring 6") > count("plain 0"));
+    }
+
+    #[test]
+    fn news_is_told_at_once_then_fades() {
+        let mut lines: Vec<LineDef> = (0..9).map(|i| says(&format!("plain {i}"))).collect();
+        lines.push(LineDef { after_quest: Some("big_one".into()), ..says("news") });
+        let (mut early, mut late) = (0, 0);
+        for seed in 0..60 {
+            let (mut g, p, n, _rx) = chat(lines.clone(), 0);
+            g.rng = rand::SeedableRng::seed_from_u64(seed);
+            g.save_mut(p).unwrap().quests.done.insert("big_one".into());
+            heard_news(&mut g, p, "big_one");
+            let heard: Vec<String> = (0..60).map(|_| line(&mut g, p, n).unwrap()).collect();
+            early += heard[..2].iter().any(|h| h == "news") as u64;
+            late += heard[20..].iter().filter(|h| *h == "news").count() as u64;
+        }
+        assert!(early > 45, "told right away: {early} of 60");
+        assert!(late > 0 && late < 60 * 40 / 5, "then now and again: {late}");
+    }
+
+    #[test]
+    fn one_line_or_none_is_fine() {
+        let (mut g, p, n, _rx) = chat(vec![says("only")], 0);
+        for _ in 0..3 { assert_eq!(line(&mut g, p, n).as_deref(), Some("only")); }
+        let (mut g, p, n, _rx) = chat(vec![], 0);
+        assert_eq!(line(&mut g, p, n), None);
+    }
+
+    /// Everybody in the real bay, at every friendship level: nothing written for that moment goes unheard.
+    #[test]
+    fn real_neighbours_say_everything() {
+        let c = content();
+        let mut g = Game::with_content(c, WorldSave { seed: 5, ..Default::default() });
+        let (p, _rx) = join(&mut g, "Ada");
+        for n in c.npcs.values() {
+            for level in [0, 5, 10] {
+                g.save_mut(p).unwrap().friends.entry(n.id.clone()).or_default().points = level * 100;
+                let s = g.save(p).unwrap();
+                let fit: HashSet<&String> = n.lines.iter().filter(|l| weigh(&g, s, &n.id, level, l).is_some()).map(|l| &l.text).collect();
+                let heard: HashSet<String> = (0..fit.len() * 25).filter_map(|_| line(&mut g, p, n)).collect();
+                for t in fit { assert!(heard.contains(t), "{} at level {level} never says: {t}", n.id); }
+            }
+        }
+    }
+
+    #[test]
+    fn festival_lines_come_first() {
+        let c = content();
+        let Some(f) = c.festivals.values().next() else { return };
+        let mut g = Game::with_content(c, WorldSave { seed: 5, ..Default::default() });
+        let (p, _rx) = join(&mut g, "Ada");
+        g.world.time = (Season::ALL.iter().position(|s| *s == f.season).unwrap() as f64 * DAYS_PER_SEASON as f64 + f.day as f64 - 1.0) * 1440.0 + f.hours.0 as f64 * 60.0 + 1.0;
+        assert_eq!(festivals::current(&g).as_ref(), Some(&f.id));
+        let mut any = false;
+        for n in c.npcs.values().filter(|n| n.lines.iter().any(|l| l.festival.as_ref() == Some(&f.id) && l.min_level == 0)) {
+            let first = line(&mut g, p, n).unwrap();
+            assert!(n.lines.iter().any(|l| l.text == first && l.festival.is_some()), "{}: {first}", n.id);
+            any = true;
+        }
+        assert!(any || c.npcs.values().all(|n| n.lines.iter().all(|l| l.festival.as_ref() != Some(&f.id))));
+    }
+
+    #[test]
+    fn one_present_a_day_and_only_the_one() {
+        let (mut g, p, n, _rx) = chat(vec![says("hello")], 0);
+        run(&mut g, 5);
+        let (zone, _, x, y) = npc::whereabouts(&g, &n.id).or_else(|| {
+            let (z, x, y) = npc::place(&g, &n.id)?;
+            g.teleport(p, &z, x, y);
+            run(&mut g, 5);
+            npc::whereabouts(&g, &n.id)
+        }).unwrap();
+        g.teleport(p, &zone, x, y);
+        g.give(p, "wood", 3);
+        let had = g.count_item(p, "wood");
+        let slot = slot_of(&mut g, p, "wood");
+        let gift = |g: &mut Game, slot| dispatch(g, p, ClientMsg::Gift { npc: n.id.clone(), slot });
+        gift(&mut g, slot);
+        let points = g.save(p).unwrap().friends[&n.id].points;
+        assert_eq!(g.count_item(p, "wood"), had - 1);
+        gift(&mut g, slot);
+        gift(&mut g, 9999);
+        assert_eq!((g.count_item(p, "wood"), g.save(p).unwrap().friends[&n.id].points), (had - 1, points));
+        // Tomorrow is another day, but not from across the bay.
+        g.world.time += 1440.0;
+        g.teleport_spot(p, &format!("home:{p}"), "entry");
+        gift(&mut g, slot);
+        assert_eq!(g.count_item(p, "wood"), had - 1);
+    }
 }
