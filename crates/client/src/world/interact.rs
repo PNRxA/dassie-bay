@@ -289,7 +289,7 @@ impl World {
     }
 
     /// Decide what E would do, write the prompt, and open doors we walk into.
-    pub(super) fn pick_aim(&mut self, map: &'static WorldMap, s: &mut ClientState, input: bool) {
+    pub(super) fn pick_aim(&mut self, map: &'static WorldMap, s: &mut ClientState, input: bool, dt: f32) {
         if let Some(g) = &self.ghost {
             s.prompt = Some(match (g.ok, g.moving.is_some()) { (true, false) => "Place it here".into(), (true, true) => "Put it here".into(), (false, _) => "It doesn't fit here".into() });
             self.aim = None;
@@ -305,7 +305,7 @@ impl World {
             pushing = want.length() > 0.5 && d.length() < 1.15 && (d.length() < 0.35 || want.normalized().dot(d.normalized()) > 0.75) && self.pred.body.vx.hypot(self.pred.body.vy) < 2.0 + 9.0 * f32::from(d.length() < 0.8);
             if pushing && self.door_t > 0.16 { let a = Act::Door(m.clone()); self.door_t = -1.5; self.perform(a, s); return; }
         }
-        self.door_t = if pushing || self.door_t < 0.0 { self.door_t + 1.0 / 60.0 } else { 0.0 };
+        self.door_t = if pushing || self.door_t < 0.0 { self.door_t + dt } else { 0.0 };
     }
 
     pub(super) fn draw_aim(&mut self, map: &'static WorldMap, s: &ClientState, t: f32, list: &mut SortList) {

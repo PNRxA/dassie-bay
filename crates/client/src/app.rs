@@ -269,6 +269,7 @@ impl App {
             "shot" => self.shots.push((arg.to_string(), 1)),
             "slot" => { self.state.held_slot = secs as u8; self.send(ClientMsg::Hold(secs as u8)); }
             "chat" => self.send(ClientMsg::Chat(arg.into())),
+            "state" => if let Some(w) = &self.world { godot_print!("state {arg}: {:?} {}", self.phase, w.report(&self.state)); },
             // `place:item@x@y@rot`, straight to the server; refusals show up as notices.
             "place" => {
                 let mut a = arg.split('@');

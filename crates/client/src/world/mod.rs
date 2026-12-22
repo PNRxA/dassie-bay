@@ -82,6 +82,8 @@ pub struct World {
     cooldown: f32,
     /// How long we have been walking into a door; negative right after using one.
     door_t: f32,
+    /// Average time our own frame code takes, ms.
+    cost: f64,
     cam: Vector2,
     step_t: f32,
     /// Iris: 0 closed .. 1 open, and where it is going.
@@ -135,7 +137,7 @@ impl World {
             root, p, art, actors: Actors::default(), terrain, ground, sorted, above, glow, over, iris, cams: [cam_a, cam_b],
             iris_m, lights, sky, audio, fx: Effects::new(), map: None, zone: String::new(), props: vec![], cells: HashMap::new(), season: None,
             blocked: Blocked::default(), tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, acc: 0.0,
-            facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
+            facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cost: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
             fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
             want_slot: None, walk_to: None, cast: None, race: None, song: false, settings: settings.clone(), script: Script::default(),
             attract: false, attract_t: 0.0, out: vec![],
@@ -296,6 +298,12 @@ impl World {
 
     /// Advance and draw. `input`: the player controls the character. `live`: connected.
     pub fn frame(&mut self, s: &mut ClientState, dt: f64, input: bool, live: bool) {
+        let from = std::time::Instant::now();
+        self.frame_inner(s, dt, input, live);
+        self.cost += (from.elapsed().as_secs_f64() * 1000.0 - self.cost) * 0.1;
+    }
+
+    fn frame_inner(&mut self, s: &mut ClientState, dt: f64, input: bool, live: bool) {
         let dt = dt.min(0.25);
         self.now += dt;
         let view = self.root.get_viewport_rect().size;
@@ -312,7 +320,7 @@ impl World {
         s.pos = (me.x, me.y);
         s.region = map.region_at(me.x.floor() as i32, me.y.floor() as i32).cloned();
         self.camera(map, me * PX, view, f);
-        if self.attract { s.prompt = None; } else { self.pick_aim(map, s, input); }
+        if self.attract { s.prompt = None; } else { self.pick_aim(map, s, input, dt as f32); }
         self.draw(map, s, me * PX, view, f);
         self.hear(map, s, view, f);
     }
@@ -619,6 +627,16 @@ impl World {
 
     fn furniture_frame(&mut self, item: &str, rot: u8) -> Option<(Rid, crate::atlas::Frame)> {
         self.art.frame("furniture", &format!("{item}_{}", rot % 4)).or_else(|| self.art.frame("furniture", &format!("{item}_{}", rot % 2))).or_else(|| self.art.frame("furniture", &format!("{item}_0")))
+    }
+
+    /// One line for scripted tests: where we think we are and where the server last put us.
+    pub fn report(&self, s: &ClientState) -> String {
+        let b = &self.pred.body;
+        let server = s.entities.get(&s.my_entity).map_or((f32::NAN, f32::NAN), |e| (e.x, e.y));
+        let bag: Vec<String> = s.me.inventory.slots.iter().flatten().map(|q| format!("{}x{}", q.item, q.count)).collect();
+        let others = s.entities.values().filter(|e| matches!(e.kind, EntityKind::Player { .. }) && e.id != s.my_entity).map(|e| format!("({:.1},{:.1})", e.x, e.y)).collect::<Vec<_>>();
+        format!("fps={} world={:.1}ms zone={} me=({:.2},{:.2}) server=({:.2},{:.2}) held={} aim={:?} others={others:?} placed={} bag={}",
+            godot::classes::Engine::singleton().get_frames_per_second(), self.cost, s.zone.zone, b.x, b.y, server.0, server.1, s.held_slot, self.aim.as_ref().map(|a| &a.label), s.zone.placed.len(), bag.join(","))
     }
 
     /// Height of a tabletop under a surface item, if there is one.
