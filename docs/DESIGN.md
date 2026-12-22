@@ -35,6 +35,12 @@ Acts: 1 Arrival (village, beach, meadow) → 2 Fern Vale and the bridge (Sun Pea
 - Sunstones: from dailies (2–3 each), festivals, achievements; spent at Selkie's stall.
 - Skill level n unlocks recipes; +chance of double drops per level.
 - Friendship: chat +10/day, liked gift +25, loved +50, neutral +10, disliked 0 (no loss!), birthday x3.
+- Under water (`underwater` maps) everybody swims, needs no gear and has no air to watch. Fish there drift about and are caught with the net.
+- The herd: 4, 6 or 8 animals by paddock tier. They give produce every day or two, and up to three rounds wait for you. Bond and mood never fall, and nothing is lost by
+  staying away. Friends may brush, never collect.
+- Things done together emit one event each (pot, see-saw, big dig, map, visit). Alone, a barrel, a neighbour or a few more days fill the empty seat.
+- Scenes play on one player's screen only; the world is not touched. A reward is paid once.
+- Two calendars: the bay's year decides about festivals, a player's own days (`min_days`, `stayed`) about anything that says "we know each other".
 - Sunbathing on a sun_rock gives Toasty; stacks faster with friends close by. Hyrax piles are encouraged.
 
 ## Architecture
@@ -46,6 +52,17 @@ crates/client   gdext cdylib: networking, prediction, rendering, UI. No GDScript
 game/           Godot 4.7 project: scenes, generated assets, export presets
 tools/          Python generators for art, audio and maps (outputs are committed)
 ```
+
+### Kinds of map
+Every map in `content/maps` is a template for a zone. The overworld and the caves exist once. `home_1..4` and `ranch_1..3` exist once per player, as `home:<player>` and
+`ranch:<player>`; the owner's tier picks the template, and one open door (`home.open`) governs both. Two optional flags in the JSON:
+- `underwater`: everybody floats, there is no weather, and only spawn rules that *name* its region apply; `content/dives` takes the place of bugs and fish.
+- `outdoors`: sun, night and weather as on the overworld. Ring such a map with trees.
+A door is an object `door_<zone>` with a spot of the same name beside it, and neighbours find their way by that name.
+
+### Scenes
+`content/scenes`: a cast, a place given as map and spot, and a list of beats (say, walk, face, pose, emote, fx, wait, choice). Offsets are in tiles from the spot. `Facing`,
+`Anim` and `Fx` are written as in Rust (`"Left"`), emotes in snake_case. The client stages puppets; the server knows only who asked and what was chosen.
 
 ## Asset contract
 All textures nearest-filtered, 16 px tiles, base viewport 480x270 integer-scaled UI and world.
@@ -64,13 +81,15 @@ tile** (object footprint goes right and up).
 - `crops`: `<crop id>_<stage>` 16x24 (stage 0 = sprout seeds .. last ripe), `soil_dry`, `soil_wet`.
 - `critters`: bugs in world `bug_<id>` (n=2, fps 6), critters `<id>` (n=2..4), companions `<id>_down|_up|_side`
   (n=4, side faces right), `fish_shadow_small|big`, `dig_spot`.
+  Fish that drift under water are `bug_<id>` too. The herd: `herd_<kind>_<coat>_<down|up|side>` and `herd_<kind>_<coat>_baby_<dir>`, coat 0..5 as in `content/herd`
+  (n=4, side faces right).
   Here `ox,oy` = where the creature touches the ground (fliers have `oy` below the sprite, so they hover); draw at the entity's position.
 - `ui`: 9-slice panels and widgets: `panel` (24x24, 8 px corners), `panel_dark`, `button`, `button_hover`,
   `button_pressed`, `slot`, `slot_selected`, `bubble` (dialogue), `nameplate`, `bar_bg`, `bar_fill`, `heart_full|half|empty`, `star`,
   `cursor`, `icon_<bag|quest|map|craft|friends|museum|mail|settings|camera|chat|emote|home|clock|pebble|sunstone|fish|bug|fossil|shell|mineral|relic>`,
-  `weather_<weather>`, `season_<season>`, `buff_<kind>`, `skill_<skill>`, `emote_<emote>`, `marker_quest|marker_done|marker_birthday`,
+  `weather_<weather>`, `season_<season>`, `buff_<kind>`, `skill_<skill>`, `emote_<emote>`, `icon_ranch`, `icon_treasure`, `stamp_0..7` (visitors' book), `marker_quest|marker_done|marker_birthday`,
   `note_0..3` (choir lanes), `medal_gold|silver|bronze`, `logo` (title, ~240x90).
-- `fx`: `<fx snake_case>` animations (chop, tree_fall, mine, ... every `Fx`), `rain`, `snow`, `leaf`, `petal`, `ember`, `firefly_glow`, `shadow`, `light` (64x64 radial).
+- `fx`: `<fx snake_case>` animations (chop, tree_fall, mine, ... every `Fx`), `bubble`, `bubble_helmet`, `caustics`, `rain`, `snow`, `leaf`, `petal`, `ember`, `firefly_glow`, `shadow`, `light` (64x64 radial).
 - `portraits`: npc id, 48x48, n=3: neutral, happy, sad.
 
 **Terrain** `game/assets/tiles/<terrain>.png`: *dual-grid* 16-mask sheet, 64x64: tile index = TL*1 + TR*2 + BL*4 + BR*8
@@ -110,5 +129,7 @@ Wear order: back item first when facing down, else after the body; then neck, th
 **Audio** `game/assets/audio/`: `music/<region music>_day.ogg|_night.ogg`, `music/<interior music>.ogg`, `music/title.ogg`,
 `music/festival.ogg`, `songs/<track>.ogg`, `sfx/<name>.wav` (each Fx name, ui_click, ui_open, ui_close, ui_hover, ui_error, coin, bite, reel, catch, escape,
 quest_new, quest_done, level_up, achievement, chat_blip_dino, chat_blip_seal, chat_blip_hyrax, step_grass, step_sand, step_stone, step_wood, step_snow, swim, door, note_0..3, countdown,
-race_go, mail), `ambience/<waves|birds|crickets|rain|wind|cave|jungle>.ogg`. Loops are seamless.
+race_go, mail), `ambience/<waves|birds|crickets|rain|wind|cave|jungle|underwater>.ogg`. Loops are seamless.
+The herd has a voice each, `sfx/herd_<kind>.wav`, and the visitors' book `sfx/stamp.wav`. The Sunken Garden and the ranch have `music/garden.ogg` and `music/ranch.ogg` by day, without a
+suffix so that a map can name them, and `garden_night`, `ranch_night`.
 Region music stems: village (pebble_village, burrow_lane), beach (sunrise_beach, open_sea), meadow, kopje, jungle, woods, ice, ember, lagoon. Interior stems: shop, museum, home, cave, hall, spa.

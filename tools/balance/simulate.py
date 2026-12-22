@@ -88,7 +88,10 @@ def named(rules, region):
 
 
 # The ranch: (what lives there, share of days with a second piece). Brushed every day and fond of you: a quarter.
-HERDS = [("4 animals", dict(tuftback=2, quillhen=1, dapplebill=1)), ("8 animals", dict(tuftback=3, quillhen=2, dapplebill=3))]
+# The last two are what the paddock for so many costs on top of the one before, as in `upgrade_cost` in social/ranch.rs.
+HERDS = [("4 animals, tier 1", dict(tuftback=2, quillhen=1, dapplebill=1), 0, {}),
+         ("6 animals, tier 2", dict(tuftback=2, quillhen=2, dapplebill=2), 4000, dict(plank=40, hardwood=20)),
+         ("8 animals, tier 3", dict(tuftback=3, quillhen=2, dapplebill=3), 12000, dict(brick=30, iron_bar=10, glass=10))]
 GLOWING = .25
 # Together, from social/coop: spadefuls and pebbles of a big dig, days between two, and what a chest holds.
 BIG_DIG = dict(pebbles=150, days=5)
@@ -110,11 +113,17 @@ def extras(res):
             rules, label = load(name), {"forage": "Forage there, in the time spent foraging", "digs": "Digging there, in the time spent digging"}[name]
             L.append(f"| {label} | " + " | ".join(str(round(st["share"][key] * DAY / T[key] * mean(expected(named(rules, w), w, st["season"]) for w in where))) for st in STAGES) + " |")
     if herd := {h["id"]: h for h in load("herd")}:
-        L += ["", "| The ranch, pebbles per day | Left alone | Brushed daily and glowing | Shop eggs cost | Paid back in days |", "|---|---:|---:|---:|---:|"]
-        for name, mix in HERDS:
+        L += ["", "| The ranch, pebbles per day | Left alone | Brushed daily and glowing | Shop eggs cost | Paid back in days | Paddock, with materials | Days for the step up |", "|---|---:|---:|---:|---:|---:|---:|"]
+        was_day = was_eggs = 0
+        for name, mix, pebbles, materials in HERDS:
             day = sum(n * SELL[herd[k]["produce"]] / herd[k]["every"] for k, n in mix.items())
             eggs = sum(n * SEED_PRICE[herd[k]["egg"]] for k, n in mix.items())
-            L.append(f"| {name} | {day:.0f} | {day * (1 + GLOWING):.0f} | {eggs:,} | {eggs / day:.0f}, or {eggs / day / (1 + GLOWING):.0f} |")
+            paddock = pebbles + sum(n * SELL[i] for i, n in materials.items())
+            # What this tier adds: its paddock and the eggs to fill it, against the income of the animals it makes room for.
+            step = (paddock + eggs - was_eggs) / (day - was_day)
+            up = f"{paddock:,} | {step:.0f}, or {step / (1 + GLOWING):.0f}" if pebbles else " | "
+            L.append(f"| {name} | {day:.0f} | {day * (1 + GLOWING):.0f} | {eggs:,} | {eggs / day:.0f}, or {eggs / day / (1 + GLOWING):.0f} | {up} |")
+            was_day, was_eggs = day, eggs
     digs = load("digs")
     if halves := sum(r["weight"] for r in digs if ITEMS[r["item"]]["kind"]["type"] == "map_half"):
         relics = [SELL[r["item"]] for r in digs if ITEMS[r["item"]]["kind"]["type"] == "relic" and ITEMS[r["item"]]["rarity"] <= 3]

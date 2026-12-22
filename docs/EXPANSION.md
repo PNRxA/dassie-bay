@@ -1,8 +1,8 @@
-# Expansion plan: below, beside and together
+# Below, beside and together
 
-The plan for the round that is being built. Ids below are **planned**: they enter `docs/IDS.md` together with their content, because
-`ids_match_the_canonical_list` compares the two. Section 0 describes what is on `main`; other claims about existing code were checked at `de327a7`.
-**[cut n]** marks what goes first if this proves too big, 1 before 2; the list is at the end.
+The record of the expansion round. **All of it has landed** except one small thing (see the end). This file keeps the reasons; for what is true today look at the code,
+[DESIGN.md](DESIGN.md) (rules, kinds of map, assets), [IDS.md](IDS.md) (ids), [STORY.md](STORY.md) (who says what, and why) and [BALANCE.md](BALANCE.md) (numbers).
+Parts 1 to 4 are written as the plan was. Where something was built differently, the text says so.
 
 | Part | In one line | Opens | Solo |
 |---|---|---|---|
@@ -18,11 +18,11 @@ luck and warmth, not in pebbles. No new skill, station or buff kind. The six act
 
 ## 0. Contract (landed: protocol 5)
 
-The code is the reference: `crates/shared/src/{save,protocol,content,map}.rs`. This section says what is there and why.
+The code is the reference: `crates/shared/src/{save,protocol,content,map}.rs`. This section says why it is so.
 
 ### Versions and saves
-- `PROTOCOL_VERSION` is **5**. Every type on the wire is recorded in `crates/shared/tests/wire.txt`; the test fails if one changes without a new version. Everything the
-  expansion needs is in already, unused parts included, so **no further change to the wire should be needed**. Ask agent 1 if one is.
+- `PROTOCOL_VERSION` is **5**. Every type on the wire is recorded in `crates/shared/tests/wire.txt`; the test fails if one changes without a new version. The message
+  types of the whole round went in at once, so that the parts could be built side by side.
 - The handshake compares a fingerprint of `content/`, so both sides always have the same maps and items. Object indexes on the wire are safe, in saves they are not.
 - `Welcome` carries the whole `PlayerSave` in postcard, so every new save field is a wire change.
 - Saves are JSON and their containers have `#[serde(default)]`: old saves load with no migration. `tests/old_save.rs` takes every single field away and loads the rest.
@@ -83,12 +83,12 @@ WorldMap::swims(x, y)           // everywhere under water, else on water terrain
 `GameEvent` (server only) has `Together { what: &'static str }`, `Tended`, `Paired`, `SceneSeen { scene }`.
 
 ### Where things go
-- `social/ranch.rs`, `social/coop/mod.rs`, `social/scenes.rs` exist with their hooks (`handle`, `interact`, `tick`, `on_event`, `on_join`, `on_leave`, `on_new_day`) and are called; the bodies are empty. `scenes` has no `tick`.
-- Using a `MapHalf` from the bag calls `coop::use_half`. `on_leave` runs for everybody when the bay shuts down, before the last save: return what is in a pot there.
-- `movement::step` uses `swims`; the server's and client's own swimming *poses* still ask the terrain (part 2 lists the places).
+- `social/ranch.rs`, `social/coop/` and `social/scenes.rs` hold the rules, with the same hooks as the other systems.
+- Using a `MapHalf` from the bag calls `coop::use_half`. `on_leave` runs for everybody when the bay shuts down, before the last save: what is in a pot goes back then.
+- Movement and the swimming poses ask `swims`; fishing, spawning and path costs ask the terrain.
 - `world/mod.rs` uses `sky()` for daylight, weather and ambience. Music still goes by region on the overworld only, by the map's own `music` elsewhere.
 - The content tests know the new goals, requirements, item kinds, `dives`, `herd`, `ranch_1..3` behind a `ranch` door, and that a region under water needs dives instead of bugs and fish.
-  `playthrough.rs` refuses the new goals until agent 4 teaches it.
+  `playthrough.rs` finishes every quest alone, these included.
 
 ---
 
@@ -118,7 +118,6 @@ people leave by walking off, nothing is consumed that a restart could lose.
 - **Server.** `fishing::Cast` gains `luck: u32` and `partner: Option<PlayerId>`; split `cast` into checks and `cast_at`. No partner waits for the other:
   a result is settled on arrival, except size, which waits at most 20 s. Leaving the plank cancels only your own line.
 - **Story.** `a_very_long_plank` (Coralie, after `something_fishy`). "It needs two. I'm not getting on it."
-- The tilt animation is **[cut 3]**; the two seats work without it.
 
 ### 1.3 Something large below
 - **Play.** A roped-off site appears at one of five spots. The next opens five days after the last one *opened*, or two days after it was finished if that is later. It takes 60 spadefuls from the whole bay. Each person's first 20 a day
@@ -151,7 +150,7 @@ people leave by walking off, nothing is consumed that a restart could lose.
 - **Comfort finally counts.** Today `comfort` is only shown in the bag's tooltip. Signing gives the guest Toasty 1 (10% more xp) for 120 s plus 4 s per point of
   furniture comfort in that burrow, at most 600 s, the sun rock's limit. Once per host per day. A nicer burrow is a nicer visit.
 - **"How did you make that?"** Once a day, at a friend's furniture, learn its recipe if the host knows it and it unlocks by *skill* within 3 levels
-  of yours. Never cards, friendship or quest recipes, so Selkie's shop and the neighbours keep their point. **[cut 2]**
+  of yours. Never cards, friendship or quest recipes, so Selkie's shop and the neighbours keep their point.
 - **Host.** 5 pebbles for each of the first three guests a day, the usual token.
 - **Solo.** On a day you have been out, a neighbour with 4 or more hearts may call (one day in three) and leaves a stamp in the book. `the_visitors_book` (Granny, after `the_sleeping_tree`) counts these.
 - Ranches (part 3) add the other reason: a friend's coats.
@@ -186,7 +185,7 @@ diving bell down from the shore and *float*: seals are quick and graceful, dinos
 - `fishing::cast` there should say "Everyone down here is already in the water. Try a net!"
 - **Forage and digs** come from the normal daily plan. Rules with no region apply everywhere, so an underwater region only accepts rules that **name** it: use the shared
   `SpawnRule::fits_place` in the spawner, as the tests do. `critters_of` also needs its own arm **before** `(_, Sand)`, or there will be seagulls on the seabed.
-- Dinosaurs keep the one-spade dig, hyraxes find 1 extra on hand-picked forage here ("small paws, small gaps") **[cut 1]**, seals are fast. Everybody has something.
+- Dinosaurs keep the one-spade dig, and seals are fast. (Hyraxes were to find 1 extra on hand-picked forage, "small paws, small gaps". Not built.)
 
 | New | Ids (sale value) |
 |---|---|
@@ -205,7 +204,7 @@ The bay's 24 become 26. Both have full `NpcDef`s (30+ lines, three friendship qu
 - **Marlow**, `species: dinosaur`, a large shy mosasaur who tends the founders' garden. "Strictly speaking a lizard": Dassington and Pterry have formed a committee. Speaks in slow gardening advice. *Secret:* he rang the garden
   bell every evening for seven years, nobody rang back, and he decided he must have offended someone.
 - **Dulse**, `species: seal`, a round old Weddell seal who runs the bell rope and the shop `bell_locker`. Counts everybody down and counts them back up. *Secret:* she has not
-  been up since the storm in case someone came down while she was away. **[cut 4]** (her shop and lines then go to Marlow).
+  been up since the storm in case someone came down while she was away.
 
 ### Story
 Same theme: each side thought the other had stopped caring; nobody had.
@@ -291,7 +290,7 @@ Bred eggs are free but limited by room and days. No shop sells produce, so there
 - `small_thunder` (Tilly, after `into_the_ferns`): something is eating the edge of the wheat. Three shaggy nobodies followed the new bridge out of the Vale. Ends with tier 1 and a `tuftback_egg`.
 - `a_roof_with_low_beams` (Ankie) introduces tier 2; `the_colour_book` (Clementine) asks for one egg of your own pairing.
 - **Friends** may brush anybody's animals: it makes them happy for the owner too, and pays 3 pebbles each like watering, for 8 animals a day in all. They may also give a treat (one a day for each animal, unpaid). They cannot collect, name or rehome.
-- **Play dates:** at the nursery of a friend's ranch, pair one of yours with one of theirs. The egg goes to **your** nursery, theirs loses nothing, and each owner's animals keep their own pairings. It is the quickest way to dawn and dusk. **[cut 5]**
+- **Play dates:** at the nursery of a friend's ranch, pair one of yours with one of theirs. The egg goes to **your** nursery, theirs loses nothing, and each owner's animals keep their own pairings. It is the quickest way to dawn and dusk.
 - **Solo:** everything, dawn and dusk included, from shop eggs.
 
 ### Server, tests, risks
@@ -332,7 +331,7 @@ pub enum Beat { Say { who: Id, text: String, #[serde(default)] mood: u8 }, Walk 
 | `scene_dassington` | Granny's old measuring wall, and one new mark on it: you |
 | `scene_tilly` | Ankie, Tilly and the sapling. Nobody mends the fence |
 | `scene_nerida` | On the shore by the bell: two lanterns and a very short list of observations |
-| `scene_marlow` **[cut 4]** | He rings; you ring back; they compare notes |
+| `scene_marlow` | He rings; you ring back; they compare notes |
 
 The other neighbours follow in the same format in later rounds. Until then their letter stays.
 
@@ -341,7 +340,7 @@ A year is 40 days, 16 hours of play. **Two different clocks:** the *bay's* year 
 - **Festival encores**, all nine, from bay year 2: other decorations and stall goods, and one keepsake each (`keepsakes`, once per player): picnic_quilt, painted_eggs, sledge_trophy, lantern_string, corn_garland, friendly_ghost, derby_plaque, carol_book, tide_glass. Missed one? It comes round every year. Rules, pay and dates stay; days for new festivals are not needed.
 - **`a_year_of_you`** (Bronwyn, `Stayed 40`): she has a speech; you help her find it. All who stayed get a yearly letter in one of three versions.
 - **`the_second_letter`** (Pterry, after `side_next_boat`, `BayYear 2`): answers have begun to arrive at the post office, all addressed to you. Choose what to write back; the newcomers' small thanks come by post over the year. No new residents this round, so nobody expects one.
-- **`a_round_for_two_shores`** (Yowl, after `an_answer` and `wake_the_baobab`): the song `low_tide_round`, half sung above, half below. **[cut 6]** (song, track and quest go together).
+- **`a_round_for_two_shores`** (Yowl, after `an_answer` and `wake_the_baobab`): the song `low_tide_round`, half sung above, half below.
 - **Lines:** three per neighbour with `min_days: 40`, about things done together, never about the calendar.
 - **Dailies (8)** with `requires`, so nobody is asked for what they cannot reach: brush_up, basket_day, garden_visit, net_worth, pot_luck_tuesday, both_ends_of_the_plank, spadework, say_hello_twice.
 - **Achievements (10):** first_bowl, balance_of_powers, bone_deep, both_halves, good_company, small_herd, all_the_colours, long_way_down, garden_curator, a_year_in_the_bay. About 25 sunstones in all.
@@ -369,34 +368,18 @@ The `AMBIENCE` array in `audio.rs` is fixed-size and parallel to its targets: ex
 
 ---
 
-## Who does what
-
-The contract is one short job by agent 1; the others start when it is on `main`. Slices are vertical, each owning server and client files of its feature, so nobody waits for "the server person".
-
-| Agent | Owns |
-|---|---|
-| **1. Contract and ranch** | `crates/shared/src/**`; routing in `systems/mod.rs`, `social/mod.rs`, `game.rs`, `zones.rs`, `homes.rs`, `restore.rs`; `social/{ranch,goals,shops,rewards}.rs`; client `state.rs`, `ui/text.rs`, `ui/screens/{mod,ranch}.rs`, `world/herd.rs` |
-| **2. Together** | `social/coop/**`, `fishing.rs`, `gathering.rs`, `placement.rs`; client `ui/fishing.rs`, `ui/screens/{guestbook,treasure}.rs`, pot panel, `world/interact.rs` (takes prompts for everyone) |
-| **3. Sea and stage** | `spawning.rs`, `systems/movement.rs`, `npc.rs`, `companions.rs`, `social/{scenes,dialogue,festivals}.rs`; client `world/**` (`audio.rs` included) except `herd.rs` and `interact.rs`, `ui/dialogue.rs`; the performance test |
-| **4. Words and numbers** | `content/**` except `maps` and `objects`; `letters.rs`, `museum.rs`, `dailies.rs`, `playthrough.rs`; `crates/shared/tests/**`; `tools/balance`; `docs/{IDS,STORY,BALANCE,DESIGN}.md` |
-| **5. Pictures, places, sound** | `tools/{art,maps,audio}/**`, `game/assets/**`, `content/maps`, `content/objects`, `docs/{AUDIO,OBJECT_SIZES,FURNITURE_SIZES}.md`; appends its object ids to `docs/IDS.md` |
-
-A file not listed belongs to agent 1. A small change in someone else's file goes through its owner.
-
-**Landing order**
-1. **Contract** (1): types, flags, message routing to empty handlers, `any_message`, version. All tests green with no new content.
-2. **Prototype** (3): the flag on a scratch map, floating in the real client. Decide here whether part 2 is worth its art.
-3. **Pictures** (5): sprites and sounds for all planned ids. Extra atlas entries break no test; missing ones do, so art goes before content.
-4. **Maps and objects** (5) with **regions, project and shop** (4), together: the tests want every door to lead somewhere, every project to exist and every interactive object to stand on a map.
-5. **Systems** (1, 2, 3), in any order, each with test content of its own as `testkit` does.
-6. **Items, recipes, quests, neighbours, scenes** (4), feature by feature. `playthrough.rs` must learn the new goals, `ranch` doors, `dives` and herd produce **first**, or every new quest reads as impossible.
-7. **Balance** and a full playtest, alone and with two clients.
-
-**Cut in this order:** [1] the hyrax forage extra, [2] asking for patterns, [3] the see-saw's tilt, [4] Dulse and `scene_marlow`, [5] play dates, [6] the new song. If a whole part must go, drop the second year first, then the see-saw;
-keep the ranch, the garden and the pot. The contract already holds everything, so what is cut can come later without another protocol change.
-
 ## Decisions made
 1. Fish under water are caught with the net.
 2. Both new neighbours are in: Marlow and Dulse.
 3. The ranch follows the burrow's open door (`home.open`).
 4. `dapple_cream` is a honey-like nectar, not milk.
+
+## What came out differently
+- **Not built:** the extra forage for hyraxes in the garden.
+- `small_thunder` puts the first grown tuftback into the new paddock, beside the egg: a gate with nobody behind it was a poor reward.
+- `supper_on_the_sand` ends in the garden. Dulse goes up while you are elsewhere, Nerida tells you how it went, and Dulse tells you why.
+- Marlow and Dulse can be met before `down_the_rope`, so the quest asks how they have been and not who they are. Their lines have a `zone`, because they come up for festivals.
+- Second-year stalls sell only what no shop has for pebbles. The first choice was mostly ordinary stock.
+- `the_visitors_book`: while it runs, somebody always calls after the first day out, however new the player is.
+- `basket_day` is any present for Granny, because not every herd has fleece that day.
+- The paddocks of tiers 2 and 3 never pay for themselves quickly; see BALANCE.md.
