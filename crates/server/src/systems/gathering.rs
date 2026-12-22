@@ -80,6 +80,21 @@ pub fn double_chance(g: &Game, p: PlayerId, skill: Skill) -> f32 {
     0.04 * (g.skill_level(p, skill) - 1) as f32 + 0.08 * g.has_buff(p, BuffKind::Luck).min(3) as f32
 }
 
+/// How often a hyrax turns up one more of what they pick by hand.
+const SMALL_PAWS: f32 = 0.25;
+/// Kept among the progress of achievements: they have been told where the extra one came from.
+const TOLD: &str = "small_paws";
+
+/// Hyrax paws reach underneath: now and then there is one more, but never of anything rare.
+fn small_paws(g: &mut Game, p: PlayerId, item: &str) -> u32 {
+    let hyrax = g.save(p).is_some_and(|s| s.appearance.species == Species::Hyrax);
+    if !hyrax || g.c.item(item).is_none_or(|d| d.rarity >= 4) || g.rng.random::<f32>() >= SMALL_PAWS { return 0; }
+    if g.save_mut(p).is_some_and(|s| s.collection.progress.insert(TOLD.into(), 1).is_none()) {
+        g.notice(p, NoticeKind::Good, "Small paws! There was another one underneath.");
+    }
+    1
+}
+
 /// Something found in the world: remember it in the collection and pocket it.
 pub fn collect(g: &mut Game, p: PlayerId, item: &str, count: u32, size: f32, gathered: bool) -> bool {
     let record = found(g, p, item, count, size);
@@ -114,7 +129,8 @@ pub fn pick(g: &mut Game, p: PlayerId, zone: &str, idx: ObjectIdx) {
     let back = g.time().day_index() + (*respawn_days).max(1);
     super::zones::set_object(g, zone, idx, ObjectState::Depleted, Some(back));
     g.fx(zone, Fx::Shake, o.x as f32 + 0.5, o.y as f32 + 0.5, None);
-    let got = roll_drops(g, p, drops, Skill::Foraging);
+    let mut got = roll_drops(g, p, drops, Skill::Foraging);
+    if let Some((item, n)) = got.first_mut() { *n += small_paws(g, p, item); }
     if got.is_empty() { g.notice(p, NoticeKind::Info, "You give it a good shake. Nothing but leaves!"); }
     for (item, n) in got { collect(g, p, &item, n, 0.0, true); }
 }
@@ -133,7 +149,7 @@ pub fn take_pickup(g: &mut Game, p: PlayerId, zone: &str, id: EntityId) {
         collect(g, p, &item, count, 0.0, true);
         social::festivals::found(g, p, id);
     } else if super::spawning::taken(g, zone, id) {
-        let extra = (g.rng.random::<f32>() < double_chance(g, p, Skill::Foraging)) as u32 * count;
+        let extra = (g.rng.random::<f32>() < double_chance(g, p, Skill::Foraging)) as u32 * count + small_paws(g, p, &item);
         collect(g, p, &item, count + extra, 0.0, true);
     } else {
         // Somebody dropped this: no credit for finding it.
@@ -251,5 +267,65 @@ mod tests {
         put(&mut g, p, 12.5, 5.5);
         dispatch(&mut g, p, ClientMsg::Interact(Target::Object(3)));
         assert_eq!(g.count_item(p, "apple"), 6);
+    }
+
+    /// What is under ten thousand daisies, and how often that was explained.
+    fn extras(species: Species, rarity: u32) -> (u32, usize) {
+        let mut c = fixture();
+        c.items.get_mut("daisy").unwrap().rarity = rarity;
+        let mut g = game_with(c);
+        let (p, mut rx) = join_as(&mut g, "Paws", species);
+        let (mut extra, mut told) = (0, 0);
+        for _ in 0..10_000 {
+            let id = g.spawn("overworld", EntityKind::Pickup { item: "daisy".into(), count: 1 }, 6.5, 8.5).unwrap();
+            take_pickup(&mut g, p, "overworld", id);
+            let n = g.count_item(p, "daisy");
+            g.take(p, "daisy", n);
+            extra += n - 1;
+            told += drain(&mut rx).iter().filter(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("Small paws"))).count();
+        }
+        (extra, told)
+    }
+
+    #[test]
+    fn small_paws_find_one_more() {
+        let (extra, told) = extras(Species::Hyrax, 1);
+        assert!((2300..=2700).contains(&extra), "{extra}");
+        assert_eq!(told, 1, "said once");
+        assert_eq!(extras(Species::Hyrax, 4), (0, 0), "one of those is enough");
+        assert_eq!(extras(Species::Seal, 1), (0, 0));
+        assert_eq!(extras(Species::Dinosaur, 1), (0, 0));
+    }
+
+    #[test]
+    fn small_paws_in_trees_but_not_for_what_was_dropped_or_hit() {
+        let mut g = game();
+        let (p, _rx) = join_as(&mut g, "Paws", Species::Hyrax);
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..200 {
+            g.world.depleted.clear();
+            g.zones.get_mut("overworld").unwrap().objects.clear();
+            pick(&mut g, p, "overworld", 3);
+            let n = g.count_item(p, "apple");
+            g.take(p, "apple", n);
+            seen.insert(n);
+        }
+        assert_eq!(seen.into_iter().collect::<Vec<_>>(), [3, 4]);
+        for _ in 0..60 {
+            super::super::spawning::drop_item(&mut g, p, "daisy", 2);
+            let id = g.zones["overworld"].entities.values().find(|e| matches!(&e.kind, EntityKind::Pickup { item, count: 2 } if item == "daisy")).unwrap().id;
+            take_pickup(&mut g, p, "overworld", id);
+            assert_eq!(g.count_item(p, "daisy"), 2);
+            g.take(p, "daisy", 2);
+        }
+        put(&mut g, p, 6.5, 5.5);
+        for _ in 0..60 {
+            g.world.depleted.clear();
+            g.zones.get_mut("overworld").unwrap().objects.clear();
+            for _ in 0..3 { hit(&mut g, p, "overworld", ToolKind::Axe, 1, 7, 5); }
+            let n = g.count_item(p, "wood");
+            assert_eq!(n, 3);
+            g.take(p, "wood", n);
+        }
     }
 }

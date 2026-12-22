@@ -236,7 +236,7 @@ impl Title {
         let perk = match a.species {
             Species::Dinosaur => "Digs and chops with one hit fewer. Not extinct at all.",
             Species::Seal => "Swims a good deal faster. Excellent at lying down.",
-            Species::Hyrax => "Quick on land, warms up fast. Cousin of the elephant.",
+            Species::Hyrax => "Quick on land, warms up fast, finds one more.",
         };
         let sw: Kids = (0..8u8).map(|i| {
             let ap = Appearance { species: a.species, palette: i, wearing: Default::default() };
