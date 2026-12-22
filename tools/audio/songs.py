@@ -11,7 +11,6 @@ from sequencer import play, tilt_curve
 from voices import sing
 
 CONTENT = Path(__file__).resolve().parents[2] / "content"
-PLANNED = Path(__file__).resolve().parent / "planned"   # songs that have a chart and a score but are not in content/ yet; content wins
 TAIL = 2.5  # seconds of ring after the last note
 GM = {36: "kick", 38: "brush", 39: "clap", 42: "shaker", 54: "tamb"}
 # lead singers (one per phrase in turn), instrument doubling the tune softly, harmony, bass, reverb, percussion swaps
@@ -31,7 +30,7 @@ VOICE_PAN = {"hyrax": .12, "seal": -.14, "dino": 0.0}
 
 
 def load():
-    return {s["id"]: s for at in (PLANNED, CONTENT) for f in sorted((at / "songs").glob("*.json")) for s in json.loads(f.read_text())}
+    return {s["id"]: s for f in sorted((CONTENT / "songs").glob("*.json")) for s in json.loads(f.read_text())}
 
 
 def names():
@@ -39,8 +38,7 @@ def names():
 
 
 def score(name):
-    at = CONTENT if (CONTENT / f"song_scores/{name}.json").exists() else PLANNED
-    return json.loads((at / f"song_scores/{name}.json").read_text())
+    return json.loads((CONTENT / f"song_scores/{name}.json").read_text())
 
 
 def length(name):

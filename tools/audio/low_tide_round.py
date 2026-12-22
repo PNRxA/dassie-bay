@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Writes the chart and the score of `low_tide_round` beside this file: songs/ and song_scores/, in the format of content/.
+"""Writes the chart and the score of `low_tide_round`: content/songs/ and content/song_scores/low_tide_round.json.
 
 A round: four lines of eight beats over the same four chords, so that every line fits on top of every other. The lead sings it
 once alone, then twice more while the others follow at a distance (tools/audio/songs.py, ROUND, sings those).
-When the quest that needs it lands, move both JSON files into content/; the build prefers those.
+After a change here, run tools/audio/build.py for the sound as well.
 """
 import json
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+CONTENT = Path(__file__).resolve().parents[2] / "content"
 D = 62
 DEG = {1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11}
 LINES = [
@@ -79,6 +79,5 @@ if __name__ == "__main__":
     song["notes"] = [[num(v) for v in n] for n in song["notes"]]
     score = [[num(v) if not isinstance(v, str) else v for v in n] for n in score]
     for folder, data in (("songs", [song]), ("song_scores", score)):
-        (HERE / folder).mkdir(exist_ok=True)
-        (HERE / folder / "low_tide_round.json").write_text(json.dumps(data) + "\n")
+        (CONTENT / folder / "low_tide_round.json").write_text(json.dumps(data) + "\n")
     print(len(song["notes"]), "chart notes,", len(score), "score notes")

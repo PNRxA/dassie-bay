@@ -31,8 +31,8 @@ has its own music and then finds the theme in its own key, metre and instruments
 The Sunken Garden (`garden`, `garden_night`) and the ranch (`ranch`, `ranch_night`) do the same; their day version has no suffix, so a map can name it directly.
 Notes, reverb, echo and chorus are all rendered circularly, so a loop's tail is already under its beginning.
 
-`low_tide_round` is a round: in `songs.py` the `ROUND` table lets other singers follow the lead at a distance. Its chart and score are in `tools/audio/planned/`,
-written by `low_tide_round.py` there, until the quest that needs the song lands; then move both JSON files to `content/songs/` and `content/song_scores/`, which win.
+`low_tide_round` is a round: in `songs.py` the `ROUND` table lets other singers follow the lead at a distance. Its chart and score in `content/songs/`
+and `content/song_scores/` are written by `tools/audio/low_tide_round.py`: change that, not the JSON.
 
 ## Levels
 Integrated loudness: music -18 LUFS (interiors -19 to -21), choir songs -17, ambience -26 to -31. Effects are set by their loudest 100 ms: jingles
