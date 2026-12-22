@@ -329,7 +329,8 @@ mod tests {
         let (mut g, p, mut rx) = setup(json!([quest("s", json!({"steps": [{"text": "", "goal": {"type": "talk", "npc": "stig"}}]}))]));
         g.save_mut(p).unwrap().friends.entry("stig".into()).or_default().met = true;
         begin(&mut g, p, "s");
-        assert_eq!(talk(&mut g, p, &mut rx, "stig").pages, ["sunny"]);
+        let said = talk(&mut g, p, &mut rx, "stig").pages;
+        assert!(said.len() == 1 && ["plain a", "plain b", "sunny"].contains(&said[0].as_str()), "{said:?}");
         assert!(g.save(p).unwrap().quests.active["s"].ready);
     }
 

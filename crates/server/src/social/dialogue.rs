@@ -347,7 +347,7 @@ mod tests {
         let points = g.save(p).unwrap().friends[&n.id].points;
         assert_eq!(g.count_item(p, "wood"), had - 1);
         gift(&mut g, slot);
-        gift(&mut g, 9999);
+        gift(&mut g, 255);
         assert_eq!((g.count_item(p, "wood"), g.save(p).unwrap().friends[&n.id].points), (had - 1, points));
         // Tomorrow is another day, but not from across the bay.
         g.world.time += 1440.0;
