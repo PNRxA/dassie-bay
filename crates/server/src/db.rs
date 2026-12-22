@@ -4,11 +4,12 @@
 use crate::restore::{MapRefs, ObjectRef};
 use crate::systems::spawning::Taken;
 use anyhow::{Context, Result, bail};
+use rusqlite::ErrorCode;
 use dassie_shared::*;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread::JoinHandle;
 
 /// Each entry upgrades the layout by one version (`PRAGMA user_version`).
@@ -26,6 +27,42 @@ const MIGRATIONS: [&str; 2] = ["
 
 pub struct Db { conn: Connection }
 
+/// Why a save file won't open, for those who want to say it their own way. In the error chain of `start`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpenError {
+    /// Another server or game has it open.
+    InUse,
+    /// Saved by a newer version of the game.
+    TooNew,
+    /// Not a save file, or a damaged one.
+    Damaged,
+    /// No room on the disk.
+    Full,
+}
+impl std::fmt::Display for OpenError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            OpenError::InUse => "another server is using this bay",
+            OpenError::TooNew => "this bay was saved by a newer version of the game",
+            OpenError::Damaged => "the save file is damaged, or not a save file at all",
+            OpenError::Full => "the disk is full",
+        })
+    }
+}
+impl std::error::Error for OpenError {}
+
+fn explain(e: impl Into<anyhow::Error>) -> anyhow::Error {
+    let e = e.into();
+    if e.downcast_ref::<serde_json::Error>().is_some() { return e.context(OpenError::Damaged); }
+    let why = match e.downcast_ref::<rusqlite::Error>().and_then(|e| e.sqlite_error_code()) {
+        Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => OpenError::InUse,
+        Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt) => OpenError::Damaged,
+        Some(ErrorCode::DiskFull) => OpenError::Full,
+        _ => return e,
+    };
+    e.context(why)
+}
+
 /// Things to write together. Later batches supersede earlier ones.
 #[derive(Default)]
 pub struct Batch { pub world: Option<(WorldSave, Taken)>, pub players: HashMap<PlayerId, (String, PlayerSave)>, pub refs: Option<MapRefs> }
@@ -39,24 +76,31 @@ impl Db {
             std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
         }
         Self::init(Connection::open(path).with_context(|| format!("opening {}", path.display()))?)
-            .with_context(|| format!("{} (is another server using this bay?)", path.display()))
+            .with_context(|| format!("opening {}", path.display()))
     }
 
     fn init(mut conn: Connection) -> Result<Db> {
         // One server per bay: the lock is held for as long as the file is open.
-        conn.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
-        conn.pragma_update(None, "journal_mode", "WAL")?;
-        conn.pragma_update(None, "synchronous", "NORMAL")?;
-        let v = conn.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))? as usize;
-        if v > MIGRATIONS.len() { bail!("this bay was saved by a newer version of the game (layout {v})"); }
-        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        for sql in &MIGRATIONS[v..] { tx.execute_batch(sql)?; }
-        tx.pragma_update(None, "user_version", MIGRATIONS.len() as u32)?;
-        tx.commit()?;
+        let settings = |conn: &Connection| {
+            conn.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
+            conn.pragma_update(None, "journal_mode", "WAL")?;
+            conn.pragma_update(None, "synchronous", "NORMAL")?;
+            conn.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
+        };
+        let v = settings(&conn).map_err(explain)? as usize;
+        if v > MIGRATIONS.len() { bail!(OpenError::TooNew); }
+        let migrate = |conn: &mut Connection| {
+            let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            for sql in &MIGRATIONS[v..] { tx.execute_batch(sql)?; }
+            tx.pragma_update(None, "user_version", MIGRATIONS.len() as u32)?;
+            tx.commit()
+        };
+        migrate(&mut conn).map_err(explain)?;
         Ok(Db { conn })
     }
 
-    pub fn load(&self) -> Result<Loaded> {
+    pub fn load(&self) -> Result<Loaded> { self.read().map_err(explain) }
+    fn read(&self) -> Result<Loaded> {
         let world = self.conn.query_row("SELECT save, taken FROM world", [], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).optional()?;
         let world = match world {
             Some((w, t)) => Some((serde_json::from_str(&w).context("reading the world save")?, serde_json::from_str(&t).unwrap_or_default())),
@@ -106,31 +150,83 @@ impl Db {
     }
 }
 
+/// Who has a save here, for the host: (id, name, hours played, last saved).
+pub fn residents(path: &Path) -> Result<Vec<(PlayerId, String, f64, String)>> {
+    let db = existing(path)?;
+    let mut q = db.conn.prepare("SELECT id, name, save, datetime(updated, 'unixepoch') FROM players ORDER BY id")?;
+    let rows = q.query_map([], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?)))?;
+    rows.map(|r| {
+        let (id, name, save, when) = r?;
+        Ok((id, name, serde_json::from_str::<PlayerSave>(&save).map_or(0.0, |s| s.play_seconds / 3600.0), when))
+    }).collect()
+}
+
+/// Deletes a player for good, with their furniture and fields outdoors. What they gave the bay stays.
+pub fn remove_resident(path: &Path, who: &str) -> Result<String> {
+    let mut db = existing(path)?;
+    let mut l = db.load()?;
+    let i = l.players.iter().position(|(_, s)| name_key(&s.name) == name_key(who) || who.strip_prefix('#').is_some_and(|n| n.parse() == Ok(s.id)))
+        .with_context(|| format!("nobody called \"{who}\" has a save in this bay"))?;
+    let (_, gone) = l.players.swap_remove(i);
+    if let Some((w, _)) = &mut l.world {
+        w.placed.retain(|f| f.owner != gone.id);
+        w.soil.retain(|s| s.owner != gone.id);
+        w.dropped.retain(|d| d.owner != gone.id);
+        // Their number is never given to anyone else.
+        w.last_player = w.last_player.max(gone.id);
+    }
+    db.write(&Batch { world: l.world, ..Default::default() })?;
+    db.conn.execute("DELETE FROM players WHERE id = ?1", [gone.id])?;
+    Ok(gone.name)
+}
+
+fn existing(path: &Path) -> Result<Db> {
+    if !path.is_file() { bail!("there is no save file at {}", path.display()); }
+    Db::open(path)
+}
+
 /// Owns the database on a background thread.
-pub struct Writer { tx: Option<mpsc::Sender<Batch>>, thread: Option<JoinHandle<()>> }
+pub struct Writer { tx: Option<mpsc::Sender<Batch>>, thread: Option<JoinHandle<()>>, trouble: Trouble }
+
+/// Why the last attempt to save failed, if it did.
+type Trouble = Arc<Mutex<Option<String>>>;
+fn set(t: &Trouble, why: Option<String>) { *t.lock().unwrap_or_else(PoisonError::into_inner) = why; }
 
 impl Writer {
     pub fn spawn(mut db: Db) -> Result<Writer> {
         let (tx, rx) = mpsc::channel::<Batch>();
+        let trouble = Trouble::default();
+        let shared = trouble.clone();
         let thread = std::thread::Builder::new().name("dassie-db".into()).spawn(move || {
             let mut pending = Batch::default();
             while let Ok(b) = rx.recv() {
                 merge(&mut pending, b);
                 while let Ok(b) = rx.try_recv() { merge(&mut pending, b); }
                 match db.write(&pending) {
-                    Ok(()) => pending = Batch::default(),
+                    Ok(()) => { pending = Batch::default(); set(&shared, None); }
                     // Keep it: the next save tries again.
-                    Err(e) => tracing::error!("saving failed, will retry: {e:#}"),
+                    Err(e) => { tracing::error!("saving failed, will retry: {e:#}"); set(&shared, Some(format!("{e:#}"))); }
                 }
             }
             if pending.world.is_some() || !pending.players.is_empty() {
                 std::thread::sleep(std::time::Duration::from_millis(500));
-                if let Err(e) = db.write(&pending) { tracing::error!("final save failed: {e:#}"); }
+                match db.write(&pending) {
+                    Ok(()) => set(&shared, None),
+                    Err(e) => { tracing::error!("final save failed: {e:#}"); set(&shared, Some(format!("{e:#}"))); }
+                }
             }
         })?;
-        Ok(Writer { tx: Some(tx), thread: Some(thread) })
+        Ok(Writer { tx: Some(tx), thread: Some(thread), trouble })
     }
-    pub fn save(&self, b: Batch) { if let Some(tx) = &self.tx && tx.send(b).is_err() { tracing::error!("database thread is gone"); } }
+    pub fn save(&self, b: Batch) { if let Some(tx) = &self.tx && tx.send(b).is_err() { tracing::error!("database thread is gone"); set(&self.trouble, Some("the thread that saves has stopped".into())); } }
+    /// Why the last attempt to save failed, if it did.
+    pub fn trouble(&self) -> Option<String> { self.trouble.lock().unwrap_or_else(PoisonError::into_inner).clone() }
+    /// Waits for everything queued to reach the disk.
+    pub fn finish(mut self) -> Result<(), String> { self.close(); self.trouble().map_or(Ok(()), Err) }
+    fn close(&mut self) {
+        self.tx = None;
+        if let Some(t) = self.thread.take() && t.join().is_err() { set(&self.trouble, Some("the thread that saves has crashed".into())); }
+    }
 }
 
 fn merge(into: &mut Batch, b: Batch) {
@@ -139,13 +235,8 @@ fn merge(into: &mut Batch, b: Batch) {
     into.players.extend(b.players);
 }
 
-/// Waits for everything queued to reach the disk.
-impl Drop for Writer {
-    fn drop(&mut self) {
-        self.tx = None;
-        if let Some(t) = self.thread.take() { let _ = t.join(); }
-    }
-}
+/// Waits as well.
+impl Drop for Writer { fn drop(&mut self) { self.close(); } }
 
 #[cfg(test)]
 mod tests {
@@ -167,9 +258,43 @@ mod tests {
         let l = db.load().unwrap();
         assert_eq!(l.world.unwrap().0.time, 9.0);
         assert_eq!(l.players, vec![("h".to_string(), s)]);
-        assert!(Db::open(&path).is_err(), "one server at a time");
+        assert_eq!(why(&path), Some(OpenError::InUse), "one server at a time");
         drop(db);
         assert!(Db::open(&path).is_ok());
+    }
+
+    fn why(path: &Path) -> Option<OpenError> { Db::open(path).err().expect("refused").downcast_ref::<OpenError>().copied() }
+
+    #[test]
+    fn a_host_can_send_someone_away() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bay.db");
+        assert!(residents(&path).is_err() && !path.exists(), "looking does not make a file");
+        let mut db = Db::open(&path).unwrap();
+        let world = WorldSave { placed: [1, 2].map(|owner| Placed { id: owner, item: "wooden_chair".into(), owner, ..Default::default() }).into(), ..Default::default() };
+        let player = |id, name: &str| (id, (format!("h{id}"), PlayerSave { id, name: name.into(), play_seconds: 7200.0, ..Default::default() }));
+        db.write(&Batch { world: Some((world, Taken::default())), players: HashMap::from([player(1, "Ann"), player(2, "Newcomer")]), refs: None }).unwrap();
+        drop(db);
+        assert_eq!(residents(&path).unwrap().iter().map(|r| (r.0, r.1.as_str(), r.2)).collect::<Vec<_>>(), [(1, "Ann", 2.0), (2, "Newcomer", 2.0)]);
+        assert!(remove_resident(&path, "Bob").is_err());
+        assert_eq!(remove_resident(&path, " newcomer").unwrap(), "Newcomer");
+        let l = Db::open(&path).unwrap().load().unwrap();
+        let w = l.world.unwrap().0;
+        assert_eq!((l.players.len(), w.placed.len(), w.placed[0].owner, w.last_player), (1, 1, 1, 2));
+    }
+
+    #[test]
+    fn the_reason_is_the_real_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bay.db");
+        std::fs::write(&path, "just a text file, long enough to look like something. ".repeat(40)).unwrap();
+        assert_eq!(why(&path), Some(OpenError::Damaged));
+        let torn = dir.path().join("torn.db");
+        Db::open(&torn).unwrap().conn.execute("INSERT INTO players (id, token_hash, name, save) VALUES (1, 'h', 'Ann', '{\"id\": ')", []).unwrap();
+        let e = Db::open(&torn).unwrap().load().err().unwrap();
+        assert!(e.downcast_ref::<OpenError>() == Some(&OpenError::Damaged) && format!("{e:#}").contains("player 1"), "{e:#}");
+        let nowhere = path.join("inside a file/bay.db");
+        assert_eq!(why(&nowhere), None, "none of the usual reasons");
     }
 
     #[test]
@@ -177,6 +302,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("bay.db");
         Connection::open(&path).unwrap().pragma_update(None, "user_version", 99).unwrap();
-        assert!(format!("{:#}", Db::open(&path).err().unwrap()).contains("newer version"));
+        assert_eq!(why(&path), Some(OpenError::TooNew));
     }
 }

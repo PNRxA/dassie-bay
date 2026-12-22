@@ -29,9 +29,9 @@ pub enum WearSlot { Head, Neck, Back }
 #[serde(rename_all = "snake_case")]
 pub enum Skill { Farming, Fishing, Foraging, Mining, Bugs, Cooking, Crafting, Friendship }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum BuffKind { Speed, Swim, Luck, FishBite, Harvest, Friendship, Toasty }
+pub enum BuffKind { #[default] Speed, Swim, Luck, FishBite, Harvest, Friendship, Toasty }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -655,4 +655,47 @@ impl ItemKind {
 pub fn content() -> &'static Content {
     static C: OnceLock<Content> = OnceLock::new();
     C.get_or_init(|| Content::load().expect("embedded content is valid"))
+}
+
+/// A short hash of everything under `/content`. Object indexes and item ids only mean the same on both sides
+/// when this does, so the handshake compares it. Line endings and path separators don't count: they
+/// depend on the computer the game was built on.
+pub fn content_fingerprint() -> [u8; 16] {
+    static F: OnceLock<[u8; 16]> = OnceLock::new();
+    *F.get_or_init(|| {
+        fn files<'a>(d: &'a Dir, out: &mut BTreeMap<String, &'a [u8]>) {
+            for f in d.files() { out.insert(f.path().to_string_lossy().replace('\\', "/"), f.contents()); }
+            for d in d.dirs() { files(d, out); }
+        }
+        let mut all = BTreeMap::new();
+        files(&CONTENT_DIR, &mut all);
+        fingerprint(&all)
+    })
+}
+
+fn fingerprint(files: &BTreeMap<String, &[u8]>) -> [u8; 16] {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    for (path, bytes) in files {
+        let text: Vec<u8> = bytes.iter().copied().filter(|b| *b != b'\r').collect();
+        h.update((path.len() as u64).to_le_bytes());
+        h.update(path);
+        h.update((text.len() as u64).to_le_bytes());
+        h.update(text);
+    }
+    h.finalize()[..16].try_into().expect("16 of 32 bytes")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_fingerprint_notices_changes_but_not_line_endings() {
+        let of = |path: &str, text: &str| fingerprint(&BTreeMap::from([(path.to_string(), text.as_bytes())]));
+        assert_eq!(of("a.json", "[1,\r\n2]"), of("a.json", "[1,\n2]"));
+        assert_ne!(of("a.json", "[1]"), of("a.json", "[2]"));
+        assert_ne!(of("a.json", "[1]"), of("b.json", "[1]"));
+        assert_ne!(content_fingerprint(), fingerprint(&BTreeMap::new()));
+    }
 }

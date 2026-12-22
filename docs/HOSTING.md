@@ -17,8 +17,12 @@ Hosting from inside the game needs none of this.
 | `--db` | `DASSIE_DB` | `dassie-bay.db` | The save file, made if missing |
 | `--max-players` | `DASSIE_MAX_PLAYERS` | `16` | 1 to 200 |
 | `--never-pause` | `DASSIE_NEVER_PAUSE=true` | off | Let time pass while nobody is online |
+| `--max-per-address` | `DASSIE_MAX_PER_ADDRESS` | `8` | Players from one internet address at a time |
+| `--trusted-proxy` | `DASSIE_TRUSTED_PROXY` | none | Addresses of your reverse proxy, see [below](#who-may-come-in) |
+| `--list-players` | | | Show who has a save here, and exit |
+| `--remove-player <name>` | | | Delete someone's save for good, and exit |
 
-`RUST_LOG=debug` logs more. Ctrl-C or SIGTERM saves and closes.
+`RUST_LOG=debug` logs more. Ctrl-C, SIGTERM, closing the terminal window or logging off saves and closes.
 
 ## Docker
 ```sh
@@ -32,8 +36,8 @@ make it writable for that user (`chown 10001 folder`). The health check connects
 A tagged release also publishes an image for amd64 and arm64, as `ghcr.io/<owner>/<repository>-server`.
 
 ## On the internet: wss:// through a reverse proxy
-Plain `ws://` sends the bay password and each player's key unencrypted. That key is what identifies a player in every bay, so use TLS
-outside a home network. The server speaks no TLS itself. Put it behind a proxy, and keep its own port private with `--host 127.0.0.1`
+Plain `ws://` sends the bay password and everything players write unencrypted, and somebody on the way could take over a connection, so use
+TLS outside a home network. (Players' own keys are safe either way: only signatures travel.) The server speaks no TLS itself. Put it behind a proxy, and keep its own port private with `--host 127.0.0.1`
 (or `-p 127.0.0.1:7345:7345` for Docker).
 
 The certificate must come from a public authority such as Let's Encrypt; the game does not accept self-signed ones.
@@ -53,9 +57,39 @@ location / {
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
     proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 }
 ```
+Start the server with `--trusted-proxy 127.0.0.1`, so that it can tell players behind the proxy apart. In Docker the proxy's address is
+usually that of the bridge, such as `172.17.0.1`; the server's log names it when the first player arrives.
+
 Players then join `wss://bay.example.org`. The scheme matters: a bare name means unencrypted `ws://` on port 7345.
+
+## Who may come in
+**Players are keys.** Each game makes an Ed25519 key pair on its first start and signs a fresh challenge from the bay to come in. The save
+file holds only public halves, so nobody can use it, or a bay of their own, to play as somebody else elsewhere.
+
+**Bays have an id** in their save file, made on first start. Games remember which bay they met at which address and ask the player when
+another one answers there, or when a known bay turns up at a new address. If you move your bay, keep the save file and tell your friends
+that they will be asked once. Two servers from copies of one save file have the same id.
+
+**Limits** keep one visitor from spoiling it for the others:
+- Connections that have not signed in share 64 places. When these run out, the address with the most of them loses its oldest.
+- One internet address gets `--max-per-address` players and about 15 visits a minute after a first dozen. An IPv6 /64 counts as one address.
+- New players may move in at 6 a minute for the whole bay, after a first 60; from one internet address at 2 a minute, after a first 20.
+- Someone who comes and goes without doing anything leaves no save behind.
+- A full bay lets a returning player in if someone else has lost their connection, or is new and hasn't done anything yet.
+
+Addresses of private networks (`192.168.x.x`, `10.x.x.x`, `127.0.0.1`, Tailscale and so on) are not limited one by one, because a whole
+household or a reverse proxy may be behind one. `--trusted-proxy` takes addresses and ranges, separated by commas, such as
+`127.0.0.1,172.16.0.0/12`. Only connections from these are believed when they say, in `X-Forwarded-For`, whom they speak for. Name your
+own proxies only: whoever is on the list can claim any address.
+
+**Showing someone the door.** Set a password, or change it. To delete a save, with that player's outdoor furniture and fields, stop the server:
+```sh
+dassie-server --db dassie-bay.db --list-players
+dassie-server --db dassie-bay.db --remove-player "Newcomer 12"      # or its number: "#12"
+```
 
 ## systemd
 ```ini
@@ -78,7 +112,8 @@ WantedBy=multi-user.target
 Put `DASSIE_PASSWORD=...` in `/etc/dassie-bay.env`, readable by root only.
 
 ## Saves and backups
-The bay saves every minute and when it closes. The save is an SQLite database that the server holds locked while it runs, with recent
+The bay saves every minute and when it closes. If it can't, for instance because the disk is full, the log says so, players are told in the
+game, and it tries again every 15 seconds. The save is an SQLite database that the server holds locked while it runs, with recent
 changes in `dassie-bay.db-wal` beside it. To back up, stop the server, copy the file, and start it again. With Docker:
 ```sh
 docker stop bay
@@ -91,6 +126,9 @@ To move a bay you hosted from the game to a server, copy its file from the game'
 `profile.json` in the folder above holds your player key. Keep it private, and take it along when you change computers: without it a bay
 sees a new player.
 
+Bays from before players had keys (network protocol 3 and older) open as usual. A save in one gets its player's key when that player next
+comes in on the computer that the bay runs on, as you do in your own bay. Everybody else starts anew there.
+
 ## Updating
-Stop the server, back up, replace the program or image, start it. Players whose game speaks a different version of the network protocol are
-told so when they join.
+Stop the server, back up, replace the program or image, start it. Players need the same version of the game: one with another network
+protocol or with other maps and items is turned away with a word about which side to update.

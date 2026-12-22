@@ -22,10 +22,18 @@ Read [DESIGN.md](DESIGN.md) for the rules, the architecture and the asset contra
 To work in the Godot editor, run `scripts/play.sh` once, then open `game/`. The scripts copy the library to `game/bin/<platform>/`, where
 `game/dassie_bay.gdextension` looks for it. After changing Rust code run the script again.
 
+**Changing messages.** `crates/shared/tests/wire.txt` lists every type on the wire. When a message or a type inside one changes, raise
+`PROTOCOL_VERSION` in `crates/shared/src/lib.rs`, run `BLESS=1 cargo test -p dassie-shared --test wire` and commit the new list. Changes to
+`content/` need nothing: both sides compare a fingerprint of it when a player joins, so a server and a game built from different content
+turn each other away.
+
+**Changing saves.** New fields need `#[serde(default)]` on their struct, which the tests check on a save from the first version
+(`crates/server/tests/fixtures/bay_v1.sql`). Never change that file.
+
 The code is not formatted with rustfmt, so please don't run it over files you touch.
 
 ## Game options
-For tests and pictures. World options work only in a solo bay.
+For tests and pictures. World options work only in a solo bay, or in debug builds with `--host`, and only for the player at that computer.
 
 | | |
 |---|---|
@@ -38,7 +46,7 @@ For tests and pictures. World options work only in a solo bay.
 | `--hour`, `--day`, `--season`, `--weather` | When to start, and in what weather |
 | `--projects a,b`, `--give item:n,...`, `--gear` | Finished projects, things in the bag, all traversal gear |
 | `--script <steps>` | Steps separated by commas: `right:2`, `run_up:1.5`, `wait:1`, `slot:3`, `chat:hi`, `shot:/tmp/a.png`, or an input action such as `interact` or `menu_bag` |
-| `--shot <file>`, `--after <seconds>`, `--hide-ui` | Save a picture and quit (give a full path); wait before the script starts |
+| `--shot <file>`, `--after <seconds>`, `--hide-ui` | Save a picture and quit (give a full path); wait before the script starts. The exit code is 1 if the bay could not be entered |
 
 ```sh
 scripts/play.sh --solo --save test --at ember_springs --hour 13 --script interact,wait:3 --shot "$PWD/springs.png"

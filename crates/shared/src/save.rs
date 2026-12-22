@@ -19,11 +19,13 @@ pub struct Appearance {
 /// Hats a new arrival may pick in the character creator. Anything else worn in `Hello` is ignored.
 pub const STARTER_HATS: [&str; 7] = ["straw_hat", "sun_bonnet", "sailor_cap", "beanie", "explorer_hat", "leaf_hat", "bow_red"];
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Stack { pub item: Id, pub count: u32 }
 
 /// Fixed-size slot list. The first 10 slots are the hotbar.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Inventory { pub slots: Vec<Option<Stack>> }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -75,7 +77,8 @@ pub struct Collection {
     pub song_best: BTreeMap<Id, u32>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Buff { pub kind: BuffKind, pub power: u32, pub seconds: f32 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -91,7 +94,8 @@ pub struct Letter {
 }
 
 /// Furniture placed in a home or outdoors.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Placed { pub id: u32, pub item: Id, pub x: i32, pub y: i32, pub rot: u8, pub owner: PlayerId }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -167,7 +171,8 @@ impl Default for PlayerSave {
 pub fn xp_for_level(level: u32) -> u32 { let l = level.saturating_sub(1); 50 * l * (l + 1) }
 pub fn level_for_xp(xp: u32) -> u32 { (1..=10).rev().find(|l| xp >= xp_for_level(*l)).unwrap_or(1) }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Soil {
     pub x: i32, pub y: i32,
     pub watered: bool,
@@ -184,13 +189,18 @@ pub struct Soil {
 pub struct ProjectState { pub pebbles: u32, pub items: BTreeMap<Id, u32>, pub contributors: BTreeSet<PlayerId>, pub done: bool }
 
 /// Something a player put down for anyone to take. At dawn it goes back to them by post.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Dropped { pub id: u32, pub zone: Id, pub x: f32, pub y: f32, pub item: Id, pub count: u32, pub owner: PlayerId }
 
 /// Bay-wide state shared by everyone on the server.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WorldSave {
+    /// `BayId` in hex: how games recognise this bay, wherever it is hosted.
+    pub bay_id: String,
+    /// Highest player id ever given out here; none is used twice.
+    pub last_player: PlayerId,
     pub bay_name: String,
     pub time: f64,
     pub seed: u64,

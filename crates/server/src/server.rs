@@ -2,6 +2,7 @@
 use crate::db::{Batch, Db, Loaded, Writer};
 use crate::game::*;
 use crate::restore;
+use crate::gate::{AddressRange, Gate, Limits, Origin, TrustedProxies};
 use crate::net::{Cmd, Net, listen};
 use crate::systems::{self, session};
 use anyhow::{Context, Result, anyhow, bail};
@@ -18,6 +19,16 @@ use tokio::sync::mpsc;
 const AUTOSAVE: Duration = Duration::from_secs(60);
 /// Requested saves (someone left, a new day) wait at least this long after the last one.
 const SAVE_GAP: Duration = Duration::from_secs(3);
+
+/// While saving fails, try again this often, and remind everyone this often.
+const RETRY_SAVE: Duration = Duration::from_secs(15);
+const REMIND: Duration = Duration::from_secs(180);
+
+/// New players in a burst and per second: from one address on the internet, and altogether.
+const NEWCOMERS: (f32, f32) = (20.0, 1.0 / 30.0);
+const ALL_NEWCOMERS: (f32, f32) = (60.0, 0.1);
+/// In a full bay, someone who lost their connection keeps their place from strangers for this long.
+const KEPT_PLACE: f32 = 15.0;
 
 /// At most this much of each tick goes to messages.
 const COMMAND_TIME: Duration = Duration::from_millis(15);
@@ -40,6 +51,10 @@ pub struct ServerConfig {
     pub on_join: Option<JoinHook>,
     /// Runs before every tick. For test tools; also out of the server binary's reach.
     pub on_tick: Option<TickHook>,
+    /// Connections for one address on the internet. Addresses of private networks share no such limit.
+    pub max_per_address: usize,
+    /// Reverse proxies whose `X-Forwarded-For` is believed.
+    pub trusted_proxies: Vec<AddressRange>,
     /// Set when stopping means the host has gone home, not that the server restarts: guests are told this and stop trying.
     pub farewell: Option<String>,
 }
@@ -56,25 +71,29 @@ impl std::fmt::Debug for TickHook { fn fmt(&self, f: &mut std::fmt::Formatter<'_
 
 impl Default for ServerConfig {
     fn default() -> Self {
-        ServerConfig { bay_name: "Dassie Bay".into(), bind: None, password: String::new(), db_path: None, max_players: 16, pause_when_empty: true, on_join: None, on_tick: None, farewell: None }
+        ServerConfig { bay_name: "Dassie Bay".into(), bind: None, password: String::new(), db_path: None, max_players: 16, pause_when_empty: true, on_join: None, on_tick: None, max_per_address: 8, trusted_proxies: vec![], farewell: None }
     }
 }
 
 /// A running bay. Dropping it saves and stops it.
-pub struct ServerHandle { addr: SocketAddr, stop: Arc<AtomicBool>, thread: Option<JoinHandle<()>> }
+pub struct ServerHandle { addr: SocketAddr, stop: Arc<AtomicBool>, thread: Option<JoinHandle<Result<(), String>>> }
 
 impl ServerHandle {
     /// Where it actually listens.
     pub fn addr(&self) -> SocketAddr { self.addr }
     pub fn is_running(&self) -> bool { self.thread.as_ref().is_some_and(|t| !t.is_finished()) }
-    /// Says goodbye to everyone, saves everything and waits for it to be on disk.
-    pub fn shutdown(mut self) { self.stop_and_join(); }
-    fn stop_and_join(&mut self) {
+    /// Says goodbye to everyone, saves everything and waits for it to be on disk. An error means that it isn't.
+    pub fn shutdown(mut self) -> Result<()> { self.stop_and_join() }
+    fn stop_and_join(&mut self) -> Result<()> {
         self.stop.store(true, Ordering::Relaxed);
-        if let Some(t) = self.thread.take() && t.join().is_err() { tracing::error!("the game loop crashed"); }
+        match self.thread.take().map(JoinHandle::join) {
+            Some(Ok(Err(why))) => { tracing::error!("the bay could not be saved: {why}"); Err(anyhow!(why).context("the bay could not be saved")) }
+            Some(Err(_)) => { tracing::error!("the game loop crashed"); Err(anyhow!("the game loop crashed")) }
+            _ => Ok(()),
+        }
     }
 }
-impl Drop for ServerHandle { fn drop(&mut self) { self.stop_and_join(); } }
+impl Drop for ServerHandle { fn drop(&mut self) { let _ = self.stop_and_join(); } }
 
 /// Everything the server cannot run without.
 pub fn check_content(c: &Content) -> Result<()> {
@@ -114,9 +133,11 @@ pub fn start_with(config: ServerConfig, c: &'static Content) -> Result<ServerHan
     let mut bay = Bay::new(&config, c, loaded, writer);
     let (tx, rx) = mpsc::channel(4096);
     let net = Arc::new(Net {
-        password: config.password.clone(), cmds: tx, open: Default::default(),
+        password: config.password.clone(), cmds: tx, next: Default::default(),
+        bay: from_hex(&bay.g.world.bay_id).context("the bay has no id")?,
         // Room for reconnects and refusals on top of a full bay.
-        max_open: config.max_players * 2 + 32, next: Default::default(),
+        gate: Gate::new(Limits { waiting: 64, seated: config.max_players * 2 + 32, per_address: config.max_per_address.max(1) }),
+        proxies: TrustedProxies(config.trusted_proxies.clone()),
     });
     let stopping = stop.clone();
     let thread = std::thread::Builder::new().name("dassie-game".into()).spawn(move || {
@@ -132,11 +153,11 @@ pub fn start_with(config: ServerConfig, c: &'static Content) -> Result<ServerHan
         bay.run(rx, &stopping);
         // Farewells are on their way; give them a moment.
         let until = Instant::now() + Duration::from_millis(1500);
-        while net.open.load(Ordering::Relaxed) > 0 && Instant::now() < until { std::thread::sleep(Duration::from_millis(10)); }
+        while net.gate.count() > 0 && Instant::now() < until { std::thread::sleep(Duration::from_millis(10)); }
         runtime.shutdown_timeout(Duration::from_millis(200));
-        // Dropping the bay drops the writer, which waits for the disk.
-        drop(bay);
+        let saved = bay.writer.take().map_or(Ok(()), Writer::finish);
         tracing::info!("bay closed");
+        saved
     })?;
     tracing::info!(%addr, bay = config.bay_name, "bay open");
     Ok(ServerHandle { addr, stop, thread: Some(thread) })
@@ -144,9 +165,12 @@ pub fn start_with(config: ServerConfig, c: &'static Content) -> Result<ServerHan
 
 struct Bay {
     g: Game,
-    /// Token hash -> player.
-    tokens: HashMap<String, PlayerId>,
-    hashes: HashMap<PlayerId, String>,
+    /// `net::player_key` -> player. Players from before there were keys are still under their token's hash.
+    keys: HashMap<String, PlayerId>,
+    key_of: HashMap<PlayerId, String>,
+    /// New players lately, by address.
+    newcomers: HashMap<Origin, Allowance>,
+    all_newcomers: Allowance,
     conns: HashMap<u64, PlayerId>,
     /// The connection currently speaking for each online player.
     current: HashMap<PlayerId, u64>,
@@ -157,6 +181,8 @@ struct Bay {
     on_tick: Option<TickHook>,
     farewell: Option<String>,
     saved: Instant,
+    /// Saving fails; when everyone was last told.
+    unsaved: Option<Instant>,
 }
 
 impl Bay {
@@ -164,20 +190,23 @@ impl Bay {
         let fitting = loaded.world.is_some();
         let (mut world, taken) = loaded.world.unwrap_or_default();
         world.bay_name = clean_text(&config.bay_name, 32);
+        let nameless = from_hex::<16>(&world.bay_id).is_none();
+        if nameless { world.bay_id = to_hex(&random::<16>()); }
         let mut g = Game::with_content(c, world);
         g.pause_when_empty = config.pause_when_empty;
+        g.save_now = nameless;
         g.spawner.taken = taken;
-        let (mut tokens, mut hashes) = (HashMap::new(), HashMap::new());
-        for (hash, save) in loaded.players {
-            tokens.insert(hash.clone(), save.id);
-            hashes.insert(save.id, hash);
+        let (mut keys, mut key_of) = (HashMap::new(), HashMap::new());
+        for (key, save) in loaded.players {
+            keys.insert(key.clone(), save.id);
+            key_of.insert(save.id, key);
             g.offline.insert(save.id, save);
         }
         let map_hashes = restore::map_hashes(c);
         // A brand new bay has nothing to fit.
         if fitting { restore::fit(&mut g, &loaded.refs, &map_hashes); }
         systems::zones::ensure(&mut g, systems::zones::OVERWORLD);
-        Bay { g, map_hashes, tokens, hashes, conns: HashMap::new(), current: HashMap::new(), writer, max_players: config.max_players.max(1), on_join: config.on_join.clone(), on_tick: config.on_tick.clone(), farewell: config.farewell.clone(), saved: Instant::now() }
+        Bay { g, map_hashes, keys, key_of, newcomers: HashMap::new(), all_newcomers: Allowance::default(), unsaved: None, conns: HashMap::new(), current: HashMap::new(), writer, max_players: config.max_players.max(1), on_join: config.on_join.clone(), on_tick: config.on_tick.clone(), farewell: config.farewell.clone(), saved: Instant::now() }
     }
 
     fn run(&mut self, mut rx: mpsc::Receiver<Cmd>, stop: &AtomicBool) {
@@ -189,8 +218,10 @@ impl Bay {
             while Instant::now() < until { match rx.try_recv() { Ok(c) => self.command(c), Err(_) => break } }
             if let Some(TickHook(f)) = self.on_tick.clone() { guard("tick hook", || f(&mut self.g)); }
             guard("tick", || systems::tick(&mut self.g));
+            self.forget();
+            self.check_saving();
             let since = self.saved.elapsed();
-            if (since >= AUTOSAVE && !self.g.players.is_empty()) || (since >= SAVE_GAP && self.g.save_now) { self.save(); }
+            if (since >= if self.unsaved.is_some() { RETRY_SAVE } else { AUTOSAVE } && !self.g.players.is_empty()) || (since >= SAVE_GAP && self.g.save_now) { self.save(); }
             next += step;
             let now = Instant::now();
             if next > now { std::thread::sleep(next - now); }
@@ -204,14 +235,35 @@ impl Bay {
             self.g.send(p, ServerMsg::Refused { reason, retry: self.farewell.is_none() });
             guard("leave", || session::leave(&mut self.g, p));
         }
+        self.forget();
         self.save();
+    }
+
+    /// Those who left nothing behind are strangers again.
+    fn forget(&mut self) { for p in std::mem::take(&mut self.g.forgotten) { if let Some(k) = self.key_of.remove(&p) { self.keys.remove(&k); } } }
+
+    /// Players must know when what they do may be lost.
+    fn check_saving(&mut self) {
+        let failing = self.writer.as_ref().is_some_and(|w| w.trouble().is_some());
+        match self.unsaved {
+            None if !failing => {}
+            Some(t) if failing && t.elapsed() < REMIND => {}
+            _ => {
+                self.unsaved = failing.then(Instant::now);
+                for p in self.g.player_ids() { self.tell_unsaved(p); }
+            }
+        }
+    }
+    fn tell_unsaved(&mut self, p: PlayerId) {
+        if self.unsaved.is_some() { self.g.notice(p, NoticeKind::Warn, "The bay can't be saved right now! What you do may be lost. Whoever hosts it should check for free disk space.".to_string()); }
+        else { self.g.notice(p, NoticeKind::Good, "The bay is being saved again.".to_string()); }
     }
 
     fn command(&mut self, c: Cmd) {
         match c {
-            Cmd::Join { conn, token_hash, name, appearance, out } => {
+            Cmd::Join { conn, key, old, from, name, appearance, out } => {
                 let sent = out.clone();
-                if let Err(reason) = self.join(conn, token_hash, &name, appearance, out) {
+                if let Err(reason) = self.join(conn, key, old, from, &name, appearance, out) {
                     sent.send(ServerMsg::Refused { reason: reason.into(), retry: true });
                     sent.close();
                 }
@@ -231,21 +283,51 @@ impl Bay {
         }
     }
 
-    fn join(&mut self, conn: u64, hash: String, name: &str, appearance: Appearance, out: Outbox) -> Result<(), &'static str> {
-        let known = self.tokens.get(&hash).copied();
-        if known.is_none_or(|p| !self.g.players.contains_key(&p)) && self.g.players.len() >= self.max_players {
-            // Someone who dropped off makes room; they keep everything.
-            let longest = self.g.players.iter().filter_map(|(p, pl)| Some((*p, pl.lingering?))).max_by(|a, b| a.1.total_cmp(&b.1));
-            let Some((p, _)) = longest else { return Err("The bay is full right now.") };
-            session::leave(&mut self.g, p);
+    /// Someone has to go before another can come in: who dropped off longest ago, then, for old friends,
+    /// a newcomer who hasn't done a thing yet. Whoever goes keeps everything.
+    fn make_room(&mut self, stranger: bool) -> bool {
+        if self.g.players.len() < self.max_players { return true; }
+        let gone = self.g.players.iter().filter_map(|(p, pl)| Some((*p, pl.lingering?))).max_by(|a, b| a.1.total_cmp(&b.1));
+        let idle = || self.g.newcomers.iter().copied().find(|p| self.g.players.contains_key(p));
+        let out = match gone {
+            Some((p, t)) if !stranger || t >= KEPT_PLACE => p,
+            _ if stranger => return false,
+            _ => match idle() { Some(p) => p, None => return false },
+        };
+        self.g.send(out, ServerMsg::Refused { reason: "The bay is full, and a neighbour came home. Try again in a while!".into(), retry: false });
+        session::leave(&mut self.g, out);
+        true
+    }
+
+    /// New players are rationed, so that nobody can fill the bay with them.
+    fn may_move_in(&mut self, from: Origin) -> bool {
+        let tick = self.g.tick;
+        self.newcomers.retain(|_, a| !a.idle(tick));
+        if from.is_some() && !self.newcomers.entry(from).or_default().spend(tick, 1.0, NEWCOMERS.0, NEWCOMERS.1) { return false; }
+        self.all_newcomers.spend(tick, 1.0, ALL_NEWCOMERS.0, ALL_NEWCOMERS.1)
+    }
+
+    #[allow(clippy::too_many_arguments)] // the fields of `Cmd::Join`
+    fn join(&mut self, conn: u64, key: String, old: Option<String>, from: Origin, name: &str, appearance: Appearance, out: Outbox) -> Result<(), &'static str> {
+        self.forget();
+        // A save from before there were keys: from now on it belongs to this key, and the old secret is worth nothing.
+        if !self.keys.contains_key(&key) && let Some(p) = old.and_then(|o| self.keys.remove(&o)) {
+            self.keys.insert(key.clone(), p);
+            self.key_of.insert(p, key.clone());
+            self.g.offline_dirty.insert(p);
+            self.g.save_now = true;
         }
+        let known = self.keys.get(&key).copied();
+        if known.is_none_or(|p| !self.g.players.contains_key(&p)) && !self.make_room(known.is_none()) { return Err("The bay is full right now."); }
+        self.forget();
         let p = match known {
             Some(p) => { session::rename(&mut self.g, p, name); session::restyle(&mut self.g, p, &appearance); p }
             None => {
+                if !self.may_move_in(from) { return Err("Many new faces lately! Give the bay a minute, then try again."); }
                 let name = session::unique_name(&self.g, name);
                 let p = session::new_player(&mut self.g, name, appearance);
-                self.tokens.insert(hash.clone(), p);
-                self.hashes.insert(p, hash);
+                self.keys.insert(key.clone(), p);
+                self.key_of.insert(p, key);
                 p
             }
         };
@@ -254,6 +336,7 @@ impl Bay {
         let mut ok = false;
         guard("join", || ok = session::join(&mut self.g, p, out));
         if ok && let Some(JoinHook(f)) = self.on_join.clone() { guard("join hook", || f(&mut self.g, p)); }
+        if ok && self.unsaved.is_some() { self.tell_unsaved(p); }
         if ok { Ok(()) } else { Err("Something went wrong on the way in. Try again?") }
     }
 
@@ -263,7 +346,7 @@ impl Bay {
         let dirty = std::mem::take(&mut self.g.offline_dirty);
         let Some(w) = &self.writer else { return };
         let online = self.g.players.keys().copied();
-        let players = online.chain(dirty).filter_map(|p| Some((p, (self.hashes.get(&p)?.clone(), self.g.any_save(p)?.clone())))).collect();
+        let players = online.chain(dirty).filter_map(|p| Some((p, (self.key_of.get(&p)?.clone(), self.g.any_save(p)?.clone())))).collect();
         w.save(Batch { world: Some((self.g.world.clone(), self.g.spawner.taken.clone())), players, refs: Some(restore::refs_of(&self.g, &self.map_hashes)) });
     }
 }

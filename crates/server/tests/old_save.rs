@@ -1,0 +1,117 @@
+//! Bays people already have must open in every later version, and be theirs.
+mod common;
+use common::*;
+use dassie_server::*;
+use dassie_shared::*;
+use futures_util::SinkExt;
+use rusqlite::Connection;
+use serde::{Serialize, de::DeserializeOwned};
+use serde_json::Value;
+use std::path::Path;
+use tokio_tungstenite::tungstenite::Message;
+
+const ANNS_SECRET: &str = "0123456789abcdef0123456789abcdef";
+
+fn old_bay(path: &Path) -> Connection {
+    let db = Connection::open(path).unwrap();
+    db.execute_batch(include_str!("fixtures/bay_v1.sql")).unwrap();
+    db
+}
+
+async fn sign_in(server: &ServerHandle, who: &str, old: Option<&str>) -> (Ws, PlayerSave) {
+    let (mut ws, g) = knock(server.addr()).await;
+    let mut m = hello(&g, who, "Ann");
+    if let ClientMsg::Hello { old_token, .. } = &mut m { *old_token = old.map(Into::into); }
+    ws.send(Message::Binary(encode(&m).into())).await.unwrap();
+    let Some(ServerMsg::Welcome { save, .. }) = next(&mut ws).await else { panic!("not welcome") };
+    (ws, *save)
+}
+
+#[tokio::test]
+async fn a_bay_from_the_first_version_opens_and_changes_locks_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("bay.db");
+    drop(old_bay(&path));
+    let config = ServerConfig { db_path: Some(path.clone()), ..Default::default() };
+    let open = || start_with(config.clone(), Box::leak(Box::new(testkit::fixture()))).unwrap();
+    let server = open();
+    let (mut ws, ann) = sign_in(&server, "ann", Some(ANNS_SECRET)).await;
+    assert_eq!((ann.id, ann.name.as_str(), ann.pebbles, ann.sunstones), (1, "Ann", 1234, 2));
+    assert_eq!(ann.inventory.slots.iter().flatten().map(|s| (s.item.as_str(), s.count)).skip(7).collect::<Vec<_>>(), [("turnip_seeds", 7), ("wood", 42)]);
+    assert_eq!((ann.buffs[0].kind, ann.buffs[0].power, ann.mail[0].attached[0].count), (BuffKind::Speed, 1, 5));
+    assert_eq!((ann.home.tier, ann.home.placed[0].item.as_str(), ann.home.storage.slots[3].as_ref().map(|s| s.count)), (2, "wooden_table", Some(12)));
+    assert_eq!((ann.collection.found["sardine"], ann.friends["tilly"].level(), ann.travel.contains(&9)), ((4, 23.5), 2, true));
+    let zone = loop { if let Some(ServerMsg::EnterZone(z)) = next(&mut ws).await { break z; } };
+    assert_eq!((zone.soil[0].crop.as_deref(), zone.soil[0].age, zone.placed[0].item.as_str()), (Some("turnip"), 1, "wooden_chair"));
+    assert_eq!(zone.objects.iter().map(|o| o.0).collect::<Vec<_>>(), [0], "the felled tree");
+    // The old secret has done its work. Whoever else knows it is a stranger.
+    let (_ws, thief) = sign_in(&server, "thief", Some(ANNS_SECRET)).await;
+    assert_ne!(thief.id, 1);
+    server.shutdown().unwrap();
+
+    let key = |id: u32| Connection::open(&path).unwrap().query_row("SELECT token_hash FROM players WHERE id = ?1", [id], |r| r.get::<_, String>(0)).unwrap();
+    assert_eq!(key(1), format!("ed25519:{}", to_hex(&identity("ann").public())));
+    assert!(!key(2).starts_with("ed25519:"), "Bob hasn't been back yet");
+    let server = open();
+    let bay = knock(server.addr()).await.1.bay;
+    let (_ws, again) = sign_in(&server, "ann", None).await;
+    assert_eq!((again.id, again.pebbles), (1, 1234));
+    server.shutdown().unwrap();
+    assert_eq!(knock(open().addr()).await.1.bay, bay, "the bay keeps its id");
+}
+
+/// Take away any one field anywhere in a save: what is left must still load, or adding that field would
+/// have made every older save unreadable.
+fn any_field_may_be_new<T: Serialize + DeserializeOwned>(json: &str) {
+    fn objects(v: &Value, at: String, out: &mut Vec<(String, String)>) {
+        match v {
+            Value::Object(m) => for (k, v) in m { out.push((at.clone(), k.clone())); objects(v, format!("{at}/{k}"), out); },
+            Value::Array(a) => for (i, v) in a.iter().enumerate() { objects(v, format!("{at}/{i}"), out); },
+            _ => {}
+        }
+    }
+    // As this version writes it, so that later fields are tried as well.
+    let whole = serde_json::to_value(serde_json::from_str::<T>(json).unwrap()).unwrap();
+    let mut fields = vec![];
+    objects(&whole, String::new(), &mut fields);
+    assert!(fields.len() > 20);
+    for (at, k) in fields {
+        let mut less = whole.clone();
+        less.pointer_mut(&at).unwrap().as_object_mut().unwrap().remove(&k);
+        if let Err(e) = serde_json::from_value::<T>(less) { panic!("a save without {at}/{k} does not load: {e}"); }
+    }
+}
+
+#[test]
+fn saves_survive_new_fields() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = old_bay(&dir.path().join("bay.db"));
+    let get = |sql: &str| db.query_row(sql, [], |r| r.get::<_, String>(0)).unwrap();
+    any_field_may_be_new::<PlayerSave>(&get("SELECT save FROM players WHERE id = 1"));
+    let mut world: Value = serde_json::from_str(&get("SELECT save FROM world")).unwrap();
+    world["dropped"] = serde_json::json!([{"id": 9, "zone": "overworld", "x": 1.5, "y": 2.5, "item": "wood", "count": 3, "owner": 1}]);
+    world["projects"] = serde_json::json!({"bridge": {"pebbles": 5, "items": {"wood": 3}, "contributors": [1], "done": false}});
+    any_field_may_be_new::<WorldSave>(&world.to_string());
+}
+
+/// The disk fills up while people play: they are told, told again when it is over, and the host learns of it too.
+#[tokio::test(flavor = "multi_thread")]
+async fn players_hear_when_the_bay_cannot_be_saved() {
+    use std::sync::{Arc, atomic::{AtomicBool, Ordering::Relaxed}};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("bay.db");
+    // This disk is full whenever the bay is called "Trouble".
+    old_bay(&path).execute_batch("CREATE TRIGGER full BEFORE UPDATE ON world WHEN json_extract(NEW.save, '$.bay_name') = 'Trouble' BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END;").unwrap();
+    let full = Arc::new(AtomicBool::new(true));
+    let f = full.clone();
+    let on_tick = Some(TickHook(Arc::new(move |g| { g.world.bay_name = if f.load(Relaxed) { "Trouble" } else { "Fine" }.into(); g.save_now = true; })));
+    let server = start_with(ServerConfig { db_path: Some(path), on_tick, ..Default::default() }, Box::leak(Box::new(testkit::fixture()))).unwrap();
+    let mut a = Bot::join(server.addr(), "ann", "Ann").await;
+    a.wait(|m| matches!(m, ServerMsg::Notice { kind: NoticeKind::Warn, text, .. } if text.contains("can't be saved"))).await;
+    full.store(false, Relaxed);
+    a.wait(|m| matches!(m, ServerMsg::Notice { kind: NoticeKind::Good, text, .. } if text.contains("saved again"))).await;
+    full.store(true, Relaxed);
+    a.idle(200).await;
+    let end = tokio::task::spawn_blocking(move || server.shutdown()).await.unwrap();
+    assert!(format!("{:#}", end.unwrap_err()).contains("disk is full"));
+}

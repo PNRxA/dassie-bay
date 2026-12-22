@@ -1,5 +1,6 @@
 //! Connection to a bay: one background thread owning the socket, channels to
 //! the main thread, and automatic resume with backoff.
+use crate::known::{Doubt, Known};
 use dassie_shared::*;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::Once;
@@ -15,8 +16,19 @@ const SILENCE: Duration = Duration::from_secs(9);
 /// Give up resuming after this many attempts (about a minute and a half).
 const MAX_ATTEMPTS: u32 = 14;
 
-#[derive(Clone, Debug)]
-pub struct Hello { pub token: String, pub name: String, pub appearance: Appearance, pub password: String }
+/// No greeting for this long: whatever it is, it is not a bay of ours.
+const GREETING: Duration = Duration::from_secs(8);
+
+pub struct Hello {
+    pub identity: Identity,
+    /// `Profile::token`, only ever sent to this computer itself.
+    pub old_token: String,
+    pub name: String,
+    pub appearance: Appearance,
+    pub password: String,
+    /// Whom to expect; `None` for the bay inside this very game.
+    pub known: Option<Known>,
+}
 
 #[derive(Debug)]
 pub enum NetEvent {
@@ -25,6 +37,10 @@ pub enum NetEvent {
     Reconnecting(u32),
     /// Over. Human-readable reason.
     Failed(String),
+    /// Over before we told them anything: the player should have a look first.
+    Doubt(BayId, Doubt),
+    /// The bay that is about to welcome us.
+    Met(BayId),
 }
 
 pub struct Net { tx: Sender<ClientMsg>, rx: Receiver<NetEvent> }
@@ -87,11 +103,12 @@ fn run(url: &str, mut hello: Hello, out: &Receiver<ClientMsg>, events: &Sender<N
     let mut attempt = 0;
     loop {
         let end = match open(url) {
-            Ok(ws) => session(ws, &mut hello, out, events, &mut welcomed, &mut attempt),
+            Ok(ws) => session(ws, url, &mut hello, out, events, &mut welcomed, &mut attempt),
             Err(e) => End::Lost(e),
         };
         match end {
             End::Quit => return,
+            End::Doubt(bay, d) => { let _ = events.send(NetEvent::Doubt(bay, d)); return; }
             End::Fatal(reason) => { let _ = events.send(NetEvent::Failed(reason)); return; }
             End::Lost(reason) => {
                 attempt += 1;
@@ -108,7 +125,7 @@ fn run(url: &str, mut hello: Hello, out: &Receiver<ClientMsg>, events: &Sender<N
     }
 }
 
-enum End { Quit, Fatal(String), Lost(String) }
+enum End { Quit, Fatal(String), Lost(String), Doubt(BayId, Doubt) }
 type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
 
 fn tcp(s: &mut MaybeTlsStream<TcpStream>) -> Option<&mut TcpStream> {
@@ -142,10 +159,47 @@ fn would_block(e: &tungstenite::Error) -> bool {
     matches!(e, tungstenite::Error::Io(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted))
 }
 
-fn session(mut ws: Socket, hello: &mut Hello, out: &Receiver<ClientMsg>, events: &Sender<NetEvent>, welcomed: &mut bool, attempt: &mut u32) -> End {
+/// Is the other end of this connection on this computer?
+fn at_home(ws: &mut Socket) -> bool { tcp(ws.get_mut()).and_then(|s| s.peer_addr().ok()).is_some_and(|a| a.ip().to_canonical().is_loopback()) }
+
+/// The bay speaks first. While we wait, the player may change their mind.
+fn greeting(ws: &mut Socket, out: &Receiver<ClientMsg>) -> Result<Greeting, End> {
+    let until = Instant::now() + GREETING;
+    let theirs = |m: Mismatch| End::Fatal(match m {
+        Mismatch::NotABay => "Something answered there, but it isn't a Dassie Bay server.".into(),
+        Mismatch::Older => "This bay runs an older version of the game. Ask your friend to update it.".into(),
+        Mismatch::Newer => "This bay runs a newer version of the game. Please update yours.".into(),
+        Mismatch::Content { theirs } => format!("Your game ({}) and this bay ({theirs}) have different maps and items. Everyone needs the same version of the game.", env!("CARGO_PKG_VERSION")),
+    });
+    while Instant::now() < until {
+        loop { match out.try_recv() { Ok(_) => {} Err(TryRecvError::Empty) => break, Err(TryRecvError::Disconnected) => { let _ = ws.close(None); return Err(End::Quit) } } }
+        match ws.read() {
+            Ok(Message::Binary(b)) => return Greeting::decode(&b).map_err(theirs),
+            Ok(Message::Close(_)) => return Err(End::Lost("The bay hung up. It may be very busy.".into())),
+            Ok(_) => {}
+            Err(e) if would_block(&e) => std::thread::sleep(Duration::from_millis(5)),
+            Err(_) => return Err(End::Lost("The bay hung up. It may be very busy.".into())),
+        }
+    }
+    // Versions before 4 waited for us to speak.
+    Err(End::Lost("Nobody said hello. This bay may run an older version of the game.".into()))
+}
+
+fn session(mut ws: Socket, url: &str, hello: &mut Hello, out: &Receiver<ClientMsg>, events: &Sender<NetEvent>, welcomed: &mut bool, attempt: &mut u32) -> End {
     let lost = || End::Lost("The connection to the bay was lost.".into());
     let write = |ws: &mut Socket, m: &ClientMsg| match ws.write(Message::Binary(encode(m).into())) { Ok(()) => true, Err(e) => would_block(&e) };
-    let h = ClientMsg::Hello { version: PROTOCOL_VERSION, token: hello.token.clone(), name: hello.name.clone(), appearance: hello.appearance.clone(), password: hello.password.clone() };
+    let greeting = match greeting(&mut ws, out) { Ok(g) => g, Err(end) => return end };
+    let home = at_home(&mut ws);
+    // Nobody can stand between us and this computer, and people keep more than one bay on it.
+    if !home && let Some(known) = &hello.known && let Some(d) = known.doubt(url, &greeting.bay) {
+        let _ = ws.close(None);
+        return End::Doubt(greeting.bay, d);
+    }
+    let h = ClientMsg::Hello {
+        version: PROTOCOL_VERSION, content: greeting.content, key: hello.identity.public(), signature: hello.identity.answer(&greeting),
+        name: hello.name.clone(), appearance: hello.appearance.clone(), password: hello.password.clone(),
+        old_token: Some(hello.old_token.clone()).filter(|t| home && !t.is_empty()),
+    };
     if !write(&mut ws, &h) { return lost(); }
     let (mut last_in, mut last_ping) = (Instant::now(), Instant::now());
     let mut pings: Vec<(u32, Instant)> = vec![];
@@ -187,6 +241,11 @@ fn session(mut ws: Socket, hello: &mut Hello, out: &Receiver<ClientMsg>, events:
                         }
                         Ok(ServerMsg::Refused { reason, retry }) => return if retry && *welcomed { End::Lost(reason) } else { End::Fatal(reason) },
                         Ok(m) => {
+                            if let ServerMsg::Welcome { bay, .. } = &m {
+                                if events.send(NetEvent::Met(greeting.bay)).is_err() { return End::Quit; }
+                                // Should somebody else answer when we come back after a hiccup, that is worth asking about.
+                                if let Some(k) = &mut hello.known { k.expect(url, &greeting.bay, bay); }
+                            }
                             if matches!(m, ServerMsg::Welcome { .. }) { (*welcomed, live, *attempt) = (true, true, 0); }
                             // After a reconnect we still look the way we do now.
                             if let ServerMsg::Me(SelfUpdate::Appearance(a)) = &m { hello.appearance = a.clone(); }
@@ -232,6 +291,26 @@ mod tests {
         assert!(backoff(1) < 0.5 && backoff(3) > backoff(2) && backoff(30) == 8.0);
     }
 
+    fn hello(token: &str) -> Hello { Hello { identity: Identity::from_secret([1; 32]), old_token: token.into(), name: "n".into(), appearance: Default::default(), password: String::new(), known: Some(Known::default()) } }
+
+    /// Anything but a proper greeting ends in words a player understands, and before we have said a thing.
+    #[test]
+    fn strangers_learn_nothing() {
+        let mut newer = Greeting::new([0; 16]);
+        newer.version += 1;
+        let mut other = Greeting::new([0; 16]);
+        other.content[0] ^= 1;
+        for (says, why) in [(b"hello".to_vec(), "isn't a Dassie Bay"), (newer.encode(), "newer version"), (other.encode(), "different maps")] {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let net = Net::connect(format!("ws://{}/", l.local_addr().unwrap()), hello("t"));
+            let mut ws = tungstenite::accept(l.accept().unwrap().0).unwrap();
+            ws.send(Message::Binary(says.into())).unwrap();
+            assert!(!matches!(ws.read(), Ok(Message::Binary(_))));
+            let e = net.rx.recv_timeout(Duration::from_secs(10)).unwrap();
+            assert!(matches!(&e, NetEvent::Failed(r) if r.contains(why)), "{e:?}");
+        }
+    }
+
     #[test]
     fn refuses_politely_and_resumes() {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -240,8 +319,12 @@ mod tests {
         let server = std::thread::spawn(move || {
             for round in 0..3 {
                 let mut ws = tungstenite::accept(l.accept().unwrap().0).unwrap();
+                let g = Greeting::new([7; 16]);
+                ws.send(Message::Binary(g.encode().into())).unwrap();
                 let hello = ws.read().unwrap().into_data();
-                assert!(matches!(decode::<ClientMsg>(&hello), Ok(ClientMsg::Hello { ref token, .. }) if token == "t"));
+                let Ok(ClientMsg::Hello { key, signature, old_token, .. }) = decode(&hello) else { panic!("no hello") };
+                assert!(verify(&key, &signature, &g.challenge, &g.bay) && key == Identity::from_secret([1; 32]).public());
+                assert_eq!(old_token.as_deref(), Some("t"), "this computer may know us by it");
                 match round {
                     // Drop the line after the welcome: the client must come back by itself.
                     0 | 1 => ws.send(Message::Binary(welcome().into())).unwrap(),
@@ -249,13 +332,15 @@ mod tests {
                 }
             }
         });
-        let net = Net::connect(parse_address(&addr.to_string()).unwrap(), Hello { token: "t".into(), name: "n".into(), appearance: Default::default(), password: String::new() });
+        let net = Net::connect(parse_address(&addr.to_string()).unwrap(), hello("t"));
         let mut log = vec![];
         while log.last().is_none_or(|l: &String| !l.starts_with("failed")) {
             match net.rx.recv_timeout(Duration::from_secs(10)).unwrap() {
                 NetEvent::Msg(_) => log.push("welcome".to_string()),
                 NetEvent::Reconnecting(n) => log.push(format!("retry {n}")),
                 NetEvent::Failed(r) => log.push(format!("failed {r}")),
+                NetEvent::Met(b) => assert_eq!(b, [7; 16]),
+                NetEvent::Doubt(..) => panic!("not on this computer"),
             }
         }
         assert_eq!(log, ["welcome", "retry 1", "welcome", "retry 1", "failed nope"]);

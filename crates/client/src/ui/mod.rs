@@ -33,6 +33,8 @@ pub enum UiAction {
     /// Start the embedded server. `public` listens on the LAN/internet as well.
     StartLocal { bay: String, /** Name of its save file. */ file: String, public: bool, port: u16, password: String, profile: Profile },
     Join { address: String, password: String, profile: Profile },
+    /// `Join`, although this bay at this address does not fit what we remember.
+    JoinAnyway { address: String, password: String, profile: Profile, bay: BayId },
     Leave,
     Quit,
     SetHeldSlot(u8),
@@ -47,7 +49,14 @@ pub enum UiAction {
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
-pub struct Profile { pub name: String, pub appearance: Appearance, pub token: String }
+pub struct Profile {
+    pub name: String,
+    pub appearance: Appearance,
+    /// Secret half of the player's key (`dassie_shared::Identity`), in hex.
+    pub key: String,
+    /// What there was before keys. Bays on this computer may still have saves filed under it.
+    pub token: String,
+}
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -156,6 +165,12 @@ impl Ui {
 
     /// News from the app itself, over whatever is open.
     pub fn tell(&mut self, title: &str, text: String) { self.core.nav.push(Nav::Over(Box::new(screens::Note { title: title.into(), text }))); }
+
+    /// A question from the app itself, with what to do on a yes.
+    pub fn ask(&mut self, title: &str, words: &str, yes: &str, then: UiAction) {
+        let then: kit::Callback = std::rc::Rc::new(move |_, cx| cx.act(then.clone()));
+        self.core.nav.push(Nav::Over(Box::new(screens::Confirm::new(title, words, yes, then).or("Turn back"))));
+    }
 
     pub fn on_msg(&mut self, m: &ServerMsg, s: &ClientState) {
         self.ping.quiet = 0.0;

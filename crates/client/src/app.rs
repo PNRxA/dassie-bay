@@ -11,6 +11,7 @@
 mod drive;
 
 use crate::config::{self, Cli};
+use crate::known::Known;
 use crate::local::Local;
 use crate::net::{Hello, Net, NetEvent, parse_address};
 use crate::state::ClientState;
@@ -18,7 +19,7 @@ use crate::ui::{Phase, Profile, Settings, Ui, UiAction};
 use crate::world::World;
 use dassie_shared::*;
 use godot::classes::notify::NodeNotification;
-use godot::classes::{CanvasLayer, DirAccess, DisplayServer, Input, InputEvent, InputEventAction, Node2D, Time, display_server::WindowMode};
+use godot::classes::{CanvasLayer, DirAccess, DisplayServer, Input, InputEvent, InputEventAction, Node2D, Os, Time, display_server::WindowMode};
 use godot::prelude::*;
 
 #[derive(GodotClass)]
@@ -30,6 +31,9 @@ pub struct App {
     profile: Profile,
     phase: Phase,
     net: Option<Net>,
+    known: Known,
+    /// Where we are, or are going, and the bay that answered there.
+    visit: Visit,
     local: Option<Local>,
     ui: Option<Ui>,
     world: Option<World>,
@@ -41,11 +45,18 @@ pub struct App {
 }
 
 const PHOTOS: &str = "user://photos";
+/// A URL, or `HERE` for the bay inside this game.
+#[derive(Default)]
+struct Visit { url: String, bay: Option<BayId>, address: String, password: String }
+/// How the bays on this computer are remembered: one of their own answering elsewhere is worth a question.
+const HERE: &str = "this computer";
 
 /// Progress through `--script`.
 #[derive(Default)]
 struct ScriptRun {
     steps: std::collections::VecDeque<String>, left: f64, wait: f64, on: bool,
+    /// The bay could not be entered: whoever started this script must learn of it.
+    failed: bool,
     /// `--drive`: how much of the file has been read, and what is being logged.
     #[cfg(debug_assertions)]
     drive: drive::Drive,
@@ -56,13 +67,15 @@ impl INode for App {
     fn init(base: Base<Node>) -> Self {
         App {
             base, state: ClientState::default(), settings: Settings::default(), profile: Profile::default(), phase: Phase::Title,
-            net: None, local: None, ui: None, world: None, cli: Cli::default(),
+            net: None, known: Known::default(), visit: Visit::default(), local: None, ui: None, world: None, cli: Cli::default(),
             layer: None, shots: vec![], script: ScriptRun::default(),
         }
     }
 
     fn ready(&mut self) {
+        crate::log::start();
         self.settings = config::load_settings();
+        self.known = Known::load();
         let (profile, news) = config::load_profile();
         self.profile = profile;
         self.cli = config::cli();
@@ -95,6 +108,7 @@ impl INode for App {
         self.state = state;
         for a in self.ui().take_actions() { self.act(a); }
         self.take_shots();
+        crate::log::flush();
         #[cfg(debug_assertions)]
         self.drive(dt);
         if self.script.on { self.run_script(dt); }
@@ -117,7 +131,8 @@ impl INode for App {
     }
 
     fn exit_tree(&mut self) {
-        self.leave();
+        let _ = self.leave();
+        crate::log::flush();
         self.ui = None;
         self.world = None;
         crate::atlas::clear();
@@ -128,6 +143,7 @@ impl App {
     fn ui(&mut self) -> &mut Ui { self.ui.as_mut().expect("ready ran") }
 
     fn set_phase(&mut self, p: Phase) {
+        if let Phase::Failed(why) = &p && self.script.on { self.script.failed = true; godot_error!("script: not in the bay: {why}"); }
         self.phase = p.clone();
         self.ui().set_phase(p);
     }
@@ -138,6 +154,11 @@ impl App {
         while let Some(e) = self.net.as_ref().and_then(Net::poll) {
             match e {
                 NetEvent::Msg(m) => {
+                    if let ServerMsg::Welcome { bay, .. } = &*m && let Some(id) = &self.visit.bay {
+                        // Each bay of ours has an entry of its own.
+                        let at = if self.visit.url == HERE { format!("{HERE} ({bay})") } else { self.visit.url.clone() };
+                        self.known.remember(&at, id, bay);
+                    }
                     self.state.apply(&m);
                     #[cfg(debug_assertions)]
                     self.script.drive.heard(&m);
@@ -156,7 +177,16 @@ impl App {
                     self.state = state;
                 }
                 NetEvent::Reconnecting(n) => { self.state.connected = false; self.set_phase(Phase::Reconnecting(n)); }
-                NetEvent::Failed(reason) => { self.leave(); self.set_phase(Phase::Failed(reason)); }
+                NetEvent::Failed(reason) => { self.leave_and_tell(); self.set_phase(Phase::Failed(reason)); }
+                NetEvent::Met(bay) => self.visit.bay = Some(bay),
+                NetEvent::Doubt(bay, d) => {
+                    let words = d.words();
+                    let then = UiAction::JoinAnyway { address: self.visit.address.clone(), password: self.visit.password.clone(), profile: self.profile.clone(), bay };
+                    self.leave_and_tell();
+                    self.set_phase(Phase::Title);
+                    if self.script.on { self.script.failed = true; godot_error!("script: not in the bay: {words}"); }
+                    self.ui().ask("Is this the right bay?", &words, "Go in", then);
+                }
             }
         }
     }
@@ -166,7 +196,11 @@ impl App {
             UiAction::Send(m) => self.send(m),
             UiAction::StartLocal { bay, file, public, port, password, profile } => self.start_local(bay, file, public, port, password, profile),
             UiAction::Join { address, password, profile } => self.join(address, password, profile),
-            UiAction::Leave => { self.leave(); self.set_phase(Phase::Title); }
+            UiAction::JoinAnyway { address, password, profile, bay } => {
+                if let Ok(url) = parse_address(&address) { self.known.remember(&url, &bay, ""); }
+                self.join(address, password, profile);
+            }
+            UiAction::Leave => { let kept = self.leave(); self.set_phase(Phase::Title); self.tell_lost(kept); }
             UiAction::Quit => self.quit(),
             UiAction::SetHeldSlot(s) => { self.state.held_slot = s; self.send(ClientMsg::Hold(s)); }
             UiAction::BeginPlace { slot } => if let Some(w) = &mut self.world { w.begin_place(slot, &self.state) },
@@ -188,40 +222,50 @@ impl App {
 
     #[allow(clippy::too_many_arguments)]
     fn start_local(&mut self, bay: String, file: String, public: bool, port: u16, password: String, profile: Profile) {
-        self.leave();
+        self.leave_and_tell();
         self.set_phase(Phase::Connecting(if public { "Opening the bay...".into() } else { "Waking up the bay...".into() }));
         match Local::start(&bay, &file, public, port, &password, &self.cli.over) {
-            Ok((l, url)) => { self.local = Some(l); self.connect(url, password, profile); }
+            Ok((l, url)) => { self.local = Some(l); self.connect(url, true, password, profile); }
             Err(e) => self.set_phase(Phase::Failed(e)),
         }
     }
 
     fn join(&mut self, address: String, password: String, profile: Profile) {
-        self.leave();
+        self.leave_and_tell();
+        self.visit.address = address.clone();
         match parse_address(&address) {
-            Ok(url) => { self.set_phase(Phase::Connecting("Crossing the water...".into())); self.connect(url, password, profile); }
+            Ok(url) => { self.set_phase(Phase::Connecting("Crossing the water...".into())); self.connect(url, false, password, profile); }
             Err(e) => self.set_phase(Phase::Failed(e)),
         }
     }
 
-    fn connect(&mut self, url: String, password: String, mut profile: Profile) {
-        if profile.token.is_empty() { profile.token = self.profile.token.clone(); }
+    fn connect(&mut self, url: String, ours: bool, password: String, mut profile: Profile) {
+        (profile.key, profile.token) = (self.profile.key.clone(), self.profile.token.clone());
+        (self.visit.url, self.visit.bay, self.visit.password) = (if ours { HERE.into() } else { url.clone() }, None, password.clone());
         if self.profile != profile { config::save_profile(&profile); }
-        self.net = Some(Net::connect(url, Hello { token: profile.token.clone(), name: profile.name.clone(), appearance: profile.appearance.clone(), password }));
+        self.net = Some(Net::connect(url, Hello {
+            identity: profile.identity(), old_token: profile.token.clone(), name: profile.name.clone(), appearance: profile.appearance.clone(), password,
+            known: (!ours).then(|| self.known.clone()),
+        }));
         self.profile = profile;
     }
 
-    /// Leave the bay: closes the socket first so the server saves us, then stops ours.
-    fn leave(&mut self) {
+    /// Leave the bay: closes the socket first so the server saves us, then stops ours. An error: it could not be saved.
+    fn leave(&mut self) -> Result<(), String> {
         self.net = None;
-        if let Some(l) = self.local.take() { l.stop(); }
+        let kept = self.local.take().map_or(Ok(()), Local::stop);
         self.state = ClientState::default();
         if let Some(w) = &mut self.world { w.reset(); }
+        kept.map_err(|why| format!("Your bay could not be saved, so the last part of your visit is lost. Is the disk full?\n\n{why}"))
     }
+    fn leave_and_tell(&mut self) { let kept = self.leave(); self.tell_lost(kept); }
+    fn tell_lost(&mut self, kept: Result<(), String>) { if let Err(words) = kept { self.ui().tell("Your bay", words); } }
 
     fn quit(&mut self) {
-        self.leave();
-        if let Some(mut t) = self.base().get_tree_or_null() { t.quit(); }
+        // The window is about to go, so this needs one of its own.
+        if let Err(words) = self.leave() { if self.script.on { self.script.failed = true; godot_error!("{words}"); } else { Os::singleton().alert(&words); } }
+        let code = i32::from(self.script.on && self.script.failed);
+        if let Some(mut t) = self.base().get_tree_or_null() { t.quit_ex().exit_code(code).done(); }
     }
 
     fn start_cli(&mut self) {

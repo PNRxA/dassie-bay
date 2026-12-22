@@ -154,6 +154,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("journal_records", |u, _| open(u, Journal::at(3))),
     ("pause", |u, _| open(u, Pause)),
     ("confirm", |u, _| { let yes: Callback = std::rc::Rc::new(|_, _| {}); open(u, Confirm::new("Leave the bay?", "Everything is saved as you go. The bay will wait for you.", "Set sail", yes)); }),
+    ("doubt", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Moved { name: "Turnip Cove".into(), from: "bay.example.org:7345".into() }.words(), "Go in", super::UiAction::Leave); }),
     ("settings", |u, _| open(u, SettingsScreen::default())),
     ("controls", |u, _| open(u, SettingsScreen::controls())),
     ("controls_asking", |u, _| open(u, SettingsScreen::asking("interact"))),
@@ -187,7 +188,7 @@ fn stock(shop: &str) -> Vec<StockLine> {
 fn sample_book() -> book::Book {
     let now = book::unix_now();
     book::Book {
-        profile: super::Profile { name: "Juniper".into(), appearance: look(Species::Hyrax, 2, &[(WearSlot::Head, "straw_hat")]), token: String::new() }, created: true,
+        profile: super::Profile { name: "Juniper".into(), appearance: look(Species::Hyrax, 2, &[(WearSlot::Head, "straw_hat")]), ..Default::default() }, created: true,
         bays: vec![book::Bay { name: "Dassie Bay".into(), played: now - 3600, ..Default::default() }, book::Bay { name: "Turnip Cove".into(), played: now - 86400 * 3, ..Default::default() }],
         servers: vec![book::Server { address: format!("192.168.1.24:{DEFAULT_PORT}"), password: String::new(), played: now - 7200 }, book::Server { address: "bay.example.org".into(), password: "sunbeam".into(), played: now - 86400 * 9 }],
         host_port: DEFAULT_PORT, host_password: "sunbeam".into(), fake: true,

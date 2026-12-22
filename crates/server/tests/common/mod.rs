@@ -23,8 +23,29 @@ pub struct Bot {
     pub caps: MoveCaps,
 }
 
-pub fn hello(token: &str, name: &str) -> ClientMsg {
-    ClientMsg::Hello { version: PROTOCOL_VERSION, token: token.into(), name: name.into(), appearance: Appearance::default(), password: String::new() }
+/// Who `who` is, always the same.
+pub fn identity(who: &str) -> Identity {
+    let mut b = [0; 32];
+    for (i, c) in who.bytes().enumerate() { b[i % 32] ^= c.rotate_left(i as u32 / 32); }
+    Identity::from_secret(b)
+}
+
+pub fn hello(g: &Greeting, who: &str, name: &str) -> ClientMsg {
+    let me = identity(who);
+    ClientMsg::Hello {
+        version: PROTOCOL_VERSION, content: content_fingerprint(), key: me.public(), signature: me.answer(g),
+        name: name.into(), appearance: Appearance::default(), password: String::new(), old_token: None,
+    }
+}
+
+pub type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
+
+/// Connects and listens to the greeting.
+pub async fn knock(addr: SocketAddr) -> (Ws, Greeting) {
+    let mut ws = raw(addr).await;
+    let Some(Ok(Message::Binary(b))) = timeout(Duration::from_secs(5), ws.next()).await.expect("greets") else { panic!("no greeting") };
+    let g = Greeting::decode(&b).unwrap();
+    (ws, g)
 }
 
 pub async fn raw(addr: SocketAddr) -> WebSocketStream<MaybeTlsStream<TcpStream>> { connect_async(format!("ws://{addr}")).await.expect("connects").0 }
@@ -40,9 +61,9 @@ pub async fn next(ws: &mut WebSocketStream<MaybeTlsStream<TcpStream>>) -> Option
 }
 
 impl Bot {
-    pub async fn join(addr: SocketAddr, token: &str, name: &str) -> Bot {
-        let mut ws = raw(addr).await;
-        ws.send(Message::Binary(encode(&hello(token, name)).into())).await.unwrap();
+    pub async fn join(addr: SocketAddr, who: &str, name: &str) -> Bot {
+        let (mut ws, g) = knock(addr).await;
+        ws.send(Message::Binary(encode(&hello(&g, who, name)).into())).await.unwrap();
         let m = next(&mut ws).await;
         let Some(ServerMsg::Welcome { you, entity, save, world, .. }) = m else { panic!("expected welcome, got {m:?}") };
         let mut b = Bot {

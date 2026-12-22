@@ -22,8 +22,6 @@ pub struct Game {
     pub newcomers: BTreeSet<PlayerId>,
     /// Those who did; the server loop forgets their keys.
     pub forgotten: Vec<PlayerId>,
-    /// Highest player id handed out, so that none is used twice.
-    pub last_player: PlayerId,
     /// The player list changed; everyone hears about it shortly (`session::announce`).
     pub roster_changed: Cell<bool>,
     /// Transient state of the social systems.
@@ -130,6 +128,8 @@ impl Allowance {
         if ok { self.owed += cost; }
         ok
     }
+    /// Unused for ten minutes, by which time any budget is full again.
+    pub fn idle(&self, tick: u64) -> bool { tick.saturating_sub(self.at) > 600 * TICK_HZ as u64 }
 }
 
 impl Player {
@@ -215,7 +215,7 @@ impl Game {
         let rng = SmallRng::seed_from_u64(world.seed ^ world.time as u64);
         Game {
             c, world, players: HashMap::new(), offline: BTreeMap::new(), offline_dirty: BTreeSet::new(),
-            newcomers: BTreeSet::new(), forgotten: vec![], last_player: 0, roster_changed: Cell::new(false),
+            newcomers: BTreeSet::new(), forgotten: vec![], roster_changed: Cell::new(false),
             social: Default::default(), spawner: Default::default(), zones: HashMap::new(), rng, tick: 0, next_entity: 1, events: VecDeque::new(), save_now: false, pause_when_empty: true, profile: None,
         }
     }

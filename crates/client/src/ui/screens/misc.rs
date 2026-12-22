@@ -42,14 +42,18 @@ const TIPS: [&str; 10] = [
     "Birthday gifts count three times over.", "The museum shows where everything you're missing likes to hide.", "Touch every travel post you pass.", "Nothing here is urgent. Not even the turnips.",
 ];
 
-pub struct Confirm { title: String, words: String, yes: String, then: Callback }
-impl Confirm { pub fn new(title: &str, words: &str, yes: &str, then: Callback) -> Confirm { Confirm { title: title.into(), words: words.into(), yes: yes.into(), then } } }
+pub struct Confirm { title: String, words: String, yes: String, no: &'static str, then: Callback }
+impl Confirm {
+    pub fn new(title: &str, words: &str, yes: &str, then: Callback) -> Confirm { Confirm { title: title.into(), words: words.into(), yes: yes.into(), no: "Stay", then } }
+    /// Another word for no.
+    pub fn or(self, no: &'static str) -> Confirm { Confirm { no, ..self } }
+}
 impl Screen for Confirm {
     fn build(&mut self, _: &mut Cx) -> Gd<Control> {
         let then = self.then.clone();
         centred(boxed("panel", margin(6, 4, col_of(6, vec![
             hc(&self.title, col::WOOD).center(), read_para_c(&self.words, 200.0, col::INK),
-            row_of(4, vec![primary(&self.yes, move |_: &mut Confirm, cx| { cx.close(); push(Queued::Call(then.clone())); }).grow(), button("Stay", |s: &mut Confirm, cx| s.back(cx)).grow().first()]),
+            row_of(4, vec![primary(&self.yes, move |_: &mut Confirm, cx| { cx.close(); push(Queued::Call(then.clone())); }).grow(), button(self.no, |s: &mut Confirm, cx| s.back(cx)).grow().first()]),
         ]))))
     }
 }

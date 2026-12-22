@@ -11,3 +11,9 @@ postcard.workspace = true
 include_dir = "0.7"
 unicode-properties.workspace = true
 unicode-normalization.workspace = true
+sha2.workspace = true
+ed25519-dalek.workspace = true
+getrandom.workspace = true
+
+[dev-dependencies]
+serde-reflection = "0.7"

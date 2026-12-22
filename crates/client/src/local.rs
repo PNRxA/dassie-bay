@@ -2,11 +2,12 @@
 //! dedicated server, on its own threads, saving under `user://saves`.
 use crate::config::Overrides;
 use dassie_server::game::Game;
-use dassie_server::{JoinHook, ServerConfig, ServerHandle, start};
+use dassie_server::{JoinHook, OpenError, ServerConfig, ServerHandle, start};
 use dassie_shared::*;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 pub struct Local(ServerHandle);
 
@@ -15,36 +16,52 @@ impl Local {
     /// Solo listens on loopback on any free port; hosting listens to everyone.
     pub fn start(bay: &str, file: &str, public: bool, port: u16, password: &str, over: &Overrides) -> Result<(Local, String), String> {
         let port = if port == 0 { DEFAULT_PORT } else { port };
+        let over = overrides(public, over);
         let config = ServerConfig {
             bay_name: bay.to_string(),
             bind: public.then(|| SocketAddr::from((Ipv4Addr::UNSPECIFIED, port))),
             password: if public { password.to_string() } else { String::new() },
             db_path: Some(save_path(file)),
-            on_join: (*over != Overrides::default()).then(|| { let o = over.clone(); JoinHook(Arc::new(move |g, p| apply(g, p, &o))) }),
+            on_join: over.map(first_only),
             farewell: Some("The host has gone home, so the bay is closed for now. Everything you did is saved there.".into()),
             ..Default::default()
         };
         let server = start(config).map_err(|e| {
             tracing::error!("{e:#}");
-            trouble(&format!("{e:#}"), port)
+            why_closed(&e, port)
         })?;
         let url = format!("ws://127.0.0.1:{}/", server.addr().port());
         Ok((Local(server), url))
     }
 
     /// Saves everything and waits for it.
-    pub fn stop(self) { self.0.shutdown(); }
+    pub fn stop(self) -> Result<(), String> { self.0.shutdown().map_err(|e| format!("{e:#}")) }
+}
+
+/// Test options are for the bay of whoever typed them; released games don't open such a bay to others.
+fn overrides(public: bool, over: &Overrides) -> Option<Overrides> {
+    if *over == Overrides::default() { return None; }
+    if public && !cfg!(debug_assertions) { tracing::warn!("options that change the bay are ignored together with --host"); return None; }
+    Some(over.clone())
+}
+
+/// The first one in is the player at this computer. Friends, and coming back after a hiccup, change nothing.
+fn first_only(o: Overrides) -> JoinHook {
+    let done = AtomicBool::new(false);
+    JoinHook(Arc::new(move |g, p| if !done.swap(true, Relaxed) { apply(g, p, &o) }))
 }
 
 /// Why a bay would not open, in words that point the right way.
-fn trouble(why: &str, port: u16) -> String {
-    let has = |w: &[&str]| w.iter().any(|w| why.contains(w));
-    if has(&["listening on"]) { format!("Port {port} is already busy. Is another bay open on this computer?") }
-    else if has(&["newer version"]) { "This bay was last played with a newer version of the game. Update the game and it will open again. Nothing in it has been touched.".into() }
-    else if has(&["database is locked", "database table is locked"]) { "This bay is already open in another window.".into() }
-    else if has(&["not a database", "malformed", "reading the"]) { "This bay's save file is damaged and cannot be read. It has been left just as it is, in the saves folder.".into() }
-    else if has(&["disk is full", "full"]) { "There is no room left on the disk to open the bay.".into() }
-    else { format!("The bay couldn't open: {why}") }
+fn why_closed(e: &anyhow::Error, port: u16) -> String {
+    match e.downcast_ref::<OpenError>() {
+        Some(OpenError::InUse) => return "This bay is already open in another window.".into(),
+        Some(OpenError::TooNew) => return "This bay was last played with a newer version of the game. Update the game and it will open again. Nothing in it has been touched.".into(),
+        Some(OpenError::Damaged) => return "This bay's save file is damaged and cannot be read. It has been left just as it is, in the saves folder.".into(),
+        Some(OpenError::Full) => return "There is no room left on the disk to open the bay.".into(),
+        None => {}
+    }
+    if e.downcast_ref::<std::io::Error>().is_some_and(|e| e.kind() == std::io::ErrorKind::AddrInUse) { return format!("Port {port} is already busy. Is another bay open on this computer?"); }
+    format!("The bay couldn't open: {e:#}")
 }
 
 /// `user://saves/<file>.db`, one file per bay.
@@ -104,6 +121,41 @@ fn apply(g: &mut Game, p: PlayerId, o: &Overrides) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Whoever comes in after the player at this computer gets no presents, and doesn't move the clock.
+    #[test]
+    fn overrides_are_for_the_first_one_in() {
+        let o = Overrides { give: vec![("gold_bar".into(), 50)], hour: Some(19.0), ..Default::default() };
+        let hook = first_only(o.clone());
+        let mut g = dassie_server::testkit::game();
+        let (a, _ra) = dassie_server::testkit::join(&mut g, "Ann");
+        let (b, _rb) = dassie_server::testkit::join(&mut g, "Bob");
+        let gold = |g: &Game, p| g.save(p).unwrap().inventory.slots.iter().flatten().filter(|s| s.item == "gold_bar").map(|s| s.count).sum::<u32>();
+        (hook.0)(&mut g, a);
+        assert_eq!((gold(&g, a), g.time().minute_of_day()), (50, 19 * 60));
+        g.world.time += 60.0;
+        (hook.0)(&mut g, b);
+        (hook.0)(&mut g, a);
+        assert_eq!((gold(&g, a), gold(&g, b), g.time().minute_of_day()), (50, 0, 20 * 60));
+        assert_eq!(overrides(false, &o), Some(o.clone()));
+        assert_eq!(overrides(true, &o).is_some(), cfg!(debug_assertions));
+        assert_eq!(overrides(false, &Overrides::default()), None);
+    }
+
+    #[test]
+    fn closed_bays_say_why() {
+        let dir = crate::disk::tests::Dir::new("closed");
+        let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        let hold = std::net::TcpListener::bind(taken).unwrap();
+        let why = |c: ServerConfig, port| why_closed(&dassie_server::start_with(c, Box::leak(Box::new(dassie_server::testkit::fixture()))).err().unwrap(), port);
+        assert!(why(ServerConfig { bind: Some(taken), ..Default::default() }, 9).contains("Port 9 is already busy"));
+        drop(hold);
+        std::fs::write(dir.0.join("text.db"), "not a database at all, just words. ".repeat(50)).unwrap();
+        assert!(why(ServerConfig { db_path: Some(dir.0.join("text.db")), ..Default::default() }, 9).contains("damaged"));
+        // Not a word about other windows when the folder is the trouble.
+        let w = why(ServerConfig { db_path: Some(dir.0.join("text.db/bay.db")), ..Default::default() }, 9);
+        assert!(w.starts_with("The bay couldn't open") && w.contains("text.db"), "{w}");
+    }
+
     #[test]
     fn every_name_has_a_file_of_its_own() {
         let names = ["Our Bay", "our bay", "Our-Bay", "Our Bay!", "Дасси", "Тюлень", "Con", "aux", "../../etc/x", "  ", "", "🦭"];
@@ -120,10 +172,10 @@ mod tests {
     fn a_bay_that_will_not_open_says_why() {
         let dir = crate::disk::tests::Dir::new("bays");
         let config = |f: &str| ServerConfig { db_path: Some(dir.0.join(f)), ..Default::default() };
-        let why = |f: &str| start(config(f)).err().map(|e| trouble(&format!("{e:#}"), 1)).expect("must not open");
+        let why = |f: &str| start(config(f)).err().map(|e| why_closed(&e, 1)).expect("must not open");
         let first = start(config("a.db")).expect("opens");
         assert!(why("a.db").contains("another window"), "{}", why("a.db"));
-        first.shutdown();
+        first.shutdown().unwrap();
         // A later version leaves its layout number in the file's header.
         let mut bytes = std::fs::read(dir.0.join("a.db")).unwrap();
         bytes[60..64].copy_from_slice(&999u32.to_be_bytes());
@@ -131,6 +183,5 @@ mod tests {
         assert!(why("new.db").contains("newer version"), "{}", why("new.db"));
         std::fs::write(dir.0.join("bad.db"), "turnips ".repeat(1000)).unwrap();
         assert!(why("bad.db").contains("damaged"), "{}", why("bad.db"));
-        assert!(trouble("listening on 0.0.0.0:7: address in use", 7).contains("Port 7"));
     }
 }

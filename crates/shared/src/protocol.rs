@@ -14,9 +14,22 @@ pub fn decode<T: DeserializeOwned>(b: &[u8]) -> Result<T, postcard::Error> { pos
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum ClientMsg {
-    /// Must be first. `token` is a client-generated secret that identifies the
-    /// save; reconnecting with it resumes the same player.
-    Hello { version: u32, token: String, name: String, appearance: Appearance, password: String },
+    /// The answer to the bay's `Greeting`; the first message, and its first field, in every version.
+    /// The player is whoever holds `key`; signing in with it again resumes the same player.
+    Hello {
+        version: u32,
+        /// `content_fingerprint()`
+        content: [u8; 16],
+        key: PublicKey,
+        /// `Identity::answer`
+        signature: Vec<u8>,
+        name: String,
+        appearance: Appearance,
+        password: String,
+        /// The secret that identified a player before there were keys. Only ever sent to a bay on the
+        /// player's own computer, which then files that save under `key`.
+        old_token: Option<String>,
+    },
     /// One per fixed tick while moving, plus one after stopping. Applied in order.
     Input(MoveInput),
     Ping(u32),

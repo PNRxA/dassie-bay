@@ -1,8 +1,8 @@
 //! Things kept on this computer: settings, profile, and test command-line options.
 use crate::disk::{self, Read};
 use crate::ui::{Profile, Settings};
-use dassie_shared::{Season, Species, Weather};
-use godot::classes::{Crypto, Os, ProjectSettings};
+use dassie_shared::{Identity, Season, Species, Weather, to_hex, from_hex};
+use godot::classes::{Os, ProjectSettings};
 use godot::prelude::*;
 use serde::{Serialize, de::DeserializeOwned};
 use std::path::PathBuf;
@@ -37,8 +37,17 @@ pub fn save_settings(s: &Settings) {
 }
 fn json<T: Serialize>(v: &T) -> String { serde_json::to_string_pretty(v).expect("plain data") }
 
-/// A profile without its secret is no profile.
-fn parse_profile(text: &str) -> Option<Profile> { serde_json::from_str::<Profile>(text).ok().filter(|p| !p.token.is_empty()) }
+/// A profile without a secret is no profile.
+fn parse_profile(text: &str) -> Option<Profile> { serde_json::from_str::<Profile>(text).ok().filter(|p| from_hex::<32>(&p.key).is_some() || p.key.is_empty() && !p.token.is_empty()) }
+
+/// Profiles from before there were keys get theirs.
+fn with_key(mut p: Profile) -> Profile {
+    if from_hex::<32>(&p.key).is_none() { p.key = to_hex(&Identity::generate().secret()); }
+    p
+}
+impl Profile {
+    pub fn identity(&self) -> Identity { from_hex(&self.key).map_or_else(Identity::generate, Identity::from_secret) }
+}
 
 /// From a damaged file: the secret above all, and the name if it is still legible.
 fn salvage_profile(text: &str) -> Option<Profile> {
@@ -46,21 +55,24 @@ fn salvage_profile(text: &str) -> Option<Profile> {
         let after = text.split_once(&format!("\"{k}\""))?.1.trim_start().strip_prefix(':')?.trim_start().strip_prefix('"')?;
         after.split_once('"').map(|v| v.0.to_string())
     };
-    let token = field("token").filter(|t| t.len() >= 32 && t.chars().all(|c| c.is_ascii_hexdigit()))?;
+    let key = field("key").filter(|k| from_hex::<32>(k).is_some()).unwrap_or_default();
+    let token = field("token").filter(|t| t.len() >= 32 && t.chars().all(|c| c.is_ascii_hexdigit())).unwrap_or_default();
+    if key.is_empty() && token.is_empty() { return None; }
     let looks = serde_json::from_str::<serde_json::Value>(text).ok().and_then(|v| serde_json::from_value(v.get("appearance")?.clone()).ok());
-    Some(Profile { token, name: field("name").map(|n| dassie_shared::clean_text(&n, 16)).unwrap_or_default(), appearance: looks.unwrap_or_default() })
+    Some(Profile { key, token, name: field("name").map(|n| dassie_shared::clean_text(&n, 16)).unwrap_or_default(), appearance: looks.unwrap_or_default() })
 }
 
 /// Last used name and looks, with news for the player if the file was damaged.
-/// The token is created once and is the key to this player's saves on every
+/// The key is created once and opens this player's saves on every
 /// bay: it is only ever made anew when no file, backup or fragment has it, and
 /// a damaged file is moved aside, not overwritten.
 pub fn load_profile() -> (Profile, Option<String>) {
-    let fresh = || Profile { token: Crypto::new_gd().generate_random_bytes(24).as_slice().iter().map(|b| format!("{b:02x}")).collect(), ..Default::default() };
+    let fresh = || with_key(Profile::default());
     match disk::read(&real(PROFILE), parse_profile, salvage_profile) {
-        Ok(Read::Good(p)) => (p, None),
+        Ok(Read::Good(p)) => { let old = p.key.is_empty(); let p = with_key(p); if old { save_profile(&p); } (p, None) }
         Ok(Read::Fresh) => { let p = fresh(); save_profile(&p); (p, None) }
         Ok(Read::Rescued(p)) => {
+            let p = with_key(p);
             save_profile(&p);
             (p, Some("Your player file was damaged, so an earlier copy was put back. You are still you in every bay.".into()))
         }
@@ -80,7 +92,7 @@ pub fn load_profile() -> (Profile, Option<String>) {
 /// The profile on disk could not even be read: never write over it.
 static SEALED: AtomicBool = AtomicBool::new(false);
 pub fn save_profile(p: &Profile) {
-    if p.token.is_empty() || SEALED.load(Relaxed) { return; }
+    if p.key.is_empty() || SEALED.load(Relaxed) { return; }
     if let Err(e) = disk::write_kept(&real(PROFILE), &json(p), |t| parse_profile(t).is_some()) { godot_warn!("cannot save {PROFILE}: {e}"); }
 }
 
@@ -173,6 +185,21 @@ pub fn parse_cli(args: &[String]) -> Cli {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn older_profiles_get_a_key_and_keep_their_token() {
+        let t = "0123456789abcdef0123456789abcdef0123456789abcdef";
+        let old = parse_profile(&format!(r#"{{"name": "Ann", "token": "{t}"}}"#)).unwrap();
+        let new = with_key(old);
+        assert_eq!((new.name.as_str(), new.token.as_str(), new.key.len()), ("Ann", t, 64));
+        assert_eq!(with_key(new.clone()), new, "once");
+        assert_eq!(parse_profile(&json(&new)), Some(new.clone()));
+        assert!(parse_profile("{}").is_none() && parse_profile(r#"{"key": "short"}"#).is_none());
+        // Half a file still has the key in it.
+        let text = json(&new);
+        let cut = &text[..text.find("\"token\"").unwrap()];
+        assert_eq!(salvage_profile(cut).unwrap().identity().public(), new.identity().public());
+    }
+
     #[test]
     fn test_options() {
         let a: Vec<String> = "--solo --name Test --species seal --shot out.png --after 8 --at 12,3.5 --hour 19 --season autumn --weather rain --script right:2,interact".split(' ').map(String::from).collect();

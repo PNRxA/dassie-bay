@@ -18,8 +18,8 @@ const STARTER_PEBBLES: u32 = 500;
 
 /// A fresh save at the ferry dock. `name` must be clean and unique already. Kept once they do something (`Game::settle`).
 pub fn new_player(g: &mut Game, name: String, mut appearance: Appearance) -> PlayerId {
-    let id = g.players.keys().chain(g.offline.keys()).max().map_or(0, |m| *m).max(g.last_player) + 1;
-    g.last_player = id;
+    let id = g.players.keys().chain(g.offline.keys()).max().map_or(0, |m| *m).max(g.world.last_player) + 1;
+    g.world.last_player = id;
     appearance.palette %= 8;
     appearance.wearing.retain(|slot, item| *slot == WearSlot::Head && STARTER_HATS.contains(&item.as_str()));
     let mut s = PlayerSave { id, name, appearance, pebbles: STARTER_PEBBLES, ..Default::default() };

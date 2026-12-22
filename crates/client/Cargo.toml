@@ -16,5 +16,7 @@ serde.workspace = true
 serde_json.workspace = true
 postcard.workspace = true
 tracing.workspace = true
+anyhow.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }
 tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

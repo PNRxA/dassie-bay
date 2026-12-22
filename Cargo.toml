@@ -18,6 +18,9 @@ anyhow = "1"
 tracing = "0.1"
 unicode-properties = { version = "0.1", default-features = false, features = ["general-category"] }
 unicode-normalization = "0.1"
+sha2 = "0.10"
+ed25519-dalek = "2"
+getrandom = "0.3"
 
 [profile.dev]
 opt-level = 1
