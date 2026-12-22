@@ -92,7 +92,7 @@ pub fn breathes(npc: &NpcDef) -> bool {
 }
 
 /// Daylight that has come through a lot of water. Never too dark to see.
-pub fn grade([r, g, b]: [f32; 3]) -> [f32; 3] { let g = (g * 0.86).max(0.42); [(r * 0.60).max(0.27), g, b.max(0.66).max(g * 1.05)] }
+pub fn grade([r, g, b]: [f32; 3]) -> [f32; 3] { let g = (g * 0.86).max(0.42); [(r * 0.60).min(g * 0.72).max(0.27), g, b.max(0.66).max(g * 1.05)] }
 
 struct Bubble { pos: Vector2, t: f32, max: f32, size: i32, seed: f32 }
 
