@@ -1,4 +1,5 @@
-"""The twenty-four neighbours."""
+"""The neighbours. The two who live under the bay are in deep.py."""
+import deep
 import wear
 from folk import ARM_FRONT, Dino, Hyrax, Quad, Seal
 from kit import INK, WHITE, ell, flipx, limb, mix, poly, ramp, rows, spans
@@ -1207,4 +1208,4 @@ NPCS = {
     "granny": Granny("stone:0 stone:1.4 stone:2 stone:3 stone:4", "white", "yellow"),
     "yowl": Yowl("ink:0 brown:1 brown:1.5 brown:2 brown:3", "sand:0 sand:2 sand:3 white:2 white:3", "yellow"),
     "sunny": Sunny("wood:2 sand:1 sand:1.7 sand:2 sand:3", "sand:0 sand:2.5 sand:3 white:2 white:3", "orange"),
-}
+} | deep.NPCS

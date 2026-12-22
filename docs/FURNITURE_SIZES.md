@@ -122,3 +122,21 @@ Generated from `tools/art/items/sizes.py`; the sprites in the `furniture` atlas 
 | golden_hyrax | 1 | 1 | floor | 4 |  |  |  |  |
 | golden_seal | 1 | 1 | floor | 4 |  |  |  |  |
 | golden_dino | 1 | 1 | floor | 4 |  |  |  |  |
+| reef_lamp | 1 | 1 | floor | 1 |  |  | 4 |  |
+| bubble_chair | 1 | 1 | floor | 4 | yes |  |  |  |
+| kelp_curtain | 2 | 1 | wall | 1 |  |  |  |  |
+| coral_arch | 2 | 1 | floor | 2 |  |  |  |  |
+| tide_bell | 1 | 1 | floor | 1 |  |  |  |  |
+| fleece_rug | 2 | 2 | rug | 1 |  |  |  |  |
+| quill_mobile | 1 | 1 | wall | 1 |  |  |  |  |
+| map_rug | 3 | 2 | rug | 2 |  |  |  |  |
+| beetle_compass | 1 | 1 | surface | 1 |  |  |  |  |
+| picnic_quilt | 3 | 2 | rug | 2 |  |  |  |  |
+| painted_eggs | 1 | 1 | surface | 1 |  |  |  |  |
+| sledge_trophy | 1 | 1 | surface | 1 |  |  |  |  |
+| lantern_string | 2 | 1 | wall | 1 |  |  | 4 |  |
+| corn_garland | 2 | 1 | wall | 1 |  |  |  |  |
+| friendly_ghost | 1 | 1 | floor | 1 |  |  | 3 |  |
+| derby_plaque | 1 | 1 | wall | 1 |  |  |  |  |
+| carol_book | 1 | 1 | surface | 1 |  |  |  |  |
+| tide_glass | 1 | 1 | surface | 1 |  |  |  |  |

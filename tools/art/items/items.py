@@ -5,12 +5,13 @@ import pathlib
 import math
 import re
 
+import planned
 from reg import I
 from palette import RAMPS, c
 from px import OUT, Px
 
 DOC = pathlib.Path(__file__).resolve().parents[3] / "docs" / "IDS.md"
-PARTS = ["nature", "life", "dig", "farm", "food", "wear", "furnicon"]
+PARTS = ["nature", "life", "dig", "farm", "food", "wear", "sunken", "ranch", "furnicon"]
 
 
 def ids():
@@ -87,6 +88,7 @@ def build(add):
         t = I[k.removeprefix("recipe_")]
         I[k] = card(t if isinstance(t, Px) else from_img(t))
     want = [i for v in ids().values() for i in v] + ["unknown"]
+    want += [i for i in planned.ITEMS if i not in want]
     assert len(want) == len(set(want)), sorted(x for x in want if want.count(x) > 1)
     miss, extra = [i for i in want if i not in I], [i for i in I if i not in want]
     assert not miss and not extra, f"IDS.md and the icons disagree: missing {miss}, extra {extra}"

@@ -12,6 +12,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import wear  # noqa: E402
 import critters  # noqa: E402
+import herd  # noqa: E402
+import planned  # noqa: E402
+import swimmers  # noqa: E402
 from atlas import AtlasBuilder  # noqa: E402
 from kit import GAME  # noqa: E402
 from npcs import NPCS  # noqa: E402
@@ -34,17 +37,20 @@ def check(sheets):
     section = lambda h: re.search(rf"^## {h}\n(.*?)(?=^## |\Z)", ids, re.M | re.S)[1]  # noqa: E731
     frames = lambda n: json.loads((GAME / "atlas" / f"{n}.json").read_text())["frames"]  # noqa: E731
     npcs = [i for i in re.findall(r"^\| ([a-z]+) \|", section("NPCs"), re.M) if i != "id"]
+    npcs += [n for n in planned.NPCS if n not in npcs]
     pets = re.findall(r"([a-z_]+) \(", section("Companions"))
     ambient = re.findall(r"[a-z_]+", section(r"Critters \(ambient\)"))
     want = {f"wear/{w}_{d}" for k in ("head", "neck", "back") for w in kind(f"wearable {k}") for d in ("down", "up", "side")}
     want |= {f"portraits/{n}" for n in npcs} | {f"critters/bug_{b}" for b in kind("bug")} | {f"critters/{x}" for x in ambient}
+    want |= {f"wear/{w}_{d}" for w in planned.WEAR for d in ("down", "up", "side")} | {f"critters/bug_{b}" for b in planned.DIVES}
+    want |= {f"critters/{k}" for k in herd.sprites()}
     want |= {f"critters/{p}_{d}" for p in pets for d in ("down", "up", "side")}
     want |= {"critters/fish_shadow_small", "critters/fish_shadow_big", "critters/dig_spot"}
     have = {f"{a}/{k}" for a in ("wear", "portraits", "critters") for k in frames(a)}
     names = {f"npc_{n}" for n in npcs} | {f"player_{s}_{i}" for s in ("dinosaur", "seal", "hyrax") for i in range(8)}
     missing = sorted(want - have) + sorted(names - set(sheets))
     extra = sorted(have - want) + sorted(set(sheets) - names)
-    assert len(npcs) == 24 and len(pets) == 8, (npcs, pets)
+    assert len(npcs) == 26 and len(pets) == 8, (npcs, pets)
     assert not missing and not extra, f"missing {missing}, unknown {extra}"
     for n, im in sheets.items():
         z = im.height // 3
@@ -85,6 +91,11 @@ def main():
         atlas.add(key, critters.shadow(*size), size[0] // 2, size[1] // 2, 3)
     ims, ox, oy, _ = critters.dig_spot()
     atlas.add("dig_spot", ims, ox, oy - 2)
+    swim, animals = swimmers.table(), herd.sprites()
+    for key, (ims, ox, oy, fps) in swim.items():
+        atlas.add(key, ims, ox, oy, fps)
+    for key, ims in animals.items():
+        atlas.add(key, ims, 12, 21, 8)
     atlas.save()
     check(sheets)
     if shots:
@@ -94,6 +105,8 @@ def main():
         contact([crop(sheets[f"npc_{n}"], r, i) for n in NPCS for r, i in views], 20, 4, 0).save(shots / "art_npcs.png")
         contact([im for ims in faces.values() for im in ims], 12, 4, 3).save(shots / "art_portraits.png")
         small = [im for ims, *_ in world.values() for im in ims[:2]]
+        contact([im for ims in animals.values() for im in ims[:2]], 24, 4, 2).save(shots / "art_herd.png")
+        contact([im for ims, *_ in swim.values() for im in ims], 12, 4, 2).save(shots / "art_swimmers.png")
         contact([im for ims in pets.values() for im in ims] + small, 24, 4, 2).save(shots / "art_critters.png")
 
 if __name__ == "__main__":

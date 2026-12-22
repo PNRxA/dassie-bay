@@ -1,5 +1,6 @@
 """Inventory icons for furniture: scaled down from the placed sprites, or drawn by hand where that turns to mush."""
 from furniture import beast, sprites
+from havenicon import HAND as MORE
 from px import Px
 from reg import put
 
@@ -471,8 +472,8 @@ def build():
             put(k, figure(kind, "yellow", "purple", ("wood", 0), 0))
         elif k.endswith("_statue"):
             put(k, figure(k[:-7], "stone", "stone", ("stone", 0), 1))
-        elif HAND.get(k):
-            rows, ramps, x, y = HAND[k]
+        elif HAND.get(k) or k in MORE:
+            rows, ramps, x, y = HAND.get(k) or MORE[k]
             put(k, Px(16, 16).s(rows, ramps, x, y).outline())
         else:
             xs, ys = [c[0] for c in src.p], [c[1] for c in src.p]

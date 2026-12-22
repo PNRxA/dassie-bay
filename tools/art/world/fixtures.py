@@ -365,6 +365,7 @@ EMB = {
     "mend_ferry": (["...w...", "...ww..", "...www.", "...b...", "rrrrrrr", ".rrrrr.", "w.w.w.w"], dict(w="water2", b="wood1", r="red2")),
     "moon_gate": (["..yyy..", ".yyy...", "yyy....", "yyy...p", "yyy....", ".yyyp..", "..yyy.."], dict(y="yellow1", p="purple2")),
     "grand_baobab": (["..ggg..", ".ggggg.", "ggggggg", ".gbbbg.", "..bbb..", "..bbb..", ".bbbbb."], dict(g="grass2", b="brown2")),
+    "diving_bell": (["...r...", "...r...", "..yyy..", ".yyyyy.", ".ybbby.", ".yyyyy.", "w.w.w.w"], dict(r="wood2", y="yellow1", b="water3", w="water2")),
 }
 
 

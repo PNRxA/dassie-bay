@@ -8,7 +8,7 @@ from sizes import OBJ, SEASONS
 def frames(ids, seasons=False):
     import importlib
     D = {}
-    for m in ("nature", "buildings", "fixtures", "interior"):
+    for m in ("nature", "buildings", "fixtures", "interior", "together", "garden"):
         try:
             D.update(importlib.import_module(m).D)
         except ModuleNotFoundError as e:

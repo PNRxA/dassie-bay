@@ -3,6 +3,7 @@ import math
 
 from PIL import Image
 
+from palette import c
 from px import Px
 
 TAU = math.tau
@@ -462,3 +463,62 @@ def build(add):
                 sh.putpixel((x, y), (30, 24, 52, 92 if d < .6 else 60))
     add("shadow", [sh], 8, 3)
     add("light", [radial(64, (255, 255, 255), 1.5)], 32, 32)
+    deep(add)
+
+
+# -- under the bay -----------------------------------------------------------------------------------
+def deep(add):
+    fr = []
+    for k, r in enumerate((1.2, 1.7, 2.3, 2.8, 3.2)):     # a bubble swelling as it climbs, then bursting
+        p, d = Px(9, 9), k % 2
+        ring(p, 4 + d * .4, 4, r, r, "ice", 3).dot(4 - r * .5, 4 - r * .5, "white", 3)
+        for a in (40, 60, 20):
+            p.dot(round(4 + d * .4 + r * math.cos(math.radians(a))), round(4 + r * math.sin(math.radians(a))), "ice", 1)
+        fr.append(p)
+    pop = Px(9, 9)
+    for a in range(0, 360, 60):
+        pop.dot(4 + 3.6 * math.cos(math.radians(a)), 4 + 3.6 * math.sin(math.radians(a)), "white", 3)
+    add("bubble", [p.img() for p in fr + [pop]], 4, 4, 6)
+
+    # A bowl of air for those who are not seals: 24x22, mostly see-through; the anchor is the top row of the skull.
+    fr = []
+    for k in range(4):
+        im = Image.new("RGBA", (24, 22), (0, 0, 0, 0))
+        for y in range(22):
+            for x in range(24):
+                e = math.hypot((x - 11.5) / 11.9, (y - 10.5) / 10.9)
+                if e > 1:
+                    continue
+                if e > .9:
+                    lit = (x - 11.5) + (y - 10.5) < 0
+                    im.putpixel((x, y), (*c("ice", 3 if lit else 1)[:3], 235))
+                elif e > .8:
+                    im.putpixel((x, y), (*c("ice", 3)[:3], 110))
+                else:
+                    im.putpixel((x, y), (*c("ice", 3)[:3], 34))
+        g = Px(24, 22).dots([(5, 5), (4, 6), (4, 7), (6, 4), (7, 3), (3, 8), (5, 6)], "white", 3).dots([(19, 15), (18, 16)], "ice", 3)
+        g.dot(18 - (k == 1), 8 - k, "white", 3, 200).dot(16, 5 + (k + 2) % 4, "white", 3, 120)
+        fr.append(Image.alpha_composite(im, g.img()))
+    add("bubble_helmet", fr, 12, 6, 4)
+
+    # Light through the surface: a net of bright threads that tiles in space (64x64) and time (eight frames).
+    n, fr = 64, []
+    seeds = [((i * 37 + 11) % n, (i * 53 + i * i * 7 + 5) % n, i * 2.399, 3.4 + i % 3) for i in range(17)]
+    for k in range(8):
+        t = 2 * math.pi * k / 8
+        pts = [(x + a * math.cos(t + ph), y + a * math.sin(t + ph * 1.7)) for x, y, ph, a in seeds]
+        im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+        for y in range(n):
+            for x in range(n):
+                u = x + 3.2 * math.sin(2 * math.pi * y * 2 / n + t) + 1.6 * math.sin(2 * math.pi * (y * 3 + x) / n)      # bend the threads
+                v = y + 2.6 * math.sin(2 * math.pi * x * 2 / n - t) + 1.4 * math.sin(2 * math.pi * (x * 3 - y) / n)
+                ds = sorted(math.hypot((u - px + n / 2) % n - n / 2, ((v - py + n / 2) % n - n / 2) * 1.35) for px, py in pts)
+                e = ds[1] - ds[0]
+                knot = ds[2] - ds[0]
+                w = 2.4 if knot < 4 else 1.5 if knot < 9 else .8                  # thick where threads meet, thin between
+                if e < w:
+                    im.putpixel((x, y), (236, 255, 250, 120 if knot < 4 else 84 if knot < 9 else 56))
+                elif e < w + 1.2:
+                    im.putpixel((x, y), (200, 244, 246, 36))
+        fr.append(im)
+    add("caustics", fr, 0, 0, 6)

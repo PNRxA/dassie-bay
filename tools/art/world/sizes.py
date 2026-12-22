@@ -73,7 +73,7 @@ o("market_stall seed_stall_obj bait_stall_obj ferry_stall_obj", (3, 1), (56, 52)
 o("sunstone_stall_obj", (3, 1), (56, 52), 4, flags="W", light=2)
 o("sun_rock", (0, 0), (48, 32), flags="F", note="3x2 tiles, walkable so friends can pile on")
 o("choir_stage", (0, 0), (80, 48), flags="F", note="5x3 tiles, walkable stage")
-o("project_fix_fountain project_repair_bridge project_relight_lighthouse project_rebuild_choir_hall project_clear_mine project_restore_springs project_mend_ferry project_moon_gate project_grand_baobab",
+o("project_fix_fountain project_repair_bridge project_relight_lighthouse project_rebuild_choir_hall project_clear_mine project_restore_springs project_mend_ferry project_moon_gate project_grand_baobab project_diving_bell",
   (2, 1), (32, 40), flags="W")
 o("flag_belly_slide flag_village_dash flag_bay_swim flag_kopje_scramble flag_vale_run", (1, 1), (24, 40), 0, flags="A")
 o("campfire", (1, 1), (24, 30), 4, flags="A", light=4)
@@ -138,6 +138,27 @@ o("stalagmite", (1, 1), (20, 32), 2)
 o("crystal_cluster", (1, 1), (28, 32), 6, light=2)
 o("cave_pool", (0, 0), (48, 32), flags="FA", note="3x2 tiles")
 o("glow_shroom", (0, 0), (20, 22), 2, light=2)
+# --- done together
+o("big_pot", (2, 1), (40, 44), 4, flags="AW", light=2)
+o("seesaw seesaw_left seesaw_right", (0, 0), (64, 32), note="4 tiles wide, over water; level, left end down, right end down. Seats: 7 px in from each end, plank top 17 px (level), 10 px (low), 24 px (high) above the anchor's bottom")
+o("big_dig_0 big_dig_1 big_dig_2 big_dig_3", (0, 0), (64, 48), flags="F", note="4x3 tiles; roped off, then the skeleton in three stages")
+o("guestbook_obj", (1, 1), (20, 30), 2, flags="W")
+# --- the ranch
+o("door_ranch", (0, 0), (48, 48), 16, (0, 0), "W", note="gate; anchor = the walkable tile in the opening, fences go on either side")
+o("exit_ranch", (0, 0), (32, 16), 8, (0, 0), "F", note="trodden earth")
+o("ranch_shed", (5, 2), (92, 88), 6, (1, 0), "W", note="door is only drawn; feed room on the right")
+o("ranch_nursery", (2, 1), (40, 40), 4, flags="W", light=2)
+o("feed_trough", (2, 1), (32, 22), flags="W")
+# --- the Sunken Garden
+o("door_sunken_garden", (0, 0), (64, 80), 36, (0, 0), "W", 2, note="crane on dry shore; the bell hangs over the anchor, the crane's foot covers the 2 tiles left of it")
+o("exit_sunken_garden", (0, 0), (32, 32), 8, (0, 0), "F", 2, note="light down the bell rope")
+o("founders_bell", (3, 1), (56, 60), 4, light=1.5)
+o("kelp_tall", (1, 1), (24, 64), 4, flags="A")
+o("coral_fan", (1, 1), (32, 32), 8)
+o("coral_tower", (2, 1), (36, 48), 2)
+o("anemone", (0, 0), (24, 20), 4, flags="A")
+o("sunken_arch", (0, 0), (64, 68), 8, note="3 tiles wide, walk through")
+o("bubble_vent", (0, 0), (20, 40), 2, flags="A")
 
 HEAD = """# Object sizes
 

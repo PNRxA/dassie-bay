@@ -212,6 +212,25 @@ def snorkel_mask(cv, x, y, d):
         cv.dot(x + a, y - 1, WHITE)
 
 
+@item(HEAD)
+def bubble_helm(cv, x, y, d):
+    """A glass bowl over the whole head on a brass collar; the glass is mostly rim and gleams, so the face shows."""
+    x += 2 if d == "side" else 0
+    top, ws = y - 6, [8, 12, 16, 18, 20, 22, 22, 24, 24, 24, 24, 24, 24, 24, 24, 22, 22, 20]
+    glass = spans(x, top, ws)
+    rim = {q for q in glass if any((q[0] + a, q[1] + b) not in glass for a, b in ((1, 0), (-1, 0), (0, -1)))}
+    cv.flat(glass, "ice:3", own="ice")
+    cv.flat({q for q in rim if not (q[0] < x and q[1] < y + 4)}, "ice:2", own="ice")
+    cv.glass = {q: cv.px[q] for q in glass - rim}      # made see-through in sprites()
+    s = 1 if d == "up" else -1
+    cv.flat({(x + s * 8, y - 1), (x + s * 7, y - 2), (x + s * 9, y), (x + s * 9, y + 1), (x + s * 6, y - 3), (x + s * 5, y - 3)}, WHITE)
+    cv.part(spans(x, y + len(ws) - 7, [20, 22, 20]), GOLD)
+    for i in (-8, -3, 2, 7):
+        cv.dot(x + i, y + len(ws) - 6, "wood:1")
+    if d == "up":
+        cv.part(rows(y + len(ws) - 9, [(-2, 1)] * 3, x), "teal")
+
+
 def hood(cv, x, y, d, r):
     """Hood that frames the face; full from behind."""
     if d == "up":
@@ -545,6 +564,24 @@ def leaf_cape(cv, x, y, d):
 
 
 @item(BACK)
+def fleece_poncho(cv, x, y, d):
+    """Raw fleece with two woven bands. From the front the body hides all but the shoulders and the hanging corners, so those are wide."""
+    r = "wood:1 sand:1.4 sand:2.2 sand:3 white:3"
+    if d == "side":
+        m = cv.part(rows(y - 2, [(-3, 6), (-4, 7), (-5, 8), (-6, 8), (-7, 8), (-8, 8), (-8, 8), (-7, 7)], x), r)
+    else:
+        m = cv.part(spans(x, y - 2, [14, 16, 18, 20, 22, 23, 23, 21]) if d == "up" else spans(x, y - 3, [20, 22, 22, 24, 25, 26, 27, 28, 29, 30, 30, 28]), r)
+    y1 = max(q[1] for q in m)
+    band = y + 5 if d == "down" else y + 1
+    cv.flat({q for q in m if q[1] == band and q[0] % 2}, "orange:2")
+    cv.flat({q for q in m if q[1] == band + 1}, "teal:2")
+    cv.flat({q for q in m if q[1] == y1 and q[0] % 2}, "sand:1")
+    if d != "down":                                              # rolled collar, soft where it meets the drape
+        cv.part(rows(y - 3, [(-4, 6)], x) if d == "side" else spans(x, y - 3, [14]), r)
+        cv.flat({(x + i, y - 2) for i in (range(-3, 6) if d == "side" else range(-6, 6))}, "sand:1.6", clip=m)
+
+
+@item(BACK)
 def star_cloak(cv, x, y, d):
     m = cape(cv, x, y, d, "ink:0 purple:0 purple:0.6 purple:1 purple:1.5", hem="yellow:2")
     pts = {"up": [(-5, 2), (3, 1), (-1, 5), (6, 5), (-6, 7)], "down": [(-12, 5), (11, 4), (-11, 8), (12, 7)], "side": [(-5, 3), (-8, 6)]}[d]
@@ -678,6 +715,9 @@ def sprites():
             cv = Canvas(96)
             fn(cv, 48, 48, d)
             cv.finish()
+            for q, v in getattr(cv, "glass", {}).items():
+                if cv.px[q] == v:
+                    cv.px[q] = (*v[:3], 52)
             x0, y0, x1, y1 = bbox(cv.px)
             out[f"{name}_{d}"] = (cv.image().crop((x0, y0, x1 + 1, y1 + 1)), 48 - x0, 48 - y0)
     return out

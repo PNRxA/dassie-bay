@@ -1,4 +1,6 @@
 """The `ui` atlas: cream paper, honey wood, rounded corners, plus every icon and the title logo."""
+import math
+
 from px import Px
 
 U = {}  # key -> (frames, fps)
@@ -1076,9 +1078,67 @@ def misc():
         put("medal_" + k, p.blit(q))
 
 
+def together():
+    """Buttons for the ranch and the treasure map, and the eight stamps of the visitors' book."""
+    ic("icon_ranch", """
+        ......33
+        ....333322
+        ..3333332222
+        33333333222222
+        .1ffffffffff1
+        .1fddddfffff1
+        .1ddcdddddff1
+        .1dddcddxddf1
+        gggggggggggggg
+        f.ddf.ddf.ddf
+        gggggggggggggg
+        f.x.f.x.f.x.f
+        """, "red sand wood")
+    ic("icon_treasure", """
+        ..333333333333
+        .33333333333332
+        .3kk3333333333.
+        .3kkk33a33a332
+        .33kk333aa33.
+        .33333333aa332
+        .3333a33a33a32
+        .333333333333.
+        .33a3333333332
+        .3333333333332
+        ..222222222222
+        """, "sand red teal grass")
+    # Ink on paper: one colour each, with worn patches where the pad was dry
+    marks = [("red", "paw"), ("water", "wave"), ("grass", "leaf"), ("orange", "sun"), ("purple", "star"), ("teal", "fish"), ("pink", "shell"), ("wood", "acorn")]
+    art = {
+        "paw": "...33..33\n...33..33\n...33..33\n33........33\n33..3333..33\n33.333333.33\n..33333333\n.3333333333\n.3333333333\n..333..333",
+        "wave": "......3333\n....333..33\n...33.....3\n..33...33.3\n..3....3.33\n.33....333\n.33\n333.....3\n3333333333333\n.3333.3333.3",
+        "leaf": "........3333\n.....333333.\n...33333.333\n..3333.3333\n.3333.33333\n.333.33333\n.33.33333\n.3.33333\n..3333\n.3\n3",
+        "sun": ".....33\n.3...33...3\n..3......3\n....3333\n...333333\n33.333333.33\n33.333333.33\n...333333\n....3333\n..3......3\n.3...33...3\n.....33",
+        "star": ".....33\n.....33\n....3333\n....3333\n333333333333\n.3333333333\n..33333333\n...333333\n..33333333\n..333..333\n.33......33",
+        "fish": "......333\n....33333\n3..3333333.\n33333333.333\n333333333333\n33333333333\n3..33333333\n....33333\n......33",
+        "shell": "....3333\n..33.33.33\n.333.33.333\n.3.3.33.3.3\n33.3.33.3.33\n33.3.33.3.33\n.3.3.33.3.3\n..33.33.33\n...333333\n....3333\n...333333",
+        "acorn": "......3\n.....3\n...333333\n..33333333\n.3333333333\n.3.33.33.33\n\n..33333333\n..33.33333\n..33.33333\n...333333\n....3333\n.....33",
+    }
+    for i, (ramp, k) in enumerate(marks):
+        p = Px(24, 24)
+        for a in range(0, 360, 2):
+            t = math.radians(a)
+            p.dot(round(11.5 + 10.6 * math.cos(t)), round(11.5 + 10.6 * math.sin(t)), ramp, 1)
+            if (a // 12) % 2:
+                p.dot(round(11.5 + 9.2 * math.cos(t)), round(11.5 + 9.2 * math.sin(t)), ramp, 1)
+        q = Px().s(art[k].replace("3", "1"), ramp, 0, 0).centre()
+        p.blit(q, 4, 4)
+        for n, xy in enumerate(sorted(p.p)):
+            if (xy[0] * 7 + xy[1] * 13 + i * 5 + (xy[0] * xy[1]) % 5) % 17 == 0:
+                p.dot(*xy, ramp, 2)
+            elif (xy[0] * 5 + xy[1] * 11 + i * 3) % 41 == 0:
+                p.p[xy] = (ramp, 2, 120)
+        put(f"stamp_{i}", p)
+
+
 def build(add):
     U.clear()
-    panels(), widgets(), icons(), weather(), buffs(), skills(), emotes(), misc()
+    panels(), widgets(), icons(), weather(), buffs(), skills(), emotes(), misc(), together()
     from logo import logo
     U["logo"] = ([logo()], 0)
     for k, (fr, fps) in U.items():
