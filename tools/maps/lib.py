@@ -334,9 +334,9 @@ class Map:
             for _ in range(8): seen = dilate(seen) & ok
         lost = ok & ~seen
         self.g[lost] = ch
-        near = dilate(seen)
+        near, before = dilate(seen), len(self.objects)
         self.objects = [o for o in self.objects if any(near[b, a] for a, b in self.tiles(o["kind"], o["x"], o["y"]) or [(o["x"], o["y"])])]
-        return int(lost.sum())
+        return int(lost.sum()) + before - len(self.objects)
 
     # --- output -------------------------------------------------------------
     def save(self):
