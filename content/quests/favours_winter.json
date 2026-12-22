@@ -1,0 +1,835 @@
+[
+  {
+    "id": "favour_ankie_winter",
+    "name": "Feet for a Sledge",
+    "kind": "favour",
+    "giver": "ankie",
+    "summary": "Ankie has built a sledge for the winter. It goes very well downhill. It goes just as well when you're only standing next to it.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "ankie", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "I've built a sledge! It hasn't got any brakes! I mean, it HAS got brakes! The brakes are ME!",
+      "So I thought, what if it had FEET! For when it's parked! Five pinecones! One for each corner, and one for when I step on one!"
+    ],
+    "offer_again": [
+      "The sledge lost its feet! They all came off, halfway down, and they kept GOING! One of them OVERTOOK me!",
+      "Could you get me five more? I've got better glue now! It's REALLY good glue! I've been holding this hammer since yesterday!"
+    ],
+    "steps": [
+      {"text": "Bring Ankie five pinecones. The woods and the lane have them", "goal": {"type": "deliver", "npc": "ankie", "what": "pinecone", "count": 5}}
+    ],
+    "complete": [
+      "Look! It's stopping! It's stopped! It's just STANDING there, being a sledge! I'm so proud!",
+      "You can give it a little push if... oh, it's going! It's going that WAY! Sorry! SORRY! Mind the snowman!"
+    ],
+    "complete_again": [
+      "That's them on! You know, I had the pups on this last time, all three in a row. Nobody fell off. Nobody even got a bump.",
+      "I've gone back to that all year. Like a hot potato in your pocket. I made a thing, and it went fast, and they only LAUGHED."
+    ],
+    "reward": {"pebbles": 75, "friendship": [["ankie", 40]]}
+  },
+  {
+    "id": "favour_boulder_winter",
+    "name": "The Mine Stove",
+    "kind": "favour",
+    "giver": "boulder",
+    "summary": "There's a stove up by the mine. Boulder doesn't feel the cold. In winter he keeps it lit for other people.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "boulder", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Stove's low. Up by the mine.",
+      "Not for me. I'm warm. It's for whoever comes up. Six coal."
+    ],
+    "offer_again": [
+      "Cold again. Stove again.",
+      "Had nine up here, once. Nobody wanted anything. They just stood round it. Six coal."
+    ],
+    "steps": [
+      {"text": "Bring Boulder six coal. Look for black seams on the kopje", "goal": {"type": "deliver", "npc": "boulder", "what": "coal", "count": 6}}
+    ],
+    "complete": [
+      "That'll do a week. Less, if folk keep opening the door.",
+      "They will. That's what the door's for."
+    ],
+    "complete_again": [
+      "Good. That'll see everybody right.",
+      "Somebody chalked \"THANKS\" on the stove. Lit it before I saw. It's baked on now. Looked at everyone's writing. Can't tell. Good."
+    ],
+    "reward": {"pebbles": 80, "friendship": [["boulder", 40]]}
+  },
+  {
+    "id": "favour_bristle_winter",
+    "name": "Supper for Two Watches",
+    "kind": "favour",
+    "giver": "bristle",
+    "summary": "A winter's night is long enough for two watches, and each of them wants a supper. Bristle isn't particular. Sardines.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "bristle", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "It's dark at five, this time of year, and it's still dark at seven. That's two watches. I've only ever packed the one supper.",
+      "Four sardines would do for both. Two at eight o'clock, and two at three in the morning. They're better company than a biscuit."
+    ],
+    "offer_again": [
+      "Two watches again. I found those sardines of yours in the log. \"Supper, excellent, twice.\" I'd underlined \"twice\".",
+      "Four, if they're running. It's a raw wind, and it's a long way round to morning."
+    ],
+    "steps": [
+      {"text": "Bring Bristle four sardines. In winter they bite by daylight", "goal": {"type": "deliver", "npc": "bristle", "what": "sardine", "count": 4}}
+    ],
+    "complete": [
+      "Thank you. The whole stair'll smell of it by nine. Pterry'll be at the foot of the tower, not mentioning it.",
+      "I'll put one out on the step. He'll say that it must have washed up."
+    ],
+    "complete_again": [
+      "There, two for eight, and two for three. I used to dread three o'clock. There's no weather in it. It's just three.",
+      "Now I think, well, there's a sardine. You'd be surprised how far round the clock you can get, on that."
+    ],
+    "reward": {"pebbles": 110, "friendship": [["bristle", 40]]}
+  },
+  {
+    "id": "favour_bronwyn_winter",
+    "name": "The Slipper Day",
+    "kind": "favour",
+    "giver": "bronwyn",
+    "summary": "Bronwyn wants to write a label for the first snow of the winter. She has the jar, the pen and the string. She hasn't got the date.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "bronwyn", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "I put some of the first snow in a jar, dear. And now I've a jar of water, and a label all ready, and no idea what day it was.",
+      "Would you ask Granny Kopje? She'll remember. She'll remember what everybody had on."
+    ],
+    "offer_again": [
+      "I've done it again, dear. One jar of snow, very wet, no date. I did write myself a note. It says, \"Write yourself a note.\"",
+      "Granny Kopje will have it. She's never lost a day yet. She only puts them away somewhere warm."
+    ],
+    "steps": [
+      {"text": "Ask Granny Kopje which day it first snowed", "goal": {"type": "talk", "npc": "granny"}, "say": ["First snow? That was the day that Rexford came out in his slippers, and there was a goose on the step, and he bowed to it.", "I couldn't tell you the date, my pebble. What would I want with the date? You tell her that it was the slipper day."], "say_again": ["This time? Stig's hat blew into the fountain. He stood and looked at it for ten minutes. And Pip ate some. Snow. Not hat.", "You put THAT on your label. \"The hat day.\" It's a good deal more use to anybody than a Wednesday."]}
+    ],
+    "complete": [
+      "\"The slipper day.\" Oh, that's much better. I do remember that! He said \"Madam\" to it!",
+      "So I had the jar, and she had the day, and you had the legs. It takes three of us to remember a bit of snow. That's just right, I think."
+    ],
+    "complete_again": [
+      "\"The hat day.\" That goes up on the shelf, beside the slipper day. A whole row of winters, and not a number on any of them.",
+      "And every one has somebody in it being rather silly. I do believe that I've had a very good life, dear."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["bronwyn", 40]]}
+  },
+  {
+    "id": "favour_clementine_winter",
+    "name": "Pretending to Be Snow",
+    "kind": "favour",
+    "giver": "clementine",
+    "summary": "There's a hare in the winter woods who won't come out while anybody's looking. Clementine knows just how it feels.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "clementine", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "There's a hare, over by the hollow. She's very hungry, and she's very shy. If you look at her, she pretends to be snow.",
+      "Could you find four snow peas? The wild ones, from under the frost. I'll put them down, and then I'll go and talk to a tree."
+    ],
+    "offer_again": [
+      "She's come back. The hare. She sat right out in the open, for a whole minute. Then she remembered.",
+      "Would you find four more? One's for her, and, um. There's three small ones, behind her. They pretend to be snow as well."
+    ],
+    "steps": [
+      {"text": "Bring Clementine four wild snow peas, from under the frost", "goal": {"type": "deliver", "npc": "clementine", "what": "snow_pea_wild", "count": 4}}
+    ],
+    "complete": [
+      "Thank you. I told the tree all about my week. It took ages. And when I turned round, there were only three left.",
+      "And then she ate the next one, while I was LOOKING. I didn't breathe. I've never been so honoured."
+    ],
+    "complete_again": [
+      "Oh, look. No, don't look. Look at me, and just sort of listen to them.",
+      "That's crunching, {name}. That's what it sounds like when nobody's frightened."
+    ],
+    "reward": {"pebbles": 100, "friendship": [["clementine", 40]]}
+  },
+  {
+    "id": "favour_coralie_winter",
+    "name": "About the Ink",
+    "kind": "favour",
+    "giver": "coralie",
+    "summary": "Pip has asked where ink comes from. It's winter, it's dark by teatime, and Coralie has run out of other things to say.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "coralie", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Pip asked where ink comes from. I said, a bottle. Pip said, \"And before that?\" There's always a before that.",
+      "So it wants looking into. Catch a squid, after dark. See where it keeps it. Stand well back."
+    ],
+    "offer_again": [
+      "It's squid again. Pip wants to know if they ever run out. I said, who'd notice? Pip said, \"The SQUID.\"",
+      "One squid. After dark. I'd wear something that you've gone off."
+    ],
+    "steps": [
+      {"text": "Catch a squid after dark, off the shore. Stand well back", "goal": {"type": "catch", "what": "squid", "count": 1}}
+    ],
+    "complete": [
+      "All down your front. I see. So THAT'S where it keeps it.",
+      "I'll tell Pip that we asked an expert. There's a cloth there. It won't help. It's just what you say to people."
+    ],
+    "complete_again": [
+      "It didn't run out, then. No. I can see that it didn't.",
+      "Pip's drawn you. In ink. You're the blot, there, with the hat. It's up in the shop. Two people have asked, and it's not for sale."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["coralie", 40]]}
+  },
+  {
+    "id": "favour_dassington_winter",
+    "name": "A Disputed Button",
+    "kind": "favour",
+    "giver": "dassington",
+    "summary": "There's a button in the museum. Professor Dassington says that it's ancient. Nibbles says that it's his. It's a long winter.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "dassington", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "That BUTTON is four thousand years old! I'd stake my hat on it! And Nibbles has the GALL to say that it came off his WINTER COAT!",
+      "Go and ask him what evidence he has! As an impartial party! I did go, but we both raised our voices, and I had to apologise to a VASE!"
+    ],
+    "offer_again": [
+      "The BUTTON! A visitor asked about it, and I said that it was \"disputed\", and she was THRILLED! It's our most popular exhibit!",
+      "So the dispute has got to be kept UP! Go and see Nibbles! Find out if he still objects! I do HOPE that he still objects!"
+    ],
+    "steps": [
+      {"text": "Ask Nibbles, at the general store, about the button", "goal": {"type": "talk", "npc": "nibbles"}, "say": ["It's MY button! Look! Five buttonholes! FOUR buttons! It came off by the mammoth! I said, \"Ooh, my button,\" and he said, \"TOUCH NOTHING!\"", "But he was so HAPPY! He'd made it a little CUSHION! ... Say that it MIGHT be old. Say that I've had that coat for AGES."], "say_again": ["The button? Has it still got the CUSHION? Oh, I can't ask for it back NOW! I've sewn a biscuit on! It's very smart! It's my third biscuit!", "You tell him that I've looked into it, and it's DEFINITELY ancient! I looked in a BOOK! It was shut! But I looked!"]}
+    ],
+    "complete": [
+      "\"MIGHT be old\"? From a hostile WITNESS? But, my dear {name}, that's practically PROOF!",
+      "... He's a button short, isn't he. I did see the coat. I'm not entirely a fool. I shall send him one of mine. It's only modern."
+    ],
+    "complete_again": [
+      "He looked in a BOOK? Then he concedes. Oh. Oh, how very disappointing. I'd rather been counting on another winter of it.",
+      "I'll do a new label. \"Button. Ancient, or off a coat. Both owners extremely fond of it.\" It's the most accurate one in the building."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["dassington", 40]]}
+  },
+  {
+    "id": "favour_dulse_winter",
+    "name": "Something That Catches",
+    "kind": "favour",
+    "giver": "dulse",
+    "summary": "The light goes early in winter, down in the garden. Dulse would like something by the rope to catch what there is.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "dulse", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "The light's gone by dinnertime, this weather. I don't mind it. But folk come down, and they can't see that I'm smiling.",
+      "Four bits of sea glass, love, and I'll hang them up by the bell. Then there'll be a twinkle, and they can aim for that."
+    ],
+    "offer_again": [
+      "Those bits of glass have been ever such a success, love. The small fry queue up to look at themselves. I'm having to do it in shifts.",
+      "Four more, and there could be some at each end. It's so dark, this time of year. It's nice for them to have a reason to do their fins."
+    ],
+    "steps": [
+      {"text": "Bring Dulse four pieces of sea glass, from Sunrise Beach", "goal": {"type": "deliver", "npc": "dulse", "what": "sea_glass", "count": 4}}
+    ],
+    "complete": [
+      "Look at that. There's hardly any light at all, and it goes right round the walls. Green, white, green, green.",
+      "I'll not count them in. They're only glass. ... I've counted them in."
+    ],
+    "complete_again": [
+      "Ooh, that's off a proper old bottle, that one. Somebody's said \"cheers\" with that.",
+      "Last thing, when everybody's in, I hold one up to my lamp. It sends a bit of a sparkle up the rope. I like to think it gets to the top."
+    ],
+    "reward": {"pebbles": 90, "friendship": [["dulse", 40]]}
+  },
+  {
+    "id": "favour_flop_winter",
+    "name": "An Independent Belly",
+    "kind": "favour",
+    "giver": "flop",
+    "summary": "Winter has done the ice at Seal Skerries. Flop can't judge it any more. He likes it too much. He needs a second belly.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "flop", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"},
+      {"type": "quest", "quest": "something_fishy"}
+    ],
+    "offer": [
+      "WINTER! The ice is IN! It's fresh! It's fast! It's... is it? I can't TELL any more! I LOVE it too much!",
+      "I need an INDEPENDENT BELLY! Go out to the Skerries, lie on it, and tell me the TRUTH! I can take it! I can't take it! Tell me SLOWLY!"
+    ],
+    "offer_again": [
+      "Inspection time! The ice has been up all NIGHT! It's had a wash! It remembers you, and it's very nervous!",
+      "Out to the Skerries! One belly! Total honesty! I made you a badge, and then I sat on it, so now it's a SMALLER badge!"
+    ],
+    "steps": [
+      {"text": "Go out to Seal Skerries, south over the water, and test the ice", "goal": {"type": "visit", "region": "seal_skerries"}}
+    ],
+    "complete": [
+      "It's cold? It's SLIPPERY? You really think so? You're not just SAYING that because I'm standing here?",
+      "Ladies and gentlemen, the judges are IN! It's a TEN! It's official! I'm going to go and tell the ICE!"
+    ],
+    "complete_again": [
+      "EVEN BETTER? They said EVEN BETTER, folks! Somebody write that down! There's nobody here! I'll remember it! I'll remember it for EVER!",
+      "I've never let anybody else check it, you know. It's sort of the thing I've got. You're really careful where you put your feet."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["flop", 40]]}
+  },
+  {
+    "id": "favour_granny_winter",
+    "name": "By the Cold",
+    "kind": "favour",
+    "giver": "granny",
+    "summary": "Granny Kopje says that she can tell where a snowdrop grew with her eyes shut. It's winter, and she would like to show off.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "granny", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "I'll show you a trick, my pebble. You bring us three snowdrops, and put them in my hand, and I'll tell YOU where you got them.",
+      "It's all in the cold. There's cold, and there's cold. You young ones think that it only comes in the one sort."
+    ],
+    "offer_again": [
+      "Go on, then. Three snowdrops. I've told everybody that I can do it, and now Twitch wants to watch. He thinks that I peep.",
+      "I've said that he can tie a scarf round my eyes. He can tie two. It makes no odds to me."
+    ],
+    "steps": [
+      {"text": "Bring Granny three snowdrops. Winter brings them up all over", "goal": {"type": "deliver", "npc": "granny", "what": "snowdrop", "count": 3}}
+    ],
+    "complete": [
+      "Now then. That one's off the kopje, it's got a wind in it. That one's from under a tree. And that one's been in your pocket, you daft thing.",
+      "Put them in a teacup, there, where folk can see. That's winter told. It can't say that nobody noticed it."
+    ],
+    "complete_again": [
+      "Lane. Woods. And that one's... ooh. That's cold right down to the stalk. You went all that way, for an old woman's party trick?",
+      "Give me those hands. Now, THAT'S cold. Sit. Kettle's on. We'll do it again when you can feel your thumbs."
+    ],
+    "reward": {"pebbles": 95, "friendship": [["granny", 40]]}
+  },
+  {
+    "id": "favour_marlow_winter",
+    "name": "A Clack",
+    "kind": "favour",
+    "giver": "marlow",
+    "summary": "Winter is slow in the Sunken Garden, and the small ones get bored. Marlow would like to hang up something that goes clack.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "marlow", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "It's a long season, for the small ones. There's nothing to do but get bigger. I thought that I might hang up some shells for them.",
+      "Three scallops, on a string. Then if you swim past, there's a clack. It's not much. But I'd have been very glad of a clack, at that age."
+    ],
+    "offer_again": [
+      "The shells have been very well received. The prawn had to be asked to let the others have a turn. He's brought all his cousins this winter.",
+      "Three more, and I could put some lower down. I got right down on the sand to look. I'd forgotten how low down it is, being small."
+    ],
+    "steps": [
+      {"text": "Bring Marlow three scallops. There are plenty on Sunrise Beach", "goal": {"type": "deliver", "npc": "marlow", "what": "scallop", "count": 3}}
+    ],
+    "complete": [
+      "There. ... Clack. Oh, they've found it. That's a prawn, that one. He's been round four times. Clack.",
+      "I'll stay back here, I think. When I go past, they all go off at once, and I feel that I'm showing off."
+    ],
+    "complete_again": [
+      "That's perfect. One of them went off just now, and nobody had touched it. We all looked at one another.",
+      "It was my breathing. So I've started doing it in time. {name}, I believe that I may be in a band."
+    ],
+    "reward": {"pebbles": 70, "friendship": [["marlow", 40]]}
+  },
+  {
+    "id": "favour_moss_winter",
+    "name": "More Than My Share",
+    "kind": "favour",
+    "giver": "moss",
+    "summary": "Winter has made it very quiet at the springs. Moss wonders whether it is quiet elsewhere, or whether he has been sent all of it.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "moss", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "It is very quiet here, since the snow. I am concerned that I may have more than my share.",
+      "Go to Clover Meadow, and listen. If they have none, I can let them have some."
+    ],
+    "offer_again": [
+      "The quiet has come back. It is the same one, I think. There is a worn patch that I recognise.",
+      "Go and see how the meadow is keeping its half. Step softly. It may be asleep."
+    ],
+    "steps": [
+      {"text": "Go and listen to Clover Meadow, out in the west", "goal": {"type": "visit", "region": "clover_meadow"}}
+    ],
+    "complete": [
+      "It is quiet there as well. ... Then there is enough. I had been afraid that it was being taken from somewhere.",
+      "You stood in a field, and heard nothing, and walked back here to say so. I have known whole departments achieve less."
+    ],
+    "complete_again": [
+      "Asleep. Good. And did it have its mouth open? ... Mine does that.",
+      "While you were gone it was so quiet that I could hear you not being here. I had not budgeted for that."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["moss", 40]]}
+  },
+  {
+    "id": "favour_nerida_winter",
+    "name": "Winter Bedding",
+    "kind": "favour",
+    "giver": "nerida",
+    "summary": "The fish in the big tank go slow and sleepy in winter. After some study, Dr. Nerida has concluded that they'd like a duvet.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "nerida", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "One: the water's colder. Two: they've all gone to the bottom of the tank. Three: there's nothing down there to get UNDER.",
+      "Five strands of kelp, please. I've drawn up a bedding plan. It has a scale on it, and a pillow."
+    ],
+    "offer_again": [
+      "It's time for the bedding. I know, because the octopus has been stacking up gravel, and looking at me.",
+      "Five strands. One: it worked last time. Two: they slept. Three: so did I. I must have been listening out for them."
+    ],
+    "steps": [
+      {"text": "Bring Nerida five kelp. It grows in the shallows, all round the bay", "goal": {"type": "deliver", "npc": "nerida", "what": "kelp", "count": 5}}
+    ],
+    "complete": [
+      "Thank you. In it goes. ... Look at him, turning round and round in it, and then flopping. That's exactly what I do.",
+      "Conclusion: comfortable. I haven't an instrument for it. I got down on the floor, and looked at them from the side."
+    ],
+    "complete_again": [
+      "He's taken the longest bit, and gone into his pot, and pulled it in after him. That's \"good night\". I'm nearly certain.",
+      "One: I've a paper due. Two: it can wait until they've all dropped off. Three: shh."
+    ],
+    "reward": {"pebbles": 75, "friendship": [["nerida", 40]]}
+  },
+  {
+    "id": "favour_nibbles_winter",
+    "name": "A Stove Needs No Price",
+    "kind": "favour",
+    "giver": "nibbles",
+    "summary": "The stove in the general store is free. Every winter, Nibbles tries to put a price on it. The ticket keeps catching fire.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "nibbles", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "WARM STOVE! Come and stand by it! Only two... no! I can't! I made it a price ticket, and the ticket fell IN! It's a SIGN! It WAS a sign!",
+      "So it's free! But it eats like a HORSE! Fifteen wood, and I'll never say another word about margins! TODAY!"
+    ],
+    "offer_again": [
+      "The stove's back ON! Do you know, eleven people came in, one day, JUST for the stove? ELEVEN! And not ONE sale! I was THRILLED!",
+      "Fifteen wood! I want to see if we can get it up to TWELVE!"
+    ],
+    "steps": [
+      {"text": "Bring Nibbles fifteen wood for the stove", "goal": {"type": "deliver", "npc": "nibbles", "what": "wood", "count": 15}}
+    ],
+    "complete": [
+      "STACK it up! Look at that GLOW! Come in, everybody, it's LIT! Nobody's got to buy ANYTHING!",
+      "... Somebody bought something. They felt bad. Then I felt so bad that I gave them the money back! We're all VERY warm!"
+    ],
+    "complete_again": [
+      "In it goes! That's nine... ten... eleven... and YOU! You're TWELVE! It's a RECORD! Nobody LEAVE!",
+      "I've finally found something that I can shift! It's HEAT! It goes straight out of the DOOR! I can't keep it IN!"
+    ],
+    "reward": {"pebbles": 80, "friendship": [["nibbles", 40]]}
+  },
+  {
+    "id": "favour_parker_winter",
+    "name": "Underneath",
+    "kind": "favour",
+    "giver": "parker",
+    "summary": "Parker says that snow is the best audience there is. He'd like somebody to sing to it this winter, and he will hum underneath.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "parker", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "It's so quiet out. It's like the whole place has its ears open. Seems a shame not to put something in there.",
+      "You sing. Any stage, any tune. I'll hum along from wherever I am. You won't hear it. You might just feel a little taller."
+    ],
+    "offer_again": [
+      "Same band as last time? You on top, me underneath. I've been practising the hum. It sounds exactly the same. That's the practice.",
+      "Any stage. Any tune. Pick a long one, if you've got nowhere to be."
+    ],
+    "steps": [
+      {"text": "Sing any song on a choir stage, scoring 40 or more. Parker will hum", "goal": {"type": "sing", "song": "", "min_score": 40}}
+    ],
+    "complete": [
+      "That was you on the top, and me on the bottom, and all that snow in the middle.",
+      "Good crowd, too. It's still here, look. It hasn't even reached for its coat."
+    ],
+    "complete_again": [
+      "Mmm. You held that long one, and I thought, oh, they've done this before. Then I thought, yeah. With me.",
+      "The snow wants to know if we do weddings."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["parker", 40]]}
+  },
+  {
+    "id": "favour_pip_winter",
+    "name": "Say It Like It's True",
+    "kind": "favour",
+    "giver": "pip",
+    "summary": "Pip is planning a winter surprise for Coralie. You mustn't say anything. You mustn't look as if you're not saying anything.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "pip", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "It's a SECRET! It's for Coralie! She SAYS that she doesn't like flowers! But she looked at one once, for AGES! I SAW!",
+      "Can you get three snowdrops? And if she asks what you're doing, say \"nothing\"! But not like THAT! Say it like it's TRUE!"
+    ],
+    "offer_again": [
+      "It's SECRET TIME! She found them in her boot, and she didn't say ANYTHING! For a whole DAY! She just wore her OTHER boots!",
+      "And I looked, and they were still IN there! With WATER in! Can you get three more? What if she KNOWS? How do you find out if somebody knows?"
+    ],
+    "steps": [
+      {"text": "Bring Pip three snowdrops. Winter brings them up all over", "goal": {"type": "deliver", "npc": "pip", "what": "snowdrop", "count": 3}}
+    ],
+    "complete": [
+      "Hide them! Not THERE! What if she smells them? What do they smell of? ... COLD! They smell of cold! So does SHE! That's PERFECT!",
+      "I'm going to put them in her boot! She'll find them in the morning, with her FOOT!"
+    ],
+    "complete_again": [
+      "Quick, give them here! She's left her boot out! By the DOOR! It's never by the door! Do you think that it's a TRAP?",
+      "Oh! It's already got a bit of water in it! Isn't that LUCKY?"
+    ],
+    "reward": {"pebbles": 95, "friendship": [["pip", 40]]}
+  },
+  {
+    "id": "favour_pterry_winter",
+    "name": "Behind the Jumpers",
+    "kind": "favour",
+    "giver": "pterry",
+    "summary": "In winter, everybody posts jumpers. Pterry is stuck behind eleven sacks of them, and nobody has heard from the farm since it snowed.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "pterry", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "It's the jumpers. Everybody posts them, the moment that it snows. I'm behind eleven sacks. I can see the door. I can't get to it.",
+      "And nobody's heard from Tilly, out at the farm, since it came down. I'm sure she's fine. Would you go and be sure in person?"
+    ],
+    "offer_again": [
+      "Snow. Jumpers. Sacks. You find me where you found me. I've left myself a small window in them, this time.",
+      "I can see the farm road from it, and there's not a footprint. I've told myself that it's nothing. I'm not a very good listener."
+    ],
+    "steps": [
+      {"text": "See how Tilly's getting on, out at the farm in the far west", "goal": {"type": "talk", "npc": "tilly"}, "say": ["Am I all right? It's snow. It's not wolves. I've a stove, and a barn, and four hundred turnips.", "... He sent you all this way to ask? Daft lump. Tell him I'm fine. Tell him there's soup on, for when he's dug himself out."], "say_again": ["Him again. Jumpers, is it? It's always jumpers. Tell him that I'm fine, and the path's clear. I dug it from this end. All of it.", "I do it first thing, now. Down to the road. In case there's anybody stood about somewhere, wondering, and not liking to say so."]}
+    ],
+    "complete": [
+      "\"Four hundred turnips.\" Good. That's what I'll put down. \"Farm, in order. Turnips, ample.\"",
+      "And there's SOUP? For me? Hold this sack. No, this one. Now stand well over THERE. I'm coming THROUGH."
+    ],
+    "complete_again": [
+      "She dug it from THAT end? Before breakfast? ... Well. That's most irregular. I'd been meaning to dig it from this one.",
+      "I'll start now. If we both keep at it, we'll meet at about the beehives. I'll bring some jumpers. She can have first pick."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["pterry", 40]]}
+  },
+  {
+    "id": "favour_rexford_winter",
+    "name": "Soup, with an Interval",
+    "kind": "favour",
+    "giver": "rexford",
+    "summary": "Rexford's winter soup comes in two halves, with an interval in between. He has the first half. He has sold the tickets.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "rexford", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "In winter I give a SOUP! In TWO ACTS! First, the broth! Then up go the lamps, and everybody says, \"But how can it possibly END?\"",
+      "It can't! I have no SQUASH! One winter squash, {name}, or I must go out there and tell them that it was all a DREAM!"
+    ],
+    "offer_again": [
+      "The soup is back, by PUBLIC DEMAND! The public was Boulder! He knocked, he held out his bowl, and he said, \"Act Two\"!",
+      "One squash! I've kept you your old part! You come on at the darkest moment, carrying a VEGETABLE!"
+    ],
+    "steps": [
+      {"text": "Bring Rexford a winter squash. They grow in winter", "goal": {"type": "deliver", "npc": "rexford", "what": "winter_squash", "count": 1}}
+    ],
+    "complete": [
+      "There! The RESOLUTION! It goes in at the interval, while they're all hunting for their mittens!",
+      "And they'll come back to their bowls, and it will have turned to GOLD. I've seen people gasp. I've seen STRANGERS hold hands."
+    ],
+    "complete_again": [
+      "BRAVO! Into the wings with it! I'll wheel it on under a CLOTH! They KNOW that it's a squash! They'll scream REGARDLESS!",
+      "I used to dread an interval, you know. It's when they can leave. Now I stand at the window, and I watch them all NOT."
+    ],
+    "reward": {"pebbles": 280, "friendship": [["rexford", 40]]}
+  },
+  {
+    "id": "favour_saltwick_winter",
+    "name": "Who Won in the End",
+    "kind": "favour",
+    "giver": "saltwick",
+    "summary": "One winter, Captain Saltwick and Coralie had a snowball fight. He remembers it as a draw. He'd like that checked, from a distance.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "saltwick", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "There was a snowball fight, me and Coralie, all down the dock. I say that it was a draw! Mind, I was under a barrel for most of it.",
+      "You go and ask her who won. And if she smiles, RUN."
+    ],
+    "offer_again": [
+      "It's snowball weather. I've not slept. Has she still got it? In that ice box? You could just ask her. Take a tray with you.",
+      "I'm not frightened. I've looked a kraken in the eye. But he never once wished me good morning while he was doing it."
+    ],
+    "steps": [
+      {"text": "Ask Coralie, on the dock, who won the snowball fight", "goal": {"type": "talk", "npc": "coralie"}, "say": ["Who won? He threw nineteen. He hit a gull, a bollard and himself. I threw one.", "... Go on, then. Tell him that it was a draw. Tell him that I kept a spare. It's in the ice box."], "say_again": ["He wants to know if I've still got it. I have. It's behind the bait. It's got his name on.", "Tell him that it isn't the weather for it yet. Tell him that I'll say when. He's to go on and enjoy his winter."]}
+    ],
+    "complete": [
+      "A DRAW! Ha! I KNEW it was a... what d'you mean, \"kept a spare\"? What does she want a SPARE for?",
+      "... Do us a favour. Stand there. Left a bit. That's it. Just between me and the shop."
+    ],
+    "complete_again": [
+      "\"She'll say WHEN\"? Oh, that's cold. That's MASTERLY. I've not had a nemesis like that since the pelican.",
+      "She's never thrown it, you know. I go by that shop with my collar up, laughing like a drain. It's the best present I ever had."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["saltwick", 40]]}
+  },
+  {
+    "id": "favour_selkie_winter",
+    "name": "Under Something",
+    "kind": "favour",
+    "giver": "selkie",
+    "summary": "Selkie keeps her stories in the winter dark, and has mislaid the end of one. She would like something to look for it with.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "selkie", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "The long dark's here, and I know my way about in it. But I've mislaid the end of a story. I think that it rolled under something.",
+      "Two frost mushrooms, from the woods. They give enough light to look by, and not enough to see the dust."
+    ],
+    "offer_again": [
+      "The dark's back. It's brought its knitting. I'd like a little light, so that we can see one another. Two, as before.",
+      "I put the old ones out by the water. A heron stood between them all night long, looking like somebody's front door."
+    ],
+    "steps": [
+      {"text": "Bring Selkie two frost mushrooms. In winter the woods have them", "goal": {"type": "deliver", "npc": "selkie", "what": "frost_mushroom", "count": 2}}
+    ],
+    "complete": [
+      "There. My mother kept a row of these along the step. You'd come in from the sea at night, and you'd know which door was ours.",
+      "I've found that ending, by the way. \"And they were in time for supper.\" I'd been looking for something much grander."
+    ],
+    "complete_again": [
+      "Thank you. One goes each side of the step. There. Now you could find your way here from the bottom of the sea.",
+      "I know the way, of course. I live here. They're not for me, this year."
+    ],
+    "reward": {"pebbles": 105, "friendship": [["selkie", 40]]}
+  },
+  {
+    "id": "favour_stig_winter",
+    "name": "The Step Has Sunk",
+    "kind": "favour",
+    "giver": "stig",
+    "summary": "The frost gets under the workshop step every winter, and it sinks. Everybody who comes in to get warm trips over it.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "stig", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Step's gone down. It's the frost. That's four people I've caught this week. One of them twice.",
+      "Fifteen stone, to pack it. I'd put up a sign. But then they'd be reading the sign."
+    ],
+    "offer_again": [
+      "Step's sunk again. An inch. It's not the frost, this time. It's feet.",
+      "Never used to have this trouble. Never used to have anybody in. Fifteen."
+    ],
+    "steps": [
+      {"text": "Bring Stig fifteen stone", "goal": {"type": "deliver", "npc": "stig", "what": "stone", "count": 15}}
+    ],
+    "complete": [
+      "That'll hold. Give it a stamp. ... Harder. ... Aye.",
+      "Ankie came in and didn't trip. Stood there looking worried, till I gave her a bucket to knock over."
+    ],
+    "complete_again": [
+      "Level. Stand on it. That's all it's for.",
+      "Dad's step had a dip in the middle. Like a spoon. Used to think he should've seen to it. ... Leaving this one a bit low."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["stig", 40]]}
+  },
+  {
+    "id": "favour_sunny_winter",
+    "name": "Wrapped Up",
+    "kind": "favour",
+    "giver": "sunny",
+    "summary": "It's winter, and the sun only drops in for a minute. Sunny feels that somebody ought to be lying down for it.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "sunny", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Cold rock! Warm heart! THIRTY SECONDS! That's all I'm asking! You'll be in and out before your BOTTOM notices!",
+      "The sun's come all this way in the COLD, and there's nobody lying down for it! That's just MANNERS!"
+    ],
+    "offer_again": [
+      "There's my WINTER ATHLETE! ANYBODY can lie on a rock in the summer! It's who's out here with a hot water bottle up their JUMPER!",
+      "Thirty seconds! I've warmed the rock up for you! I sat on it! I sang to it! It's READY!"
+    ],
+    "steps": [
+      {"text": "Lie on a sun rock for half a minute. Keep your scarf on", "goal": {"type": "sunbathe", "seconds": 30}}
+    ],
+    "complete": [
+      "You DID it! You're all PINK! Is that the sun, or is that the wind? Who CARES! It's a GLOW!",
+      "And now we jump up and down and go \"BRR\"! It's the only part of the class that I've ever let people do STANDING!"
+    ],
+    "complete_again": [
+      "BEAUTIFUL! You had a snowflake on your nose, and you just LET it! I told Moss! He shut his eyes, and he said, \"YES\"!",
+      "I love winter class! Everybody ends up on the SAME rock! I don't even have to SAY! It's just where the warm IS!"
+    ],
+    "reward": {"pebbles": 60, "friendship": [["sunny", 40]]}
+  },
+  {
+    "id": "favour_tilly_winter",
+    "name": "Point Taken",
+    "kind": "favour",
+    "giver": "tilly",
+    "summary": "Somebody has told Tilly that nothing grows on a farm in winter. She's putting together a parcel.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "tilly", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "My brother's written. \"Must be quiet for you, with nothing growing.\" Nothing growing. He was BORN here.",
+      "Three snow radishes. The ugliest you've got. They're going to his office."
+    ],
+    "offer_again": [
+      "Trent got his radishes. Wrote back. \"Point taken. Hot.\" He ATE them. At his DESK. In front of insurance.",
+      "Three more. Muddier. He never said so, but I reckon that he'd like the mud."
+    ],
+    "steps": [
+      {"text": "Bring Tilly three snow radishes. They grow in winter", "goal": {"type": "deliver", "npc": "tilly", "what": "snow_radish", "count": 3}}
+    ],
+    "complete": [
+      "That's them. Look at the state of that one. I hope he gets it on his desk, next to his pens.",
+      "I'll not put a note in. He can work it out. He was quick enough, as a lad."
+    ],
+    "complete_again": [
+      "Good. Leave the leaves on. They travel better with a hat.",
+      "He says he might come and see for himself, one of these springs. He always says. ... I've aired the bed. It wanted airing."
+    ],
+    "reward": {"pebbles": 200, "friendship": [["tilly", 40]]}
+  },
+  {
+    "id": "favour_twitch_winter",
+    "name": "They've Always Been Doors",
+    "kind": "favour",
+    "giver": "twitch",
+    "summary": "Twitch has found something that shuts by itself when it's wet, and opens when it's dry. It's winter, and he knows some bugs with a draught.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "twitch", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Did you KNOW that pinecones SHUT when it's wet? And OPEN when it's dry? All by THEMSELVES? They're DOORS! They've ALWAYS been doors!",
+      "And there's a whole lot of ladybugs asleep in a crack, and they've got NO FRONT DOOR! It's WINTER! Can you get me FOUR?"
+    ],
+    "offer_again": [
+      "The doors WORKED! In the spring they all went... creeeak... and eleven ladybugs came out and STRETCHED! I was THERE! I'd brought a CHAIR!",
+      "I need four MORE! They've told their FRIENDS! There's a whole new CRACK!"
+    ],
+    "steps": [
+      {"text": "Bring Twitch four pinecones. The woods and the lane have them", "goal": {"type": "deliver", "npc": "twitch", "what": "pinecone", "count": 4}}
+    ],
+    "complete": [
+      "They FIT! It's going to be all wet and horrible, and they'll go... creeeak... SHUT! And nobody even has to get UP!",
+      "I said good night through the letterbox. There isn't a letterbox. I just said it near."
+    ],
+    "complete_again": [
+      "That's everybody IN! I went round and knocked on them all, really softly! With a bit of grass!",
+      "Granny says that's what you do, last thing. You go round, and you look at all the doors. And then you can go to sleep. And it WORKS!"
+    ],
+    "reward": {"pebbles": 65, "friendship": [["twitch", 40]]}
+  },
+  {
+    "id": "favour_veloria_winter",
+    "name": "The Kind One",
+    "kind": "favour",
+    "giver": "veloria",
+    "summary": "Veloria has sixty winter scarves to finish, and two wools that she can't choose between. Granny Kopje's hands will know.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "veloria", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Sixty scarves, darling, fifty-nine done, and the last one's for someone who feels the cold. I've two wools. I've gone round and round.",
+      "Take these two threads to Granny Kopje. Don't say a word. Let her hold them. Her hands have opinions."
+    ],
+    "offer_again": [
+      "Scarves! Again! They've all worn the old ones till they've gone soft, and I'm down to the last one, and two wools, and no sense at all.",
+      "Take them to Granny Kopje. Don't tell her which one I like. ... It's the left. Don't tell her that."
+    ],
+    "steps": [
+      {"text": "Ask Granny Kopje which of two wools it should be", "goal": {"type": "talk", "npc": "granny"}, "say": ["Give it here. No, the other one. ... Well, that one's pretty. And THIS one's kind. You want the kind one, next to a neck.", "Who's it for? No, don't tell me. It's for somebody who says he isn't cold. You tell her to make it long."], "say_again": ["Scarf time, is it? Hand them over. ... Ooh, that one'd be lovely on a cushion. It's this one. It's got a hold of you before you ask.", "She knew that already, mind. She's a good pair of hands, that girl. I'd let her do a row of mine. I don't say that to everybody."]}
+    ],
+    "complete": [
+      "The KIND one! Yes! And LONG! Of course! I had it in my hand, darling, I had it in my hand the whole TIME!",
+      "It's Bristle's. He'll say he isn't cold, and I'll say that it's only a spare, and he'll have it on before he's out of the door."
+    ],
+    "complete_again": [
+      "It was the LEFT one! Ha! ... What do you mean, a row of hers? Of HERS? She said that? She doesn't let anyone, she... sit down, I'm sitting down.",
+      "Tell me again. Slowly. I never say that, do I? Tell me again, slowly."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["veloria", 40]]}
+  },
+  {
+    "id": "favour_yowl_winter",
+    "name": "Not One La",
+    "kind": "favour",
+    "giver": "yowl",
+    "summary": "There are five verses in the winter carol, and everybody knows one. Maestro Yowl would like to hear all of it, for once.",
+    "requires": [
+      {"type": "season", "season": "winter"},
+      {"type": "friendship", "npc": "yowl", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "The CAROL! Every WINTER! They sing the first verse, and then they go \"la la la\", and they look at their FEET!",
+      "YOU will sing it ALL! To the END! On any stage! Forty points! And not ONE LA!"
+    ],
+    "offer_again": [
+      "(Sostenuto) The carol. You know what I'm going to ask. You've been humming it since the first frost. I have EARS.",
+      "ALL the verses! The whole lane's asked for you by NAME! I should like it noted that they have never once asked for ME!"
+    ],
+    "steps": [
+      {"text": "Sing \"Long Night Carol\" on a choir stage, scoring 40 or more", "goal": {"type": "sing", "song": "long_night_carol", "min_score": 40}}
+    ],
+    "complete": [
+      "(Very quietly) ... The last verse. I'd forgotten that it had one. Nobody ever stays for it.",
+      "I took off my hat. I wasn't wearing a hat. I went and FETCHED one, so that I could take it OFF!"
+    ],
+    "complete_again": [
+      "They joined IN! On the LAST VERSE! They've LEARNT it! They got it from YOU!",
+      "(Tenderly) And there were no las, {name}. Not one. I went round afterwards and CHECKED."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["yowl", 40]]}
+  }
+]
