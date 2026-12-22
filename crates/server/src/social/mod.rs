@@ -1,0 +1,96 @@
+//! Social and story systems. The core calls the functions in this file only.
+//!
+//! Per module: `handle` (its messages), `tick` (30 Hz, only while someone is online), `on_event`, `on_join`
+//! (after `Welcome` and `EnterZone`), `on_leave` (save still in `g.players`), `on_new_day` (05:00, after core's
+//! growth and respawns). Transient state lives in each module's `State` under `g.social.<module>`.
+//!
+//! `interact` covers: Shop, Craft, MuseumDesk, ProjectBoard, DailyBoard, Mailbox, Nest, SunRock, ChoirStage,
+//! RaceFlag, TravelPost, Bed. Core handles None, Node, Pick, Door, Seat, Sign, Storage, Wardrobe, HomeUpgrade.
+//! Core has already checked that the object exists, is present and is in reach.
+use crate::game::*;
+use dassie_shared::*;
+
+pub mod npc;
+pub mod dialogue;
+pub mod quests;
+pub mod dailies;
+pub mod achievements;
+pub mod rewards;
+pub mod shops;
+pub mod crafting;
+pub mod museum;
+pub mod projects;
+pub mod mail;
+pub mod trade;
+pub mod festivals;
+pub mod songs;
+pub mod races;
+pub mod companions;
+pub mod buffs;
+pub mod sleep;
+pub mod travel;
+
+#[derive(Default)]
+pub struct State {
+    pub npc: npc::State,
+    pub dialogue: dialogue::State,
+    pub quests: quests::State,
+    pub dailies: dailies::State,
+    pub achievements: achievements::State,
+    pub rewards: rewards::State,
+    pub shops: shops::State,
+    pub crafting: crafting::State,
+    pub museum: museum::State,
+    pub projects: projects::State,
+    pub mail: mail::State,
+    pub trade: trade::State,
+    pub festivals: festivals::State,
+    pub songs: songs::State,
+    pub races: races::State,
+    pub companions: companions::State,
+    pub buffs: buffs::State,
+    pub sleep: sleep::State,
+    pub travel: travel::State,
+}
+
+macro_rules! each {
+    ($f:ident($($a:expr),*)) => {{ npc::$f($($a),*); dialogue::$f($($a),*); quests::$f($($a),*); dailies::$f($($a),*); achievements::$f($($a),*); rewards::$f($($a),*); shops::$f($($a),*); crafting::$f($($a),*); museum::$f($($a),*); projects::$f($($a),*); mail::$f($($a),*); trade::$f($($a),*); festivals::$f($($a),*); songs::$f($($a),*); races::$f($($a),*); companions::$f($($a),*); buffs::$f($($a),*); sleep::$f($($a),*); travel::$f($($a),*); }};
+}
+
+pub fn tick(g: &mut Game) { each!(tick(g)) }
+pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) { each!(on_event(g, p, e)) }
+pub fn on_join(g: &mut Game, p: PlayerId) { each!(on_join(g, p)) }
+pub fn on_leave(g: &mut Game, p: PlayerId) { each!(on_leave(g, p)) }
+pub fn on_new_day(g: &mut Game) { each!(on_new_day(g)) }
+
+pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
+    use ClientMsg as M;
+    match m {
+        M::Gift { .. } => dialogue::handle(g, p, m),
+        M::AcceptQuest(_) | M::TrackQuest(_) => quests::handle(g, p, m),
+        M::ClaimDaily(_) => dailies::handle(g, p, m),
+        M::SetTitle(_) => achievements::handle(g, p, m),
+        M::Buy { .. } | M::Sell { .. } => shops::handle(g, p, m),
+        M::Craft { .. } => crafting::handle(g, p, m),
+        M::Donate { .. } => museum::handle(g, p, m),
+        M::Contribute { .. } => projects::handle(g, p, m),
+        M::ReadMail(_) | M::TakeMail(_) | M::DeleteMail(_) | M::SendMail { .. } => mail::handle(g, p, m),
+        M::TradeRequest(_) | M::TradeOffer { .. } | M::TradeAccept(_) => trade::handle(g, p, m),
+        M::FestivalJoin { .. } => festivals::handle(g, p, m),
+        M::StartSong(_) | M::SongResult { .. } => songs::handle(g, p, m),
+        M::LayEgg { .. } | M::Hatch | M::Follow(_) | M::NameCompanion { .. } => companions::handle(g, p, m),
+        M::Sleep(_) => sleep::handle(g, p, m),
+        M::Travel(_) => travel::handle(g, p, m),
+        _ => {}
+    }
+}
+
+/// A map object only the social side understands.
+pub fn interact(g: &mut Game, p: PlayerId, i: &Interact, idx: ObjectIdx) {
+    let _ = (&g, p, idx);
+    match i {
+        Interact::Craft { station } => crafting::open(g, p, *station),
+        Interact::Bed => sleep::lie_down(g, p),
+        _ => {}
+    }
+}

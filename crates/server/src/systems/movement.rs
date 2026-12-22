@@ -1,0 +1,95 @@
+//! Player movement: client inputs through the shared `step`.
+//!
+//! A body only advances when an input is applied, so client and server agree
+//! after replay. A token bucket of one step per tick stops speed hacks while
+//! letting a burst after network jitter catch up.
+use crate::game::*;
+use dassie_shared::*;
+
+/// Steps that may be saved up (and so applied at once after a stall).
+const BUDGET_MAX: f32 = 20.0;
+/// Slightly above 1 so a client clock running a touch fast doesn't build up lag.
+const BUDGET_PER_TICK: f32 = 1.02;
+const QUEUE_MAX: usize = 60;
+/// Ticks without input before a walking animation stops.
+const COAST_TICKS: u32 = 5;
+
+pub fn on_input(g: &mut Game, p: PlayerId, i: MoveInput) {
+    let Some(pl) = g.players.get_mut(&p) else { return };
+    if i.seq <= pl.inputs.back().map_or(pl.ack, |l| l.seq) { return; }
+    if pl.inputs.len() >= QUEUE_MAX && let Some(old) = pl.inputs.pop_front() { pl.ack = old.seq; }
+    pl.inputs.push_back(i);
+}
+
+pub fn tick(g: &mut Game) {
+    for p in g.player_ids() {
+        let Some(pl) = g.players.get_mut(&p) else { continue };
+        let Some(z) = g.zones.get(&pl.save.zone) else { continue };
+        pl.move_budget = (pl.move_budget + BUDGET_PER_TICK).min(BUDGET_MAX);
+        pl.act_ticks = pl.act_ticks.saturating_sub(1);
+        let mut last = None;
+        while pl.move_budget >= 1.0 && let Some(i) = pl.inputs.pop_front() {
+            pl.move_budget -= 1.0;
+            pl.body = step(z.template, &z.blocked, &pl.caps, pl.body, &i);
+            pl.ack = i.seq;
+            last = Some(i);
+        }
+        let mut walked = false;
+        match last {
+            Some(i) if i.dx != 0 || i.dy != 0 => {
+                walked = true;
+                pl.coast = COAST_TICKS;
+                pl.running = i.run;
+                pl.pose = None;
+                pl.facing = if (i.dx as i32).abs() >= (i.dy as i32).abs() { if i.dx > 0 { Facing::Right } else { Facing::Left } }
+                    else if i.dy > 0 { Facing::Down } else { Facing::Up };
+            }
+            Some(_) => pl.coast = 0,
+            None => pl.coast = pl.coast.saturating_sub(1),
+        }
+        let (tx, ty) = pl.tile();
+        let here = z.template.terrain(tx, ty);
+        pl.anim = if let Some(pose) = pl.pose { pose }
+            else if pl.fishing.is_some() { Anim::Fish }
+            else if pl.act_ticks > 0 { Anim::Act }
+            else if here.is_swim() { Anim::Swim }
+            else if here == Terrain::Vines { Anim::Climb }
+            else if pl.coast > 0 { if pl.running { Anim::Run } else { Anim::Walk } }
+            else { Anim::Idle };
+        (pl.save.x, pl.save.y) = (pl.body.x, pl.body.y);
+        pl.save.play_seconds += TICK_DT as f64;
+        if walked {
+            super::fishing::walked(g, p);
+            update_region(g, p);
+        }
+    }
+}
+
+/// Remember and announce the region underfoot.
+pub fn update_region(g: &mut Game, p: PlayerId) {
+    let Some(pl) = g.players.get_mut(&p) else { return };
+    let (x, y) = pl.tile();
+    let Some(r) = g.zones.get(&pl.save.zone).and_then(|z| z.template.region_at(x, y)) else { return };
+    if pl.region.as_ref() == Some(r) { return; }
+    let r = r.clone();
+    pl.region = Some(r.clone());
+    pl.save.regions_seen.insert(r.clone());
+    pl.out.send(ServerMsg::Me(SelfUpdate::Region(r.clone())));
+    g.emit(p, GameEvent::Visited { region: r });
+}
+
+pub fn caps_of(g: &Game, p: PlayerId) -> MoveCaps {
+    let Some(s) = g.save(p) else { return MoveCaps::default() };
+    let land = if s.appearance.species == Species::Hyrax { 1.08 } else { 1.0 };
+    let swim = if s.appearance.species == Species::Seal { 1.25 } else { 1.0 };
+    MoveCaps {
+        speed: land * (1.0 + 0.10 * g.has_buff(p, BuffKind::Speed).min(3) as f32),
+        swim: swim * (1.0 + 0.15 * g.has_buff(p, BuffKind::Swim).min(3) as f32),
+        deep: s.gear.contains("flippers"), climb: s.gear.contains("climbing_claws"),
+    }
+}
+
+pub fn refresh_caps(g: &mut Game, p: PlayerId) {
+    let caps = caps_of(g, p);
+    if let Some(pl) = g.players.get_mut(&p) && pl.caps != caps { pl.caps = caps; pl.out.send(ServerMsg::Caps(caps)); }
+}
