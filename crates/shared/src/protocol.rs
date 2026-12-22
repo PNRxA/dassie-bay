@@ -74,6 +74,9 @@ pub enum ClientMsg {
     Sleep(bool),
     /// Festival participation at the festival spot (potluck dish, lantern...).
     FestivalJoin { slot: Option<u8> },
+    /// Browse the shop named in a `Dialogue.shop` you were just shown. Answered with `ServerMsg::OpenShop`,
+    /// or a notice with the opening hours when it is closed.
+    OpenShop(Id),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

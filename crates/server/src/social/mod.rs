@@ -70,7 +70,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
         M::AcceptQuest(_) | M::TrackQuest(_) => quests::handle(g, p, m),
         M::ClaimDaily(_) => dailies::handle(g, p, m),
         M::SetTitle(_) => achievements::handle(g, p, m),
-        M::Buy { .. } | M::Sell { .. } => shops::handle(g, p, m),
+        M::Buy { .. } | M::Sell { .. } | M::OpenShop(_) => shops::handle(g, p, m),
         M::Craft { .. } => crafting::handle(g, p, m),
         M::Donate { .. } => museum::handle(g, p, m),
         M::Contribute { .. } => projects::handle(g, p, m),
