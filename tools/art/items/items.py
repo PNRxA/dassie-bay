@@ -82,22 +82,18 @@ def card(target):
 def build(add):
     I.clear()
     for m in PARTS:
-        if (pathlib.Path(__file__).parent / f"{m}.py").exists():
-            importlib.import_module(m).build()
+        importlib.import_module(m).build()
     for k in ids()["recipe_card"]:
-        t = I.get(k.removeprefix("recipe_"))
-        if t is not None:
-            I[k] = card(t if isinstance(t, Px) else from_img(t))
+        t = I[k.removeprefix("recipe_")]
+        I[k] = card(t if isinstance(t, Px) else from_img(t))
     want = [i for v in ids().values() for i in v] + ["unknown"]
     assert len(want) == len(set(want)), sorted(x for x in want if want.count(x) > 1)
     miss, extra = [i for i in want if i not in I], [i for i in I if i not in want]
-    print("missing", len(miss), miss[:20], "extra", extra)
+    assert not miss and not extra, f"IDS.md and the icons disagree: missing {miss}, extra {extra}"
     seen = {}
     for k in want:
-        if k in I:
-            im = I[k].img() if isinstance(I[k], Px) else I[k]
-            assert im.size == (16, 16), k
-            assert im.tobytes() not in seen, (k, seen[im.tobytes()])
-            seen[im.tobytes()] = k
-            add(k, im)
-    return miss
+        im = I[k].img() if isinstance(I[k], Px) else I[k]
+        assert im.size == (16, 16), k
+        assert im.tobytes() not in seen, (k, seen.get(im.tobytes()))
+        seen[im.tobytes()] = k
+        add(k, im)
