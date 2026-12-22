@@ -27,7 +27,10 @@ pub fn ambient(minute: f32, w: Weather) -> [f32; 3] {
     std::array::from_fn(|c| (a[c] + (b[c] - a[c]) * k) * tint[c])
 }
 /// Golden light turns snow to sand; over snow, dawn and dusk are pink instead.
-pub fn over_snow([r, g, b]: [f32; 3]) -> [f32; 3] { [r * 0.98, g, b.max((r + g) * 0.485)] }
+pub fn over_snow([r, g, b]: [f32; 3]) -> [f32; 3] {
+    let g = g + (r - g).max(0.0) * 0.45;
+    [r * 0.98, g * 0.98, b.max((r + g) * 0.49).max(g * 1.02).min(1.0)]
+}
 /// 0 by day .. 1 at night: how much lamps matter.
 pub fn darkness(a: [f32; 3]) -> f32 { ((0.92 - (a[0] * 0.4 + a[1] * 0.45 + a[2] * 0.15)) / 0.42).clamp(0.0, 1.0) }
 
