@@ -237,10 +237,16 @@ fn wire(b: &mut Gd<Button>, focus: Option<Callback>, press: Callback) {
     if focus.is_some() { b.set_meta("pick", &true.to_variant()); }
     b.signals().pressed().connect(move || { sfx("ui_click"); push(Queued::Call(press.clone())); });
     let mut me = b.clone();
-    b.signals().mouse_entered().connect(move || if mouse_mode() && me.get_focus_mode() == FocusMode::ALL && !me.has_focus() { me.grab_focus(); });
+    // With a mouse only the pointer looks at things: a new layout hands the focus back to where it was, and that
+    // must not count as pointing there again.
+    let look = focus.clone();
+    b.signals().mouse_entered().connect(move || if mouse_mode() && me.get_focus_mode() == FocusMode::ALL {
+        if !me.has_focus() { me.grab_focus(); }
+        if let Some(f) = &look { push(Queued::Call(f.clone())); }
+    });
     let me = b.clone();
-    b.signals().focus_entered().connect(move || {
-        if !mouse_mode() { reveal(&me.clone().upcast()); }
+    b.signals().focus_entered().connect(move || if !mouse_mode() {
+        reveal(&me.clone().upcast());
         if let Some(f) = &focus { push(Queued::Call(f.clone())); }
     });
 }
