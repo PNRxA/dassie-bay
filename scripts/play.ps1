@@ -1,7 +1,9 @@
 # Builds the client and starts the game: scripts\play.ps1 [-Release] [game options]
 # If Windows refuses to run it: powershell -ExecutionPolicy Bypass -File scripts\play.ps1
-param([switch]$Release, [Parameter(ValueFromRemainingArguments = $true)][string[]]$GameArgs)
+param([switch]$Release, [Parameter(ValueFromRemainingArguments = $true)][object[]]$GameArgs)
 $ErrorActionPreference = 'Stop'
+# PowerShell reads `--at 40,50` as a list; the game wants it the way it was typed.
+$GameArgs = @($GameArgs | Where-Object { $null -ne $_ } | ForEach-Object { $_ -join ',' })
 $root = Split-Path -Parent $PSScriptRoot
 $needed = '4.7.1'
 
@@ -10,6 +12,7 @@ function Stop-WithGodotHelp([string]$why) {
     Write-Host "Dassie Bay needs Godot $needed, the standard build (not .NET)."
     Write-Host 'Get it from https://godotengine.org/download/windows and either put it on PATH as godot.exe,'
     Write-Host 'or point to it first: $env:GODOT = "C:\path\to\Godot.exe"'
+    if ($GameArgs) { Write-Host "The game would have been given: $GameArgs" }
     exit 1
 }
 

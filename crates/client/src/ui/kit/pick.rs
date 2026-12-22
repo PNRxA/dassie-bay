@@ -45,6 +45,8 @@ pub struct Mover {
     pub sel: Pick<SlotRef>,
     /// The left button went down on this slot and has not come up since.
     drag: Option<SlotRef>,
+    /// What is drawn in hand. Shared with the drawing, because a page is not laid out again while the button is down.
+    pub shown: std::rc::Rc<std::cell::RefCell<Option<super::Look>>>,
 }
 impl Mover {
     pub fn on(r: SlotRef) -> Mover { Mover { sel: Pick::on(r), ..Default::default() } }

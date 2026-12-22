@@ -92,6 +92,13 @@ done
 install_templates $wanted
 import_assets
 
+# What others made and we pass on: the engine's own list, and the crates'.
+notices="$ROOT/build/THIRD_PARTY.txt"
+rm -f "$notices"
+need python3 "for the copyright notices"
+"$GODOT" --headless --path "$ROOT/game" -- --godot-notices "$ROOT/build/godot-notices.txt"
+python3 "$ROOT/scripts/notices.py" "$notices" --godot "$ROOT/build/godot-notices.txt" dassie-client
+
 dist="$ROOT/build/dist"
 mkdir -p "$dist"
 for p in $platforms; do
@@ -109,6 +116,7 @@ for p in $platforms; do
     mkdir -p "$dir"
     "$GODOT" --headless --path "$ROOT/game" "--export-$profile" "$preset" "$dir/$out"
     [ -s "$dir/$out" ] || die "Godot did not write $out"
+    cp "$notices" "$dir/"
     case "$p" in
         linux)
             [ -f "$dir/libdassie_client.so" ] || die "the client library was not exported"
@@ -123,7 +131,10 @@ for p in $platforms; do
             ;;
         macos)
             unzip -l "$dir/$out" | grep -q libdassie_client.dylib || die "the client library was not exported"
+            need zip
             cp "$dir/$out" "$dist/$name.zip"
+            # Beside the app: a file inside it would have to be signed with it.
+            zip -qj "$dist/$name.zip" "$notices"
             say "build/dist/$name.zip"
             ;;
     esac

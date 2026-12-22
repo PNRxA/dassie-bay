@@ -7,6 +7,7 @@ mod known;
 mod local;
 mod log;
 mod net;
+mod notices;
 mod state;
 mod ui;
 mod world;

@@ -116,6 +116,8 @@ pub struct Cli {
     /// Steps such as `right:2,run_down:1.5,interact,use_tool,wait:1,shot:/tmp/a.png`.
     pub script: Vec<String>,
     pub hide_ui: bool,
+    /// Write the engine's copyright notices to this file, and quit.
+    pub godot_notices: Option<String>,
     /// Debug builds: keep reading script steps, one a line, from this file.
     pub drive: Option<String>,
     pub over: Overrides,
@@ -154,6 +156,7 @@ pub fn parse_cli(args: &[String]) -> Cli {
             "--host" => { c.solo = true; c.host = true; }
             "--view" => c.view = true,
             "--hide-ui" => c.hide_ui = true,
+            "--godot-notices" => c.godot_notices = Some(v()),
             "--gear" => c.over.gear = true,
             "--join" => c.join = Some(v()),
             "--password" => c.password = v(),
