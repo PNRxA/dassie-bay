@@ -288,10 +288,10 @@ fn pair(g: &mut Game, p: PlayerId, mine: u32, other: PlayerId, theirs: u32) {
 
 /// Where an animal goes when it moves out, and how it gets on there.
 const NEW_HOMES: [(&str, &str); 4] = [
-    ("Tilly", "has the run of the orchard now, and has already found the one low branch. The windfalls are excellent this year, and so is the company."),
-    ("Granny Proc", "sleeps on the rug by my stove, upside down, with every foot in the air. I haven't the heart to sweep around it."),
-    ("Moss", "follows me down to the water every morning and comes back with something stuck to its nose. That seems to be the plan."),
-    ("Clementine", "has been sitting very still for me. Eleven drawings so far. In every one of them it is looking at a biscuit."),
+    ("tilly", "has the run of the orchard now, and has already found the one low branch. The windfalls are excellent this year, and so is the company."),
+    ("granny", "sleeps on the rug by my stove, upside down, with every foot in the air. I haven't the heart to sweep around it."),
+    ("moss", "follows me down to the water every morning and comes back with something stuck to its nose. That seems to be the plan."),
+    ("clementine", "has been sitting very still for me. Eleven drawings so far. In every one of them it is looking at a biscuit."),
 ];
 
 /// Moving in with a neighbour. No payment, or it would be a sale.
@@ -305,6 +305,7 @@ fn rehome(g: &mut Game, p: PlayerId, id: u32) {
     changed(g, p);
     let (from, news) = NEW_HOMES.choose(&mut g.rng).copied().unwrap_or(NEW_HOMES[0]);
     let body = format!("{name} {news}\n\nThere's a drawing in the corner. The round one, waving, that's {}. Come and see us whenever you like.", mid(&name));
+    let from = c.npcs.get(from).map_or("Tilly", |n| &n.name);
     g.mail(p, from, &format!("News of {}", mid(&name)), &body, vec![]);
     info(g, p, format!("{name} trots off to live with {from}. There will be letters."));
     g.save_now = true;

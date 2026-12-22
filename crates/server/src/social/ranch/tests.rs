@@ -138,6 +138,14 @@ fn eggs_wait_and_hatch_once() {
 }
 
 #[test]
+fn those_who_take_animals_in_exist() {
+    for (who, _) in NEW_HOMES { assert!(content().npcs.contains_key(who), "{who}"); }
+    // As do the quest, and all the building materials.
+    assert!(content().quests.contains_key(QUEST));
+    for tier in 2..=RANCH_TIERS { for (i, _) in upgrade_cost(tier).unwrap().1 { assert!(content().item(i).is_some(), "{i}"); } }
+}
+
+#[test]
 fn a_burrow_nest_takes_no_ranch_eggs() {
     let mut c = fixture();
     c.objects.get_mut("signpost").unwrap().interact = Interact::Nest;
