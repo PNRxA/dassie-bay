@@ -87,7 +87,7 @@ pub fn fit(g: &mut Game, old: &MapRefs, hashes: &BTreeMap<Id, String>) {
 
     let moved: BTreeSet<&Id> = hashes.iter().filter(|(t, h)| old.hashes.get(*t) != Some(h)).map(|(t, _)| t).collect();
     changed |= !touched.is_empty() || !moved.is_empty();
-    if moved.contains(&zones::OVERWORLD.to_string()) { outdoors(g); }
+    changed |= outdoors(g, moved.contains(&zones::OVERWORLD.to_string()));
     let ids: Vec<PlayerId> = g.offline.keys().copied().collect();
     for p in ids {
         let home = zones::template_of(g, &zones::home_zone(p));
@@ -115,28 +115,31 @@ pub fn fit(g: &mut Game, old: &MapRefs, hashes: &BTreeMap<Id, String>) {
 /// Map objects only: furniture is judged against this.
 fn solid(g: &Game, m: &WorldMap) -> Blocked { Blocked::build(g.c, m, &|id| g.project_done(id), &|_| false, []) }
 
-fn outdoors(g: &mut Game) {
+/// Clears the ground of the big digs, and if the map changed whatever is in the way there. True if anything was.
+fn outdoors(g: &mut Game, changed: bool) -> bool {
     let c = g.c;
-    let Some(m) = c.map(zones::OVERWORLD) else { return };
+    let Some(m) = c.map(zones::OVERWORLD) else { return false };
+    let had = (g.world.placed.len(), g.world.soil.len());
     let blocked = solid(g, m);
-    let clear = |x: i32, y: i32| passable(m, &blocked, &MoveCaps::default(), x, y) && !m.terrain(x, y).is_swim();
-    let digs = |x: i32, y: i32| bigdig::reserved(g, zones::OVERWORLD, x, y);
+    let digs: BTreeSet<(i32, i32)> = bigdig::ground(g).into_iter().collect();
+    let clear = |x: i32, y: i32| !digs.contains(&(x, y)) && (!changed || passable(m, &blocked, &MoveCaps::default(), x, y) && !m.terrain(x, y).is_swim());
     // Where nothing solid may be put today: on things people use, and round every named spot, doors above all.
     let mut kept: BTreeSet<(i32, i32)> = m.objects.iter().filter(|o| c.objects.get(&o.kind).is_some_and(|d| d.interact != Interact::None)).map(|o| (o.x, o.y)).collect();
     for s in m.spots.values() { for dy in -1..=1 { for dx in -1..=1 { kept.insert((s.x.floor() as i32 + dx, s.y.floor() as i32 + dy)); } } }
-    let (stay, out): (Vec<_>, Vec<_>) = g.world.placed.clone().into_iter().partition(|f| {
-        let solid = placement::is_solid(c, f);
-        placement::tiles(c, f).iter().all(|t| clear(t.0, t.1) && !digs(t.0, t.1) && !(solid && kept.contains(t)))
+    let (stay, out): (Vec<_>, Vec<_>) = std::mem::take(&mut g.world.placed).into_iter().partition(|f| {
+        let kept = |t: &(i32, i32)| changed && placement::is_solid(c, f) && kept.contains(t);
+        placement::tiles(c, f).iter().all(|t| clear(t.0, t.1) && !kept(t))
     });
-    let (field, lost): (Vec<_>, Vec<_>) = g.world.soil.clone().into_iter().partition(|s| clear(s.x, s.y) && m.terrain(s.x, s.y).is_tillable() && !digs(s.x, s.y));
     g.world.placed = stay;
     placement::send_back(g, out, "The bay shifted a little in the night, as bays do, and these were in the way. All dusted off for you.");
+    let (field, lost): (Vec<_>, Vec<_>) = std::mem::take(&mut g.world.soil).into_iter().partition(|s| clear(s.x, s.y) && (!changed || m.terrain(s.x, s.y).is_tillable()));
     g.world.soil = field;
     let mut seeds: BTreeMap<(PlayerId, Id), u32> = BTreeMap::new();
     for s in lost { if let Some(d) = s.crop.and_then(|id| c.crops.get(&id)) { *seeds.entry((s.owner, d.seed.clone())).or_default() += 1; } }
     for ((p, item), count) in seeds {
         g.mail(p, "Tilly", "Your seeds", "Your patch got moved about, so I dug these up and saved them for you. Good soil's never far!", vec![Stack { item, count }]);
     }
+    had != (g.world.placed.len(), g.world.soil.len())
 }
 
 #[cfg(test)]
@@ -251,5 +254,28 @@ mod tests {
         let again = load(&db, bay(|_| {}));
         assert_eq!((&again.world, &again.offline), (&g.world, &g.offline));
         assert!(!again.save_now);
+    }
+
+    #[test]
+    fn the_ground_of_a_big_dig_is_cleared_on_any_start() {
+        let mut c = fixture();
+        c.objects.insert("big_dig".into(), ObjectDef { id: "big_dig".into(), interact: Interact::BigDig, solid: (0, 0), ..c.objects["bench"].clone() });
+        c.maps.get_mut("overworld").unwrap().objects.push(MapObject { kind: "big_dig".into(), x: 15, y: 12, text: Some("dig".into()), if_project: None, unless_project: None });
+        let c: &'static Content = Box::leak(Box::new(c));
+        let dir = tempfile::tempdir().unwrap();
+        let mut db = Db::open(&dir.path().join("bay.db")).unwrap();
+        let old = lived_in();
+        let mut g = Game::with_content(c, old.world.clone());
+        g.offline = old.offline.clone();
+        // The map is the same as when it was saved: only the rule is new.
+        save(&mut db, &g);
+        let g = load(&db, c);
+        assert_eq!(g.world.soil.len(), 0);
+        assert_eq!(g.world.placed.len(), 0);
+        let post: Vec<(&str, u32)> = g.offline[&1].mail.iter().flat_map(|l| &l.attached).map(|s| (s.item.as_str(), s.count)).collect();
+        assert_eq!(post, [("wooden_chair", 1), ("wooden_chair", 1), ("turnip_seeds", 2)]);
+        assert!(g.save_now);
+        save(&mut db, &g);
+        assert!(!load(&db, c).save_now, "once");
     }
 }

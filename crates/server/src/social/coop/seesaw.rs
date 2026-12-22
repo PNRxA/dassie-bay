@@ -4,6 +4,7 @@ use crate::game::*;
 use crate::social::rewards;
 use crate::systems::{fishing, placement, zones};
 use dassie_shared::*;
+use std::collections::HashMap;
 
 const TOGETHER_LUCK: u32 = 3;
 const COMPANION_LUCK: u32 = 2;
@@ -14,9 +15,11 @@ const LUCKY: u32 = 5;
 const PAUSE: u64 = 2 * TICK_HZ as u64;
 /// Longest to hold a line back for somebody still reeling at the other end.
 const PATIENCE: u64 = 8 * TICK_HZ as u64;
+/// Ticks between getting off and getting on again: everybody near hears it creak.
+const BREATHER: u64 = TICK_HZ as u64;
 
 #[derive(Default)]
-pub struct State(Vec<Plank>);
+pub struct State(Vec<Plank>, /** Who got off a moment ago, and when. */ HashMap<PlayerId, u64>);
 impl State { pub fn is_empty(&self) -> bool { self.0.is_empty() } }
 
 struct Plank {
@@ -56,7 +59,7 @@ pub fn climb(g: &mut Game, p: PlayerId, idx: ObjectIdx) {
     let Some(pl) = g.players.get(&p) else { return };
     let (zone, from) = (pl.save.zone.clone(), (pl.body.x, pl.body.y));
     let Some(o) = g.zones.get(&zone).and_then(|z| z.template.objects.get(idx as usize)) else { return };
-    if g.social.coop.seesaw.0.iter().any(|s| s.seat(p).is_some()) { return; }
+    if g.social.coop.seesaw.0.iter().any(|s| s.seat(p).is_some()) || g.social.coop.seesaw.1.contains_key(&p) { return; }
     if rod(g, p).is_none() { return g.notice(p, NoticeKind::Info, "A plank with a view! Bring a fishing rod and take a seat."); }
     let i = g.social.coop.seesaw.0.iter().position(|s| s.zone == zone && s.idx == idx);
     let near = (from.0 > o.x as f32 + 2.0) as usize;
@@ -108,6 +111,7 @@ fn water(g: &Game, zone: &str, (x, y): (f32, f32), end: usize) -> Option<(i32, i
 pub fn leave(g: &mut Game, p: PlayerId) {
     let Some((i, n)) = g.social.coop.seesaw.0.iter().enumerate().find_map(|(i, s)| Some((i, s.seat(p)?))) else { return };
     fishing::cancel(g, p);
+    g.social.coop.seesaw.1.insert(p, g.tick);
     let version = g.social.coop.next();
     let s = &mut g.social.coop.seesaw.0[i];
     let Some(seat) = s.seats[n].take() else { return };
@@ -140,7 +144,10 @@ pub fn tick(g: &mut Game) {
     let sits = |s: &Plank, x: &Seat| g.players.get(&x.who).is_some_and(|pl| pl.pose == Some(Anim::Sit) && pl.save.zone == s.zone && (pl.body.x - x.at.0).hypot(pl.body.y - x.at.1) < 0.3);
     let up: Vec<PlayerId> = g.social.coop.seesaw.0.iter().flat_map(|s| s.seats.iter().flatten().filter(move |x| !sits(s, x)).map(|x| x.who)).collect();
     for p in up { leave(g, p); }
-    for i in 0..g.social.coop.seesaw.0.len() { lines(g, i); }
+    // Backwards: a plank left empty is taken out, and the last one moves into its place.
+    for i in (0..g.social.coop.seesaw.0.len()).rev() { lines(g, i); }
+    let now = g.tick;
+    g.social.coop.seesaw.1.retain(|_, off| now < *off + BREATHER);
 }
 
 /// Lines go out by themselves, both at once if there are two.

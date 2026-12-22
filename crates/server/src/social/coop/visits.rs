@@ -1,6 +1,6 @@
 //! Coming round: the visitors' book by every burrow door, and asking a friend how they made that chair.
 use crate::game::*;
-use crate::social::{buffs, rewards};
+use crate::social::{buffs, quests, rewards};
 use crate::systems::{chat, clock, placement, zones::home_owner};
 use dassie_shared::*;
 use rand::{Rng, seq::IndexedRandom};
@@ -11,6 +11,11 @@ const PAGES: usize = 30;
 /// Guests a day who bring their host a pebble or five.
 const PAID_GUESTS: u32 = 3;
 const LONGEST: f32 = 600.0;
+/// Visits remembered for somebody who is away. Nothing asks for as many.
+const MOST_DUE: u32 = 99;
+const VISIT: GameEvent = GameEvent::Together { what: "visit" };
+/// At this many hearts a neighbour may call.
+const FOND: u32 = 4;
 /// How far above one's own level a friend can still explain something.
 const TEACHABLE: u32 = 3;
 const LETTER: (&str, &str) = ("Your doormat", "Somebody came round");
@@ -58,17 +63,26 @@ pub fn sign(g: &mut Game, p: PlayerId, stamp: u8) {
     let host = g.name(owner);
     buffs::add(g, p, BuffKind::Toasty, 1, (120.0 + 4.0 * comfort(g, owner) as f32).min(LONGEST));
     g.notice(p, NoticeKind::Good, format!("Stamped! {host}'s burrow leaves you feeling toasty."));
-    g.emit(p, GameEvent::Together { what: "visit" });
+    g.emit(p, VISIT);
     let paid = rewards::turn(g, owner, "guests") <= PAID_GUESTS;
     if g.players.contains_key(&owner) {
         if paid { g.earn(owner, rewards::TOKEN, 0); }
         if chat::allowed(g, p, 1.0) { g.notice(owner, NoticeKind::Social, format!("{guest} signed your visitors' book!")); }
-        g.emit(owner, GameEvent::Together { what: "visit" });
+        g.emit(owner, VISIT);
     } else {
         if paid && let Some(s) = g.any_save_mut(owner) { s.pebbles = s.pebbles.saturating_add(rewards::TOKEN); }
+        owe(g, owner);
         tell_later(g, owner, &guest);
     }
     open(g, p);
+}
+
+/// A visit to somebody who is away counts when they are back.
+fn owe(g: &mut Game, owner: PlayerId) { if let Some(s) = g.any_save_mut(owner) { s.visits_due = (s.visits_due + 1).min(MOST_DUE); } }
+
+pub fn on_join(g: &mut Game, p: PlayerId) {
+    let due = g.save_mut(p).map_or(0, |s| std::mem::take(&mut s.visits_due));
+    for _ in 0..due.min(MOST_DUE) { g.emit(p, VISIT); }
 }
 
 /// One letter for however many guests come by while somebody is away.
@@ -112,16 +126,23 @@ pub fn tick(g: &mut Game) {
 pub fn on_new_day(g: &mut Game) {
     let yesterday = clock::today(g).saturating_sub(1);
     for p in std::mem::take(&mut g.social.coop.visits.out) {
-        let Some(s) = g.any_save(p).filter(|s| s.home.open) else { continue };
-        let fond: Vec<Id> = s.friends.iter().filter(|(id, f)| f.level() >= 4 && g.c.npcs.contains_key(*id)).map(|(id, _)| id.clone()).collect();
-        if g.rng.random_range(0..3) != 0 { continue; }
-        let Some(npc) = fond.choose(&mut g.rng) else { continue };
-        let name = g.c.npcs[npc].name.clone();
+        let Some(s) = g.any_save(p) else { continue };
+        let known = || s.friends.iter().filter(|(id, _)| g.c.npcs.contains_key(*id));
+        let fond: Vec<Id> = known().filter(|(_, f)| f.level() >= FOND).map(|(id, _)| id.clone()).collect();
+        // Granny has promised that somebody will come. Whoever knows them best does, shut door or not.
+        let promised = quests::awaits(g, p, "visit").then(|| known().filter(|(_, f)| f.met).max_by_key(|(_, f)| f.points).map(|(id, _)| id.clone())
+            .or_else(|| g.c.npcs.contains_key("granny").then(|| "granny".into()))).flatten();
+        if promised.is_none() && (!s.home.open || g.rng.random_range(0..3) != 0) { continue; }
+        let Some(npc) = fond.choose(&mut g.rng).cloned().or(promised) else { continue };
+        let name = g.c.npcs[&npc].name.clone();
         let stamp = g.rng.random_range(0..STAMPS);
-        if let Some(s) = g.any_save_mut(p) { write(s, GuestEntry { from: 0, npc: Some(npc.clone()), name: name.clone(), stamp, day: yesterday }); }
+        if let Some(s) = g.any_save_mut(p) { write(s, GuestEntry { from: 0, npc: Some(npc), name: name.clone(), stamp, day: yesterday }); }
         if g.players.contains_key(&p) {
             g.notice(p, NoticeKind::Social, format!("{name} called while you were out, and left a stamp in your visitors' book."));
-            g.emit(p, GameEvent::Together { what: "visit" });
+            g.emit(p, VISIT);
+        } else {
+            owe(g, p);
+            tell_later(g, p, &name);
         }
     }
 }

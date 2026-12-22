@@ -205,6 +205,7 @@ impl Bay {
         let map_hashes = restore::map_hashes(c);
         // A brand new bay has nothing to fit.
         if fitting { restore::fit(&mut g, &loaded.refs, &map_hashes); }
+        crate::social::coop::on_load(&mut g);
         systems::zones::ensure(&mut g, systems::zones::OVERWORLD);
         Bay { g, map_hashes, keys, key_of, newcomers: HashMap::new(), all_newcomers: Allowance::default(), unsaved: None, conns: HashMap::new(), current: HashMap::new(), writer, max_players: config.max_players.max(1), on_join: config.on_join.clone(), on_tick: config.on_tick.clone(), farewell: config.farewell.clone(), saved: Instant::now() }
     }
@@ -354,4 +355,18 @@ impl Bay {
 /// One bad interaction must not take the whole bay down.
 fn guard(what: &str, f: impl FnOnce()) {
     if catch_unwind(AssertUnwindSafe(f)).is_err() { tracing::error!("recovered from a panic in {what}"); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bay_that_stopped_mid_stew_owes_the_ingredients() {
+        let world = WorldSave { in_pots: vec![(1, "apple".into()), (7, "apple".into())], ..Default::default() };
+        let loaded = Loaded { world: Some((world, Default::default())), players: vec![("key".into(), PlayerSave { id: 1, name: "Ann".into(), ..Default::default() })], refs: Default::default() };
+        let bay = Bay::new(&ServerConfig::default(), content(), loaded, None);
+        assert_eq!(bay.g.offline[&1].mail.iter().flat_map(|l| &l.attached).collect::<Vec<_>>(), [&Stack { item: "apple".into(), count: 1 }]);
+        assert!(bay.g.save_now && bay.g.world.in_pots.is_empty(), "nobody is number seven");
+    }
 }

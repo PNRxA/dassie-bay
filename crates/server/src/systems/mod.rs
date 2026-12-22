@@ -151,9 +151,9 @@ mod tests {
     fn small(r: &mut SmallRng) -> u8 { if r.random_range(0..8) == 0 { r.random() } else { r.random_range(0..14) } }
     fn count(r: &mut SmallRng) -> u32 { *[0, 1, 2, 5, 99, u32::MAX].choose(r).unwrap() }
     fn id(r: &mut SmallRng, c: &Content) -> Id {
-        let pools: [Vec<&Id>; 7] = [c.items.keys().collect(), c.recipes.keys().collect(), c.quests.keys().collect(), c.npcs.keys().collect(),
-            c.shops.keys().chain(c.projects.keys()).collect(), c.songs.keys().chain(c.companions.keys()).collect(), c.dailies.keys().chain(c.achievements.keys()).collect()];
-        match pools[r.random_range(0..7)].choose(r) { Some(s) => (*s).clone(), None => ["", "nonsense", "tag:fish", "home:1"].choose(r).unwrap().to_string() }
+        let pools: [Vec<&Id>; 8] = [c.items.keys().collect(), c.recipes.keys().collect(), c.quests.keys().collect(), c.npcs.keys().collect(),
+            c.shops.keys().chain(c.projects.keys()).collect(), c.songs.keys().chain(c.companions.keys()).collect(), c.dailies.keys().chain(c.achievements.keys()).collect(), c.scenes.keys().collect()];
+        match pools[r.random_range(0..8)].choose(r) { Some(s) => (*s).clone(), None => ["", "nonsense", "tag:fish", "home:1"].choose(r).unwrap().to_string() }
     }
 
     fn any_message(r: &mut SmallRng, g: &Game, p: PlayerId, seq: &mut u32) -> ClientMsg {
@@ -165,11 +165,12 @@ mod tests {
         let zone = g.players.get(&p).map(|pl| pl.save.zone.clone()).unwrap_or_default();
         let placed = g.placed_in(&zone).choose(r).map_or(0, |f| f.id);
         let entity = g.zones.get(&zone).and_then(|z| { let k: Vec<_> = z.entities.keys().copied().collect(); k.choose(r).copied() }).unwrap_or(0);
+        let beside: Vec<ObjectIdx> = g.zones.get(&zone).map_or(vec![], |z| (0..z.template.objects.len() as u32).filter(|i| g.object_in_reach(p, *i)).collect());
         let slots = |r: &mut SmallRng| (0..r.random_range(0..12)).map(|_| (small(r), count(r))).collect::<Vec<_>>();
         match r.random_range(0..69) {
             0 => M::Chat(["hi", "", "\u{0}\u{202e}", &"é".repeat(999)].choose(r).unwrap().to_string()),
             1 => M::Emote(*[Emote::Wave, Emote::Sit, Emote::Sleepy, Emote::Sing].choose(r).unwrap()),
-            2..=5 => M::Interact(Target::Object(r.random_range(0..15))),
+            2..=5 => M::Interact(Target::Object(if beside.is_empty() { r.random_range(0..15) } else { *beside.choose(r).unwrap() })),
             6 => M::Interact(Target::Object(num(r) as u32)),
             7 => M::Interact(Target::Entity(if r.random() { entity } else { num(r) as u32 })),
             8 => M::Interact(Target::Tile(x, y)),
@@ -245,20 +246,113 @@ mod tests {
 
 
 
+    /// `slot_of`, making room if the bag is full.
+    fn hold(g: &mut Game, p: PlayerId, item: &str) -> u8 {
+        if !g.has_room(p, item, 1) { g.save_mut(p).unwrap().inventory.slots[13] = None; }
+        slot_of(g, p, item)
+    }
+
+    /// What the dice brought about, so that this test cannot go quiet unnoticed.
+    #[derive(Debug, Default)]
+    struct Done { ranch: bool, herd: bool, pot: bool, plank: bool, dig: bool, book: bool, scene: bool }
+    impl Done {
+        fn note(&mut self, g: &Game, p: PlayerId) {
+            let Some(s) = g.save(p) else { return };
+            self.ranch |= zones::ranch_owner(&s.zone).is_some();
+            self.herd |= s.ranch.herd.iter().any(|a| !a.name.is_empty()) && s.ranch.herd.iter().any(|a| a.brushed.is_some() || a.treated.is_some());
+            self.pot |= !g.world.in_pots.is_empty();
+            self.plank |= social::rewards::turns(g, p, "seesaw") > 0 || g.players[&p].pose == Some(Anim::Sit) && g.players[&p].fishing.is_some();
+            self.dig |= !g.world.big_dig.helpers.is_empty();
+            self.book |= !s.home.guestbook.is_empty();
+            self.scene |= !s.scenes.is_empty();
+        }
+        fn check(&self, seed: u64) { let Done { ranch, herd, pot, plank, dig, book, scene } = *self; assert!(ranch && herd && pot && plank && dig && book && scene, "seed {seed}: {self:?}"); }
+    }
+
+    /// A small bay with one of everything.
+    fn full_house() -> Content {
+        let mut c = social::coop::tests::furnish(social::npc::tests::bay());
+        let who = c.npcs.keys().next().unwrap().clone();
+        c.scenes = list::<SceneDef>(serde_json::json!([{"id": "quiet", "name": "Quiet", "npc": who, "level": 10, "requires": [], "map": "overworld", "spot": "plaza", "hour": 6,
+            "cast": [{"who": "you", "at": [0, 0]}, {"who": who, "at": [1, 0]}], "beats": [{"type": "say", "who": who, "text": "Hm."}], "reward": {"pebbles": 500}}])).into_iter().map(|d| (d.id.clone(), d)).collect();
+        c
+    }
+
     /// Pebbles and slots must stay sane and nothing may panic, whatever is sent.
     #[test]
     fn any_message_in_any_state_is_survivable() {
         for seed in 0..6 {
             let mut r = SmallRng::seed_from_u64(seed);
-            let mut g = if seed % 2 == 0 || check_real().is_none() { game() } else { Game::with_content(content(), WorldSave { seed: 7, ..Default::default() }) };
+            let mut g = if seed % 2 == 0 || check_real().is_none() { game_with(full_house()) } else { Game::with_content(content(), WorldSave { seed: 7, ..Default::default() }) };
             let mut players: Vec<_> = ["Ann", "Bob", "Cat"].iter().map(|n| join(&mut g, n)).collect();
             let items: Vec<Id> = g.c.items.keys().cloned().collect();
-            for (p, _) in &players { g.earn(*p, 50_000, 50); }
+            let scenes: Vec<&SceneDef> = g.c.scenes.values().collect();
+            for (p, _) in &players {
+                g.earn(*p, 50_000, 50);
+                let c = g.c;
+                let s = g.save_mut(*p).unwrap();
+                // A ranch with a small herd, and neighbours with something to share.
+                s.quests.done.extend(["small_thunder".into(), "half_a_beetle".into()]);
+                s.ranch.tier = 1;
+                s.ranch.next_id = 3;
+                s.ranch.herd = c.herd.keys().cycle().take(3).zip(1..).map(|(k, id)| HerdAnimal { id, kind: k.clone(), ..Default::default() }).collect();
+                for d in &scenes {
+                    s.friends.entry(d.npc.clone()).or_default().points = 1000;
+                    for r in &d.requires { if let Requirement::Quest { quest } = r { s.quests.done.insert(quest.clone()); } }
+                }
+            }
+            // Things that only happen beside something in particular.
+            let kinds = |i: &Interact| matches!(i, Interact::Pot | Interact::Seesaw | Interact::BigDig | Interact::Guestbook | Interact::RanchShed | Interact::RanchNursery);
+            let mut done = Done::default();
             let mut seq = [0u32; 3];
             for n in 0..6000 {
                 let i = r.random_range(0..3);
                 let p = players[i].0;
                 if r.random_range(0..20) == 0 { let it = items.choose(&mut r).unwrap(); let k = r.random_range(1..60); g.give(p, it, k); }
+                if r.random_range(0..60) == 0 {
+                    // To one of them, there or in somebody's burrow or ranch.
+                    let host = players.choose(&mut r).unwrap().0;
+                    let zone = [zones::OVERWORLD.into(), zones::home_zone(host), zones::ranch_zone(host)].choose(&mut r).unwrap().clone();
+                    zones::ensure(&mut g, &zone);
+                    let at: Vec<(Interact, ObjectIdx, f32, f32)> = g.zones[&zone].template.objects.iter().zip(0..)
+                        .filter_map(|(o, i)| Some((g.c.objects.get(&o.kind)?.interact.clone(), i, o.x as f32 + 0.5, o.y as f32 + 1.5))).filter(|o| kinds(&o.0)).collect();
+                    if let Some((what, i, x, y)) = at.choose(&mut r) {
+                        g.teleport(p, &zone, *x, *y);
+                        // Half the time with the right thing in hand, or the dice would rarely get anywhere.
+                        let food = items.iter().filter(|i| g.c.flavour(i).is_some()).collect::<Vec<_>>();
+                        let m = match what {
+                            _ if r.random() => ClientMsg::Interact(Target::Object(*i)),
+                            Interact::Pot => { let f = *food.choose(&mut r).unwrap(); ClientMsg::Coop(CoopMsg::PotAdd { slot: hold(&mut g, p, f) }) }
+                            Interact::BigDig => {
+                                // One site is open at a time, and it may as well be this one.
+                                if let Some(t) = &g.zones[&zone].template.objects[*i as usize].text { g.world.big_dig = BigDig { site: t.clone(), ..Default::default() }; }
+                                let (slot, (x, y)) = (hold(&mut g, p, "shovel_1"), g.players[&p].tile()); ClientMsg::UseTool { slot, x, y: y - 1 }
+                            }
+                            Interact::Guestbook => ClientMsg::Coop(CoopMsg::SignGuestbook { stamp: r.random_range(0..9) }),
+                            Interact::Seesaw => { hold(&mut g, p, "fishing_rod_1"); ClientMsg::Interact(Target::Object(*i)) }
+                            Interact::RanchShed | Interact::RanchNursery => {
+                                dispatch(&mut g, p, ClientMsg::Ranch(RanchMsg::Name { id: r.random_range(1..4), name: "Bo".into() }));
+                                let herd: Vec<_> = g.zones[&zone].entities.values().filter(|e| matches!(e.kind, EntityKind::Herd { .. })).map(|e| (e.id, e.x, e.y)).collect();
+                                if let Some((e, x, y)) = herd.choose(&mut r) { g.teleport(p, &zone, *x, *y); ClientMsg::Interact(Target::Entity(*e)) } else { ClientMsg::Ranch(RanchMsg::Hatch) }
+                            }
+                            _ => ClientMsg::Interact(Target::Object(*i)),
+                        };
+                        dispatch(&mut g, p, m);
+                        done.note(&g, p);
+                        run(&mut g, r.random_range(1..90));
+                        done.note(&g, p);
+                    }
+                }
+                if !scenes.is_empty() && r.random_range(0..100) == 0 {
+                    // A word with somebody who has a scene, which may be answered with anything.
+                    let d = scenes.choose(&mut r).unwrap();
+                    if let Some((zone, e, x, y)) = social::npc::whereabouts(&g, &d.npc) {
+                        g.teleport(p, &zone, x, y);
+                        dispatch(&mut g, p, ClientMsg::Interact(Target::Entity(e)));
+                        dispatch(&mut g, p, ClientMsg::PlayScene(d.id.clone()));
+                        if r.random() { run(&mut g, 160); dispatch(&mut g, p, ClientMsg::SceneDone { scene: d.id.clone(), choice: r.random_range(0..3) }); }
+                    }
+                }
                 if r.random_range(0..200) == 0 {
                     let spots: Vec<_> = g.c.maps["overworld"].spots.values().map(|s| (s.x, s.y)).collect();
                     let (x, y) = *spots.choose(&mut r).unwrap();
@@ -269,6 +363,7 @@ mod tests {
                 // Through the wire, as in life.
                 let m = decode::<ClientMsg>(&encode(&m)).unwrap();
                 dispatch(&mut g, p, m);
+                done.note(&g, p);
                 run(&mut g, 1 + (n % 3) as u32);
                 for (_, rx) in &mut players { for m in drain(rx) { decode::<ServerMsg>(&encode(&m)).unwrap(); } }
             }
@@ -277,6 +372,7 @@ mod tests {
                 assert!(s.inventory.slots.iter().flatten().all(|s| s.count > 0 && s.count <= g.c.item(&s.item).map_or(1, |d| d.stack.max(1))));
                 assert!(s.x.is_finite() && s.y.is_finite());
             }
+            done.check(seed);
             assert!(g.save_now);
             let json = serde_json::to_string(&g.world).unwrap();
             assert!(serde_json::from_str::<WorldSave>(&json).is_ok());

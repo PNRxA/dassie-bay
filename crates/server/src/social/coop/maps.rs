@@ -140,7 +140,7 @@ pub fn spade(g: &mut Game, p: PlayerId, zone: &str, x: i32, y: i32) -> bool {
     true
 }
 
-/// Twice a season, for those who know what the halves are.
+/// Twice a season, or when they next come in, for those who know what the halves are.
 fn post(g: &mut Game, p: PlayerId) {
     let now = clock::today(g) / HALF_SEASON;
     let Some(s) = g.save_mut(p) else { return };
@@ -154,6 +154,6 @@ fn post(g: &mut Game, p: PlayerId) {
 }
 
 pub fn tick(g: &mut Game) { let now = g.tick; g.social.coop.maps.shown.retain(|_, s| now <= s.0 + HELD); }
-pub fn on_join(g: &mut Game, p: PlayerId) { settle(g, p); }
+pub fn on_join(g: &mut Game, p: PlayerId) { settle(g, p); post(g, p); }
 pub fn on_leave(g: &mut Game, p: PlayerId) { g.social.coop.maps.shown.remove(&p); }
 pub fn on_new_day(g: &mut Game) { for p in g.player_ids() { post(g, p); } }

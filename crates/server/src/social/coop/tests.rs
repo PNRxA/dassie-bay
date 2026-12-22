@@ -10,8 +10,9 @@ const DIG: (i32, i32) = (18, 20);
 
 /// The fixture bay with all five things in it.
 fn setup() -> Game { game_with(bay()) }
-fn bay() -> Content {
-    let mut c = fixture();
+fn bay() -> Content { furnish(fixture()) }
+/// The five things, added to any bay made from the fixture.
+pub fn furnish(mut c: Content) -> Content {
     let forage = |id: &str, tag: &str| json!({"id": id, "name": id, "desc": "", "sell": 5, "tags": [tag], "kind": {"type": "forage"}});
     c.items.extend(list::<ItemDef>(json!([
         forage("puffball", "mushroom"), forage("sorrel", "herb"), forage("leek", "vegetable"), forage("sprout", "vegetable"), forage("plum", "fruit"),
@@ -187,11 +188,9 @@ fn two_lines_one_bite() {
     run(&mut g, 45);
     dispatch(&mut g, a, ClientMsg::FishResult { score: 1 });
     assert_eq!((fish(&g, a), fish(&g, b)), (1, 0));
-    let small: f32 = g.save(a).unwrap().collection.found.values().map(|f| f.1).fold(0.0, f32::max);
     dispatch(&mut g, b, ClientMsg::FishResult { score: 100 });
     for _ in 0..3 { dispatch(&mut g, b, ClientMsg::FishResult { score: 100 }); }
     assert_eq!((fish(&g, a), fish(&g, b)), (1, 1));
-    assert!(g.save(a).unwrap().collection.found.values().map(|f| f.1).fold(0.0, f32::max) >= small);
     assert_eq!(g.save(a).unwrap().collection.found.values().map(|f| f.0).sum::<u32>(), 1, "a bigger fish is still one fish");
     // Out they go again, both together.
     wait_bite(&mut g, a);
@@ -472,4 +471,245 @@ fn an_unfinished_line_goes_with_whoever_is_whisked_away() {
     let pl = &g.players[&a];
     assert!(pl.save.zone == "museum" && pl.fishing.is_none() && g.social.coop.seesaw.is_empty());
     movement::refresh_caps(&mut g, a);
+}
+
+#[test]
+fn a_steady_end_helps_the_other_for_a_while() {
+    let mut c = bay();
+    for f in &mut c.fish { f.size = (1.0, 1000.0); }
+    let mut g = game_with(c);
+    let (a, mut ra) = join(&mut g, "Ada");
+    let (b, _rb) = join(&mut g, "Bo");
+    sit(&mut g, a, 30.5);
+    sit(&mut g, b, 33.5);
+    let best = |g: &Game| g.save(a).unwrap().collection.found.values().map(|f| f.1).fold(0.0, f32::max);
+    // Ada reels badly, then Bo very well: at once, and after more than twenty seconds.
+    let mut helped = |g: &mut Game, wait: u32| {
+        g.save_mut(a).unwrap().collection.found.clear();
+        wait_bite(g, a);
+        assert!(hooked(g, b));
+        run(g, 45);
+        dispatch(g, a, ClientMsg::FishResult { score: 1 });
+        let small = best(g);
+        run(g, wait);
+        drain(&mut ra);
+        dispatch(g, b, ClientMsg::FishResult { score: 100 });
+        let told = drain(&mut ra).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("steady end of the plank")));
+        assert_eq!(told, best(g) > small, "{small} {}", best(g));
+        // Whatever Ada has on the hook by now goes free, and both start again together.
+        dispatch(g, a, ClientMsg::FishResult { score: 0 });
+        told
+    };
+    let quick = (0..6).filter(|_| helped(&mut g, 5)).count();
+    assert!(quick >= 3, "{quick} of 6");
+    assert_eq!((0..6).filter(|_| helped(&mut g, 21 * TICK_HZ)).count(), 0);
+}
+
+#[test]
+fn what_was_in_a_pot_survives_a_crash() {
+    let mut g = setup();
+    let (a, _ra) = at_pot(&mut g, "Ada");
+    let (b, _rb) = at_pot(&mut g, "Bo");
+    drop_in(&mut g, a, &["leek", "sprout"]);
+    drop_in(&mut g, b, &["plum"]);
+    // The last save before the lights went out, and the bay opened again.
+    let world: WorldSave = serde_json::from_str(&serde_json::to_string(&g.world).unwrap()).unwrap();
+    let mut h = Game::with_content(g.c, world);
+    for p in [a, b] { h.offline.insert(p, g.save(p).unwrap().clone()); }
+    assert_eq!((owns(&h, a, "leek"), owns(&h, b, "plum")), (0, 0));
+    for _ in 0..2 { on_load(&mut h); }
+    assert_eq!((owns(&h, a, "leek"), owns(&h, a, "sprout"), owns(&h, b, "plum")), (1, 1, 1), "back, once");
+    assert!(h.save_now && h.world.in_pots.is_empty() && h.offline_dirty.contains(&a) && h.offline_dirty.contains(&b));
+    // Nothing is owed for what came out in the usual ways.
+    drop_in(&mut g, a, &["puffball", "plum"]);
+    assert_eq!(g.world.in_pots.len(), 4, "a second plum stays out");
+    serve(&mut g, a);
+    assert!(g.world.in_pots.is_empty());
+    drop_in(&mut g, a, &["leek"]);
+    run(&mut g, pot::SIMMER as u32 + 1);
+    assert!(g.world.in_pots.is_empty(), "cold");
+    drop_in(&mut g, a, &["leek"]);
+    drop_in(&mut g, b, &["plum"]);
+    session::leave(&mut g, a);
+    assert_eq!(g.world.in_pots, [(b, "plum".into())]);
+}
+
+#[test]
+fn bouncing_on_the_plank_does_not_flood_the_neighbours() {
+    let mut g = setup();
+    let (a, _ra) = join(&mut g, "Ada");
+    let (b, mut rb) = join(&mut g, "Bo");
+    put(&mut g, b, 28.5, 15.5);
+    sit(&mut g, a, 28.5);
+    run(&mut g, 1);
+    drain(&mut rb);
+    let idx = object(&g, "overworld", "seesaw");
+    for i in 0..300 {
+        dispatch(&mut g, a, ClientMsg::CancelFishing);
+        dispatch(&mut g, a, ClientMsg::Interact(Target::Object(idx)));
+        if i % 3 == 2 { run(&mut g, 1); }
+    }
+    let creaks = drain(&mut rb).iter().filter(|m| matches!(m, ServerMsg::Fx { fx: Fx::PlankCreak, .. })).count();
+    assert!((2..12).contains(&creaks), "{creaks} creaks in three seconds");
+    // A moment later there is a seat as ever.
+    dispatch(&mut g, a, ClientMsg::CancelFishing);
+    run(&mut g, TICK_HZ + 1);
+    dispatch(&mut g, a, ClientMsg::Interact(Target::Object(idx)));
+    assert!(!g.social.coop.seesaw.is_empty());
+}
+
+#[test]
+fn an_empty_end_disturbs_no_other_plank() {
+    let mut c = bay();
+    c.maps.get_mut("overworld").unwrap().objects.push(MapObject { kind: "seesaw".into(), x: 30, y: 18, text: None, if_project: None, unless_project: None });
+    let mut g = game_with(c);
+    let (a, _ra) = join(&mut g, "Ada");
+    let (b, _rb) = join(&mut g, "Bo");
+    sit(&mut g, a, 30.5);
+    put(&mut g, b, 30.5, 19.5);
+    slot_of(&mut g, b, "fishing_rod_1");
+    let idx = g.zones["overworld"].template.objects.iter().rposition(|o| o.kind == "seesaw").unwrap() as u32;
+    dispatch(&mut g, b, ClientMsg::Interact(Target::Object(idx)));
+    // Ada's rod is gone: hers is the first plank, and it is taken out while the list is gone through.
+    let slot = slot_of(&mut g, a, "fishing_rod_1");
+    g.take_slot(a, slot, 1);
+    run(&mut g, 90);
+    assert!(g.players[&a].pose.is_none() && g.players[&b].fishing.is_some());
+}
+
+fn quest(c: &mut Content, id: &str, what: &str) {
+    c.quests.extend(list::<QuestDef>(json!([{"id": id, "name": id, "kind": "side", "giver": "tilly", "summary": "", "offer": ["?"], "complete": ["!"], "reward": {},
+        "steps": [{"text": "", "goal": {"type": "together", "what": what, "count": 1}}]}])).into_iter().map(|q| (q.id.clone(), q)));
+}
+fn take_on(g: &mut Game, p: PlayerId, id: &str) { g.any_save_mut(p).unwrap().quests.active.insert(id.into(), QuestProgress::default()); }
+fn ready(g: &Game, p: PlayerId, id: &str) -> bool { g.save(p).unwrap().quests.active[id].ready }
+
+#[test]
+fn every_spadeful_counts_for_a_quest_and_so_do_the_bones() {
+    let mut c = bay();
+    quest(&mut c, "below", "dig");
+    c.achievements.extend(list::<AchievementDef>(json!([{"id": "bones", "name": "", "desc": "", "goal": {"type": "together", "what": "dig", "count": 10}, "reward": {}}])).into_iter().map(|a| (a.id.clone(), a)));
+    let mut g = game_with(c);
+    let (a, _ra) = join(&mut g, "Ada");
+    let (b, mut rb) = join(&mut g, "Bo");
+    put(&mut g, a, 19.5, 18.5);
+    dig(&mut g, a, 19, 19, 3);
+    // Taken on after the day's first spadeful.
+    take_on(&mut g, a, "below");
+    dig(&mut g, a, 19, 19, 1);
+    assert!(ready(&g, a, "below"));
+    assert_eq!(g.save(a).unwrap().collection.progress["bones"], 1, "a day's digging, once");
+    // Somebody else had all the fun: the bones will do.
+    take_on(&mut g, b, "below");
+    put(&mut g, b, 19.5, 18.5);
+    let look = |g: &mut Game| { let idx = object(g, "overworld", "big_dig"); dispatch(g, b, ClientMsg::Interact(Target::Object(idx))); };
+    look(&mut g);
+    assert!(!ready(&g, b, "below"), "looking at the ropes is not digging");
+    g.world.big_dig.finished = true;
+    drain(&mut rb);
+    look(&mut g);
+    assert!(ready(&g, b, "below"));
+    assert!(drain(&mut rb).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("another one in 5 days"))));
+}
+
+#[test]
+fn the_professors_ground_stays_clear() {
+    let mut g = setup();
+    let (a, mut ra) = join(&mut g, "Ada");
+    let hoe = slot_of(&mut g, a, "hoe_1");
+    put(&mut g, a, 17.5, 19.5);
+    let till = |g: &mut Game, x: i32| { run(g, 30); dispatch(g, a, ClientMsg::UseTool { slot: hoe, x, y: 19 }); };
+    drain(&mut ra);
+    till(&mut g, 18);
+    assert!(g.world.soil.is_empty());
+    assert!(drain(&mut ra).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("Something large sleeps"))));
+    till(&mut g, 16);
+    assert_eq!(g.world.soil.iter().map(|s| (s.x, s.y)).collect::<Vec<_>>(), [(16, 19)]);
+    // Nor does anything grow there overnight.
+    let ground: std::collections::BTreeSet<_> = bigdig::ground(&g).into_iter().collect();
+    assert_eq!(ground.len(), 12);
+    for _ in 0..60 {
+        g.skip_to_dawn();
+        let wild = g.zones["overworld"].entities.values().filter(|e| matches!(e.kind, EntityKind::Pickup { .. } | EntityKind::DigSpot)).map(|e| (e.x.floor() as i32, e.y.floor() as i32));
+        assert!(wild.into_iter().all(|t| !ground.contains(&t)));
+    }
+}
+
+#[test]
+fn whoever_was_away_hears_of_the_dig() {
+    let mut g = setup();
+    let (a, mut ra) = join(&mut g, "Ada");
+    let heard = |rx: &mut Receiver<ServerMsg>| drain(rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("something large under")));
+    let again = |g: &mut Game, p: PlayerId| { session::leave(g, p); let (out, mut rx) = Outbox::new(1000); session::join(g, p, out); heard(&mut rx) };
+    assert!(!heard(&mut ra) && !again(&mut g, a), "newcomers have enough to look at");
+    g.skip_to_dawn();
+    assert!(again(&mut g, a));
+    assert!(!again(&mut g, a), "once a day");
+    g.skip_to_dawn();
+    g.world.big_dig.helpers.insert(a);
+    assert!(!again(&mut g, a), "they know");
+}
+
+#[test]
+fn visits_count_for_a_host_who_is_away() {
+    let mut c = bay();
+    quest(&mut c, "book", "visit");
+    let mut g = game_with(c);
+    let (a, _ra) = join(&mut g, "Ada");
+    let (b, _rb) = join(&mut g, "Bo");
+    take_on(&mut g, b, "book");
+    session::leave(&mut g, b);
+    visit(&mut g, a, b);
+    stamp(&mut g, a, 0);
+    assert_eq!(g.offline[&b].visits_due, 1);
+    let (out, _rb) = Outbox::new(1000);
+    session::join(&mut g, b, out);
+    assert!(ready(&g, b, "book"));
+    assert_eq!(g.save(b).unwrap().visits_due, 0);
+}
+
+#[test]
+fn a_promised_caller_comes() {
+    let mut c = crate::social::npc::tests::bay();
+    let granny = NpcDef { id: "granny".into(), name: "Granny".into(), ..c.npcs["stig"].clone() };
+    c.npcs.insert("granny".into(), granny);
+    let mut c = furnish(c);
+    quest(&mut c, "book", "visit");
+    let mut g = game_with(c);
+    let (a, _ra) = join(&mut g, "Ada");
+    let (b, _rb) = join(&mut g, "Bo");
+    let (d, _rd) = join(&mut g, "Cy");
+    for p in [a, b, d] { take_on(&mut g, p, "book"); g.save_mut(p).unwrap().friends.clear(); }
+    // Ada has met two, fond of neither, and her door is shut. Bo knows nobody. Cy goes home before dawn.
+    g.save_mut(a).unwrap().friends.extend([("tilly".into(), Friend { points: 20, met: true, ..Default::default() }), ("stig".into(), Friend { points: 30, met: true, ..Default::default() })]);
+    g.save_mut(a).unwrap().home.open = false;
+    run(&mut g, 150);
+    session::leave(&mut g, d);
+    g.skip_to_dawn();
+    crate::systems::pump(&mut g);
+    let caller = |g: &Game, p| g.any_save(p).unwrap().home.guestbook.iter().map(|e| e.npc.clone().unwrap()).collect::<Vec<_>>();
+    assert_eq!((caller(&g, a), caller(&g, b), caller(&g, d)), (vec!["stig".into()], vec!["granny".into()], vec!["granny".into()]));
+    assert!(ready(&g, a, "book") && ready(&g, b, "book"));
+    assert_eq!(g.offline[&d].mail.iter().filter(|l| l.body.contains("Granny came round")).count(), 1);
+    let (out, _rd) = Outbox::new(1000);
+    session::join(&mut g, d, out);
+    assert!(ready(&g, d, "book"));
+    // Promise kept: back to now and then, and never through a shut door.
+    for _ in 0..12 { run(&mut g, 150); g.skip_to_dawn(); }
+    assert_eq!((caller(&g, a).len(), caller(&g, b).len()), (1, 1));
+}
+
+#[test]
+fn a_half_waits_for_whoever_was_away() {
+    let mut g = setup();
+    let (a, _ra) = join(&mut g, "Ada");
+    let (_b, _rb) = join(&mut g, "Bo");
+    g.save_mut(a).unwrap().quests.done.insert("half_a_beetle".into());
+    g.skip_to_dawn();
+    let had = owns(&g, a, "left") + owns(&g, a, "right");
+    session::leave(&mut g, a);
+    for _ in 0..5 { g.skip_to_dawn(); }
+    let (out, _ra) = Outbox::new(1000);
+    session::join(&mut g, a, out);
+    assert_eq!(owns(&g, a, "left") + owns(&g, a, "right"), had + 1);
 }

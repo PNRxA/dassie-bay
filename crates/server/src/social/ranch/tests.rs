@@ -412,13 +412,14 @@ fn no_order_of_things_makes_or_loses_an_animal() {
         let mut who: Vec<(PlayerId, Rx)> = ["Ada", "Bob"].iter().map(|n| rancher(&mut g, n)).collect();
         let ids: Vec<PlayerId> = who.iter().map(|w| w.0).collect();
         let (mut eggs, mut paired) = (0usize, 0usize);
-        let mut purse = 0u32;
+        let (mut purse, mut spent) = (0u32, 0u32);
+        let treat = g.c.items.keys().find(|i| g.c.herd["tuftback"].treats.iter().any(|t| g.c.pays_for(t, i))).unwrap().clone();
         for p in &ids { g.save_mut(*p).unwrap().pebbles = 0; }
         for n in 0..3000 {
             let i = r.random_range(0..2);
             let (p, other) = (ids[i], ids[1 - i]);
             let count = |g: &Game| ids.iter().filter(|p| ranch(g, **p).clutch.is_some()).count();
-            match r.random_range(0..16) {
+            match r.random_range(0..19) {
                 0 if r.random_range(0..4) == 0 => eggs += 1 - g.give(p, ["tuftback_egg", "quillhen_egg"].choose(&mut r).unwrap(), 1) as usize,
                 1 => { let slot = r.random_range(8..16); send(&mut g, p, RanchMsg::LayEgg { slot }); }
                 2 | 3 => send(&mut g, p, RanchMsg::Hatch),
@@ -441,6 +442,22 @@ fn no_order_of_things_makes_or_loses_an_animal() {
                     let h = host(&g, p).unwrap_or(p);
                     if let Some(id) = ranch(&g, h).herd.choose(&mut r).map(|a| a.id) && host(&g, p).is_some() { touch(&mut g, p, h, id); }
                 }
+                16 => {
+                    let h = host(&g, p).unwrap_or(p);
+                    let id = some(&g, h, &mut r);
+                    let zone = zones::ranch_zone(h);
+                    if let Some((e, x, y)) = g.social.ranch.paddocks.get(&zone).and_then(|k| k.walkers.iter().find(|w| w.animal == id)).and_then(|w| g.entity(&zone, w.entity)).map(|e| (e.id, e.x, e.y)) && host(&g, p) == Some(h) {
+                        put(&mut g, p, x, y);
+                        let slot = if r.random_range(0..4) > 0 { slot_of(&mut g, p, &treat) } else { r.random_range(0..16) };
+                        send(&mut g, p, RanchMsg::Treat { animal: e, slot });
+                    }
+                }
+                17 => { let id = some(&g, p, &mut r); send(&mut g, p, RanchMsg::Name { id, name: format!("N{n}") }); }
+                18 => {
+                    let tier = ranch(&g, p).tier;
+                    if n > 1500 && r.random_range(0..20) == 0 && tier < RANCH_TIERS { let (_, items) = upgrade_cost(tier + 1).unwrap(); for (i, n) in items { g.give(p, i, *n); } if tier == 1 { spent += 4_000; } else { spent += 12_000; } g.save_mut(p).unwrap().pebbles += if tier == 1 { 4_000 } else { 12_000 }; }
+                    send(&mut g, p, RanchMsg::Upgrade);
+                }
                 14 => if r.random_range(0..2) == 0 { purse += 2 * HELP_PEBBLES * HELPED_PER_DAY; later(&mut g, 1); },
                 _ => {
                     // The line drops, and they come back.
@@ -461,7 +478,148 @@ fn no_order_of_things_makes_or_loses_an_animal() {
         }
         all = (all.0 + eggs, all.1 + paired, all.2 + ids.iter().map(|p| ranch(&g, *p).next_id).sum::<u32>());
         let rich: u32 = ids.iter().map(|p| g.save(*p).unwrap().pebbles).sum();
-        assert!(rich <= purse + 2 * HELP_PEBBLES * HELPED_PER_DAY, "{rich}");
+        assert!(rich <= spent + purse + 2 * HELP_PEBBLES * HELPED_PER_DAY, "{rich}");
     }
     assert!(all.0 > 0 && all.1 > 5 && all.2 > 20, "the dice did nothing much: {all:?}");
+}
+
+#[test]
+fn names_are_cleaned_and_everybody_sees_them() {
+    let mut g = game();
+    let (a, _ra) = rancher(&mut g, "Ada");
+    let id = add(&mut g, a, "tuftback", 0);
+    let (b, mut rb) = join(&mut g, "Bob");
+    visit(&mut g, b, a);
+    let shown = |g: &Game| { let e = entity(g, a, id); match &g.entity(&zones::ranch_zone(a), e).unwrap().kind { EntityKind::Herd { name, .. } => name.clone(), _ => panic!() } };
+    let call = |g: &mut Game, name: &str| { send(g, a, RanchMsg::Name { id, name: name.into() }); run(g, NAMING as u32); };
+    call(&mut g, "  Sir\u{202e} Reginald\n Fluffington ");
+    let name = ranch(&g, a).herd[0].name.clone();
+    assert_eq!(name, clean_text("Sir Reginald Fluffington", HERD_NAME));
+    assert!(name.starts_with("Sir Reginald") && name.chars().count() <= HERD_NAME, "{name}");
+    assert_eq!(shown(&g), name);
+    drain(&mut rb);
+    call(&mut g, "Bo");
+    let e = entity(&g, a, id);
+    assert!(drain(&mut rb).iter().any(|m| matches!(m, ServerMsg::EntityUpdate(i) if i.id == e && matches!(&i.kind, EntityKind::Herd { name, .. } if name == "Bo"))));
+    for nothing in ["", "  ", "\u{202e}\n"] { call(&mut g, nothing); }
+    assert_eq!((ranch(&g, a).herd[0].name.as_str(), shown(&g).as_str()), ("Bo", "Bo"));
+}
+
+#[test]
+fn renaming_does_not_flood_the_visitors() {
+    let mut g = game();
+    let (a, mut ra) = rancher(&mut g, "Ada");
+    let id = add(&mut g, a, "tuftback", 0);
+    let (b, mut rb) = join(&mut g, "Bob");
+    visit(&mut g, b, a);
+    run(&mut g, 30);
+    for rx in [&mut ra, &mut rb] { drain(rx); }
+    for i in 0..300 {
+        send(&mut g, a, RanchMsg::Name { id, name: format!("N{i}") });
+        if i % 3 == 2 { run(&mut g, 1); }
+    }
+    run(&mut g, NAMING as u32);
+    let seen: Vec<String> = drain(&mut rb).into_iter().filter_map(|m| match m { ServerMsg::EntityUpdate(EntityInfo { kind: EntityKind::Herd { name, .. }, .. }) => Some(name), _ => None }).collect();
+    assert!(seen.len() <= 12 && seen.last().unwrap() == "N299", "{seen:?}");
+    let told = drain(&mut ra).iter().filter(|m| matches!(m, ServerMsg::Me(SelfUpdate::Ranch(_)))).count();
+    assert!((1..=12).contains(&told), "{told}");
+}
+
+#[test]
+fn a_visitor_sees_who_has_had_a_treat() {
+    let mut g = game();
+    let (a, _ra) = rancher(&mut g, "Ada");
+    let id = add(&mut g, a, "tuftback", 0);
+    let (b, _rb) = join(&mut g, "Bob");
+    visit(&mut g, b, a);
+    let e = entity(&g, a, id);
+    let zone = zones::ranch_zone(a);
+    let treated = |g: &Game| matches!(g.entity(&zone, e).unwrap().kind, EntityKind::Herd { treated: true, .. });
+    assert!(!treated(&g));
+    let (x, y) = g.entity(&zone, e).map(|e| (e.x, e.y)).unwrap();
+    put(&mut g, a, x, y);
+    let treat = g.c.items.keys().find(|i| g.c.herd["tuftback"].treats.iter().any(|t| g.c.pays_for(t, i))).unwrap().clone();
+    let slot = slot_of(&mut g, a, &treat);
+    send(&mut g, a, RanchMsg::Treat { animal: e, slot });
+    assert!(treated(&g));
+    later(&mut g, 1);
+    assert!(!treated(&g));
+}
+
+#[test]
+fn a_bigger_meadow_has_grown_back() {
+    let mut g = game();
+    let (p, _rx) = rancher(&mut g, "Ada");
+    let zone = zones::ranch_zone(p);
+    // Felled in the small paddock. The shed has that number in the next one.
+    g.world.depleted = vec![(zone.clone(), 1, 99), ("overworld".into(), 0, 99)];
+    g.earn(p, 4_100, 0);
+    g.give(p, "plank", 40);
+    g.give(p, "hardwood", 20);
+    yard(&mut g, p);
+    send(&mut g, p, RanchMsg::Upgrade);
+    assert_eq!(ranch(&g, p).tier, 2);
+    assert_eq!(g.world.depleted, [("overworld".into(), 0, 99)]);
+    assert!(g.zones[&zone].objects.is_empty());
+    // Whatever an old save says, a shed is not a stump.
+    g.world.depleted.push((zone.clone(), 1, 99));
+    g.zones.remove(&zone);
+    assert!(zones::ensure(&mut g, &zone) && g.zones[&zone].objects.is_empty());
+}
+
+#[test]
+fn a_ready_egg_is_announced_to_whoever_was_away_or_built() {
+    let mut g = game();
+    let (p, _rx) = rancher(&mut g, "Ada");
+    let days = |g: &Game, tier| clutch_days(g.c, ranch(g, p).clutch.as_ref().unwrap(), tier).unwrap();
+    let today = clock::today(&g);
+    g.save_mut(p).unwrap().ranch.clutch = Some(Clutch { kind: "tuftback".into(), coat: None, laid: today });
+    let ready = days(&g, 1);
+    assert!(days(&g, 2) < ready);
+    let back = |g: &mut Game| { session::leave(g, p); let (out, rx) = Outbox::new(100_000); assert!(session::join(g, p, out)); rx };
+    let mut rx = back(&mut g);
+    assert!(!said(&mut rx, "tapping in your nursery"));
+    // It was ready while they were away.
+    session::leave(&mut g, p);
+    later(&mut g, ready + 2);
+    let (out, mut rx) = Outbox::new(100_000);
+    assert!(session::join(&mut g, p, out));
+    assert!(said(&mut rx, "tapping in your nursery"));
+    later(&mut g, 1);
+    assert!(said(&mut rx, "tapping in your nursery"), "until somebody looks");
+    // A better nursery is quicker.
+    let laid = clock::today(&g) - days(&g, 2);
+    let s = g.save_mut(p).unwrap();
+    s.ranch.clutch.as_mut().unwrap().laid = laid;
+    s.pebbles = 4_000;
+    g.give(p, "plank", 40);
+    g.give(p, "hardwood", 20);
+    visit(&mut g, p, p);
+    drain(&mut rx);
+    send(&mut g, p, RanchMsg::Upgrade);
+    assert!(said(&mut rx, "tapping in your nursery"));
+}
+
+#[test]
+fn small_things_live_on_a_ranch_too() {
+    let mut c = fixture();
+    // As in the real bay: something that lives anywhere, and what lives in the meadow.
+    c.bugs.extend(list::<SpawnRule>(serde_json::json!([{"item": "scarab", "weight": 45, "habitat": "ground"}])));
+    c.items.insert("scarab".into(), ItemDef { id: "scarab".into(), ..c.items["monarch"].clone() });
+    let mut g = game_with(c);
+    let (p, _rx) = rancher(&mut g, "Ada");
+    let zone = zones::ranch_zone(p);
+    let (mut kinds, mut critters) = (BTreeSet::new(), BTreeSet::new());
+    g.world.time = 12.0 * 60.0;
+    for i in 0..4000 {
+        run(&mut g, 5);
+        let (mut bugs, mut others) = (0, 0);
+        for e in g.zones[&zone].entities.values() {
+            match &e.kind { EntityKind::Bug { item } => { kinds.insert(item.clone()); bugs += 1; } EntityKind::Critter { kind } => { critters.insert(kind.clone()); others += 1; } _ => {} }
+        }
+        assert!(bugs <= 3 && others <= 3, "{bugs} {others}");
+        // Room for the next few.
+        if i % 800 == 799 { g.world.time = 12.0 * 60.0; for e in g.zones[&zone].entities.values().filter(|e| matches!(e.kind, EntityKind::Bug { .. })).map(|e| e.id).collect::<Vec<_>>() { g.despawn(&zone, e); } }
+    }
+    assert!(kinds.contains("monarch") && !critters.is_empty(), "{kinds:?} {critters:?}");
 }

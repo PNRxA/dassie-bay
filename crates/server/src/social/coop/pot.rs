@@ -7,6 +7,7 @@ use crate::social::{buffs, npc, rewards};
 use crate::systems::chat;
 use dassie_shared::*;
 use rand::seq::IndexedRandom;
+use std::collections::BTreeMap;
 
 /// Ticks after the last addition until it is served, or gone cold.
 pub const SIMMER: u64 = 60 * TICK_HZ as u64;
@@ -31,6 +32,25 @@ struct Pot {
 }
 impl Pot {
     fn cooks(&self) -> Vec<PlayerId> { let mut v = vec![]; for (p, _) in &self.inside { if !v.contains(p) { v.push(*p); } } v }
+}
+
+/// Every change to a pot ends here: the save knows what is in them, in case the bay stops without warning.
+fn remember(g: &mut Game) { g.world.in_pots = g.social.coop.pot.0.iter().flat_map(|s| s.inside.iter().cloned()).collect(); }
+
+/// The bay stopped with things in the pots. They go back to their owners by post.
+pub fn on_load(g: &mut Game) {
+    let mut owed: BTreeMap<PlayerId, Vec<Stack>> = BTreeMap::new();
+    for (p, item) in std::mem::take(&mut g.world.in_pots) {
+        g.save_now = true;
+        let mine = owed.entry(p).or_default();
+        match mine.iter_mut().find(|s| s.item == item) { Some(s) => s.count += 1, None => mine.push(Stack { item, count: 1 }) }
+    }
+    let from = g.c.npcs.get("rexford").map_or("Rexford", |n| n.name.as_str());
+    for (p, things) in owed {
+        for some in things.chunks(8) {
+            g.mail(p, from, "Out of the pot", "The big pot went out before anything came of it. I looked in, purely as a professional, and here is what you had put in. I have not licked it. I have hardly licked it.", some.to_vec());
+        }
+    }
 }
 
 fn at(g: &Game, zone: &str, idx: ObjectIdx) -> Option<usize> { g.social.coop.pot.0.iter().position(|s| s.zone == zone && s.idx == idx) }
@@ -82,6 +102,7 @@ pub fn add(g: &mut Game, p: PlayerId, slot: u8) {
     s.inside.push((p, item));
     (s.last, s.version) = (tick, version);
     let (x, y, n, cooks) = (s.x, s.y, s.inside.len(), s.cooks());
+    remember(g);
     g.fx(&zone, Fx::PotPlop, x, y, None);
     if n == STEW { for c in cooks { g.notice(c, NoticeKind::Good, "That's a proper stew! Serve it, or add one more for a richer one."); } }
 }
@@ -103,6 +124,7 @@ fn give_back(g: &mut Game, things: Vec<(PlayerId, Id)>, why: &str) {
 
 fn serve(g: &mut Game, i: usize) {
     let s = g.social.coop.pot.0.swap_remove(i);
+    remember(g);
     let (here, away): (Vec<PlayerId>, Vec<PlayerId>) = s.cooks().into_iter().partition(|p| g.is_near(*p, &s.zone, s.x, s.y, ROUND));
     let n = s.inside.len();
     let kind = g.c.stew(s.inside.iter().map(|x| &x.1)).unwrap_or(BuffKind::Friendship);
@@ -139,6 +161,7 @@ pub fn tick(g: &mut Game) {
         if g.tick < s.last + SIMMER { continue; }
         if s.inside.len() >= STEW { serve(g, i); continue; }
         let s = g.social.coop.pot.0.swap_remove(i);
+        remember(g);
         give_back(g, s.inside, "The pot went cold before it was a stew. You fish your things out again.");
     }
 }
@@ -153,5 +176,6 @@ pub fn on_leave(g: &mut Game, p: PlayerId) {
         if !mine.is_empty() { s.version = version; back.extend(mine); }
     }
     g.social.coop.pot.0.retain(|s| !s.inside.is_empty());
+    remember(g);
     for (p, item) in back { g.give_or_mail(p, &item, 1); }
 }

@@ -1,6 +1,6 @@
 //! Something large below: one roped-off dig at a time that the whole bay works on, a few spadefuls each a day.
 use crate::game::*;
-use crate::social::rewards;
+use crate::social::{dailies, quests, rewards};
 use crate::systems::{clock::dawn_index, spawning, zones::OVERWORLD};
 use dassie_shared::*;
 use rand::seq::IndexedRandom;
@@ -8,6 +8,9 @@ use rand::seq::IndexedRandom;
 /// Dawns between one site opening and the next, and at least this many after it was finished.
 const EVERY: i64 = 5;
 const REST: i64 = 2;
+/// Tally of being told about a dig on coming in.
+const NEWS: &str = "dig_news";
+const DUG: GameEvent = GameEvent::Together { what: "dig" };
 
 fn is_site(c: &Content, o: &MapObject) -> bool { c.objects.get(&o.kind).is_some_and(|d| d.interact == Interact::BigDig) }
 
@@ -19,7 +22,14 @@ fn site(g: &Game) -> Option<&'static MapObject> { sites(g).into_iter().find(|o| 
 /// Is this somebody's dig, now or some other week? Nothing may be put down there.
 pub fn reserved(g: &Game, zone: &str, x: i32, y: i32) -> bool { zone == OVERWORLD && sites(g).iter().any(|o| in_big_dig(o, x, y)) }
 
+/// All that ground.
+pub fn ground(g: &Game) -> Vec<(i32, i32)> {
+    sites(g).iter().flat_map(|o| (-4..=4).flat_map(move |dy| (-4..=4).map(move |dx| (o.x + dx, o.y + dy))).filter(move |t| in_big_dig(o, t.0, t.1))).collect()
+}
+
 fn region(g: &Game, o: &MapObject) -> Option<&'static Id> { spawning::region_of(g, g.c.map(OVERWORLD)?, o.x + 1, o.y - 1) }
+
+fn place(g: &Game, o: &MapObject) -> &'static str { region(g, o).and_then(|r| g.c.regions.get(r)).map_or("the bay", |r| r.name.as_str()) }
 
 fn tell(g: &Game) { g.send_all(ServerMsg::World(WorldUpdate::BigDig(g.world.big_dig.clone()))); }
 
@@ -29,11 +39,19 @@ fn open(g: &mut Game) {
     let Some(o) = all.choose(&mut g.rng).copied() else { return };
     g.world.big_dig = BigDig { site: o.text.clone().unwrap_or_default(), begun: dawn_index(g.world.time), ..Default::default() };
     tell(g);
-    let place = region(g, o).and_then(|r| g.c.regions.get(r)).map_or("the bay", |r| r.name.as_str());
+    let place = place(g, o);
     for p in g.player_ids() { g.notice(p, NoticeKind::Info, format!("Something large has turned up under {place}. Bring a shovel!")); }
 }
 
-pub fn on_join(g: &mut Game) { if site(g).is_none() { open(g); } }
+pub fn on_join(g: &mut Game, p: PlayerId) {
+    let Some(o) = site(g) else { return open(g) };
+    // It may have opened while they were away. Newcomers have enough to look at.
+    let d = &g.world.big_dig;
+    if d.finished || d.helpers.contains(&p) || g.days_here(p) == 0 || rewards::turns(g, p, NEWS) > 0 { return; }
+    let (place, left) = (place(g, o), BIG_DIG - d.done.min(BIG_DIG));
+    rewards::turn(g, p, NEWS);
+    g.notice(p, NoticeKind::Info, format!("There is something large under {place}, {left} spadefuls down. Bring a shovel!"));
+}
 pub fn on_new_day(g: &mut Game) {
     let d = &g.world.big_dig;
     if site(g).is_none() || d.finished && dawn_index(g.world.time) >= d.begun + EVERY { open(g); }
@@ -43,8 +61,14 @@ pub fn look(g: &mut Game, p: PlayerId, idx: ObjectIdx) {
     let here = site(g).is_some_and(|o| g.save(p).is_some_and(|s| s.zone == OVERWORLD) && g.zones.get(OVERWORLD).and_then(|z| z.template.objects.get(idx as usize)).is_some_and(|x| x.text == o.text));
     if !here { return; }
     let d = &g.world.big_dig;
-    let text = if d.finished { "All dug out! What a set of bones.".into() } else { format!("Something large, about {} spadefuls down. A job for a shovel.", BIG_DIG - d.done.min(BIG_DIG)) };
+    let text = if d.finished {
+        let when = match d.begun + EVERY - dawn_index(g.world.time) { ..=1 => "tomorrow".into(), n => format!("in {n} days") };
+        format!("All dug out! What a set of bones. The professor means to rope off another one {when}.")
+    } else { format!("Something large, about {} spadefuls down. A job for a shovel.", BIG_DIG - d.done.min(BIG_DIG)) };
+    let finished = d.finished;
     g.notice(p, NoticeKind::Info, text);
+    // Whoever came for the quest and found the work done has seen what there was to see.
+    if finished { quests::on_event(g, p, &DUG); }
 }
 
 /// A shovel meets the ground. False if this is not the dig.
@@ -63,7 +87,8 @@ pub fn spade(g: &mut Game, p: PlayerId, zone: &str, x: i32, y: i32) -> bool {
     d.helpers.insert(p);
     let (done, new) = (d.done, d.done * 3 / BIG_DIG > stage);
     g.fx(zone, Fx::Dig, x as f32 + 0.5, y as f32 + 0.5, None);
-    if n == 1 { g.emit(p, GameEvent::Together { what: "dig" }); }
+    // For achievements a day's digging counts once. Quests and daily tasks may have been taken on half way through one.
+    if n == 1 { g.emit(p, DUG); } else { quests::on_event(g, p, &DUG); dailies::on_event(g, p, &DUG); }
     if done >= BIG_DIG { finish(g, o); return true; }
     tell(g);
     if new {

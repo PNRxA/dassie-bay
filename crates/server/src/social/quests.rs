@@ -153,6 +153,12 @@ fn next_step(g: &mut Game, p: PlayerId, id: &str) {
     if let Some(q) = g.save_mut(p).and_then(|s| s.quests.active.get_mut(id)) { q.step += 1; q.count = 0; }
 }
 
+/// Is one of their quests waiting for this to be done together?
+pub fn awaits(g: &Game, p: PlayerId, what: &str) -> bool {
+    g.any_save(p).is_some_and(|s| s.quests.active.iter().any(|(id, pr)| !pr.ready
+        && g.c.quests.get(id).and_then(|q| q.steps.get(pr.step)).is_some_and(|x| matches!(&x.goal, Goal::Together { what: w, .. } if w == what))))
+}
+
 fn turn_in(q: &QuestDef) -> &Id { q.turn_in.as_ref().unwrap_or(&q.giver) }
 
 /// Everything a conversation with `npc` moves along: talk steps, deliveries and turn-ins. Returns what they say about it.

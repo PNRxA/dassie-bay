@@ -70,6 +70,8 @@ const MOVER_RANGE: f32 = 34.0;
 const BUGS_NEAR: usize = 7;
 const CRITTERS_NEAR: usize = 4;
 const SHADOWS_NEAR: usize = 2;
+/// Bugs, and as many critters, in a ranch: it is small, and there is a herd in it.
+const RANCH_LIFE: usize = 3;
 
 pub fn region_of(g: &Game, map: &'static WorldMap, x: i32, y: i32) -> Option<&'static Id> {
     map.region_at(x, y).or_else(|| g.c.regions.contains_key(&map.id).then_some(&map.id))
@@ -130,6 +132,8 @@ fn plan(g: &mut Game, zone: &str) -> Vec<Planned> {
     let season = GameTime((day(g).max(0) as f64 * MINUTES_PER_DAY as f64) + (DAWN_HOUR * 60) as f64).season();
     let mut out = vec![];
     let mut used: HashSet<Tile> = map.objects.iter().map(|o| (o.x, o.y)).collect();
+    // Nor where the ropes go up for a big dig.
+    if zone == super::zones::OVERWORLD { used.extend(crate::social::coop::bigdig::ground(g)); }
     // Nor behind trees and houses, where nobody would see it.
     for o in &map.objects {
         let Some((w, h)) = g.c.objects.get(&o.kind).map(|d| d.solid).filter(|s| s.0 > 0) else { continue };
@@ -345,6 +349,9 @@ fn restock(g: &mut Game) {
         let count = |g: &Game, f: fn(What) -> bool| g.spawner.movers.iter().filter(|(id, m)| m.zone == zone && f(m.what)
             && g.entity(&zone, **id).is_some_and(|e| (e.x - bx).abs().max((e.y - by).abs()) < 24.0)).count();
         let (bugs, critters, shadows) = (count(g, |w| matches!(w, What::Bug(_) | What::Dive(_))), count(g, |w| w == What::Critter), count(g, |w| w == What::Shadow));
+        // A ranch is a piece of the meadow behind its gate.
+        let paddock = super::zones::ranch_owner(&zone).and_then(|_| g.c.regions.get_key_value("clover_meadow")).map(|r| r.0);
+        let (most_bugs, most_critters) = if paddock.is_some() { (RANCH_LIFE, RANCH_LIFE) } else { (BUGS_NEAR, CRITTERS_NEAR) };
         for _ in 0..4 {
             // Mostly off screen (a view is 30x17 tiles), so little pops into being.
             let (dx, dy) = (g.rng.random_range(-23..=23), g.rng.random_range(-19..=19));
@@ -353,13 +360,13 @@ fn restock(g: &mut Game) {
             let (x, y) = (bx as i32 + dx, by as i32 + dy);
             let t = map.terrain(x, y);
             if t == Terrain::Void { continue; }
-            let region = region_of(g, map, x, y);
+            let region = paddock.or_else(|| region_of(g, map, x, y));
             if t.is_swim() && !map.underwater && shadows < SHADOWS_NEAR && castable(map, x, y) && g.rng.random_range(0..3) == 0 {
                 let big = g.rng.random_range(0..5) == 0;
                 release(g, &zone, EntityKind::FishShadow { big }, What::Shadow, Habitat::Water, (x, y), 0.35, 0.0, 240);
                 break;
             }
-            if bugs < BUGS_NEAR {
+            if bugs < most_bugs {
                 let (all, what): (_, fn(usize) -> What) = if map.underwater { (&g.c.dives, What::Dive) } else { (&g.c.bugs, What::Bug) };
                 let (place, season) = ((region.map(|r| r.as_str()), map.underwater), g.time().season());
                 let rules: Vec<(usize, u32)> = all.iter().enumerate()
@@ -373,7 +380,7 @@ fn restock(g: &mut Game) {
                     break;
                 }
             }
-            if critters < CRITTERS_NEAR && let Some(r) = region {
+            if critters < most_critters && let Some(r) = region {
                 let kinds = critters_of(r, map.underwater, t, night, g.time().season());
                 if let Some((kind, h)) = kinds.choose(&mut g.rng).copied().filter(|(_, h)| fits(g, &zone, *h, x, y)) {
                     release(g, &zone, EntityKind::Critter { kind: kind.into() }, What::Critter, h, (x, y), 1.0, 3.0, 400);

@@ -31,6 +31,9 @@ pub fn handle(g: &mut Game, p: PlayerId, m: CoopMsg) {
         CoopMsg::AskPattern(id) => visits::ask_pattern(g, p, id),
     }
 }
+/// Once, before anybody joins.
+pub fn on_load(g: &mut Game) { pot::on_load(g); }
+
 /// Pot, Seesaw, BigDig, Guestbook.
 pub fn interact(g: &mut Game, p: PlayerId, i: &Interact, idx: ObjectIdx) {
     match i {
@@ -102,7 +105,8 @@ pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 pub fn on_join(g: &mut Game, p: PlayerId) {
     // A new client knows nothing yet, even if its character never left.
     g.social.coop.known.remove(&p);
-    bigdig::on_join(g);
+    bigdig::on_join(g, p);
+    visits::on_join(g, p);
     maps::on_join(g, p);
 }
 /// Also called for everyone when the bay shuts down.
@@ -119,4 +123,4 @@ pub fn on_new_day(g: &mut Game) {
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;
