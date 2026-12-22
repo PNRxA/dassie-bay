@@ -40,6 +40,8 @@ pub fn save_profile(p: &Profile) { save(PROFILE, p); }
 #[derive(Clone, Debug, Default)]
 pub struct Cli {
     pub solo: bool,
+    /// Look around a map without any server: `--view --zone museum --at entry`.
+    pub view: bool,
     pub join: Option<String>,
     pub password: String,
     pub name: Option<String>,
@@ -85,6 +87,7 @@ pub fn parse_cli(args: &[String]) -> Cli {
         let mut v = || it.next().cloned().unwrap_or_default();
         match a.as_str() {
             "--solo" => c.solo = true,
+            "--view" => c.view = true,
             "--hide-ui" => c.hide_ui = true,
             "--gear" => c.over.gear = true,
             "--join" => c.join = Some(v()),

@@ -7,3 +7,5 @@ __pycache__/
 *.db
 *.db-*
 .DS_Store
+# Generated on first import; every asset uses the default settings.
+/game/assets/**/*.import

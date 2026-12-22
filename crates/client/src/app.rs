@@ -14,7 +14,7 @@ use crate::ui::{Phase, Profile, Settings, Ui, UiAction};
 use crate::world::World;
 use dassie_shared::*;
 use godot::classes::notify::NodeNotification;
-use godot::classes::{CanvasLayer, DisplayServer, InputEvent, Node2D, display_server::WindowMode};
+use godot::classes::{CanvasLayer, DirAccess, DisplayServer, Input, InputEvent, InputEventAction, Node2D, Time, display_server::WindowMode};
 use godot::prelude::*;
 
 #[derive(GodotClass)]
@@ -30,7 +30,15 @@ pub struct App {
     ui: Option<Ui>,
     world: Option<World>,
     cli: Cli,
+    layer: Option<Gd<CanvasLayer>>,
+    /// Files to write the next rendered frame to, with frames left to wait.
+    shots: Vec<(String, u8)>,
+    script: ScriptRun,
 }
+
+/// Progress through `--script`.
+#[derive(Default)]
+struct ScriptRun { steps: std::collections::VecDeque<String>, left: f64, wait: f64, on: bool }
 
 #[godot_api]
 impl INode for App {
@@ -38,6 +46,7 @@ impl INode for App {
         App {
             base, state: ClientState::default(), settings: Settings::default(), profile: Profile::default(), phase: Phase::Title,
             net: None, local: None, ui: None, world: None, cli: Cli::default(),
+            layer: None, shots: vec![], script: ScriptRun::default(),
         }
     }
 
@@ -53,6 +62,7 @@ impl INode for App {
         self.base_mut().add_child(&root);
         self.base_mut().add_child(&layer);
         self.world = Some(World::new(&root, &self.settings));
+        self.layer = Some(layer.clone());
         self.ui = Some(Ui::new(layer, self.settings.clone()));
         self.set_phase(Phase::Title);
         self.start_cli();
@@ -71,6 +81,8 @@ impl INode for App {
         self.ui().update(&state, dt);
         self.state = state;
         for a in self.ui().take_actions() { self.act(a); }
+        self.take_shots();
+        if self.script.on { self.run_script(dt); }
     }
 
     fn input(&mut self, e: Gd<InputEvent>) {
@@ -143,7 +155,12 @@ impl App {
             UiAction::PlaySfx(n) => if let Some(w) = &mut self.world { w.audio.ui(n) },
             UiAction::PlaySong(t) => if let Some(w) = &mut self.world { w.song(t) },
             UiAction::SettingsChanged(s) => { if let Some(w) = &mut self.world { w.settings(&s); } apply_window(&s); config::save_settings(&s); self.settings = s; }
-            UiAction::TakePhoto => {}
+            UiAction::TakePhoto => {
+                let _ = DirAccess::make_dir_recursive_absolute("user://photos");
+                let stamp = Time::singleton().get_datetime_string_from_system().to_string().replace([':', 'T'], "-");
+                if let Some(l) = &mut self.layer { l.set_visible(false); }
+                self.shots.push((format!("user://photos/dassie-bay-{stamp}.png"), 2));
+            }
         }
     }
 
@@ -191,8 +208,76 @@ impl App {
         if let Some(s) = c.species { p.appearance.species = s; }
         if let Some(n) = c.palette { p.appearance.palette = n; }
         if p.name.is_empty() { p.name = "Pebble".into(); }
-        if let Some(a) = c.join { self.join(a, c.password, p); }
+        if let (true, Some(l)) = (c.hide_ui, &mut self.layer) { l.set_visible(false); }
+        self.script = ScriptRun { steps: c.script.iter().cloned().collect(), left: 0.0, wait: c.after, on: !c.script.is_empty() || c.shot.is_some() };
+        if c.view {
+            if let Some(w) = &mut self.world { w.preview(&mut self.state, &c.over, &p); }
+            self.set_phase(Phase::Playing);
+        } else if let Some(a) = c.join { self.join(a, c.password, p); }
         else if c.solo { self.start_local(c.save.unwrap_or_else(|| "Dassie Bay".into()), false, 0, c.password, p); }
+    }
+}
+
+// ---- photos and scripted tests ----
+impl App {
+    fn take_shots(&mut self) {
+        if self.shots.is_empty() { return; }
+        let mut due = vec![];
+        self.shots.retain_mut(|(p, n)| { if *n == 0 { due.push(p.clone()); false } else { *n -= 1; true } });
+        for path in due {
+            let img = self.base().get_viewport().and_then(|v| v.get_texture()).and_then(|t| t.get_image());
+            let ok = img.is_some_and(|i| i.save_png(&path) == godot::global::Error::OK);
+            if !ok { godot_warn!("could not save {path}"); }
+            if path.starts_with("user://photos") {
+                if let Some(l) = &mut self.layer { l.set_visible(!self.cli.hide_ui); }
+                if let Some(w) = &mut self.world { w.flash(); w.audio.ui("photo"); }
+                let text = if ok { "Photo saved to your album!" } else { "The photo couldn't be saved." };
+                let m = ServerMsg::Notice { kind: if ok { NoticeKind::Good } else { NoticeKind::Warn }, text: text.into(), icon: None };
+                let state = std::mem::take(&mut self.state);
+                self.ui().on_msg(&m, &state);
+                self.state = state;
+            }
+        }
+    }
+
+    /// Steps: `right:2`, `run_up:1.5`, `wait:1`, `slot:3`, `shot:/tmp/a.png`, `chat:hi`, or any input action name.
+    fn run_script(&mut self, dt: f64) {
+        self.script.wait -= dt;
+        if self.script.wait > 0.0 || !self.shots.is_empty() || matches!(self.phase, Phase::Connecting(_)) { return; }
+        if self.script.left > 0.0 {
+            self.script.left -= dt;
+            if self.script.left > 0.0 { return; }
+            if let Some(w) = &mut self.world { w.script = Default::default(); }
+        }
+        let Some(step) = self.script.steps.pop_front() else {
+            // Script over: the final picture, then out.
+            match self.cli.shot.take() { Some(p) => self.shots.push((p, 1)), None => self.quit() }
+            return;
+        };
+        let (name, arg) = step.split_once(':').unwrap_or((&step, ""));
+        let secs: f64 = arg.parse().unwrap_or(1.0);
+        let (run, d) = name.strip_prefix("run_").map_or((false, name), |d| (true, d));
+        let dir = match d { "left" => (-1.0, 0.0), "right" => (1.0, 0.0), "up" => (0.0, -1.0), "down" => (0.0, 1.0), _ => (0.0, 0.0) };
+        if dir != (0.0, 0.0) {
+            if let Some(w) = &mut self.world { w.script = crate::world::Script { dir, run }; }
+            self.script.left = secs;
+            return;
+        }
+        match name {
+            "wait" => self.script.wait = secs,
+            "shot" => self.shots.push((arg.to_string(), 1)),
+            "slot" => { self.state.held_slot = secs as u8; self.send(ClientMsg::Hold(secs as u8)); }
+            "chat" => self.send(ClientMsg::Chat(arg.into())),
+            action => {
+                for pressed in [true, false] {
+                    let mut e = InputEventAction::new_gd();
+                    e.set_action(action);
+                    e.set_pressed(pressed);
+                    Input::singleton().parse_input_event(&e);
+                }
+                self.script.wait = 0.35;
+            }
+        }
     }
 }
 

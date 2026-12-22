@@ -228,7 +228,7 @@ impl World {
     pub fn on_msg(&mut self, m: &ServerMsg, s: &mut ClientState) {
         let px = |x: f32, y: f32| v2(x * PX, y * PX);
         match m {
-            ServerMsg::Welcome { .. } => { self.attract = false; self.clock = ServerClock::default(); self.race = None; self.cast = None; }
+            ServerMsg::Welcome { .. } => { if self.attract { self.attract = false; self.map = None; self.zone.clear(); } self.clock = ServerClock::default(); self.race = None; self.cast = None; }
             ServerMsg::EnterZone(_) => self.enter(s),
             ServerMsg::Snapshot(snap) => {
                 self.clock.observe(snap.tick, self.now);
@@ -298,7 +298,7 @@ impl World {
         let dt = dt.min(0.25);
         self.now += dt;
         let view = self.root.get_viewport_rect().size;
-        if self.map.is_none() || self.attract { self.title_view(s, dt as f32); }
+        if s.my_entity == 0 && (self.map.is_none() || self.attract) { self.title_view(s, dt as f32); }
         let Some(map) = self.map else { self.audio_title(dt as f32); return };
         let f = dt as f32;
         if live {
@@ -314,6 +314,36 @@ impl World {
         if self.attract { s.prompt = None; } else { self.pick_aim(map, s, input); }
         self.draw(map, s, me * PX, view, f);
         self.hear(map, s, view, f);
+    }
+
+    /// Stand in a map with no server, for checking art and maps.
+    pub fn preview(&mut self, s: &mut ClientState, o: &crate::config::Overrides, me: &crate::ui::Profile) {
+        let zone = o.zone.clone().unwrap_or_else(|| "overworld".into());
+        let Some(map) = content().map(&zone) else { godot_error!("no map `{zone}`"); return };
+        let spot = o.spot.as_deref().or(if zone == "overworld" { Some("spawn") } else { Some("entry") }).and_then(|n| map.spots.get(n));
+        let (x, y) = o.at.or(spot.map(|p| (p.x, p.y))).unwrap_or((map.width as f32 / 2.0, map.height as f32 / 2.0));
+        let day = o.day.unwrap_or(2) + o.season.map_or(0, |q| q as u32 * DAYS_PER_SEASON);
+        s.world.time = day as f64 * MINUTES_PER_DAY as f64 + o.hour.unwrap_or(11.0) * 60.0;
+        s.world.weather = o.weather.unwrap_or_default();
+        for p in &o.projects { s.world.projects.insert(p.clone(), ProjectState { done: true, ..Default::default() }); }
+        s.world.festival = content().festivals.values().find(|f| Some(f.season) == o.season && Some(f.day) == o.day.map(|d| d + 1)).map(|f| f.id.clone());
+        s.my_entity = 1;
+        s.caps = MoveCaps { deep: true, climb: true, ..Default::default() };
+        if o.gear { s.me.gear.insert("lantern".into()); }
+        let player = EntityKind::Player { id: 1, name: me.name.clone(), appearance: me.appearance.clone(), held: Some("axe_1".into()), title: None };
+        let mut entities = vec![EntityInfo { id: 1, kind: player, x, y, facing: Facing::Down, anim: Anim::Idle }];
+        let hour = o.hour.unwrap_or(11.0) as u32;
+        for (i, n) in content().npcs.values().enumerate() {
+            let Some(q) = n.schedule.iter().rev().find(|q| q.hour <= hour).or(n.schedule.last()) else { continue };
+            if q.zone != zone { continue; }
+            let Some(p) = map.spots.get(&q.spot) else { continue };
+            let anim = match q.activity { NpcActivity::Sit => Anim::Sit, NpcActivity::Sleep => Anim::Sleep, NpcActivity::Sing => Anim::Sing, NpcActivity::Work => Anim::Act, _ => Anim::Idle };
+            entities.push(EntityInfo { id: 10 + i as u32, kind: EntityKind::Npc { id: n.id.clone(), marker: if i % 5 == 0 { Marker::QuestOffer } else { Marker::None } }, x: p.x, y: p.y, facing: Facing::Down, anim });
+        }
+        s.entities = entities.iter().map(|e| (e.id, e.clone())).collect();
+        s.zone = ZoneState { template: zone.clone(), zone, x, y, entities, ..Default::default() };
+        s.me.inventory.slots = ["axe_1", "hoe_1", "watering_can_1", "fishing_rod_1", "net_1", "shovel_1", "pickaxe_1"].iter().map(|i| Some(Stack { item: i.to_string(), count: 1 })).collect();
+        self.enter(s);
     }
 
     /// The bay drifting by behind the title menu.
