@@ -163,7 +163,7 @@ pub fn post_name(o: &MapObject) -> String {
 fn my_place(s: &ClientState) -> Option<(f32, f32)> {
     if s.zone.zone == "overworld" || s.zone.zone.is_empty() { return Some(s.pos); }
     let m = content().maps.get("overworld")?;
-    let spot = if s.zone.zone.starts_with("home:") { "baobab".to_string() } else { format!("door_{}", s.zone.zone) };
+    let spot = if s.zone.zone.starts_with("home:") { "baobab".to_string() } else if s.zone.zone.starts_with("ranch:") { "door_ranch".to_string() } else { format!("door_{}", s.zone.zone) };
     m.spots.get(&spot).map(|p| (p.x, p.y))
 }
 

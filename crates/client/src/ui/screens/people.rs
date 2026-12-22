@@ -119,6 +119,7 @@ pub fn ask(id: PlayerId, cx: &mut Cx) { cx.trade_asks.retain(|a| a.from != id); 
 /// Zone id in words.
 pub fn place_name(zone: &str) -> String {
     if zone.starts_with("home:") { return "In a burrow".into(); }
+    if zone.starts_with("ranch:") { return "At a ranch".into(); }
     if zone == "overworld" { return "Out and about".into(); }
     text::region_name(zone)
 }

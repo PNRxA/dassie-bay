@@ -234,11 +234,10 @@ impl World {
                 EntityKind::Companion { id, name, .. } => add(q, at, -0.9, 1.5, format!("Pet {}", if name.is_empty() { c.companions.get(id).map_or(id.as_str(), |d| &d.name) } else { name }), talk),
                 EntityKind::Player { name, .. } => add(q, at, -1.4, 1.6, format!("Say hello to {name}"), talk),
                 EntityKind::Critter { .. } => {}
-                EntityKind::Herd { owner, kind, name, ready, brushed, .. } => {
-                    let who = super::herd::name_of(kind, name);
-                    let (verb, bonus) = if *owner == s.my_id && *ready > 0 { ("Collect from", 0.8) } else if *brushed { ("Pet", -0.6) } else { ("Brush", 0.6) };
-                    add(q, at, bonus, 1.9, format!("{verb} {who}"), talk);
-                }
+                EntityKind::Herd { kind, name, .. } => if let Some((verb, treat, bonus)) = super::herd::offer(&s.me, s.held().map(|h| h.item.as_str()), &e.kind, s.today()) {
+                    let act = if treat { Act::Send(ClientMsg::Ranch(RanchMsg::Treat { animal: e.id, slot: s.held_slot })) } else { talk };
+                    add(q, at, bonus, 1.9, format!("{verb} {}", super::herd::name_of(kind, name)), act);
+                },
             }
         }
         for cy in (me_tile.1 - 5).div_euclid(super::CELL)..=(me_tile.1 + 6).div_euclid(super::CELL) {
@@ -309,9 +308,13 @@ impl World {
                                 Interact::RanchNursery => "Tend the nursery".into(),
                                 _ => name.clone(),
                             };
-                            // Big walkable things (stage, sun rock) are reached anywhere on them.
-                            let near = if d.solid == (0, 0) && let Some(f) = p.full { v2(me.x.clamp(x0, x0 + (f.1.w as f32 / PX - 1.0).max(1.0)), me.y.clamp(y1 - (f.1.h as f32 / PX).max(1.0), y1)) } else { near };
-                            let near = if (near - v2(me.x.clamp(x0, x0 + 1.0), me.y.clamp(y1 - 1.0, y1))).length() > REACH { v2(me.x.clamp(x0, x0 + 1.0), me.y.clamp(y1 - 1.0, y1)) } else { near };
+                            // Big walkable things (stage, sun rock) are reached anywhere on them that the server, which only
+                            // knows their first tile, would agree to. Solid ones are measured by their footprint on both sides.
+                            let near = if d.solid == (0, 0) && let Some(f) = p.full {
+                                let first = v2(me.x.clamp(x0, x0 + 1.0), me.y.clamp(y1 - 1.0, y1));
+                                let any = v2(me.x.clamp(x0, x0 + (f.1.w as f32 / PX - 1.0).max(1.0)), me.y.clamp(y1 - (f.1.h as f32 / PX).max(1.0), y1));
+                                if (any - first).length() > REACH { first } else { any }
+                            } else { near };
                             // By the door, where "Go outside" would like a word too.
                             let bonus = if d.interact == Interact::Guestbook && !s.zone.owned { 0.9 } else { 0.2 };
                             add(near, at, bonus, 1.8, label, go);

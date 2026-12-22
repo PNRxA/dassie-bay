@@ -112,6 +112,24 @@ fn apply(g: &mut Game, p: PlayerId, o: &Overrides) {
         if let Some(s) = g.save_mut(p) { s.home.tier = tier.clamp(1, 4); }
         zone = dassie_server::systems::zones::home_zone(p);
     }
+    // `ranch_2`: their own ranch, that size, and somebody of every kind in it.
+    if let Some(tier) = zone.strip_prefix("ranch_").and_then(|t| t.parse::<u32>().ok()) {
+        let today = dassie_server::systems::clock::today(g);
+        let kinds: Vec<Id> = g.c.herd.keys().cloned().collect();
+        if let Some(r) = g.save_mut(p).map(|s| &mut s.ranch) {
+            r.tier = tier.clamp(1, RANCH_TIERS);
+            if r.herd.is_empty() && !kinds.is_empty() {
+                r.herd = (0..r.room() as u32 - 1).map(|i| HerdAnimal {
+                    id: i + 1, kind: kinds[i as usize % kinds.len()].clone(), coat: (i % HERD_COATS as u32) as u8, bond: i * 90,
+                    born: today.saturating_sub(if i == 3 { 0 } else { GROWN_DAYS + 2 * i }), ..Default::default()
+                }).collect();
+                r.next_id = r.room() as u32;
+            }
+            let r = r.clone();
+            g.send(p, ServerMsg::Me(SelfUpdate::Ranch(r)));
+        }
+        zone = dassie_server::systems::zones::ranch_zone(p);
+    }
     if let Some((x, y)) = o.at { g.teleport(p, &zone, x, y); }
     else if let Some(spot) = &o.spot { g.teleport_spot(p, &zone, spot); }
     else if o.zone.is_some() && !g.teleport_spot(p, &zone, "entry") { tracing::warn!("no way into {zone}"); }

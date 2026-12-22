@@ -252,18 +252,18 @@ speaking. The bay already has some: the ambient `tiny_dino` in the Vale. To a di
 Companions change in no way. `companions_hatch` (every egg at Selkie's) stays true because herd eggs are another kind. `LayEgg` at the burrow nest ignores them with a friendly notice, and the reverse.
 
 ### Loop
-- **A minute a day.** Walk in, brush (once per animal per day, bond +10), offer a treat they like (once, +10), collect. Each may be skipped.
-- **Mood is derived, not stored, and never bad.** *Settled* by default. *Happy* when brushed or treated today: 15% chance of a second piece when you collect. *Glowing* when happy with bond 300 or more: 25%.
+- **A minute a day.** Walk in, brush (once per animal per day, bond +10), offer a treat they like (once, +10), collect. Each may be skipped. The interact key does the first of brush, collect and cuddle that is left; a treat goes out when a liked one is in the hand.
+- **Mood is derived, not stored, and never bad.** *Settled* by default. *Happy* when brushed or treated today: 15% chance of a second one, for each piece you collect. *Glowing* when happy with bond 300 or more: 25%.
 - **Bond never falls.** Produce waits, up to three rounds each; then the baskets are simply full. Come back after a month and you find full baskets and a stampede of greetings.
 - **Growing up.** A hatchling is grown after 4 days and gives produce from then on.
 - **Colours.** Six coats per kind: 0 cream, 1 russet, 2 slate, 3 moss, 4 dawn, 5 dusk. Pair two grown animals of a kind, once a day; the egg takes 3 days (2 from tier 2). The coat is
   40% one parent, 40% the other, 20% a blend: cream with slate gives **dawn**, russet with moss gives **dusk**, any other pair gives a random coat from 0-3. Shop eggs hatch 0-3 evenly. A page in the shed keeps the colours you have raised (18).
-- **Making room.** A full paddock keeps the egg waiting. Any animal can move in with a neighbour: a warm letter with a drawing, no payment. It never happens by itself. Confirm twice.
+- **Making room.** A full paddock keeps the egg waiting. Any animal can move in with a neighbour: a warm letter, no payment. It never happens by itself. Confirm twice.
 
 ### The place
 A private zone per player, like burrows: `ranch:<owner>`, templates `ranch_1` 30 x 22, `ranch_2` 38 x 26, `ranch_3` 46 x 30, meadow with `outdoors: true`. The gate `door_ranch` stands by Tilly's barn (spot `farm_barn`).
 - One shared pasture was considered: simpler to draw, but 16 players with 8 animals each is 128 walking entities in one spot of the busiest map, and nobody's place is their own.
-- `zones::template_of` and `home_owner` get a general `owner_of(zone)`. Ids must not begin with `home`, which `template_of` claims by prefix. `Door{zone:"ranch"}` in `homes::door` opens the chooser, or goes straight in when only your own is open.
+- `zones::template_of` and `home_owner` get a general `owner_of(zone)`. Ids must not begin with `home`, which `template_of` claims by prefix. `Door{zone:"ranch"}` in `homes::door` opens the chooser, or goes straight in when only your own is open. Whoever has no ranch yet may still visit the open ones.
   The gate checks **your** quest, not a project, so latecomers need nothing special. `home.open` governs both doors.
 - `sky()` replaces the two `map.id == "overworld"` outdoor checks in `world/mod.rs`, so ranches have sun, night and weather. `terrain.rs` keeps its own check: there it means "the sea goes on for ever". Ring the map with trees.
 - Building the ranch is per player: tier 1 with the quest, tier 2 for 4,000 pebbles, 40 plank, 20 hardwood; tier 3 for 12,000, 30 brick, 10 iron_bar, 10 glass. Tiers add room, a feeding shelter, the big pot and the faster nursery.
@@ -290,14 +290,14 @@ Bred eggs are free but limited by room and days. No shop sells produce, so there
 ### Story and company
 - `small_thunder` (Tilly, after `into_the_ferns`): something is eating the edge of the wheat. Three shaggy nobodies followed the new bridge out of the Vale. Ends with tier 1 and a `tuftback_egg`.
 - `a_roof_with_low_beams` (Ankie) introduces tier 2; `the_colour_book` (Clementine) asks for one egg of your own pairing.
-- **Friends** may brush anybody's animals: it makes them happy for the owner too, and pays 3 pebbles each like watering, for 8 animals a day in all. They cannot collect, name or rehome.
-- **Play dates:** at a friend's ranch, pair one of yours with one of theirs. The egg goes to **your** nursery, theirs loses nothing, and each owner's animals keep their own pairings. It is the quickest way to dawn and dusk. **[cut 5]**
+- **Friends** may brush anybody's animals: it makes them happy for the owner too, and pays 3 pebbles each like watering, for 8 animals a day in all. They may also give a treat (one a day for each animal, unpaid). They cannot collect, name or rehome.
+- **Play dates:** at the nursery of a friend's ranch, pair one of yours with one of theirs. The egg goes to **your** nursery, theirs loses nothing, and each owner's animals keep their own pairings. It is the quickest way to dawn and dusk. **[cut 5]**
 - **Solo:** everything, dawn and dusk included, from shop eggs.
 
 ### Server, tests, risks
 `social/ranch.rs`: messages, daily arithmetic (pure functions of the day, no ticking for absent owners), entities created when the zone loads (hook beside `npc::on_zone_loaded`), a small stroll of its own (keep out of `spawning`'s movers, which flee from people).
 Animals come when you arrive and cluster round the brush. Reuse `reload_home`'s way of rebuilding a zone for upgrades. Skill: Farming.
-Tests: thirty days away loses nothing and never exceeds three rounds; the blend table is symmetric and all 18 coats are reachable from shop eggs; no message sequence duplicates or destroys an animal (fuzz); a save with an unknown kind keeps it and shows it as resting; owner offline while a friend brushes;
+Tests: thirty days away loses nothing and never exceeds three rounds; the blend table is symmetric and all 18 coats are reachable from shop eggs; no message sequence duplicates or destroys an animal (fuzz); a save with an unknown kind keeps it (it takes up no room and isn't out in the meadow); owner offline while a friend brushes;
 no price in the loop makes money from buying (existing test). Risk: names and nicknames are player text: `clean_text`, 16 characters.
 
 ---

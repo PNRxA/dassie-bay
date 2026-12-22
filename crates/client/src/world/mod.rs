@@ -881,8 +881,9 @@ impl World {
                     let flies = matches!(kind.as_str(), "butterfly_critter" | "bee_critter") || matches!(kind.as_str(), "seagull" | "sparrow") && matches!(pose.anim, Anim::Walk | Anim::Run);
                     self.actors.small(&mut self.art, &mut sub, pos, pose, kind, flies, None, t + phase);
                 }
-                EntityKind::Herd { kind, coat, name, baby, .. } => {
-                    let h = herd::draw(&mut self.actors, &mut self.art, &mut sub, pos, pose, kind, *coat, *baby, t + phase);
+                EntityKind::Herd { name, glowing, .. } => {
+                    let h = herd::draw(&mut self.actors, &mut self.art, &mut sub, pos, pose, &e.kind, s.my_id, t + phase);
+                    if *glowing { herd::glint(&mut self.p, self.above, pos, t + phase); }
                     plates.push((pos - v2(0.0, h), if near { name.clone() } else { String::new() }, None, 0xf6dfb4, e.id, Marker::None, false));
                 }
             }

@@ -179,6 +179,18 @@ const SHOTS: &[(&str, Setup)] = &[
     ("map_treasure", |u, s| { s.me.treasure = Some(cross(s, "beach_fire", None)); open(u, MapScreen::default()); }),
     ("nest", |u, _| open(u, NestScreen::default())),
     ("nest_empty", |u, s| { s.me.nest = Nest::default(); open(u, NestScreen::default()); }),
+    ("ranches", |u, s| { s.me.ranch = sample_ranch(); open(u, Ranches { list: vec![home(1, "Juniper", true, true), home(2, "Maximilian", true, true), home(3, "Nia", false, true), home(4, "Bo", false, false)] }); }),
+    ("ranch_herd", |u, s| { s.me.ranch = sample_ranch(); open(u, shed().at(0, 1)); }),
+    ("ranch_unbrushed", |u, s| { s.me.ranch = sample_ranch(); open(u, shed().at(0, 4)); }),
+    ("ranch_name", |u, s| { s.me.ranch = sample_ranch(); open(u, shed().at(4, 3)); }),
+    ("ranch_leaving", |u, s| { s.me.ranch = sample_ranch(); open(u, shed().at(3, 2)); }),
+    ("ranch_colours", |u, s| { s.me.ranch = sample_ranch(); open(u, shed().at(1, 1)); }),
+    ("ranch_paddock", |u, s| { s.me.ranch = sample_ranch(); open(u, shed().at(2, 1)); }),
+    ("ranch_paddock_full", |u, s| { s.me.ranch = sample_ranch(); open(u, Shed::new(None, 0, vec![]).at(2, 1)); }),
+    ("ranch_empty", |u, s| { s.me.ranch = Ranch { tier: 1, ..Default::default() }; open(u, shed()); }),
+    ("nursery", |u, s| { s.me.ranch = Ranch { clutch: None, ..sample_ranch() }; s.me.inventory.slots[30] = Some(st("tuftback_egg", 1)); s.me.inventory.slots[31] = Some(st("quillhen_egg", 1)); open(u, Nursery::with(1, 2)); }),
+    ("nursery_egg", |u, s| { s.me.ranch = sample_ranch(); open(u, Nursery::default()); }),
+    ("nursery_date", |u, s| { s.me.ranch = sample_ranch(); play_date(s); open(u, Nursery::with(1, 1)); }),
     ("wardrobe", |u, _| open(u, Wardrobe)),
     ("journal_skills", |u, _| open(u, Journal::at(0))),
     ("journal_achievements", |u, _| open(u, Journal::at(1))),
@@ -210,6 +222,33 @@ const SHOTS: &[(&str, Setup)] = &[
 fn ask(name: &str, from: PlayerId) -> super::kit::Ask { super::kit::Ask { from, name: name.into(), until: super::kit::now() + 20.0 } }
 fn st(i: &str, n: u32) -> Stack { Stack { item: i.into(), count: n } }
 fn home(id: u32, name: &str, online: bool, open: bool) -> HomeEntry { HomeEntry { id, name: name.into(), online, open } }
+fn shed() -> Shed { Shed::new(Some(3), 12_000, vec![("brick".into(), 30), ("iron_bar".into(), 10), ("glass".into(), 10)]) }
+/// Five animals in every sort of mood, and an egg with a night to go.
+fn sample_ranch() -> Ranch {
+    let day = 17;
+    let a = |id: u32, kind: &str, coat, name: &str, born, bond, brushed: bool, treated: bool, taken| HerdAnimal { id, kind: kind.into(), coat, name: name.into(), born, bond, brushed: brushed.then_some(day), treated: treated.then_some(day), taken };
+    Ranch {
+        tier: 2, next_id: 5, paired_day: None, clutch: Some(Clutch { kind: "quillhen".into(), coat: Some(4), laid: day - 1 }),
+        herd: vec![a(1, "tuftback", 0, "Haystack", 2, 420, true, true, 10), a(2, "tuftback", 2, "Mop", 3, 130, true, false, 15), a(3, "quillhen", 1, "", 9, 40, false, false, 15), a(4, "dapplebill", 4, "Pudding", 1, 760, false, false, 14), a(5, "quillhen", 3, "Fidget", 14, 0, false, false, 14)],
+        coats: [("tuftback", 0), ("tuftback", 2), ("tuftback", 3), ("quillhen", 1), ("quillhen", 3), ("dapplebill", 0), ("dapplebill", 4)].into_iter().map(|(k, c)| (k.to_string(), c)).collect(),
+    }
+}
+/// At Maximilian's ranch, among his animals.
+fn play_date(s: &mut ClientState) {
+    let Some(m) = content().maps.get("ranch_1") else { return };
+    let at = m.spots.get("pasture").or(m.spots.get("entry")).map_or((8.0, 8.0), |p| (p.x, p.y));
+    s.zone = ZoneState { zone: "ranch:2".into(), template: "ranch_1".into(), x: at.0, y: at.1, ..Default::default() };
+    s.pos = at;
+    if let Some(e) = s.entities.get_mut(&1) { (e.x, e.y) = at; }
+    s.entities.retain(|i, _| *i < 3);
+    if let Some(e) = s.entities.get_mut(&2) { (e.x, e.y) = (at.0 - 3.5, at.1 + 0.5); }
+    for (i, (kind, coat, name, dx, dy, facing, baby)) in [("tuftback", 2, "Gravel", 1.6, 0.4, Facing::Left, false), ("tuftback", 5, "Dusty", -1.5, 0.9, Facing::Right, false), ("quillhen", 0, "Pip", 0.4, 1.8, Facing::Up, false), ("dapplebill", 1, "Waddles", -0.6, -1.6, Facing::Down, false), ("quillhen", 5, "", 2.6, 2.1, Facing::Left, true)].into_iter().enumerate() {
+        let id = 100 + i as u32;
+        let kind = EntityKind::Herd { id: i as u32 + 1, owner: 2, kind: kind.into(), coat, name: name.into(), baby, ready: [2, 0, 1, 3, 0][i], brushed: i % 2 == 0, glowing: i == 0 };
+        s.entities.insert(id, EntityInfo { id, kind, x: at.0 + dx, y: at.1 + dy, facing, anim: Anim::Idle });
+    }
+    s.zone.entities = s.entities.values().cloned().collect();
+}
 fn talk(pages: Vec<&str>) -> Dialogue {
     Dialogue { npc: "tilly".into(), entity: None, pages: pages.into_iter().map(Into::into).collect(), mood: 1, offers: content().quests.values().filter(|q| q.giver == "tilly").take(1).map(|q| q.id.clone()).collect(), shop: Some("seed_stall".into()), can_gift: true, scene: None }
 }
