@@ -44,6 +44,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     g.emit(p, GameEvent::Contributed { project: project.clone(), value });
     g.save_now = true;
     if state.done { return finish(g, def, &state); }
+    if !crate::systems::chat::allowed(g, p, 0.5) { return; }
     let name = g.name(p);
     let what: Vec<String> = given.iter().map(|(i, n)| bag::words(c, i, *n)).chain((pebbles > 0).then(|| format!("{pebbles} pebbles"))).collect();
     for o in g.player_ids() { if o != p { g.notice(o, NoticeKind::Social, format!("{name} gave {} to \u{201c}{}\u{201d}.", what.join(", "), def.name)); } }

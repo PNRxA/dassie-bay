@@ -110,6 +110,8 @@ impl ClientState {
             SelfUpdate::Recipes(v) => me.recipes = v,
             SelfUpdate::Buffs(v) => me.buffs = v,
             SelfUpdate::Mail(v) => me.mail = v,
+            SelfUpdate::Letter(v) => match me.mail.iter_mut().find(|l| l.id == v.id) { Some(l) => *l = v, None => me.mail.push(v) },
+            SelfUpdate::LetterGone(id) => me.mail.retain(|l| l.id != id),
             SelfUpdate::Nest(v) => me.nest = v,
             SelfUpdate::Travel(v) => me.travel = v,
             SelfUpdate::Gear(v) => me.gear = v,

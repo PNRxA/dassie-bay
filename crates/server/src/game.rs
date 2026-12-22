@@ -4,6 +4,7 @@
 //! `tick`. Systems are free functions in their own modules taking `&mut Game`.
 use dassie_shared::*;
 use rand::{SeedableRng, rngs::SmallRng};
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
 use tokio::sync::{Notify, mpsc};
@@ -17,6 +18,14 @@ pub struct Game {
     pub offline: BTreeMap<PlayerId, PlayerSave>,
     /// Offline saves changed since the last write (letters, home furniture...).
     pub offline_dirty: BTreeSet<PlayerId>,
+    /// First-time visitors who have not done anything yet. If they leave like that, nothing is kept of them.
+    pub newcomers: BTreeSet<PlayerId>,
+    /// Those who did; the server loop forgets their keys.
+    pub forgotten: Vec<PlayerId>,
+    /// Highest player id handed out, so that none is used twice.
+    pub last_player: PlayerId,
+    /// The player list changed; everyone hears about it shortly (`session::announce`).
+    pub roster_changed: Cell<bool>,
     /// Transient state of the social systems.
     pub social: crate::social::State,
     pub spawner: crate::systems::spawning::State,
@@ -105,6 +114,8 @@ pub struct Player {
     pub chatter: Allowance,
     /// Placing, moving and picking up furniture.
     pub decorating: Allowance,
+    /// Looks different since others were last told.
+    pub restyled: bool,
 }
 
 /// A budget that fills up again over time.
@@ -127,7 +138,7 @@ impl Player {
         Player {
             save, entity, out, caps: MoveCaps::default(), body, inputs: VecDeque::new(), ack: 0, facing: Facing::Down,
             anim: Anim::Idle, held: None, held_slot: 0, pose: None, act_ticks: 0, visible: HashMap::new(), region: None,
-            lingering: None, fishing: None, move_budget: 0.0, coast: 0, running: false, tool_ready: 0, chatter: Allowance::default(), decorating: Allowance::default(),
+            lingering: None, fishing: None, move_budget: 0.0, coast: 0, running: false, tool_ready: 0, chatter: Allowance::default(), decorating: Allowance::default(), restyled: false,
         }
     }
     pub fn tile(&self) -> (i32, i32) { (self.body.x.floor() as i32, self.body.y.floor() as i32) }
@@ -204,6 +215,7 @@ impl Game {
         let rng = SmallRng::seed_from_u64(world.seed ^ world.time as u64);
         Game {
             c, world, players: HashMap::new(), offline: BTreeMap::new(), offline_dirty: BTreeSet::new(),
+            newcomers: BTreeSet::new(), forgotten: vec![], last_player: 0, roster_changed: Cell::new(false),
             social: Default::default(), spawner: Default::default(), zones: HashMap::new(), rng, tick: 0, next_entity: 1, events: VecDeque::new(), save_now: false, pause_when_empty: true, profile: None,
         }
     }
@@ -238,12 +250,17 @@ impl Game {
         v
     }
     pub fn name(&self, p: PlayerId) -> String { self.any_save(p).map(|s| s.name.clone()).unwrap_or_default() }
-    /// By name, ignoring case; online or not.
-    pub fn find_player(&self, name: &str) -> Option<PlayerId> {
-        let n = name.trim().to_lowercase();
+    /// Everyone who has a save here, online or not.
+    pub fn everyone(&self) -> impl Iterator<Item = (PlayerId, &PlayerSave)> {
         self.players.iter().map(|(id, p)| (*id, &p.save)).chain(self.offline.iter().map(|(id, s)| (*id, s)))
-            .find(|(_, s)| s.name.to_lowercase() == n).map(|(id, _)| id)
     }
+    /// By name, as `name_key` compares them; online or not.
+    pub fn find_player(&self, name: &str) -> Option<PlayerId> {
+        let n = name_key(name);
+        self.everyone().find(|(_, s)| name_key(&s.name) == n).map(|(id, _)| id)
+    }
+    /// This newcomer is here to stay: keep their save.
+    pub fn settle(&mut self, p: PlayerId) { self.newcomers.remove(&p); }
     pub fn save_mut(&mut self, p: PlayerId) -> Option<&mut PlayerSave> { self.players.get_mut(&p).map(|p| &mut p.save) }
 
     // ---- inventory: these sync the owner's client themselves ----
@@ -300,15 +317,24 @@ impl Game {
         }
         left
     }
-    /// Never loses anything: overflow arrives by post.
+    /// Never loses anything: overflow arrives by post, in one envelope for as long as things fit in there.
     pub fn give_or_mail(&mut self, p: PlayerId, item: &str, count: u32) {
         let left = self.give(p, item, count);
         if left == 0 { return; }
         let max = self.c.item(item).map_or(99, |d| d.stack.max(1));
-        let mut attached = vec![];
         let mut rest = left;
-        while rest > 0 { let n = rest.min(max); attached.push(Stack { item: item.into(), count: n }); rest -= n; }
-        self.mail(p, "Pterry", "Your bag was full!", "Dropped this on the way out. Tucked it under my wing for you.", attached);
+        let id = self.save_mut(p).and_then(|s| s.mail.iter_mut().rev().find(|l| is_overflow(l) && !l.attached.is_empty())).map(|l| {
+            for st in l.attached.iter_mut().filter(|st| st.item == item) { let n = rest.min(max.saturating_sub(st.count)); st.count += n; rest -= n; }
+            while rest > 0 && l.attached.len() < ENVELOPE { let n = rest.min(max); l.attached.push(Stack { item: item.into(), count: n }); rest -= n; }
+            l.read = false;
+            l.id
+        });
+        if let Some(id) = id { self.sync_letter(p, id); }
+        while rest > 0 {
+            let mut attached = vec![];
+            while rest > 0 && attached.len() < ENVELOPE { let n = rest.min(max); attached.push(Stack { item: item.into(), count: n }); rest -= n; }
+            self.mail(p, OVERFLOW.0, OVERFLOW.1, "Dropped this on the way out. Tucked it under my wing for you.", attached);
+        }
     }
     /// Post a letter to anyone, online or not.
     pub fn mail(&mut self, to: PlayerId, from: &str, subject: &str, body: &str, attached: Vec<Stack>) -> bool {
@@ -316,8 +342,12 @@ impl Game {
         let id = self.next_id();
         let Some(s) = self.any_save_mut(to) else { return false };
         s.mail.push(Letter { id, from: from.into(), subject: subject.into(), body: body.into(), attached, read: false, day });
-        self.sync_mail(to);
+        self.sync_letter(to, id);
         true
+    }
+    /// One letter is new or changed.
+    pub fn sync_letter(&self, p: PlayerId, id: u32) {
+        if let Some(l) = self.save(p).and_then(|s| s.mail.iter().find(|l| l.id == id)) { self.send(p, ServerMsg::Me(SelfUpdate::Letter(l.clone()))); }
     }
     pub fn sync_mail(&self, p: PlayerId) {
         if let Some(s) = self.save(p) { self.send(p, ServerMsg::Me(SelfUpdate::Mail(s.mail.clone()))); }
@@ -490,9 +520,9 @@ impl Game {
     pub fn refresh_caps(&mut self, p: PlayerId) { crate::systems::movement::refresh_caps(self, p) }
     /// Appearance or title changed: tells the owner, everyone in view, and the player list.
     pub fn player_changed(&mut self, p: PlayerId) {
-        let Some(pl) = self.players.get(&p) else { return };
-        self.send(p, ServerMsg::Me(SelfUpdate::Appearance(pl.save.appearance.clone())));
-        self.entity_changed(pl.entity);
+        let Some(pl) = self.players.get_mut(&p) else { return };
+        pl.restyled = true;
+        pl.out.send(ServerMsg::Me(SelfUpdate::Appearance(pl.save.appearance.clone())));
         self.send_players();
     }
     pub fn player_infos(&self) -> Vec<PlayerInfo> {
@@ -500,7 +530,8 @@ impl Game {
             id: s.id, name: s.name.clone(), appearance: s.appearance.clone(), zone: s.zone.clone(), title: s.collection.title.clone(),
         }).collect()
     }
-    pub fn send_players(&self) { self.send_all(ServerMsg::World(WorldUpdate::Players(self.player_infos()))); }
+    /// The list goes out a few times a second at most, however often it changes.
+    pub fn send_players(&self) { self.roster_changed.set(true); }
     /// Call after a project completes, so objects tied to it appear, vanish and block correctly.
     pub fn projects_changed(&mut self) {
         let ids: Vec<Id> = self.zones.keys().cloned().collect();
@@ -509,6 +540,13 @@ impl Game {
     /// Everyone slept: jump to 05:00, running the new day's work.
     pub fn skip_to_dawn(&mut self) { crate::systems::clock::skip_to_dawn(self) }
 }
+
+/// Sender and subject of the letters that bring what did not fit in the bag.
+const OVERFLOW: (&str, &str) = ("Pterry", "Your bag was full!");
+/// Different stacks in one letter.
+const ENVELOPE: usize = 8;
+/// Such letters don't fill up the box for other people's post.
+pub fn is_overflow(l: &Letter) -> bool { (l.from.as_str(), l.subject.as_str()) == OVERFLOW }
 
 pub const BAG: usize = 40;
 pub const BIG_BAG: usize = 50;

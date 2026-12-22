@@ -182,7 +182,7 @@ impl Hud {
             ServerMsg::Me(SelfUpdate::Found { item, times: 1, .. }) => if c.wing(item).is_some() {
                 self.toast(Some(item.clone()), format!("New in your collection: {}", text::item_name(item)), col::ORANGE);
             },
-            ServerMsg::Me(SelfUpdate::Mail(_)) if s.me.mail.iter().any(|l| !l.read) && s.me.mail.iter().filter(|l| !l.read).count() > self.st.borrow().s.mail => {
+            ServerMsg::Me(SelfUpdate::Mail(_) | SelfUpdate::Letter(_)) if s.me.mail.iter().any(|l| !l.read) && s.me.mail.iter().filter(|l| !l.read).count() > self.st.borrow().s.mail => {
                 push(Queued::Sfx("mail"));
                 self.toast(Some("icon_mail".into()), "You've got post!", col::BLUE);
             }

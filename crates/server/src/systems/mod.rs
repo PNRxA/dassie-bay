@@ -26,6 +26,7 @@ pub fn dispatch(g: &mut Game, p: PlayerId, m: ClientMsg) {
     use ClientMsg as M;
     if !g.players.contains_key(&p) { return; }
     if !matches!(m, M::Input(_) | M::Ping(_)) { movement::catch_up(g, p); }
+    if !matches!(m, M::Input(_) | M::Ping(_) | M::Hello { .. } | M::Hold(_)) { g.settle(p); }
     match m {
         M::Hello { .. } => {}
         M::Input(i) => movement::on_input(g, p, i),
@@ -117,7 +118,7 @@ fn object(g: &mut Game, p: PlayerId, zone: &str, idx: ObjectIdx) {
 fn entity(g: &mut Game, p: PlayerId, zone: &str, id: EntityId) {
     if let Some(other) = g.player_by_entity(id) {
         // A friendly nudge: hearts over both of you.
-        if other != p && let Some(o) = g.players.get(&other) && o.save.zone == zone && g.in_reach(p, o.body.x, o.body.y) {
+        if other != p && let Some(o) = g.players.get(&other) && o.save.zone == zone && g.in_reach(p, o.body.x, o.body.y) && chat::allowed(g, p, 0.5) {
             g.fx_on(other, Fx::Hearts);
             g.fx_on(p, Fx::Hearts);
         }

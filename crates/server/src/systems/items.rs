@@ -94,8 +94,8 @@ pub fn set_palette(g: &mut Game, p: PlayerId, palette: u8) {
 
 pub fn hold(g: &mut Game, p: PlayerId, slot: u8) {
     if slot >= 10 { return; }
+    // Others see it at the next `tick`, so racing through the hotbar costs them little.
     if let Some(pl) = g.players.get_mut(&p) { pl.held_slot = slot; }
-    refresh_held(g, p);
 }
 
 /// The held item follows the slot's contents; others are told when it changes.
@@ -266,6 +266,7 @@ mod tests {
         let mut g = game();
         let (p, _rx) = join(&mut g, "Ann");
         dispatch(&mut g, p, ClientMsg::Hold(1));
+        run(&mut g, 4);
         assert_eq!(g.players[&p].held.as_deref(), Some("shovel_1"));
         dispatch(&mut g, p, ClientMsg::MoveStack { from: SlotRef::Bag(1), to: SlotRef::Bag(30), count: 0 });
         run(&mut g, 4);

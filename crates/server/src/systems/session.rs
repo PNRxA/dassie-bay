@@ -2,18 +2,24 @@
 use crate::game::*;
 use crate::social;
 use dassie_shared::*;
+use std::collections::HashSet;
 
 /// How long a dropped player stays standing in the bay, seconds.
 pub const LINGER: f32 = 30.0;
+/// A newcomer who has stayed this long, or walked this far, is here to stay.
+const SETTLED: (f64, f32) = (60.0, 1.0);
+/// The player list and new looks go out every so many ticks.
+const ANNOUNCE_EVERY: u64 = 10;
 const STARTER: [(&str, u32); 8] = [
     ("axe_1", 1), ("shovel_1", 1), ("fishing_rod_1", 1), ("net_1", 1), ("watering_can_1", 1), ("hoe_1", 1), ("pickaxe_1", 1),
     ("turnip_seeds", 10),
 ];
 const STARTER_PEBBLES: u32 = 500;
 
-/// A fresh save at the ferry dock. `name` must be clean and unique already.
+/// A fresh save at the ferry dock. `name` must be clean and unique already. Kept once they do something (`Game::settle`).
 pub fn new_player(g: &mut Game, name: String, mut appearance: Appearance) -> PlayerId {
-    let id = g.players.keys().chain(g.offline.keys()).max().map_or(1, |m| m + 1);
+    let id = g.players.keys().chain(g.offline.keys()).max().map_or(0, |m| *m).max(g.last_player) + 1;
+    g.last_player = id;
     appearance.palette %= 8;
     appearance.wearing.retain(|slot, item| *slot == WearSlot::Head && STARTER_HATS.contains(&item.as_str()));
     let mut s = PlayerSave { id, name, appearance, pebbles: STARTER_PEBBLES, ..Default::default() };
@@ -22,6 +28,7 @@ pub fn new_player(g: &mut Game, name: String, mut appearance: Appearance) -> Pla
     (s.x, s.y) = g.spot("overworld", "spawn").unwrap_or((1.0, 1.0));
     g.offline.insert(id, s);
     g.offline_dirty.insert(id);
+    g.newcomers.insert(id);
     id
 }
 
@@ -81,6 +88,22 @@ pub fn tick(g: &mut Game) {
         *t += TICK_DT;
         if *t > LINGER { leave(g, p); }
     }
+    if !g.newcomers.is_empty() {
+        let dock = g.spot("overworld", "spawn").unwrap_or_default();
+        for p in g.newcomers.clone() {
+            if g.players.get(&p).is_some_and(|pl| pl.save.play_seconds >= SETTLED.0 || pl.save.zone != "overworld" || (pl.body.x - dock.0).hypot(pl.body.y - dock.1) > SETTLED.1) { g.settle(p); }
+        }
+    }
+    if g.tick.is_multiple_of(ANNOUNCE_EVERY) { announce(g); }
+}
+
+/// Tell everyone who is here and what they look like now, if that changed.
+pub fn announce(g: &mut Game) {
+    for p in g.player_ids() {
+        let Some(pl) = g.players.get_mut(&p) else { continue };
+        if std::mem::take(&mut pl.restyled) { let e = pl.entity; g.entity_changed(e); }
+    }
+    if g.roster_changed.take() { g.send_all(ServerMsg::World(WorldUpdate::Players(g.player_infos()))); }
 }
 
 pub fn leave(g: &mut Game, p: PlayerId) {
@@ -91,9 +114,16 @@ pub fn leave(g: &mut Game, p: PlayerId) {
     let Some(pl) = g.players.remove(&p) else { return };
     let name = pl.save.name.clone();
     pl.out.close();
-    g.offline.insert(p, pl.save);
-    g.offline_dirty.insert(p);
-    g.save_now = true;
+    // Someone who only looked in and never did a thing leaves nothing behind.
+    if g.newcomers.remove(&p) && g.players_in(&super::zones::home_zone(p)).is_empty() {
+        g.offline_dirty.remove(&p);
+        g.zones.remove(&super::zones::home_zone(p));
+        g.forgotten.push(p);
+    } else {
+        g.offline.insert(p, pl.save);
+        g.offline_dirty.insert(p);
+        g.save_now = true;
+    }
     g.send_players();
     for o in g.player_ids() { g.notice(o, NoticeKind::Social, format!("{name} has gone home for now.")); }
 }
@@ -127,6 +157,96 @@ pub fn restyle(g: &mut Game, p: PlayerId, wanted: &Appearance) {
 pub fn unique_name(g: &Game, wanted: &str) -> String {
     let base = clean_text(wanted, 16);
     let base = if base.is_empty() { "Newcomer".to_string() } else { base };
-    if g.find_player(&base).is_none() { return base; }
-    (2..).map(|n| format!("{} {n}", base.chars().take(13).collect::<String>().trim())).find(|n| g.find_player(n).is_none()).unwrap_or(base)
+    // One look at the list, however many namesakes there are.
+    let taken: HashSet<String> = g.everyone().map(|(_, s)| name_key(&s.name)).collect();
+    if !taken.contains(&name_key(&base)) { return base; }
+    let short: String = base.chars().take(11).collect();
+    (2..).map(|n| format!("{} {n}", short.trim())).find(|n| !taken.contains(&name_key(n))).unwrap_or(base)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit::*;
+
+    fn arrive(g: &mut Game, name: &str) -> (PlayerId, tokio::sync::mpsc::Receiver<ServerMsg>) {
+        let name = unique_name(g, name);
+        let p = new_player(g, name, Appearance::default());
+        let (out, rx) = Outbox::new(100_000);
+        assert!(super::join(g, p, out));
+        (p, rx)
+    }
+
+    #[test]
+    fn who_did_nothing_leaves_nothing() {
+        let mut g = game();
+        let (a, _ra) = arrive(&mut g, "Ann");
+        run(&mut g, 30);
+        dispatch(&mut g, a, ClientMsg::Ping(1));
+        leave(&mut g, a);
+        assert!(g.offline.is_empty() && g.offline_dirty.is_empty());
+        assert_eq!(std::mem::take(&mut g.forgotten), [a]);
+        // Any deed, a stroll, or company at home makes them a neighbour.
+        let (b, _rb) = arrive(&mut g, "Bob");
+        assert_ne!(a, b, "ids are never handed out twice");
+        dispatch(&mut g, b, ClientMsg::SortInventory);
+        leave(&mut g, b);
+        let (c, _rc) = arrive(&mut g, "Cat");
+        put(&mut g, c, 9.5, 9.5);
+        run(&mut g, 2);
+        leave(&mut g, c);
+        let (d, _rd) = arrive(&mut g, "Dot");
+        let (e, _re) = join_as(&mut g, "Eve", Species::Seal);
+        dispatch(&mut g, e, ClientMsg::SendMail { to: "Dot".into(), subject: "Hi".into(), body: String::new(), slots: vec![(7, 1)] });
+        leave(&mut g, d);
+        assert_eq!(g.offline.keys().copied().collect::<Vec<_>>(), [b, c, d]);
+        assert!(g.forgotten.is_empty());
+    }
+
+    #[test]
+    fn lookalike_names_get_a_number() {
+        let mut g = game();
+        for (wanted, got) in [("Ann", "Ann"), ("ann\u{200b}", "ann 2"), ("\u{ff21}nn", "\u{ff21}nn 3"), ("\u{200b}", "Newcomer"), ("", "Newcomer 2")] {
+            let (p, rx) = arrive(&mut g, wanted);
+            g.settle(p);
+            std::mem::forget(rx);
+            assert_eq!(g.name(p), got);
+        }
+    }
+
+    #[test]
+    fn a_crowd_of_newcomers_is_named_quickly() {
+        let mut g = game();
+        for i in 1..6000u32 { g.offline.insert(i, PlayerSave { id: i, name: if i == 1 { "Newcomer".into() } else { format!("Newcomer {i}") }, ..Default::default() }); }
+        let start = std::time::Instant::now();
+        assert_eq!(unique_name(&g, ""), "Newcomer 6000");
+        assert!(start.elapsed().as_millis() < 150, "{:?}", start.elapsed());
+    }
+
+    /// What one client does over and over reaches the others a few times a second at most.
+    #[test]
+    fn changing_colours_does_not_flood_the_neighbours() {
+        let mut g = game();
+        let (a, _ra) = join_as(&mut g, "Ann", Species::Seal);
+        let (b, mut rb) = join_as(&mut g, "Bob", Species::Seal);
+        let (_c, mut rc) = join_as(&mut g, "Cat", Species::Seal);
+        run(&mut g, 30);
+        drain(&mut rb);
+        drain(&mut rc);
+        let bob = g.players[&b].entity;
+        for i in 0..300u32 {
+            dispatch(&mut g, a, ClientMsg::SetAppearance { palette: (i % 8) as u8 });
+            dispatch(&mut g, a, ClientMsg::Hold((i % 7) as u8));
+            dispatch(&mut g, a, ClientMsg::Interact(Target::Entity(bob)));
+            dispatch(&mut g, a, ClientMsg::TradeRequest(if i % 2 == 0 { b } else { _c }));
+            if i % 3 == 2 { run(&mut g, 1); }
+        }
+        run(&mut g, 10);
+        // Positions aside: the clock, and ten looks and lists over three seconds.
+        let heard: Vec<ServerMsg> = drain(&mut rc).into_iter().filter(|m| !matches!(m, ServerMsg::Snapshot(_) | ServerMsg::Clock { .. })).collect();
+        assert!(heard.len() < 80, "{}", heard.len());
+        let last = heard.iter().rev().find_map(|m| match m { ServerMsg::World(WorldUpdate::Players(p)) => p.iter().find(|p| p.id == a).map(|p| p.appearance.palette), _ => None });
+        assert_eq!(last, Some(3), "and the last look is the one that counts");
+        assert!(heard.iter().filter(|m| matches!(m, ServerMsg::TradeRequested { .. })).count() <= 5);
+    }
 }

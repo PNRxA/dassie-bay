@@ -192,6 +192,9 @@ pub enum SelfUpdate {
     Recipes(BTreeSet<Id>),
     Buffs(Vec<Buff>),
     Mail(Vec<Letter>),
+    /// A new letter, or one that changed.
+    Letter(Letter),
+    LetterGone(u32),
     Nest(Nest),
     Travel(BTreeSet<u32>),
     Gear(BTreeSet<Id>),
@@ -323,14 +326,50 @@ pub struct TradeState {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TradeSide { pub pebbles: u32, pub items: Vec<Stack>, pub accepted: bool }
 
-/// Chat, names and letters: trims, strips control characters and caps length.
+/// Chat, names and letters: trims, strips what cannot be seen (control and formatting characters, invisible
+/// letters, private use) and caps length. Only what can be read is left, so empty means empty.
 pub fn clean_text(s: &str, max: usize) -> String {
-    s.chars().filter(|c| !c.is_control()).take(max).collect::<String>().trim().to_string()
+    let s: String = s.chars().filter(|c| c.is_ascii() && !c.is_control() || !c.is_ascii() && visible(*c)).collect();
+    s.trim_start().chars().take(max).collect::<String>().trim_end().to_string()
+}
+
+fn visible(c: char) -> bool {
+    use unicode_properties::{GeneralCategory as G, UnicodeGeneralCategory};
+    // Letters and marks that Unicode asks to draw as nothing at all, and the blank Braille pattern.
+    let blank = matches!(c, '\u{34f}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180b}'..='\u{180f}' | '\u{2800}' | '\u{3164}'
+        | '\u{fe00}'..='\u{fe0f}' | '\u{ffa0}' | '\u{1d159}' | '\u{e0000}'..='\u{e0fff}');
+    !blank && !matches!(c.general_category(), G::Control | G::Format | G::PrivateUse | G::Unassigned | G::Surrogate | G::LineSeparator | G::ParagraphSeparator)
+}
+
+/// Names that look the same have the same key: case, width, ligatures and spacing make no difference.
+pub fn name_key(name: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    if name.is_ascii() { return name.split_ascii_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase(); }
+    let folded: String = clean_text(name, usize::MAX).nfkc().flat_map(char::to_lowercase).nfkc().collect();
+    folded.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn invisible_characters_are_not_text() {
+        assert_eq!(clean_text("  hello\u{7} bay  ", 99), "hello bay");
+        assert_eq!(clean_text("Ann\u{200b}", 16), "Ann");
+        for nothing in ["\u{200b}", "\u{2060}\u{feff}", "\u{3164}", "\u{2800}", "\u{202e}\u{2066}", "\u{e000}", "\u{e0041}", " \u{a0}\u{3000} "] {
+            assert_eq!(clean_text(nothing, 16), "", "{nothing:?}");
+        }
+        assert_eq!(clean_text("\u{202e}olleh", 16), "olleh");
+        assert_eq!(clean_text("Zoë Дасси 狸 ❤ 🦭", 16), "Zoë Дасси 狸 ❤ 🦭");
+        assert_eq!(clean_text(&"é".repeat(99), 16).chars().count(), 16);
+    }
+
+    #[test]
+    fn names_that_look_alike_are_the_same() {
+        for (a, b) in [("Ann", "aNN"), ("Ann", "Ａｎｎ"), ("Zoë", "Zoe\u{308}"), ("Ann B", "Ann\u{a0}\u{a0}B"), ("ﬁsh", "FISH"), ("ann", "a\u{200b}nn")] { assert_eq!(name_key(a), name_key(b), "{a} {b}"); }
+        assert_ne!(name_key("Zoe"), name_key("Zoë"));
+    }
 
     #[test]
     fn welcome_round_trips() {

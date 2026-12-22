@@ -184,8 +184,11 @@ async fn looks_follow_the_character_creator() {
     let (_ws, a) = arrive(&server, Species::Seal, 3, &[(WearSlot::Head, "straw_hat"), (WearSlot::Back, "royal_cape")]).await;
     assert_eq!(a, Appearance { species: Species::Seal, palette: 3, wearing: hat.clone() }, "a starter hat, and nothing one has to earn");
     // The same visit resumed on a new connection changes nothing.
-    let (_ws, a) = arrive(&server, Species::Hyrax, 5, &[]).await;
+    let (mut ws, a) = arrive(&server, Species::Hyrax, 5, &[]).await;
     assert_eq!((a.species, a.palette), (Species::Seal, 3));
+    // Doing something makes her a resident; otherwise she would arrive for the first time again.
+    ws.send(Message::Binary(encode(&ClientMsg::SortInventory).into())).await.unwrap();
+    while !matches!(next(&mut ws).await, Some(ServerMsg::Me(SelfUpdate::Inventory(_)))) {}
     server.shutdown();
 
     let server = open(config);

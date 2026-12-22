@@ -168,6 +168,7 @@ pub fn join_as(g: &mut Game, name: &str, species: Species) -> (PlayerId, Receive
     let p = crate::systems::session::new_player(g, name.into(), Appearance { species, ..Default::default() });
     let (out, rx) = Outbox::new(100_000);
     assert!(crate::systems::session::join(g, p, out));
+    g.settle(p);
     (p, rx)
 }
 

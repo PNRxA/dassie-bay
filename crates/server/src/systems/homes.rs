@@ -41,7 +41,7 @@ pub fn enter(g: &mut Game, p: PlayerId, owner: PlayerId) {
     if g.teleport_spot(p, &home_zone(owner), "entry") && owner != p {
         let (guest, host) = (g.name(p), g.name(owner));
         g.notice(p, NoticeKind::Social, format!("Welcome to {host}'s burrow."));
-        g.notice(owner, NoticeKind::Social, format!("{guest} popped in to your burrow!"));
+        if super::chat::allowed(g, p, 1.0) { g.notice(owner, NoticeKind::Social, format!("{guest} popped in to your burrow!")); }
     }
 }
 

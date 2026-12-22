@@ -87,6 +87,7 @@ fn ask(g: &mut Game, p: PlayerId, other: PlayerId) {
     let now = g.tick;
     // Asking the same person again straight away is just impatience.
     if g.social.trade.asked.insert(p, (other, now)).is_some_and(|(to, t)| to == other && now < t + 3 * TICK_HZ as u64) { return; }
+    if !crate::systems::chat::allowed(g, p, 1.0) { return g.notice(p, NoticeKind::Info, "Give everyone a moment to answer."); }
     g.send(other, ServerMsg::TradeRequested { from: p, name: g.name(p) });
     g.notice(p, NoticeKind::Info, format!("You asked {} to trade.", g.name(other)));
 }

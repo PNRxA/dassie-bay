@@ -16,14 +16,14 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     match m {
         ClientMsg::ReadMail(id) => {
             let Some(l) = letter(g, p, id) else { return };
-            if !std::mem::replace(&mut l.read, true) { g.sync_mail(p); }
+            if !std::mem::replace(&mut l.read, true) { g.sync_letter(p, id); }
         }
         ClientMsg::TakeMail(id) => take(g, p, id),
         ClientMsg::DeleteMail(id) => {
             let Some(l) = letter(g, p, id) else { return };
             if !l.attached.is_empty() { return g.notice(p, NoticeKind::Info, "There's still a present in there!"); }
             if let Some(s) = g.save_mut(p) { s.mail.retain(|l| l.id != id); }
-            g.sync_mail(p);
+            g.send(p, ServerMsg::Me(SelfUpdate::LetterGone(id)));
         }
         ClientMsg::SendMail { to, subject, body, slots } => send(g, p, &to, &subject, &body, &slots),
         _ => {}
@@ -47,7 +47,7 @@ fn take(g: &mut Game, p: PlayerId, id: u32) {
         if let Some(l) = letter(g, p, id) { l.attached = rest; }
         g.notice(p, NoticeKind::Warn, "Your bag is full! The rest is safe in the envelope.");
     }
-    g.sync_mail(p);
+    g.sync_letter(p, id);
 }
 
 fn send(g: &mut Game, p: PlayerId, to: &str, subject: &str, body: &str, slots: &[(u8, u32)]) {
@@ -59,7 +59,7 @@ fn send(g: &mut Game, p: PlayerId, to: &str, subject: &str, body: &str, slots: &
     if them == p { return g.notice(p, NoticeKind::Info, "A letter to yourself? Say it out loud, it's quicker."); }
     let tick = g.tick;
     if g.social.mail.sent.get(&p).is_some_and(|t| tick < t + 2 * TICK_HZ as u64) { return g.notice(p, NoticeKind::Info, "Pterry is still tying his satchel. One moment."); }
-    if g.any_save(them).is_none_or(|s| s.mail.len() >= BOX) { return g.notice(p, NoticeKind::Warn, "Their letter box is stuffed full. Try again another day."); }
+    if g.any_save(them).is_none_or(|s| s.mail.iter().filter(|l| !is_overflow(l)).count() >= BOX) { return g.notice(p, NoticeKind::Warn, "Their letter box is stuffed full. Try again another day."); }
     let Some(s) = g.save(p) else { return };
     let mut inv = s.inventory.clone();
     let mut attached = vec![];
@@ -74,6 +74,7 @@ fn send(g: &mut Game, p: PlayerId, to: &str, subject: &str, body: &str, slots: &
         g.sync_inventory(p);
     }
     let subject = if subject.is_empty() { format!("From {from}") } else { subject };
+    g.settle(them);
     g.mail(them, &from, &subject, &body, attached);
     g.social.mail.sent.insert(p, tick);
     g.notice(p, NoticeKind::Good, format!("Off it flies to {}!", g.name(them)));
@@ -135,6 +136,36 @@ mod tests {
         assert_eq!(g.count_item(b, "wood"), 7);
         dispatch(&mut g, b, ClientMsg::DeleteMail(l.id));
         assert!(g.save(b).unwrap().mail.is_empty());
+    }
+
+    #[test]
+    fn overflow_shares_an_envelope() {
+        let mut g = game();
+        let (a, _ra) = join(&mut g, "Ada");
+        let (b, mut rb) = join(&mut g, "Bo");
+        for s in g.save_mut(b).unwrap().inventory.slots.iter_mut() { *s = Some(Stack { item: "quartz".into(), count: 99 }); }
+        g.save_mut(b).unwrap().mail.clear();
+        drain(&mut rb);
+        let mut mine: Vec<Letter> = vec![];
+        for _ in 0..200 {
+            for (item, n) in [("wood", 3), ("stone", 1), ("apple", 1)] { g.give_or_mail(b, item, n); }
+            // Kept up to date by single letters, never by the whole box.
+            for m in drain(&mut rb) {
+                assert!(!matches!(m, ServerMsg::Me(SelfUpdate::Mail(_))));
+                if let ServerMsg::Me(SelfUpdate::Letter(l)) = m { match mine.iter_mut().find(|o| o.id == l.id) { Some(o) => *o = l, None => mine.push(l) } }
+            }
+        }
+        let mail = &g.save(b).unwrap().mail;
+        assert_eq!(&mine, mail);
+        assert!(mail.len() <= 2, "{} letters", mail.len());
+        let sum = |i: &str| mail.iter().flat_map(|l| &l.attached).filter(|s| s.item == i).map(|s| s.count).sum::<u32>();
+        assert_eq!((sum("wood"), sum("stone"), sum("apple")), (600, 200, 200));
+        assert!(mail.iter().all(|l| !l.read && l.attached.len() <= 8 && l.attached.iter().all(|s| s.count <= 99)));
+        // However much of that there is, friends' letters still fit.
+        let l = mail[0].clone();
+        g.save_mut(b).unwrap().mail = vec![l; 80];
+        post(&mut g, a, "Bo", &[]);
+        assert_eq!(g.save(b).unwrap().mail.len(), 81);
     }
 
     #[test]
