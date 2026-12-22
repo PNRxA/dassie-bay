@@ -116,6 +116,44 @@ impl WorldMap {
         if x < 0 || y < 0 || x >= self.width || y >= self.height { return None; }
         match self.region[(y * self.width + x) as usize] { 0 => None, i => self.region_ids.get(i as usize - 1) }
     }
+
+    /// Fishing habitat of a water tile, as used by `Content::fish` rules; `None` on land.
+    pub fn fish_habitat(&self, x: i32, y: i32) -> Option<&'static str> {
+        let t = self.terrain(x, y);
+        if !t.is_swim() { return None; }
+        if t == Terrain::HotSpring { return Some("hot_spring"); }
+        if self.id != "overworld" { return Some("cave"); }
+        let region = self.region_at(x, y).map_or("open_sea", |r| r);
+        match (region, t) {
+            ("moonlit_lagoon", _) => return Some("pond"),
+            (_, Terrain::Deep) => return Some(if self.is_sea(x, y) { "deep" } else { "pond" }),
+            ("open_sea" | "sunrise_beach" | "pebble_village" | "seal_skerries" | "emberpeak", _) => return Some("shore"),
+            _ => {}
+        }
+        // Shallows take after the nearest deep water; rivers have none.
+        const R: i32 = 8;
+        let near = (1..=R).flat_map(|r| (-r..=r).flat_map(move |d| [(d, -r), (d, r), (-r, d), (r, d)]))
+            .map(|(dx, dy)| (x + dx, y + dy)).find(|&(x, y)| self.terrain(x, y) == Terrain::Deep);
+        Some(match near {
+            Some((x, y)) if self.is_sea(x, y) => "shore",
+            Some(_) => "pond",
+            None if region == "whisper_woods" => "pond",
+            None => "river",
+        })
+    }
+
+    /// Is this deep tile part of a large body of deep water?
+    fn is_sea(&self, x: i32, y: i32) -> bool {
+        const POND_MAX: usize = 300;
+        let (mut seen, mut todo) = (HashSet::from([(x, y)]), vec![(x, y)]);
+        while let Some((x, y)) = todo.pop() {
+            if seen.len() > POND_MAX { return true; }
+            for p in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+                if self.terrain(p.0, p.1) == Terrain::Deep && seen.insert(p) { todo.push(p); }
+            }
+        }
+        false
+    }
 }
 
 /// Tiles blocked by objects or furniture in one zone instance. Client and

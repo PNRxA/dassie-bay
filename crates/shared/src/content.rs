@@ -114,7 +114,7 @@ pub struct SpawnRule {
     pub weight: u32,
     /// Fish: minigame difficulty 1..=10. Bugs: skittishness 1..=10. Forage: unused.
     #[serde(default = "one")] pub difficulty: u32,
-    /// Fish only: `shore`, `river`, `pond`, `deep`, `hot_spring`, `cave`. Bugs: `flying`, `ground`, `tree`, `water`.
+    /// Fish only: `shore`, `river`, `pond`, `deep`, `hot_spring`, `cave` (see `WorldMap::fish_habitat`). Bugs: `flying`, `ground`, `tree`, `water`.
     #[serde(default)] pub habitat: Id,
     /// Fish and bugs: size range in cm for records.
     #[serde(default)] pub size: (f32, f32),
