@@ -227,6 +227,7 @@ class Cv:
     def leaves(self, cx, cy, rx, ry, tones, seed, leaf=2.2, gap=2.6, bias=0.0, under=True):
         """A fluffy clump: tone regions built from overlapping leaf stamps, so every tone edge is scalloped."""
         r = rng("leaves", seed, cx, cy)
+        tones = [col(v) for v in tones]
         pts = []
         n = 0
         while n < 60:
@@ -252,6 +253,19 @@ class Cv:
                 if val >= thr:
                     rad = leaf if i == 0 else leaf * (1 - .13 * i)
                     self.ell(round(x), round(y), rad, rad * .85, tones[i])
+            if i:
+                gx, gy = self.grid()
+                u, v = (gx - cx) / rx, (gy - cy) / ry
+                self.put((u * u + v * v <= .72) & (-.5 * u - .8 * v + bias >= thr + .04), tones[i])
+
+        for i in range(min(7, int(rx * ry / 13))):  # a few leaf ticks, one tone down
+            a, d = r.random() * math.tau, r.random() ** .5 * .72
+            x, y = round(cx + math.cos(a) * d * rx), round(cy + math.sin(a) * d * ry)
+            if 0 < x < self.w - 1 and 0 < y < self.h - 1:
+                v = self.get(x, y)
+                if v in tones[1:]:
+                    lo = tones[tones.index(v) - 1]
+                    self.pts([(x, y), (x + 1, y), (x - 1, y - 1)] if i % 2 else [(x, y), (x - 1, y), (x + 1, y - 1)], lo)
 
     def snowcap(self, depth=2, m=None, minrun=1, wob=1, seed=0):
         """Snow on every upward-facing edge."""
