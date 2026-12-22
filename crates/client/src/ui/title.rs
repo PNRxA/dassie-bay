@@ -317,3 +317,11 @@ impl Screen for Failed {
     fn msg(&mut self, _: &ServerMsg, _: &mut Cx) -> bool { false }
     fn dims(&self) -> bool { false }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_server_grants_every_hat_on_offer() {
+        assert_eq!(super::HATS[1..], dassie_shared::STARTER_HATS);
+    }
+}

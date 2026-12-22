@@ -130,6 +130,11 @@ impl App {
             match e {
                 NetEvent::Msg(m) => {
                     self.state.apply(&m);
+                    // The colour picked at a wardrobe is ours from now on, in every bay.
+                    if let ServerMsg::Me(SelfUpdate::Appearance(a)) = &*m && a.palette != self.profile.appearance.palette {
+                        self.profile.appearance.palette = a.palette;
+                        config::save_profile(&self.profile);
+                    }
                     if (self.cli.shot.is_some() || !self.script.steps.is_empty()) && let ServerMsg::Notice { text, .. } = &*m { godot_print!("notice: {text}"); }
                     if let Some(w) = &mut self.world { w.on_msg(&m, &mut self.state); }
                     let state = std::mem::take(&mut self.state);

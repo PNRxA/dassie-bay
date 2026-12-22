@@ -16,6 +16,9 @@ pub struct Appearance {
     pub wearing: BTreeMap<WearSlot, Id>,
 }
 
+/// Hats a new arrival may pick in the character creator. Anything else worn in `Hello` is ignored.
+pub const STARTER_HATS: [&str; 7] = ["straw_hat", "sun_bonnet", "sailor_cap", "beanie", "explorer_hat", "leaf_hat", "bow_red"];
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Stack { pub item: Id, pub count: u32 }
 

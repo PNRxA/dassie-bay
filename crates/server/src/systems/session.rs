@@ -15,7 +15,7 @@ const STARTER_PEBBLES: u32 = 500;
 pub fn new_player(g: &mut Game, name: String, mut appearance: Appearance) -> PlayerId {
     let id = g.players.keys().chain(g.offline.keys()).max().map_or(1, |m| m + 1);
     appearance.palette %= 8;
-    appearance.wearing.clear();
+    appearance.wearing.retain(|slot, item| *slot == WearSlot::Head && STARTER_HATS.contains(&item.as_str()));
     let mut s = PlayerSave { id, name, appearance, pebbles: STARTER_PEBBLES, ..Default::default() };
     for (slot, (item, count)) in s.inventory.slots.iter_mut().zip(STARTER) { *slot = Some(Stack { item: item.into(), count }); }
     s.recipes = g.c.recipes.values().filter(|r| r.unlock == Unlock::Start).map(|r| r.id.clone()).collect();
@@ -112,6 +112,15 @@ pub fn rename(g: &mut Game, p: PlayerId, wanted: &str) {
     if name.is_empty() || g.name(p) == name || g.find_player(&name).is_some_and(|o| o != p) { return; }
     if let Some(s) = g.any_save_mut(p) { s.name = name; }
     if let Some(pl) = g.players.get(&p) { g.entity_changed(pl.entity); }
+}
+
+/// A returning player chose another species or colour. Clothes stay as they were saved.
+/// Someone still here (a dropped connection coming back) keeps what they look like now.
+pub fn restyle(g: &mut Game, p: PlayerId, wanted: &Appearance) {
+    if g.players.contains_key(&p) { return; }
+    let Some(s) = g.any_save_mut(p) else { return };
+    s.appearance.species = wanted.species;
+    s.appearance.palette = wanted.palette % 8;
 }
 
 /// A clean name nobody else in this bay uses.

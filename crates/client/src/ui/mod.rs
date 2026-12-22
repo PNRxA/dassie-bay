@@ -132,6 +132,10 @@ impl Ui {
         self.ping.quiet = 0.0;
         if let ServerMsg::Pong(n) = m && *n == self.ping.nonce { self.core.ping = Some(((kit::now() - self.ping.sent) * 1000.0) as u32); }
         self.hud.on_msg(m, s);
+        if let ServerMsg::Me(SelfUpdate::Appearance(a)) = m && self.core.book.created && self.core.book.profile.appearance.palette != a.palette {
+            self.core.book.profile.appearance.palette = a.palette;
+            self.core.book.save();
+        }
         if let Some(o) = self.stack.last_mut() {
             let mut cx = Cx { s, core: &mut self.core };
             if o.screen.msg(m, &mut cx) { self.core.dirty = true; }

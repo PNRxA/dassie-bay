@@ -157,3 +157,30 @@ async fn garbage_and_floods_hurt_nobody_else() {
     good.wait(|m| *m == ServerMsg::Pong(7)).await;
     server.shutdown();
 }
+
+#[tokio::test]
+async fn looks_follow_the_character_creator() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = ServerConfig { db_path: Some(dir.path().join("bay.db")), ..Default::default() };
+    let arrive = async |server: &ServerHandle, species, palette, wearing: &[(WearSlot, &str)]| {
+        let mut ws = raw(server.addr()).await;
+        let appearance = Appearance { species, palette, wearing: wearing.iter().map(|(s, i)| (*s, i.to_string())).collect() };
+        ws.send(Message::Binary(encode(&ClientMsg::Hello { version: PROTOCOL_VERSION, token: "token-aaaa".into(), name: "Ann".into(), appearance, password: String::new() }).into())).await.unwrap();
+        let Some(ServerMsg::Welcome { save, .. }) = next(&mut ws).await else { panic!("not welcome") };
+        (ws, save.appearance)
+    };
+    let hat = std::collections::BTreeMap::from([(WearSlot::Head, "straw_hat".to_string())]);
+
+    let server = open(config.clone());
+    let (_ws, a) = arrive(&server, Species::Seal, 3, &[(WearSlot::Head, "straw_hat"), (WearSlot::Back, "royal_cape")]).await;
+    assert_eq!(a, Appearance { species: Species::Seal, palette: 3, wearing: hat.clone() }, "a starter hat, and nothing one has to earn");
+    // The same visit resumed on a new connection changes nothing.
+    let (_ws, a) = arrive(&server, Species::Hyrax, 5, &[]).await;
+    assert_eq!((a.species, a.palette), (Species::Seal, 3));
+    server.shutdown();
+
+    let server = open(config);
+    let (_ws, a) = arrive(&server, Species::Hyrax, 5, &[(WearSlot::Head, "beanie")]).await;
+    assert_eq!(a, Appearance { species: Species::Hyrax, palette: 5, wearing: hat }, "a new look, the same clothes");
+    server.shutdown();
+}

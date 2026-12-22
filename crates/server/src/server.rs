@@ -221,7 +221,7 @@ impl Bay {
             session::leave(&mut self.g, p);
         }
         let p = match known {
-            Some(p) => { session::rename(&mut self.g, p, name); p }
+            Some(p) => { session::rename(&mut self.g, p, name); session::restyle(&mut self.g, p, &appearance); p }
             None => {
                 let name = session::unique_name(&self.g, name);
                 let p = session::new_player(&mut self.g, name, appearance);

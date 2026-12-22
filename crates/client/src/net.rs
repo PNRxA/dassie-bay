@@ -33,7 +33,7 @@ impl Net {
     pub fn connect(url: String, hello: Hello) -> Net {
         let (tx, out) = channel();
         let (events, rx) = channel();
-        std::thread::Builder::new().name("net".into()).spawn(move || run(&url, &hello, &out, &events)).expect("spawn net thread");
+        std::thread::Builder::new().name("net".into()).spawn(move || run(&url, hello, &out, &events)).expect("spawn net thread");
         Net { tx, rx }
     }
     pub fn send(&self, m: ClientMsg) { let _ = self.tx.send(m); }
@@ -78,7 +78,7 @@ pub fn parse_address(s: &str) -> Result<String, String> {
 /// Seconds before resume attempt `n` (1-based).
 pub fn backoff(n: u32) -> f32 { (0.4 * 1.7f32.powi(n as i32 - 1)).min(8.0) }
 
-fn run(url: &str, hello: &Hello, out: &Receiver<ClientMsg>, events: &Sender<NetEvent>) {
+fn run(url: &str, mut hello: Hello, out: &Receiver<ClientMsg>, events: &Sender<NetEvent>) {
     static PROVIDER: Once = Once::new();
     // The replacement provider needs a C toolchain and cmake on all three platforms.
     #[allow(deprecated)]
@@ -87,7 +87,7 @@ fn run(url: &str, hello: &Hello, out: &Receiver<ClientMsg>, events: &Sender<NetE
     let mut attempt = 0;
     loop {
         let end = match open(url) {
-            Ok(ws) => session(ws, hello, out, events, &mut welcomed, &mut attempt),
+            Ok(ws) => session(ws, &mut hello, out, events, &mut welcomed, &mut attempt),
             Err(e) => End::Lost(e),
         };
         match end {
@@ -142,7 +142,7 @@ fn would_block(e: &tungstenite::Error) -> bool {
     matches!(e, tungstenite::Error::Io(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted))
 }
 
-fn session(mut ws: Socket, hello: &Hello, out: &Receiver<ClientMsg>, events: &Sender<NetEvent>, welcomed: &mut bool, attempt: &mut u32) -> End {
+fn session(mut ws: Socket, hello: &mut Hello, out: &Receiver<ClientMsg>, events: &Sender<NetEvent>, welcomed: &mut bool, attempt: &mut u32) -> End {
     let lost = || End::Lost("The connection to the bay was lost.".into());
     let write = |ws: &mut Socket, m: &ClientMsg| match ws.write(Message::Binary(encode(m).into())) { Ok(()) => true, Err(e) => would_block(&e) };
     let h = ClientMsg::Hello { version: PROTOCOL_VERSION, token: hello.token.clone(), name: hello.name.clone(), appearance: hello.appearance.clone(), password: hello.password.clone() };
@@ -188,6 +188,8 @@ fn session(mut ws: Socket, hello: &Hello, out: &Receiver<ClientMsg>, events: &Se
                         Ok(ServerMsg::Refused { reason, retry }) => return if retry && *welcomed { End::Lost(reason) } else { End::Fatal(reason) },
                         Ok(m) => {
                             if matches!(m, ServerMsg::Welcome { .. }) { (*welcomed, live, *attempt) = (true, true, 0); }
+                            // After a reconnect we still look the way we do now.
+                            if let ServerMsg::Me(SelfUpdate::Appearance(a)) = &m { hello.appearance = a.clone(); }
                             if events.send(NetEvent::Msg(Box::new(m))).is_err() { return End::Quit; }
                         }
                         // An older or newer server whose Refused we could not even read.
