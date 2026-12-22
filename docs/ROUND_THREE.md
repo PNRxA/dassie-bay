@@ -140,6 +140,10 @@ Tests: the window is stable while the day lasts and only grows; 26 friends on da
 `playthrough.rs` finishes all 104 alone, going to each season; each pays by the formula. Risks: 104 is a great deal of writing. If time runs short, land whole seasons, not whole neighbours: the engine does not mind.
 Chat fatigue: `OPEN` is the knob; 2 is still a good game.
 
+**As built.** As above, and: `QuestStep.say_again` goes with `offer_again` and `complete_again`. A favour that midnight takes away while it is being offered ends in a kind word. The tracker on the screen suggests real quests only;
+favours are found by the marker and on the Today page, or it would never be quiet. The Done tab lists favours too, with how often they were done. `playthrough.rs` does all 104 within a year; it checks that each pays at least its reward,
+because a chest dug up on the way pays as well; the exact price is checked in `story.rs`.
+
 ---
 
 ## 2. Moments, the rest
@@ -282,6 +286,8 @@ Goals `Goal::Favours { count }` (sum of `times`) and `Goal::Albums { count }`, b
 Tests: every album item exists and can be found, cooked or grown; no item twice in one album; a save with everything found gets its albums on joining, once, and the other players get **one** line about it, not twenty.
 Risk: that catching-up. Grant quietly on the first join (`check(.., None)` from `on_join`), as one summed notice.
 
+**As built.** The summed notice comes whenever two or more were earned before joining; a single one has its fanfare. An album page also says how to learn a recipe that one does not know yet, and names what one can cook already.
+
 ---
 
 ## 6. Small paws, big chest
@@ -303,6 +309,8 @@ Risk: that catching-up. Grant quietly on the first join (`check(.., None)` from 
 ### 6.3 Today
 The first tab of the journal: the date and what is on (festival, birthday and what that neighbour loves, if you know), who has a favour waiting ("Tilly and Moss were asking after you"), crops ready and thirsty, where the big dig is and how far, the three daily tasks, who is coming to tea.
 Everything is in `ClientState` already, except the tea. An empty line is left out, never "0". It lists what there is, never what was missed.
+
+**As built.** Daily rewards can be collected on the page. Fields are known only while one is in the overworld, so the client remembers them as last seen, until dawn: at home in the morning the page says nothing about crops. The way to the big dig is given outdoors only.
 
 ---
 
