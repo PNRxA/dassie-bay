@@ -340,6 +340,33 @@ fn shops_are_stocked() {
     }
 }
 
+/// Shops are open while their keeper is at the counter or stall, give or take an hour (or a lunch break).
+#[test]
+fn shops_keep_their_keepers_hours() {
+    let c = c();
+    if c.npcs.is_empty() || c.maps.is_empty() { return; }
+    let mut p = Problems::default();
+    for s in c.shops.values() {
+        let Some(n) = c.npcs.get(&s.npc) else { continue };
+        let stalls: Vec<(&str, f32, f32)> = c.maps.values().flat_map(|m| m.objects.iter().map(move |o| (m, o)))
+            .filter(|(_, o)| c.objects.get(&o.kind).is_some_and(|d| matches!(&d.interact, Interact::Shop { shop } if *shop == s.id)))
+            .map(|(m, o)| (m.id.as_str(), o.x as f32, o.y as f32)).collect();
+        let at_work = |e: &ScheduleDef| match c.maps.get(&e.zone).and_then(|m| m.spots.get(&e.spot)) {
+            Some(at) if !stalls.is_empty() => stalls.iter().any(|w| w.0 == e.zone && (w.1 - at.x).hypot(w.2 - at.y) <= 6.0),
+            Some(_) => e.zone != "overworld" && e.spot.starts_with("counter"),
+            None => false,
+        };
+        for (name, sch) in [("schedule", &n.schedule), ("rainy schedule", &n.rainy_schedule)] {
+            // The last entry of the day lasts until the first one of the next.
+            let now = |h: u32| sch.iter().rev().find(|e| e.hour <= h).or(sch.last());
+            let Some(_) = sch.first() else { continue };
+            let off = |h: u32| now(h % 24).is_some_and(&at_work) != hour_in(s.hours, h % 24);
+            let bad: Vec<u32> = (0..24).filter(|&h| off(h) && (off(h + 1) || off(h + 23))).collect();
+            p.need(bad.is_empty(), || format!("{}: open {:?}, but {}'s {name} disagrees at {bad:?}", s.id, s.hours, s.npc));
+        }
+    }
+}
+
 #[test]
 fn crops_grow_and_pay() {
     let mut p = Problems::default();

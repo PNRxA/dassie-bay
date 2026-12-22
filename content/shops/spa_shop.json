@@ -3,7 +3,7 @@
     "id": "spa_shop",
     "name": "Sunny Side Up",
     "npc": "sunny",
-    "hours": [7, 21],
+    "hours": [11, 17],
     "greeting": "Shoes off, shoulders down, tummy to the sun. Now breathe. Now shop, if you feel like it. No rush!",
     "rotating_slots": 3,
     "favours": ["food"],
