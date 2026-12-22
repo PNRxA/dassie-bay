@@ -30,6 +30,20 @@ pub struct Game {
     pub save_now: bool,
     /// The clock stops while nobody is online.
     pub pause_when_empty: bool,
+    /// Where the time goes, when somebody measures (see `tests/performance.rs`).
+    pub profile: Option<Profile>,
+}
+
+/// CPU time spent per system during the current tick, for the performance test.
+pub struct Profile { pub clock: fn() -> std::time::Duration, pub spent: Vec<(&'static str, std::time::Duration)> }
+
+/// Runs one system, on the stopwatch if there is one.
+pub fn timed(g: &mut Game, name: &'static str, f: impl FnOnce(&mut Game)) {
+    let Some(clock) = g.profile.as_ref().map(|p| p.clock) else { return f(g) };
+    let start = clock();
+    f(g);
+    let took = clock().saturating_sub(start);
+    if let Some(p) = &mut g.profile { p.spent.push((name, took)); }
 }
 
 /// A player's bounded outgoing queue. A client that cannot keep up is
@@ -174,7 +188,7 @@ impl Game {
         let rng = SmallRng::seed_from_u64(world.seed ^ world.time as u64);
         Game {
             c, world, players: HashMap::new(), offline: BTreeMap::new(), offline_dirty: BTreeSet::new(),
-            social: Default::default(), spawner: Default::default(), zones: HashMap::new(), rng, tick: 0, next_entity: 1, events: VecDeque::new(), save_now: false, pause_when_empty: true,
+            social: Default::default(), spawner: Default::default(), zones: HashMap::new(), rng, tick: 0, next_entity: 1, events: VecDeque::new(), save_now: false, pause_when_empty: true, profile: None,
         }
     }
 

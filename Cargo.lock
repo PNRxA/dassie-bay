@@ -272,6 +272,7 @@ dependencies = [
  "clap",
  "dassie-shared",
  "futures-util",
+ "libc",
  "postcard",
  "rand 0.9.5",
  "rusqlite",

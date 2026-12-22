@@ -62,7 +62,20 @@ macro_rules! each {
     ($f:ident($($a:expr),*)) => {{ npc::$f($($a),*); dialogue::$f($($a),*); quests::$f($($a),*); dailies::$f($($a),*); achievements::$f($($a),*); rewards::$f($($a),*); shops::$f($($a),*); crafting::$f($($a),*); museum::$f($($a),*); projects::$f($($a),*); mail::$f($($a),*); trade::$f($($a),*); festivals::$f($($a),*); songs::$f($($a),*); races::$f($($a),*); companions::$f($($a),*); buffs::$f($($a),*); sleep::$f($($a),*); travel::$f($($a),*); }};
 }
 
-pub fn tick(g: &mut Game) { each!(tick(g)) }
+pub fn tick(g: &mut Game) {
+    // Only the systems that do anything between messages; keep in step with their `tick`.
+    timed(g, "npc", npc::tick);
+    timed(g, "quests", quests::tick);
+    timed(g, "dailies", dailies::tick);
+    timed(g, "achievements", achievements::tick);
+    timed(g, "trade", trade::tick);
+    timed(g, "festivals", festivals::tick);
+    timed(g, "songs", songs::tick);
+    timed(g, "races", races::tick);
+    timed(g, "companions", companions::tick);
+    timed(g, "buffs", buffs::tick);
+    timed(g, "sleep", sleep::tick);
+}
 pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) { each!(on_event(g, p, e)) }
 pub fn on_join(g: &mut Game, p: PlayerId) { each!(on_join(g, p)) }
 pub fn on_leave(g: &mut Game, p: PlayerId) { each!(on_leave(g, p)) }

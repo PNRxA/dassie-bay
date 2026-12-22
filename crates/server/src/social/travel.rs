@@ -38,7 +38,6 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     if g.teleport(p, OVERWORLD, o.x as f32 + 0.5, o.y as f32 + 1.5) { g.fx_on(p, Fx::Teleport); }
 }
 
-pub fn tick(_g: &mut Game) {}
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 /// Posts that a project brings are a gift to the whole bay: nobody has to go and touch them first.
 pub fn unlock_built(g: &mut Game, p: PlayerId) {

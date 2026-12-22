@@ -81,7 +81,6 @@ fn send(g: &mut Game, p: PlayerId, to: &str, subject: &str, body: &str, slots: &
     g.save_now = true;
 }
 
-pub fn tick(_g: &mut Game) {}
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 pub fn on_join(g: &mut Game, p: PlayerId) {
     // The very first visit.

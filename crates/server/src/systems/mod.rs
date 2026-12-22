@@ -57,16 +57,16 @@ pub fn dispatch(g: &mut Game, p: PlayerId, m: ClientMsg) {
 pub fn tick(g: &mut Game) {
     g.tick += 1;
     if g.players.is_empty() && g.pause_when_empty { return; }
-    session::tick(g);
-    items::tick(g);
-    movement::tick(g);
-    clock::tick(g);
-    fishing::tick(g);
-    spawning::tick(g);
-    zones::tick(g);
+    timed(g, "session", session::tick);
+    timed(g, "items", items::tick);
+    timed(g, "movement", movement::tick);
+    timed(g, "clock", clock::tick);
+    timed(g, "fishing", fishing::tick);
+    timed(g, "spawning", spawning::tick);
+    timed(g, "zones", zones::tick);
     social::tick(g);
-    pump(g);
-    if g.tick.is_multiple_of(SNAPSHOT_EVERY) { view::tick(g); }
+    timed(g, "events", pump);
+    if g.tick.is_multiple_of(SNAPSHOT_EVERY) { timed(g, "view", view::tick); }
 }
 
 /// Deliver queued game events. Reactions may queue more; a cap guards against loops.

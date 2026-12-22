@@ -19,6 +19,10 @@ const SIGHT: f32 = VIEW_RADIUS + 4.0;
 /// Neighbours manage any terrain a player can with all the gear.
 const CAPS: MoveCaps = MoveCaps { speed: 1.0, swim: 1.0, deep: true, climb: true };
 const MAX_VISITS: usize = 60_000;
+/// The same for a few steps of wandering.
+const STROLL_VISITS: usize = 300;
+/// Tiles all searches together may look at per tick, which keeps the frame time flat (about a millisecond).
+const VISITS_PER_TICK: usize = 4_000;
 const HALF_SECOND: u64 = TICK_HZ as u64 / 2;
 
 type Tile = (i32, i32);
@@ -49,6 +53,8 @@ struct Actor {
     busy: Option<(PlayerId, u64)>,
     /// Earliest tick to think again (next stroll, or retry after finding no way).
     think_at: u64,
+    /// A long way still being worked out.
+    search: Option<Box<Search>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -155,6 +161,7 @@ fn look_around(g: &mut Game) {
         .map(|(id, _)| id.clone()).collect();
     for (id, a) in &mut g.social.npc.actors {
         a.path.clear();
+        a.search = None;
         a.think_at = 0;
         // Forgetting the plan makes them settle somewhere that isn't inside the new building.
         if stuck.contains(id) { a.plan.spot.clear(); }
@@ -172,7 +179,7 @@ fn cast(g: &mut Game) {
         let plan = settle_in(g, id, plan);
         let mut a = Actor {
             zone: plan.zone.clone(), x: plan.x, y: plan.y, facing: Facing::Down, anim: Anim::Idle, entity: None, path: vec![],
-            plan, arrived: true, busy: None, think_at: 0,
+            plan, arrived: true, busy: None, think_at: 0, search: None,
         };
         a.facing = a.resting_face();
         g.social.npc.actors.insert(id.clone(), a);
@@ -199,12 +206,11 @@ pub fn tick(g: &mut Game) {
     cast(g);
     let eyes: Vec<(Id, f32, f32)> = g.players.values().map(|p| (p.save.zone.clone(), p.body.x, p.body.y)).collect();
     let seen = |zone: &str, x: f32, y: f32| eyes.iter().any(|(z, ex, ey)| z == zone && (x - ex).abs().max((y - ey).abs()) <= SIGHT);
-    // At most one search per tick keeps the frame time flat however many set off at once.
-    let mut searches = 1;
+    let mut visits = VISITS_PER_TICK;
     for (i, id) in g.c.npcs.keys().enumerate() {
         // Plans are looked at twice a second, everyone at a different moment.
         if (g.tick + i as u64).is_multiple_of(HALF_SECOND) { replan(g, id); }
-        travel(g, id, &seen, &mut searches);
+        travel(g, id, &seen, &mut visits);
         show(g, id);
     }
     if g.tick.is_multiple_of(HALF_SECOND) { refresh_markers(g); }
@@ -225,7 +231,7 @@ fn replan(g: &mut Game, id: &str) {
     a.think_at = 0;
 }
 
-fn travel(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, searches: &mut u32) {
+fn travel(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, visits: &mut usize) {
     let now = g.tick;
     let Some(a) = g.social.npc.actors.get(id) else { return };
     if a.hidden() { return; }
@@ -244,7 +250,7 @@ fn travel(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, searche
     }
     let Some(a) = g.social.npc.actors.get(id) else { return };
     if !a.path.is_empty() { return walk(g, id); }
-    if a.arrived { return potter(g, id, seen, searches); }
+    if a.arrived { return potter(g, id, seen, visits); }
     if now < a.think_at { return; }
 
     let plan = a.plan.clone();
@@ -266,10 +272,21 @@ fn travel(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, searche
         }
         _ => {}
     }
-    if *searches == 0 { return; }
-    *searches -= 1;
+    if *visits == 0 { return; }
     let (x, y) = zones::safe_pos(g, &zone, &CAPS, x, y);
-    let path = find_path(g, &zone, from, tile(x, y), MAX_VISITS);
+    let trip = (from, tile(x, y));
+    let begun = g.social.npc.actors.get_mut(id).and_then(|a| a.search.take()).filter(|s| s.zone == zone && s.trip == trip);
+    let path = match begun.or_else(|| Search::new(g, &zone, trip.0, trip.1).map(Box::new)) {
+        None => None,
+        Some(mut s) => match s.resume(g, visits) {
+            Some(found) => found,
+            None => {
+                // To be continued next tick.
+                if let Some(a) = g.social.npc.actors.get_mut(id) { a.search = Some(s); }
+                return;
+            }
+        },
+    };
     let lost = path.is_none();
     let Some(a) = g.social.npc.actors.get_mut(id) else { return };
     match path {
@@ -290,6 +307,7 @@ fn arrive(g: &mut Game, id: &str, zone: &str, x: f32, y: f32, at_spot: bool) {
     let from = std::mem::replace(&mut a.zone, zone.into());
     (a.x, a.y) = (x, y);
     a.path.clear();
+    a.search = None;
     a.arrived = at_spot;
     a.think_at = 0;
     a.anim = Anim::Idle;
@@ -323,19 +341,19 @@ fn walk(g: &mut Game, id: &str) {
 }
 
 /// What they do once they are where they want to be.
-fn potter(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, searches: &mut u32) {
+fn potter(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, visits: &mut usize) {
     let now = g.tick;
     let Some(a) = g.social.npc.actors.get(id) else { return };
     if !seen(&a.zone, a.x, a.y) { return; }
     match a.plan.activity {
         NpcActivity::Wander => {
-            if now < a.think_at || *searches == 0 { return; }
-            *searches -= 1;
+            if now < a.think_at || *visits < STROLL_VISITS { return; }
+            *visits -= STROLL_VISITS;
             let goal = tile(a.plan.x + g.rng.random_range(-4.0..4.0), a.plan.y + g.rng.random_range(-3.0..3.0));
             let (zone, from) = (a.zone.clone(), a.tile());
             let dry = g.zones.get(&zone).is_some_and(|z| !z.template.terrain(goal.0, goal.1).is_swim());
             // Never far out of their way, whatever the paths look like.
-            let path = if dry { find_path(g, &zone, from, goal, 300).filter(|p| p.len() <= 12) } else { None };
+            let path = if dry { find_path(g, &zone, from, goal, STROLL_VISITS).filter(|p| p.len() <= 12) } else { None };
             let wait = if path.is_some() { g.rng.random_range(4 * TICK_HZ as u64..11 * TICK_HZ as u64) } else { TICK_HZ as u64 };
             let Some(a) = g.social.npc.actors.get_mut(id) else { return };
             a.anim = Anim::Idle;
@@ -414,50 +432,99 @@ fn cost(t: Terrain) -> u32 {
     }
 }
 
-/// A* over tiles, liking paths and dry feet. Waypoints are returned last first, without the start tile.
+/// The way from one tile to another, all at once. Waypoints are returned last first, without the start tile.
 fn find_path(g: &Game, zone: &str, from: Tile, to: Tile, max: usize) -> Option<Vec<(f32, f32)>> {
-    let z = g.zones.get(zone)?;
-    let (w, h) = (z.template.width, z.template.height);
-    let inside = |t: Tile| t.0 >= 0 && t.1 >= 0 && t.0 < w && t.1 < h;
-    let open = |t: Tile| inside(t) && passable(z.template, &z.blocked, &CAPS, t.0, t.1);
-    if !inside(from) || from != to && !open(to) { return None; }
-    let at = |t: Tile| (t.1 * w + t.0) as usize;
-    let guess = |t: Tile| {
-        let (dx, dy) = ((t.0 - to.0).unsigned_abs(), (t.1 - to.1).unsigned_abs());
+    let mut budget = max;
+    Search::new(g, zone, from, to)?.resume(g, &mut budget).flatten()
+}
+
+/// A* over tiles, liking paths and dry feet. Can be put down and picked up again on a later tick.
+struct Search {
+    zone: Id,
+    /// What was asked for.
+    trip: (Tile, Tile),
+    /// The end to begin at, and the end to look for.
+    from: Tile,
+    to: Tile,
+    best: Vec<u32>,
+    came: Vec<u32>,
+    heap: BinaryHeap<(std::cmp::Reverse<u32>, Tile)>,
+    visits: usize,
+}
+
+impl Search {
+    /// `None` if there is certainly no way.
+    fn new(g: &Game, zone: &str, from: Tile, to: Tile) -> Option<Search> {
+        let z = g.zones.get(zone)?;
+        let (w, h) = (z.template.width, z.template.height);
+        let inside = |t: Tile| t.0 >= 0 && t.1 >= 0 && t.0 < w && t.1 < h;
+        let open = |t: Tile| inside(t) && passable(z.template, &z.blocked, &CAPS, t.0, t.1);
+        if !inside(from) || from != to && !open(to) { return None; }
+        let wet = |t: Tile| z.template.terrain(t.0, t.1).is_swim();
+        // Out into the water, begin there: otherwise all the dry land gets a look before the first wet step.
+        let (a, b) = if wet(to) && !wet(from) && open(from) { (to, from) } else { (from, to) };
+        let mut s = Search {
+            zone: zone.into(), trip: (from, to), from: a, to: b, best: vec![u32::MAX; (w * h) as usize], came: vec![u32::MAX; (w * h) as usize],
+            heap: BinaryHeap::new(), visits: 0,
+        };
+        s.best[(a.1 * w + a.0) as usize] = 0;
+        s.heap.push((std::cmp::Reverse(s.guess(a)), a));
+        Some(s)
+    }
+
+    fn guess(&self, t: Tile) -> u32 {
+        let (dx, dy) = ((t.0 - self.to.0).unsigned_abs(), (t.1 - self.to.1).unsigned_abs());
         // A little eager: a slightly longer walk is fine, looking at the whole map is not.
         13 * dx.max(dy) + 5 * dx.min(dy)
-    };
-    let mut best = vec![u32::MAX; (w * h) as usize];
-    let mut came = vec![u32::MAX; (w * h) as usize];
-    let mut heap = BinaryHeap::new();
-    best[at(from)] = 0;
-    heap.push((std::cmp::Reverse(guess(from)), from));
-    let mut visits = 0;
-    while let Some((std::cmp::Reverse(f), t)) = heap.pop() {
-        let so_far = best[at(t)];
-        if f > so_far + guess(t) { continue; }
-        if t == to {
-            let mut out = vec![];
-            let mut i = at(to);
-            while i != at(from) { out.push(centre((i as i32 % w, i as i32 / w))); i = came[i] as usize; }
-            return Some(out);
-        }
-        visits += 1;
-        if visits > max { return None; }
-        for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
-            let n = (t.0 + dx, t.1 + dy);
-            if !inside(n) { continue; }
-            let c = cost(z.template.terrain(n.0, n.1));
-            let total = so_far + if dx != 0 && dy != 0 { c * 7 / 5 } else { c };
-            // Cheap test first: most neighbours are known already.
-            if total < best[at(n)] && open(n) && (dx == 0 || dy == 0 || open((t.0 + dx, t.1)) && open((t.0, t.1 + dy))) {
-                best[at(n)] = total;
-                came[at(n)] = at(t) as u32;
-                heap.push((std::cmp::Reverse(total + guess(n)), n));
+    }
+
+    /// Looks at up to `budget` more tiles. `None` when that was not enough, `Some(None)` when there is no way.
+    fn resume(&mut self, g: &Game, budget: &mut usize) -> Option<Option<Vec<(f32, f32)>>> {
+        let Some(z) = g.zones.get(&self.zone) else { return Some(None) };
+        let (w, h) = (z.template.width, z.template.height);
+        let inside = |t: Tile| t.0 >= 0 && t.1 >= 0 && t.0 < w && t.1 < h;
+        let open = |t: Tile| inside(t) && passable(z.template, &z.blocked, &CAPS, t.0, t.1);
+        let at = |t: Tile| (t.1 * w + t.0) as usize;
+        while *budget > 0 {
+            let Some((std::cmp::Reverse(f), t)) = self.heap.pop() else { return Some(None) };
+            let so_far = self.best[at(t)];
+            if f > so_far + self.guess(t) { continue; }
+            if t == self.to { return Some(Some(self.way(w))); }
+            *budget -= 1;
+            self.visits += 1;
+            if self.visits > MAX_VISITS { return Some(None); }
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                let n = (t.0 + dx, t.1 + dy);
+                if !inside(n) { continue; }
+                let c = cost(z.template.terrain(n.0, n.1));
+                let total = so_far + if dx != 0 && dy != 0 { c * 7 / 5 } else { c };
+                // Cheap test first: most neighbours are known already.
+                if total < self.best[at(n)] && open(n) && (dx == 0 || dy == 0 || open((t.0 + dx, t.1)) && open((t.0, t.1 + dy))) {
+                    self.best[at(n)] = total;
+                    self.came[at(n)] = at(t) as u32;
+                    self.heap.push((std::cmp::Reverse(total + self.guess(n)), n));
+                }
             }
         }
+        None
     }
-    None
+
+    /// Follows the trail back from `to`, and turns it round if the search began at the far end.
+    fn way(&self, w: i32) -> Vec<(f32, f32)> {
+        let mut out = vec![];
+        let (mut t, end) = (self.to, self.from);
+        while t != end {
+            out.push(t);
+            let i = self.came[(t.1 * w + t.0) as usize] as i32;
+            t = (i % w, i / w);
+        }
+        if self.from != self.trip.0 {
+            out.remove(0);
+            out.push(end);
+            out.reverse();
+        }
+        out.into_iter().map(centre).collect()
+    }
 }
 
 #[cfg(test)]
@@ -610,6 +677,28 @@ pub mod tests {
             let (a, b) = (g.spot("overworld", "ember_rim").unwrap(), g.spot("overworld", "lagoon_shore").unwrap());
             let path = find_path(&g, "overworld", tile(a.0, a.1), tile(b.0, b.1), MAX_VISITS);
             println!("  {:?} steps in {:?}", path.map(|p| p.len()), t.elapsed());
+        }
+    }
+
+    #[test]
+    fn ways_into_the_water_join_up() {
+        let mut g = Game::with_content(content(), WorldSave { seed: 3, ..Default::default() });
+        let (_p, _rx) = join(&mut g, "Ada");
+        for (a, b) in [("plaza", "surf_rock"), ("surf_rock", "plaza"), ("plaza", "swim_2"), ("plaza", "market")] {
+            let [a, b] = [a, b].map(|s| { let (x, y) = g.spot("overworld", s).unwrap(); zones::safe_pos(&g, "overworld", &CAPS, x, y) }).map(|(x, y)| tile(x, y));
+            let path = find_path(&g, "overworld", a, b, MAX_VISITS).unwrap();
+            assert_eq!(path[0], centre(b));
+            // Bit by bit comes to the same thing.
+            let mut slow = Search::new(&g, "overworld", a, b).unwrap();
+            let bits = (0..).find_map(|_| slow.resume(&g, &mut 100)).unwrap();
+            assert_eq!(bits.as_ref(), Some(&path));
+            let mut at = a;
+            for &(x, y) in path.iter().rev() {
+                let t = tile(x, y);
+                assert!(t != at && (t.0 - at.0).abs() <= 1 && (t.1 - at.1).abs() <= 1, "{at:?} -> {t:?}");
+                assert!(zones::walkable(&g, "overworld", &CAPS, t.0, t.1));
+                at = t;
+            }
         }
     }
 

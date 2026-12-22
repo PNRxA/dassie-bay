@@ -6,7 +6,6 @@ use dassie_shared::*;
 #[derive(Default)]
 pub struct State {}
 
-pub fn tick(_g: &mut Game) {}
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 /// Content grows between versions: catch up on every recipe already earned.
 pub fn on_join(g: &mut Game, p: PlayerId) { learn_earned(g, p); }
