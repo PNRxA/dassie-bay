@@ -37,11 +37,11 @@ For tests and pictures. World options work only in a solo bay.
 | `--zone <id>`, `--at <spot or x,y>` | Where to start, such as `--zone museum` or `--at plaza` |
 | `--hour`, `--day`, `--season`, `--weather` | When to start, and in what weather |
 | `--projects a,b`, `--give item:n,...`, `--gear` | Finished projects, things in the bag, all traversal gear |
-| `--script <steps>` | Steps separated by commas: `right:2`, `run_up:1.5`, `wait:1`, `slot:3`, `chat:hi`, `shot:a.png`, or an input action such as `interact` or `menu_bag` |
-| `--shot <file>`, `--after <seconds>`, `--hide-ui` | Save a picture and quit; wait before the script starts |
+| `--script <steps>` | Steps separated by commas: `right:2`, `run_up:1.5`, `wait:1`, `slot:3`, `chat:hi`, `shot:/tmp/a.png`, or an input action such as `interact` or `menu_bag` |
+| `--shot <file>`, `--after <seconds>`, `--hide-ui` | Save a picture and quit (give a full path); wait before the script starts |
 
 ```sh
-scripts/play.sh --solo --save test --at ember_springs --hour 13 --script interact,wait:3 --shot springs.png
+scripts/play.sh --solo --save test --at ember_springs --hour 13 --script interact,wait:3 --shot "$PWD/springs.png"
 ```
 On a computer without a screen, put `xvfb-run -a` in front.
 

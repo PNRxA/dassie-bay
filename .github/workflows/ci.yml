@@ -44,6 +44,15 @@ jobs:
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo build --locked -p dassie-client -p dassie-server
+      # Only as far as it gets without Godot: it must parse, and say what is missing.
+      - name: Try the Windows play script
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:GODOT = 'missing.exe'
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/play.ps1 --solo --name Smoke | Tee-Object -Variable said
+          if ($LASTEXITCODE -ne 1 -or "$said" -notmatch 'needs Godot') { throw 'play.ps1 did not explain itself' }
+          exit 0
 
   generators:
     name: Asset and map generators
