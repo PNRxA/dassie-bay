@@ -1,6 +1,7 @@
 """Poses, the shared frame pipeline and the three player bodies (dinosaur, seal, hyrax)."""
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
+import wear
 from kit import (INK, WHITE, Canvas, Image, col, ell, grid, limb, mirror, mix, move, ramp, rows, shifted, spans,
                  submerge)
 
@@ -68,25 +69,50 @@ class Folk:
     # -- pipeline
     def frame(self, d, i):
         p = POSES[i]
-        self.cx, self.g = self.size // 2, self.size - 4
+        self.cx, self.g = 16, 28    # always drawn in 32x32 space; big sprites spill over its edges
         self.an = {}
         cv = Canvas(self.size)
         if p.kind == "sleep":
             self.sleep(cv, d, p)
         else:
             getattr(self, {"down": "front", "up": "back", "side": "side"}[d])(cv, p)
+        self.dress(cv, d, p)
         for q in [q for q in cv.px if q[1] > self.g]:    # nothing pokes through the ground
             del cv.px[q]
-        im = cv.finish().image()
+        im = cv.finish().image((self.size - 32) // 2, self.size - 32)
         dy = p.hop
         if p.kind == "swim":
             bob = (0, 1, 0, -1)[p.f]
             dy = self.sink + bob
-            im = submerge(im, dy, self.waterline, p.f)
+            im = submerge(im, dy, self.waterline + self.size - 32, p.f)
         elif dy:
             im = shifted(im, 0, dy)
-        an = {k: ([v[0], v[1] + dy] if v else None) for k, v in self.an.items()}
+        an = {k: ([v[0] + (self.size - 32) // 2, v[1] + dy + self.size - 32] if v else None) for k, v in self.an.items()}
         return im, an
+
+    # -- clothes: a tuple of wearable ids, plus free-form drawing hooks
+    outfit = ()
+
+    def dress(self, cv, d, p):
+        for name in self.outfit:
+            slot = "head" if name in wear.HEAD else "neck" if name in wear.NECK else "back"
+            at = self.an.get(slot)
+            if not at:
+                continue
+            if slot == "back" and d == "down":
+                b = type(cv)(self.size)
+                wear.ALL[name](b, at[0], at[1], d)
+                cv.under(b)
+            else:
+                wear.ALL[name](cv, at[0], at[1], d)
+        if self.an.get("head"):
+            self.trim(cv, d if p.kind != "sleep" or d == "up" or isinstance(self, Quad) else "down", *self.an["head"], p)
+
+    def trim(self, cv, d, x, y, p):
+        """Extra details at the head anchor, over everything."""
+
+    def torso(self, cv, d, x, y, body):
+        """Markings and clothes on the body, under the arms. y: top row of the body."""
 
     def sheet(self):
         im = Image.new("RGBA", (self.size * 16, self.size * 3))
@@ -100,8 +126,17 @@ class Folk:
         return im, anchors
 
     # -- shared bits
+    def smile(self, cv, m, colour):
+        """A closed mouth. Portraits redraw it finer and by mood."""
+        cv.flat(m, colour)
+        if cv.hires:
+            cv.mouth(m, colour, ramp(self.fur))
+
     def eye(self, cv, x, y, p, w=3, h=4, side=False, line=None):
         """Big shiny eye with its top left at (x, y)."""
+        if cv.hires:
+            cv.eye(x, y, w, h, mix(ramp(self.fur)[0], INK, .5), ramp(self.fur))
+            return
         lid = line or mix(ramp(self.fur)[0], INK, .5)
         if p.eye == "shut":
             cv.flat({(x + i, y + h - 1) for i in range(w)} | ({(x - 1, y + h - 2), (x + w, y + h - 2)} if w < 4 else
@@ -139,6 +174,15 @@ class Dino(Folk):
     BODY = [8, 10, 12, 12, 14, 14, 14, 14, 12, 10]
     SBODY = [(11, 18), (10, 19), (9, 19), (9, 20), (8, 21), (8, 21), (8, 21), (8, 21), (9, 20), (10, 19)]
     top = 5             # y of the head's first row
+    TAIL_F = [(16, -5), (22, -2), (27, -4), (29, -8)], 3, 1        # tail peeking out from the front, side
+    TAIL_S = [(14, -5), (8, -3), (3, -3), (1, -7)], 4, 1
+    FOOT_S = [(11, 16), (11, 16), (11, 17), (11, 18), (11, 18)]    # near foot from the side
+    far_foot = 5
+    sleep_spikes = True
+    sh, armk, fx = 6, 1.0, 4    # shoulder offset, arm length, foot offset
+
+    def belly_spans(self):
+        return [max(2, w - 4) for w in self.BODY[1:]]
 
     def spikes_front(self, cv, x, y):
         cv.part(spans(x, y - 3, [2, 4, 6, 6]), self.accent)
@@ -147,6 +191,16 @@ class Dino(Folk):
         """Little rounded plates down the back of the head."""
         for a, b in ((x + 15, y - 1), (x + 10, y + 1), (x + 7, y + 6)):
             cv.part(ell(a, b, 1.9, 1.9), self.accent)
+
+    def spikes_tail(self, cv, x, g):
+        for a, b in ((8 + x, g - 8), (5, g - 5)):
+            cv.part(ell(a, b, 1.9, 1.9), self.accent)
+
+    def tail(self, cv, spec, x, w):
+        pts, r0, r1 = spec
+        pts = [(a + (x if i == 0 else 0), self.g + b - (w if i == len(pts) - 1 else 0)) for i, (a, b) in enumerate(pts)]
+        cv.part(limb(pts, r0, r1), self.fur)
+        return pts[-1]
 
     def face_front(self, cv, x, y, p):
         fur = ramp(self.fur)
@@ -159,7 +213,7 @@ class Dino(Folk):
             cv.flat(spans(x, y + 9, [6, 6, 4]), "red:0")
             cv.flat(spans(x, y + 11, [4]), "pink:2")
         else:
-            cv.flat({(x - 3, y + 9), (x + 2, y + 9)} | {(x + i, y + 10) for i in range(-2, 2)}, mix(fur[0], fur[1], .4))
+            self.smile(cv, {(x - 3, y + 9), (x + 2, y + 9)} | {(x + i, y + 10) for i in range(-2, 2)}, mix(fur[0], fur[1], .4))
 
     def face_side(self, cv, x, y, p):
         fur = ramp(self.fur)
@@ -177,12 +231,12 @@ class Dino(Folk):
     def feet_front(self, cv, x, p):
         if p.kind == "sit":
             for s in (-1, 1):
-                cv.part(spans(x + s * 5, self.g - 3, [4, 6, 6, 4]), self.fur)
-                cv.part(spans(x + s * 5, self.g - 2, [2, 4, 2]), self.belly, sep=False)
+                cv.part(spans(x + s * (self.fx + 1), self.g - 3, [4, 6, 6, 4]), self.fur)
+                cv.part(spans(x + s * (self.fx + 1), self.g - 2, [2, 4, 2]), self.belly, sep=False)
             return
         for s, l in ((-1, p.fl), (1, p.fr)):
-            cv.part(spans(x + s * 4, self.g - 3 - l, [4, 6, 6, 6]), self.fur)
-            cv.flat({(x + s * 4 + i, self.g - l) for i in (-2, 0, 2) if -3 <= i <= 2}, ramp(self.belly)[3])
+            cv.part(spans(x + s * self.fx, self.g - 3 - l, [4, 6, 6, 6]), self.fur)
+            cv.flat({(x + s * self.fx + i, self.g - l) for i in (-2, 0, 2) if -3 <= i <= 2}, ramp(self.belly)[3])
 
     def front(self, cv, p):
         g, x = self.g, self.cx + p.sx // 1
@@ -190,9 +244,12 @@ class Dino(Folk):
         by = p.by + sit
         hy = self.top + by + p.hy
         w = p.wag
-        cv.part(limb([(16, g - 5), (22, g - 2), (27, g - 4), (29, g - 8 - w)], 3, 1), self.fur)
-        cv.part(spans(x, g - 11 + by, self.BODY[: 11 - by]), self.fur)
-        cv.part(spans(x, g - 10 + by, [6, 8, 8, 10, 10, 10, 10, 8, 6][: 9 - by]), self.belly, sep=False, light=-.75, dark=.5)
+        self.tail(cv, self.TAIL_F, 0, w)
+        bt = g - 1 - len(self.BODY) + by
+        body = {q for q in spans(x, bt, self.BODY) if q[1] < g}
+        cv.part(body, self.fur)
+        cv.part(spans(x, bt + 1, self.belly_spans()) & body, self.belly, sep=False, light=-.75, dark=.5)
+        self.torso(cv, "down", x, bt, body)
         self.feet_front(cv, self.cx, p)
         arm = "lap" if sit else p.arm
         for s in (-1, 1):
@@ -201,14 +258,14 @@ class Dino(Folk):
                 a = p.arm if s > 0 else "down"
             if p.kind == "walk":
                 a = {"fwd": ("fwd", "back"), "back": ("back", "fwd")}.get(arm, ("down", "down"))[s > 0]
-            h = self.limb_to(cv, x + s * 6 - (s < 0), g - 9 + by, ARM_FRONT, a, s)
+            h = self.limb_to(cv, x + s * self.sh - (s < 0), g + 1 - len(self.BODY) + by, ARM_FRONT, a, s, k=self.armk)
             if s > 0:
                 self.an["hand"] = [h[0], h[1]]
-        hx = x + (p.sx if p.kind == "walk" else 0) * 0
+        hx = x
         self.spikes_front(cv, hx, hy)
         cv.part(spans(hx, hy, self.HEAD), self.fur)
         self.face_front(cv, hx, hy, p)
-        self.an.update(head=[hx, hy], neck=[hx, hy + 12], back=[hx, hy + 14])
+        self.an.update(head=[hx, hy], neck=[hx, hy + len(self.HEAD)], back=[hx, hy + len(self.HEAD) + 2])
 
     def back(self, cv, p):
         g, x = self.g, self.cx - p.sx
@@ -216,21 +273,24 @@ class Dino(Folk):
         by = p.by + sit
         hy = self.top + by + p.hy
         for s, l in ((-1, p.fr), (1, p.fl)):
-            cv.part(spans(self.cx + s * (5 if sit else 4), g - 3 - l, [4, 6, 6, 6]), self.fur)
+            cv.part(spans(self.cx + s * (self.fx + (1 if sit else 0)), g - 3 - l, [4, 6, 6, 6]), self.fur)
         arm = "lap" if sit else p.arm
         for s in (-1, 1):
             a = arm
             if p.kind == "act":
                 a = p.arm if s < 0 else "down"
-            h = self.limb_to(cv, x + s * 6 - (s < 0), g - 9 + by, ARM_FRONT, a, s)
+            h = self.limb_to(cv, x + s * self.sh - (s < 0), g + 1 - len(self.BODY) + by, ARM_FRONT, a, s, k=self.armk)
             if s < 0:
                 self.an["hand"] = [h[0], h[1]]
-        cv.part(spans(x, g - 11 + by, self.BODY[: 11 - by]), self.fur)
+        bt = g - 1 - len(self.BODY) + by
+        body = {q for q in spans(x, bt, self.BODY) if q[1] < g}
+        cv.part(body, self.fur)
+        self.torso(cv, "up", x, bt, body)
         w = p.wag
         cv.part(limb([(x, g - 5), (x - 2, g - 2), (x - 8, g - 1), (x - 12, g - 4 - w)], 3.2, 1), self.fur)
         cv.part(spans(x, hy, self.HEAD), self.fur)
         self.spikes_back(cv, x, hy, by)
-        self.an.update(head=[x, hy], neck=[x, hy + 12], back=[x, hy + 14])
+        self.an.update(head=[x, hy], neck=[x, hy + len(self.HEAD)], back=[x, hy + len(self.HEAD) + 2])
 
     def spikes_back(self, cv, x, y, by):
         cv.part(spans(x, y - 3, [2, 4, 4, 2]), self.accent)
@@ -248,47 +308,180 @@ class Dino(Folk):
         w = p.wag
         far = [mix(q, ramp(self.fur)[1], .45) for q in ramp(self.fur)]
         if not sit:
-            cv.part(rows(g - 4 - p.fal, [(16, 20), (16, 20), (16, 21), (16, 22), (16, 22)], p.fa + x // 2), far)
-        for a, b in ((8 + x, g - 8 + by), (5, g - 5 + by // 2)):
-            cv.part(ell(a, b, 1.9, 1.9), self.accent)
-        cv.part(limb([(14 + x, g - 5 + by // 2), (8, g - 3), (3, g - 3), (1, g - 7 - w)], 4, 1), self.fur)
-        body = rows(g - 11 + by, self.SBODY[: 11 - by], x)
+            cv.part(rows(g - 4 - p.fal, self.FOOT_S, p.fa + self.far_foot + x // 2), far)
+        self.spikes_tail(cv, x, g + by)
+        self.tail(cv, self.TAIL_S, x, w)
+        bt = g - 1 - len(self.SBODY) + by
+        body = {q for q in rows(bt, self.SBODY, x) if q[1] < g}
         cv.part(body, self.fur)
         cv.part(rows(g - 10 + by, [(17, 19), (17, 20), (17, 21), (17, 22), (17, 22), (17, 22), (17, 22), (16, 20), (16, 20)], x),
                 self.belly, sep=False, clip=body, light=-.75, dark=.5)
+        self.torso(cv, "side", x, bt, body)
         if sit:
             cv.part(rows(g - 3, [(14, 23), (13, 24), (13, 24), (14, 24)]), self.fur)
             cv.part(rows(g - 3, [(23, 24), (23, 25), (23, 25), (23, 24)]), self.belly)
         else:
-            cv.part(rows(g - 4 - p.nl, [(11, 16), (11, 16), (11, 17), (11, 18), (11, 18)], p.na + x // 2), self.fur)
+            cv.part(rows(g - 4 - p.nl, self.FOOT_S, p.na + x // 2), self.fur)
             cv.flat({(17 + p.na + x // 2, g - p.nl), (15 + p.na + x // 2, g - p.nl)}, ramp(self.belly)[3])
         self.spikes_side(cv, x, hy)
         cv.part(rows(hy, self.SIDE, x), self.fur)
         self.face_side(cv, x, hy, p)
-        h = self.limb_to(cv, 15 + x, g - 8 + by, ARM_SIDE, "lap" if sit else p.arm)
-        self.an.update(hand=[h[0], h[1]], head=[15 + x, hy], neck=[15 + x, hy + 12], back=[10 + x, hy + 14])
+        h = self.limb_to(cv, 15 + x, bt + 3, ARM_SIDE, "lap" if sit else p.arm, k=self.armk)
+        self.an.update(hand=[h[0], h[1]], head=[15 + x, hy], neck=[15 + x, hy + len(self.HEAD)], back=[10 + x, hy + len(self.HEAD) + 2])
 
     def sleep(self, cv, d, p):
         """Curled up on the ground, tail around the toes, chin down."""
         g = self.g
         body = rows(g - 11, [(16, 22), (13, 25), (11, 27), (10, 28), (9, 29), (9, 29), (9, 29), (9, 29), (9, 29), (9, 29),
                              (10, 28), (12, 27)])
-        for a, b in ((26, g - 9), (21, g - 12)):
+        for a, b in ((26, g - 9), (21, g - 12)) if self.sleep_spikes else ():
             cv.part(ell(a, b, 2, 2), self.accent)
         cv.part(body, self.fur)
         if d == "up":
             cv.part(limb([(28, g - 4), (24, g - 1), (15, g - 1), (9, g - 3)], 2.4, 1), self.fur)
             hx, hy = 10, g - 13
             cv.part(spans(hx, hy, [8, 12, 14, 16, 16, 16, 16, 16, 14, 12]), self.fur)
-            cv.part(spans(hx, hy + 1, [2, 4, 4, 2]), self.accent)
-            cv.part(spans(hx, hy + 6, [2, 4, 2]), self.accent)
+            if self.sleep_spikes:
+                cv.part(spans(hx, hy + 1, [2, 4, 4, 2]), self.accent)
+                cv.part(spans(hx, hy + 6, [2, 4, 2]), self.accent)
         else:
             cv.part(limb([(28, g - 4), (25, g - 1), (18, g - 1)], 2.4, 1), self.fur)
-            hx, hy = 10, g - 11
-            cv.part(ell(hx, hy - 1, 2, 2), self.accent)
+            hx, hy = 10, g + 1 - len(self.HEAD)
+            self.spikes_front(cv, hx, hy)
             cv.part(spans(hx, hy, self.HEAD), self.fur)
             self.face_front(cv, hx, hy, p)
         self.an.update(head=[hx, hy])
+
+
+class Quad(Dino):
+    """Four-legged dinosaurs: a barrel on pillars, with the head carried in front (or up a neck)."""
+    size = 48
+    sink, waterline = 9, 25
+    top = 8                 # head y, front
+    HX, HY = 8, 8           # head offset, side
+    bt = 10                 # body top, front and side
+    BODY = [14, 20, 22, 24, 24, 24, 24, 24, 24, 24, 24, 22, 20]
+    BSIDE = [(4, 16), (0, 19), (-2, 21), (-3, 22), (-4, 23), (-4, 23), (-4, 23), (-4, 23), (-4, 23), (-3, 22), (-3, 22), (-1, 21), (2, 19)]
+    LEGW, LEGH = 6, 6
+    LEGS = (-2, 16, 3, 11)  # near back, near front, far back, far front (left edges)
+    legx = 7
+    TAIL_F = [(20, -8), (27, -4), (32, -6), (35, -11)], 4, 1
+    TAIL_S = [(2, -10), (-3, -6), (-6, -9)], 4, 1.2
+    drop = 5
+    swim_head = 0           # keeps low heads above water
+    headsep = True
+
+    def behind(self, cv, d, x, y, p):
+        """Plates, frills and tails that sit behind the body. (x, y): top centre of the body."""
+
+    def around(self, cv, d, x, y, p):
+        """Drawn just before the head. (x, y): head anchor."""
+
+    def neck(self, cv, d, x, y, by): pass
+
+    def leg(self, cv, x, lift, h, r, toes=True):
+        g, w = self.g, self.LEGW
+        cv.part(rows(g - h + 1 - lift, [(x, x + w - 1)] * (h - 2) + [(x, x + w)] * 2), r)
+        if toes:
+            cv.flat({(x + i, g - lift) for i in range(1, w + 1, 2)}, ramp(self.belly)[3])
+
+    def lowered(self, p):
+        return self.drop if p.kind in ("sit", "sleep") else 0
+
+    def front(self, cv, p, back=False):
+        g, x = self.g, self.cx + (-p.sx if back else p.sx)
+        low = self.lowered(p)
+        lift = self.swim_head if p.kind == "swim" else 0
+        by = p.by + low
+        y = self.top + by + p.hy - lift + (3 if p.kind == "sleep" else 0)
+        d = "up" if back else "down"
+        lifts = (p.fr, p.fl) if back else (p.fl, p.fr)
+        side = -1 if back else 1
+        if back:
+            cv.part(spans(x, y, self.HEAD), self.fur)
+            self.around(cv, d, x, y, p)
+            self.neck(cv, d, x, y, by)
+        self.behind(cv, d, x, self.bt + by, p)
+        if not back:
+            self.tail(cv, self.TAIL_F, 0, p.wag)
+        body = {q for q in spans(x, self.bt + by, self.BODY) if q[1] <= g - (0 if low else 2)}
+        cv.part(body, self.fur)
+        if not back:
+            cv.part({q for q in spans(x, self.bt + by + 4, [w - 10 for w in self.BODY[4:]]) if q in body and q[1] < max(z[1] for z in body)},
+                    self.belly, sep=False, light=-.75, dark=.5)
+        self.torso(cv, d, x, self.bt + by, body)
+        raised = p.arm in ("up", "mid", "cheer") and p.kind in ("act", "sing")
+        for s, l in zip((-1, 1), lifts):
+            lx = self.cx + s * self.legx - self.LEGW // 2
+            if low:
+                cv.part(spans(self.cx + s * (self.legx + 2), g - 2, [self.LEGW, self.LEGW + 2, self.LEGW + 2]), self.fur)
+            elif raised and s == side:
+                h = self.limb_to(cv, self.cx + s * self.legx, g - 7, ARM_FRONT, p.arm, s, self.LEGW / 2, self.LEGW / 2 - .4)
+                self.an["hand"] = list(h)
+            else:
+                self.leg(cv, lx, l, self.LEGH, self.fur, not back)
+                if s == side:
+                    self.an["hand"] = [lx + self.LEGW, g - 3]
+        if back:
+            t = self.TAIL_F[1]
+            cv.part(limb([(x, g - 10 + by), (x - 2, g - 4), (x - 7, g - 2 - p.wag)], t, self.TAIL_F[2]), self.fur)
+            self.tail_tip(cv, "up", x - 8, g - 2 - p.wag)
+        else:
+            self.neck(cv, d, x, y, by)
+            self.around(cv, d, x, y, p)
+            cv.part(spans(x, y, self.HEAD), self.fur, sep=self.headsep)
+            self.face_front(cv, x, y, p)
+        self.an.update(head=[x, y], neck=[x, y + len(self.HEAD)], back=[x, y + len(self.HEAD) + 2])
+
+    def back(self, cv, p):
+        self.front(cv, p, True)
+
+    def tail_tip(self, cv, d, x, y): pass
+
+    def side(self, cv, p):
+        g = self.g
+        low = self.lowered(p)
+        lift = self.swim_head if p.kind == "swim" else 0
+        by = p.by + low
+        lean = p.sx if p.kind == "act" else 0
+        hx = self.HX + lean
+        y = self.HY + by + p.hy - lift + (3 if p.kind == "sleep" else 0)
+        far = [mix(q, ramp(self.fur)[1], .45) for q in ramp(self.fur)]
+        nb, nf, fb, ff = self.LEGS
+        na, fa = p.na * 2 // 3, p.fa * 2 // 3
+        if not low:
+            self.leg(cv, fb + fa, p.fal, self.LEGH + 2, far, False)
+            self.leg(cv, ff - fa, p.fal, self.LEGH + 2, far, False)
+        self.behind(cv, "side", 9, self.bt + by, p)
+        tip = self.tail(cv, self.TAIL_S, 0, p.wag)
+        self.tail_tip(cv, "side", *tip)
+        body = {q for q in rows(self.bt + by, self.BSIDE) if q[1] <= g - (0 if low else 2)}
+        cv.part(body, self.fur)
+        b1 = max(q[1] for q in body)
+        cv.part({q for q in body if q[1] >= b1 - 2} - rows(b1, [(-9, 4), ]) - rows(b1 - 1, [(-9, 1)]) - rows(b1 - 2, [(-9, 3)]), self.belly, sep=False, light=-9, dark=9)
+        self.torso(cv, "side", 9, self.bt + by, body)
+        if low:
+            cv.part(rows(g - 2, [(nb, nb + 7), (nb, nb + 8), (nb, nb + 8)]), self.fur)
+            cv.part(rows(g - 2, [(nf, nf + 7), (nf, nf + 8), (nf, nf + 8)]), self.fur)
+        else:
+            self.leg(cv, nb + na, p.nl, self.LEGH + 1, self.fur)
+            if p.kind in ("act", "sing"):
+                h = self.limb_to(cv, nf + 3, g - 7, ARM_SIDE, {"up": "mid", "cheer": "mid"}.get(p.arm, p.arm), 1, self.LEGW / 2, self.LEGW / 2 - .4)
+                self.an["hand"] = list(h)
+            else:
+                self.leg(cv, nf - na, p.nl, self.LEGH + 1, self.fur)
+                self.an["hand"] = [nf + 6, g - 3]
+        self.neck(cv, "side", hx, y, by)
+        self.around(cv, "side", hx + 15, y, p)
+        cv.part(rows(y, self.SIDE, hx), self.fur, sep=self.headsep)
+        self.face_side(cv, hx, y, p)
+        self.an.update(head=[15 + hx, y], neck=[15 + hx, y + 12], back=[10 + hx, y + 14])
+
+    def sleep(self, cv, d, p):
+        if d == "side":
+            self.side(cv, p)
+        else:
+            self.front(cv, p, d == "up")
 
 
 # ----------------------------------------------------------------------------------------- seal
@@ -296,6 +489,10 @@ class Seal(Folk):
     HEAD = [8, 12, 14, 16, 16, 18, 18, 18, 18, 16, 14]
     BODY = [14, 16, 16, 18, 18, 18, 20, 20, 20, 20, 18, 14]
     top = 6
+    nb = 9          # body starts this far below the top of the head
+    sh, fs = 8, 1.0     # shoulder offset, flipper scale
+    swim_y = 9
+    foot = 10       # reach of the hind flippers, front view
 
     def tail_fluke(self, cv, x, y, up=0):
         """Hind flippers seen from the side: two rounded leaves at the end of the tail."""
@@ -313,12 +510,11 @@ class Seal(Folk):
         cv.flat(spans(x, y - 1, [4, 4, 2]), "ink:0")
         cv.flat({(x - 1, y - 1)}, "ink:2")
         if not p.mouth:
-            cv.flat({(x - 1, y + 2), (x, y + 2), (x - 2, y + 3), (x + 1, y + 3), (x - 3, y + 2), (x + 2, y + 2)}, line)
+            self.smile(cv, {(x - 1, y + 2), (x, y + 2), (x - 2, y + 3), (x + 1, y + 3), (x - 3, y + 2), (x + 2, y + 2)}, line)
         cv.flat({(x - 5, y + 1), (x + 4, y + 1)}, mix(ramp(self.belly)[1], ramp(self.belly)[2], .3))
 
-    def marks_front(self, cv, x, y, body, by): pass
-    def marks_back(self, cv, x, y, body, by): pass
-    def marks_side(self, cv, x, y, body, by): pass
+    def belly_spans(self):
+        return [max(2, w - 6) for w in self.BODY[1:-4]] + [self.BODY[-3] - 8, self.BODY[-3] - 10, self.BODY[-3] - 12]
 
     def flipper(self, cv, x, y, name, table, out):
         t = {"down": (2, 6), "fwd": (4, 4), "back": (1, 7), "up": (3, -7), "mid": (6, 0), "low": (4, 5), "cheer": (5, -6),
@@ -327,7 +523,8 @@ class Seal(Folk):
             t = {"down": (2, 7), "fwd": (5, 5), "back": (-1, 7), "up": (1, -7), "mid": (7, -1), "low": (6, 4),
                  "cheer": (8, -1), "lap": (4, 5), "paddle0": (3, 4), "paddle1": (0, 5), "paddle2": (-3, 4)}
         dx, dy = t[name]
-        cv.part(limb([(x, y), (x + out * dx * .6, y + dy * .5), (x + out * dx, y + dy)], 1.7, 2), self.fur)
+        dx, dy = dx * self.fs, dy * self.fs
+        cv.part(limb([(x, y), (x + out * dx * .6, y + dy * .5), (x + out * dx, y + dy)], 1.7 * self.fs, 2 * self.fs), self.fur)
         return [round(x + out * dx), round(y + dy)]
 
     def face_front(self, cv, x, y, p):
@@ -343,13 +540,13 @@ class Seal(Folk):
         y = self.top + by + p.hy
         w = p.wag
         for s in (-1, 1):   # hind flippers peeking out behind
-            cv.part(limb([(x + s * 4 - (s < 0), g - 1), (x + s * 10 - (s < 0), g - 1 - (w * s if p.kind != "walk" else 0))], 1.5, 1.8), self.fur)
-        body = spans(x, y + 9, self.BODY[: g - y - 8] if by < 1 else self.BODY[:4] + self.BODY[4 + by:] + [self.BODY[-1]] * 0)
+            cv.part(limb([(x + s * 4 - (s < 0), g - 1), (x + s * self.foot - (s < 0), g - 1 - (w * s if p.kind != "walk" else 0))], 1.5, 1.8), self.fur)
+        body = spans(x, y + self.nb, self.BODY[: g - y - self.nb + 1] if by < 1 else self.BODY[:4] + self.BODY[4 + by:])
         body = {q for q in body if q[1] <= g}
         cv.part(body, self.fur)
-        cv.part(spans(x, y + 11, [8, 12, 12, 14, 14, 14, 14, 12, 10, 8])
+        cv.part(spans(x, y + self.nb + 2, self.belly_spans())
                 & {q for q in body if q[1] < g}, self.belly, sep=False, light=-.75, dark=.6)
-        self.marks_front(cv, x, y, body, by)
+        self.torso(cv, "down", x, y + self.nb, body)
         arm = p.arm
         for s in (-1, 1):
             a = arm
@@ -359,12 +556,12 @@ class Seal(Folk):
                 a = ("fwd", "down", "back", "down")[p.f] if s > 0 else ("back", "down", "fwd", "down")[p.f]
             if p.kind == "sit":
                 a = "lap"
-            h = self.flipper(cv, x + s * 8 - (s < 0), y + 12, a, ARM_FRONT, s)
+            h = self.flipper(cv, x + s * self.sh - (s < 0), y + self.nb + 3, a, ARM_FRONT, s)
             if s > 0:
                 self.an["hand"] = h
         cv.part(spans(hx, y, self.HEAD), self.fur, sep=.8)
         self.face_front(cv, hx, y, p)
-        self.an.update(head=[hx, y], neck=[hx, y + 11], back=[hx, y + 13])
+        self.an.update(head=[hx, y], neck=[hx, y + len(self.HEAD)], back=[hx, y + len(self.HEAD) + 2])
 
     def back(self, cv, p):
         x, g = self.cx, self.g
@@ -377,18 +574,18 @@ class Seal(Folk):
                 a = p.arm if s < 0 else "down"
             if p.kind == "walk":
                 a = ("fwd", "down", "back", "down")[p.f] if s < 0 else ("back", "down", "fwd", "down")[p.f]
-            h = self.flipper(cv, x + s * 8 - (s < 0), y + 12, a if p.kind != "sit" else "down", ARM_FRONT, s)
+            h = self.flipper(cv, x + s * self.sh - (s < 0), y + self.nb + 3, a if p.kind != "sit" else "down", ARM_FRONT, s)
             if s < 0:
                 self.an["hand"] = h
-        body = {q for q in spans(x, y + 9, self.BODY[:4] + self.BODY[4 + by:]) if q[1] <= g}
+        body = {q for q in spans(x, y + self.nb, self.BODY[:4] + self.BODY[4 + by:]) if q[1] <= g}
         cv.part(body, self.fur)
-        self.marks_back(cv, x, y, body, by)
+        self.torso(cv, "up", x, y + self.nb, body)
         w = p.wag
         for s in (-1, 1):
             cv.part(limb([(x + s * 2 - (s < 0), g - 2), (x + s * 7 - (s < 0), g - 1 + (w == s))], 1.4, 1.8), self.fur)
         cv.part(spans(hx, y, self.HEAD), self.fur, sep=.8)
         self.head_back(cv, hx, y)
-        self.an.update(head=[hx, y], neck=[hx, y + 11], back=[hx, y + 13])
+        self.an.update(head=[hx, y], neck=[hx, y + len(self.HEAD)], back=[hx, y + len(self.HEAD) + 2])
 
     def head_back(self, cv, x, y): pass
 
@@ -426,25 +623,28 @@ class Seal(Folk):
         arm = {"walk": ("fwd", "down", "back", "down")[f % 4], "sit": "lap"}.get(p.kind, p.arm)
         if arm in ("down", "fwd", "back", "lap"):
             cv.part(limb([(20 + x, g - 6), (23 + x + (arm == "fwd") * 2, g - 1)], 1.6, 1.8), far)
-        body = limb([(17 + x, y + 8), (18 + x, y + 13), (15 + x, g - 5)], 5.4, 5.7) | \
-            limb([(15 + x, g - 5), (9 + tx, g - 4 - hump), (4 + tx, g - 1)], 5.6, 1.6)
+        body = self.side_body(x, y, g, hump, tx)
         body = {q for q in body if q[1] <= g}
         cv.part(body, self.fur)
         cv.part(rows(y + 11, [(20, 26)] * 3 + [(19, 26)] * 3 + [(17, 26)] * 2 + [(14, 26)] * 4, x) , self.belly, sep=False,
                 clip={q for q in body if q[1] < g}, light=-.75, dark=.6)
-        self.marks_side(cv, x, y, body, by)
+        self.torso(cv, "side", x, y + self.nb, body)
         cv.part(rows(y, self.HSIDE, x), self.fur, sep=.8)
         self.face_side(cv, x, y, p)
         h = self.flipper(cv, 16 + x, y + 14, arm, ARM_SIDE, 1)
         self.an.update(hand=h, head=[15 + x, y], neck=[16 + x, y + 11], back=[12 + x, y + 13])
 
+    def side_body(self, x, y, g, hump, tx):
+        return limb([(17 + x, y + 8), (18 + x, y + 13), (15 + x, g - 5)], 5.4, 5.7) | \
+            limb([(15 + x, g - 5), (9 + tx, g - 4 - hump), (4 + tx, g - 1)], 5.6, 1.6)
+
     def side_swim(self, cv, p):
         """Long and low: head up, back just breaking the surface."""
-        y, w = 9, (0, 1, 0, -1)[p.f]
+        y, w = self.swim_y, (0, 1, 0, -1)[p.f]
         self.tail_fluke(cv, 3, y + 9 + w, 0)
         body = limb([(18, y + 7), (12, y + 9), (3, y + 9 + w)], 5.6, 1.6)
         cv.part(body, self.fur)
-        self.marks_side(cv, 0, y - 4, body, 0)
+        self.torso(cv, "side", 0, y + 5, body)
         cv.part(rows(y, self.HSIDE, 1), self.fur)
         self.face_side(cv, 1, y, p)
         self.flipper(cv, 15, y + 9, p.arm, ARM_SIDE, 1)
@@ -457,8 +657,8 @@ class Seal(Folk):
         cv.part(limb([(24, g - 1), (28, g - 1)], 1.4, 1.5), self.fur)
         body = {q for q in limb([(11, g - 5), (18, g - 5), (25, g - 1)], 6, 1.5) if q[1] <= g}
         cv.part(body, self.fur)
-        self.marks_side(cv, 4, g - 16, body, 0)
-        hx, hy = 10, g - 11
+        self.torso(cv, "side", 4, g - 9, body)
+        hx, hy = 10, g + (0 if len(self.HEAD) == 11 else 11 - len(self.HEAD)) - 11
         if d == "up":
             cv.part(spans(hx, hy - 1, self.HEAD), self.fur)
             self.head_back(cv, hx, hy - 1)
@@ -474,14 +674,16 @@ class Hyrax(Folk):
     HEAD = [6, 10, 14, 16, 16, 18, 18, 18, 18, 16, 14, 10]
     BODY = [12, 16, 18, 18, 20, 20, 20, 20, 18, 16, 14]
     top = 7
+    sh, ex = 7, 7.5     # shoulder and ear offsets
+    teeth = True
     snout = "brown:1"
 
     def ears_front(self, cv, x, y, back=False):
         for s in (-1, 1):
-            m = ell(x + s * 7.5 - .5, y + 2, 2.1, 2.1)
+            m = ell(x + s * self.ex - .5, y + 2, 2.1, 2.1)
             cv.part(m, self.fur)
             if not back:
-                cv.flat(ell(x + s * 7.5 - .5 + s * .3, y + 2, 1.1, 1.1), "pink:1")
+                cv.flat(ell(x + s * self.ex - .5 + s * .3, y + 2, 1.1, 1.1), "pink:1")
 
     def face_front(self, cv, x, y, p):
         fur, bel = ramp(self.fur), ramp(self.belly)
@@ -498,10 +700,12 @@ class Hyrax(Folk):
         if p.mouth:
             cv.flat(spans(x, y + 9, [6, 6, 4]), "red:0")
             cv.flat(spans(x, y + 11, [4]), "pink:2")
-            cv.flat({(x - 1, y + 9), (x, y + 9)}, WHITE)
+            if self.teeth:
+                cv.flat({(x - 1, y + 9), (x, y + 9)}, WHITE)
         else:
-            cv.flat({(x + i, y + 9) for i in range(-3, 3)}, mix(fur[0], INK, .4))
-            cv.flat({(x - 1, y + 10), (x, y + 10)}, WHITE)
+            self.smile(cv, {(x + i, y + 9) for i in range(-3, 3)}, mix(fur[0], INK, .4))
+            if self.teeth:
+                cv.flat({(x - 1, y + 10), (x, y + 10)}, WHITE)
 
     def snout_ramp(self):
         r = ramp(self.fur)
@@ -515,11 +719,11 @@ class Hyrax(Folk):
         sit = 3 if p.kind == "sit" else 0
         by = p.by + sit
         y = self.top + by + p.hy
-        body = {q for q in spans(x, g - 10 + by, self.BODY) if q[1] <= g - (0 if sit else 1)}
+        body = {q for q in spans(x, g + 1 - len(self.BODY) + by, self.BODY) if q[1] <= g - (0 if sit else 1)}
         cv.part(body, self.fur)
-        cv.part({q for q in spans(x, g - 9 + by, [8, 10, 12, 14, 14, 14, 14, 12, 10]) if q in body and q[1] < g}, self.belly, sep=False,
+        cv.part({q for q in spans(x, g + 2 - len(self.BODY) + by, [w - 6 for w in self.BODY[1:-1]]) if q in body and q[1] < g}, self.belly, sep=False,
                 light=-.75, dark=.55)
-        self.body_front(cv, x, y, body, by)
+        self.torso(cv, "down", x, g + 1 - len(self.BODY) + by, body)
         for s, l in ((-1, p.fl), (1, p.fr)):
             cv.part(spans(self.cx + s * (5 if not sit else 6), g - 2 - l, [4, 6, 6]), self.snout_ramp())
         for s in (-1, 1):
@@ -528,7 +732,7 @@ class Hyrax(Folk):
                 a = p.arm if s > 0 else "down"
             if p.kind == "walk":
                 a = {"fwd": ("fwd", "back"), "back": ("back", "fwd")}.get(p.arm, ("down", "down"))[s > 0]
-            h = self.limb_to(cv, x + s * 7 - (s < 0), g - 7 + by, ARM_FRONT, a, s, k=.85)
+            h = self.limb_to(cv, x + s * self.sh - (s < 0), g + 4 - len(self.BODY) + by, ARM_FRONT, a, s, k=.85)
             cv.part(ell(h[0], h[1], 1.2, 1.2), self.snout_ramp(), sep=False)
             if s > 0:
                 self.an["hand"] = list(h)
@@ -536,9 +740,7 @@ class Hyrax(Folk):
         self.tuft(cv, x, y)
         cv.part(spans(x, y, self.HEAD), self.fur)
         self.face_front(cv, x, y, p)
-        self.an.update(head=[x, y], neck=[x, y + 12], back=[x, y + 13])
-
-    def body_front(self, cv, x, y, body, by): pass
+        self.an.update(head=[x, y], neck=[x, y + len(self.HEAD)], back=[x, y + len(self.HEAD) + 1])
 
     def back_mark(self, cv, x, y):
         """The pale dorsal patch every dassie has."""
@@ -555,16 +757,17 @@ class Hyrax(Folk):
             a = "lap" if sit else p.arm
             if p.kind == "act":
                 a = p.arm if s < 0 else "down"
-            h = self.limb_to(cv, x + s * 7 - (s < 0), g - 7 + by, ARM_FRONT, a, s, k=.85)
+            h = self.limb_to(cv, x + s * self.sh - (s < 0), g + 4 - len(self.BODY) + by, ARM_FRONT, a, s, k=.85)
             if s < 0:
                 self.an["hand"] = list(h)
-        body = {q for q in spans(x, g - 10 + by, self.BODY) if q[1] <= g - (0 if sit else 1)}
+        body = {q for q in spans(x, g + 1 - len(self.BODY) + by, self.BODY) if q[1] <= g - (0 if sit else 1)}
         cv.part(body, self.fur)
-        self.back_mark(cv, x, g - 6 + by)
+        self.back_mark(cv, x, g + 5 - len(self.BODY) + by)
+        self.torso(cv, "up", x, g + 1 - len(self.BODY) + by, body)
         self.ears_front(cv, x, y, True)
         self.tuft(cv, x, y)
         cv.part(spans(x, y, self.HEAD), self.fur)
-        self.an.update(head=[x, y], neck=[x, y + 12], back=[x, y + 13])
+        self.an.update(head=[x, y], neck=[x, y + len(self.HEAD)], back=[x, y + len(self.HEAD) + 1])
 
     HSIDE = [(13, 18), (11, 20), (10, 21), (9, 22), (9, 23), (8, 24), (8, 25), (8, 26), (8, 26), (9, 26), (10, 25), (12, 22)]
     SBODY = [(9, 19), (7, 20), (6, 21), (5, 22), (4, 22), (4, 23), (4, 23), (4, 23), (4, 22), (5, 22), (6, 20)]
@@ -601,12 +804,12 @@ class Hyrax(Folk):
         far = [mix(q, ramp(self.fur)[1], .6) for q in self.snout_ramp()]
         if not sit:
             cv.part(rows(g - 3 - p.fal, [(16, 20), (16, 20), (16, 21), (16, 21)], p.fa + x // 2), far)
-        body = {q for q in rows(g - 10 + by, self.SBODY, x) if q[1] <= g - (0 if sit else 1)}
+        body = {q for q in rows(g + 1 - len(self.SBODY) + by, self.SBODY, x) if q[1] <= g - (0 if sit else 1)}
         cv.part(body, self.fur)
-        cv.part(rows(g - 9 + by, [(18, 24)] * 4 + [(17, 24)] * 3 + [(15, 24)] * 2, x), self.belly, sep=False,
+        cv.part(rows(g + 2 - len(self.SBODY) + by, [(18, 24)] * 4 + [(17, 24)] * 3 + [(15, 24)] * 2, x), self.belly, sep=False,
                 clip={q for q in body if q[1] < g}, light=-.75, dark=.55)
         cv.flat(rows(g - 8 + by, [(7, 8), (6, 9), (7, 8)], x), ramp(self.accent)[3])
-        self.body_side(cv, x, y, body, by)
+        self.torso(cv, "side", x, g + 1 - len(self.BODY) + by, body)
         if sit:
             cv.part(rows(g - 2, [(16, 22), (15, 23), (15, 23)]), self.snout_ramp())
         else:
@@ -615,11 +818,9 @@ class Hyrax(Folk):
         self.tuft(cv, x + 16, y)
         self.ear_side(cv, x, y)
         self.face_side(cv, x, y, p)
-        h = self.limb_to(cv, 15 + x, g - 7 + by, ARM_SIDE, "lap" if sit else p.arm, k=.9)
+        h = self.limb_to(cv, 15 + x, g + 4 - len(self.SBODY) + by, ARM_SIDE, "lap" if sit else p.arm, k=.9)
         cv.part(ell(h[0], h[1], 1.2, 1.2), self.snout_ramp(), sep=False)
         self.an.update(hand=list(h), head=[15 + x, y], neck=[15 + x, y + 12], back=[11 + x, y + 13])
-
-    def body_side(self, cv, x, y, body, by): pass
 
     def sleep(self, cv, d, p):
         """A perfect furry loaf."""
@@ -629,7 +830,7 @@ class Hyrax(Folk):
         cv.part(body, self.fur)
         cv.flat(rows(g - 9, [(21, 23), (20, 24), (21, 23)]), ramp(self.accent)[3])
         cv.part(rows(g - 2, [(19, 24), (18, 25), (18, 25)]), self.snout_ramp())
-        hx, hy = 10, g - 11
+        hx, hy = 10, g + 1 - len(self.HEAD)
         self.ears_front(cv, hx, hy, d == "up")
         self.tuft(cv, hx, hy)
         cv.part(spans(hx, hy, self.HEAD), self.fur)

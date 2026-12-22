@@ -132,6 +132,8 @@ def grow(m):
 
 # --- canvas -------------------------------------------------------------------------------------
 class Canvas:
+    hires = False
+
     def __init__(self, w, h=None):
         self.w, self.h = w, h or w
         self.px, self.own = {}, {}
@@ -184,6 +186,14 @@ class Canvas:
     def dot(self, x, y, colour):
         self.flat({(x, y)}, colour)
 
+    def thin(self, m, colour):
+        """Wires, strings, needles: one-pixel lines that stay out of the outline."""
+        colour = col(colour) if isinstance(colour, str) else colour
+        for p in m:
+            if p not in self.px:
+                self.own[p] = False
+            self.px[p] = colour
+
     def finish(self, soft=True):
         """Tinted outline around everything; a little lighter on the lit side."""
         out = {}
@@ -193,6 +203,8 @@ class Canvas:
                 if q in self.px:
                     continue
                 r = self.own.get((x, y))
+                if r is False:
+                    continue
                 if not r:
                     out.setdefault(q, INK)
                     continue
@@ -203,9 +215,19 @@ class Canvas:
         self.px.update(out)
         return self
 
-    def image(self):
+    def under(self, other):
+        """Slide another (unfinished) canvas underneath this one, with a separation line."""
+        rim = grow(set(self.px)) - set(self.px)
+        for p, v in other.px.items():
+            if p not in self.px:
+                r = other.own.get(p)
+                self.px[p] = (mix(r[0], r[1], .3) if r else INK) if p in rim else v
+                self.own[p] = r
+
+    def image(self, dx=0, dy=0):
         im = Image.new("RGBA", (self.w, self.h))
         for (x, y), v in self.px.items():
+            x, y = x + dx, y + dy
             if 0 <= x < self.w and 0 <= y < self.h:
                 im.putpixel((x, y), tuple(v))
         return im

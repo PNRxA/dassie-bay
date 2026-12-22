@@ -12,6 +12,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 import wear  # noqa: E402
 from atlas import AtlasBuilder  # noqa: E402
 from kit import GAME  # noqa: E402
+from npcs import NPCS  # noqa: E402
 from players import PLAYERS  # noqa: E402
 from sheets import contact  # noqa: E402
 
@@ -30,6 +31,8 @@ def main():
     for name, who in PLAYERS.items():
         sheets[name], an = who.sheet()
         anchors.setdefault(name.rsplit("_", 1)[0], an)
+    for name, who in NPCS.items():
+        sheets[f"npc_{name}"] = who.sheet()[0]
     for name, im in sheets.items():
         im.save(OUT / f"{name}.png", optimize=True)
     (OUT / "anchors.json").write_text(json.dumps(anchors, separators=(",", ":")))
@@ -40,6 +43,8 @@ def main():
     if shots:
         views = [(0, 0), (0, 15), (0, 11), (0, 13), (1, 0), (2, 0), (2, 2), (2, 4), (2, 11), (2, 7), (0, 7), (0, 14)]
         contact([crop(sheets[n], r, i) for n in PLAYERS for r, i in views], 24, 4).save(shots / "art_players.png")
+        views = [(0, 0), (0, 15), (0, 11), (0, 13), (0, 14), (1, 0), (2, 0), (2, 2), (2, 4), (2, 7)]
+        contact([crop(sheets[f"npc_{n}"], r, i) for n in NPCS for r, i in views], 20, 4, 0).save(shots / "art_npcs.png")
 
 
 if __name__ == "__main__":

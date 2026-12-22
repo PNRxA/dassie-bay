@@ -626,8 +626,8 @@ def picnic_basket(cv, x, y, d):
 @item(BACK)
 def balloon(cv, x, y, d):
     bx = x + {"down": 9, "up": -9, "side": -7}[d]
-    cv.flat({(bx + (0 if j > 3 else 0), y - 13 + j) for j in range(12)}, "white:1", own="stone")
-    cv.flat({(bx + (1 if bx < x else -1) * i, y - 2 + i // 3) for i in range(6)}, "white:1", own="stone")
+    cv.thin({(bx, y - 13 + j) for j in range(12)}, "white:2")
+    cv.thin({(bx + (1 if bx < x else -1) * i, y - 2 + i // 3) for i in range(6)}, "white:2")
     cv.part(ell(bx, y - 19, 5.2, 6), "red")
     cv.flat({(bx - 2, y - 22), (bx - 3, y - 21), (bx - 3, y - 20)}, WHITE)
     cv.part(spans(bx + 1, y - 13, [2]), "red")
