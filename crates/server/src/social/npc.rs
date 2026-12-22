@@ -113,10 +113,20 @@ pub fn marker(g: &Game, p: PlayerId, npc: &str) -> Marker {
 /// A zone was just loaded (it may have been unloaded before): NPCs inside need new entities.
 pub fn on_zone_loaded(g: &mut Game, zone: &str) {
     cast(g);
+    // Nobody was looking, so whoever had settled can find a better place to stand: all step aside first, then one by one.
+    let mut again: HashMap<&Id, Plan> = HashMap::new();
     for id in g.c.npcs.keys() {
-        let Some(a) = g.social.npc.actors.get(id) else { continue };
+        let Some(p) = plan(g, id) else { continue };
+        let Some(a) = g.social.npc.actors.get_mut(id).filter(|a| a.zone == zone && a.arrived) else { continue };
+        if (&p.zone, &p.spot, p.activity) == (&a.plan.zone, &a.plan.spot, a.plan.activity) { (a.plan.x, a.plan.y) = (-99.0, -99.0); again.insert(id, p); }
+    }
+    for id in g.c.npcs.keys() {
+        let new = again.remove(id).map(|p| settle_in(g, id, p));
+        let Some(a) = g.social.npc.actors.get_mut(id) else { continue };
         if a.zone != zone { continue; }
-        let (x, y) = zones::safe_pos(g, zone, &CAPS, a.x, a.y);
+        if let Some(p) = new { (a.x, a.y) = (p.x, p.y); a.plan = p; }
+        let (x, y) = (a.x, a.y);
+        let (x, y) = zones::safe_pos(g, zone, &CAPS, x, y);
         if let Some(a) = g.social.npc.actors.get_mut(id) { (a.x, a.y, a.entity) = (x, y, None); }
         show(g, id);
     }
@@ -220,17 +230,23 @@ fn cast(g: &mut Game) {
     }
 }
 
-/// A free tile for the plan: not solid, and not where another neighbour is heading.
+/// A free tile for the plan: not solid, not where another neighbour is heading, with elbow room
+/// where there is any. Whoever waits just inside a door leaves the doormat clear.
 fn settle_in(g: &Game, id: &str, mut plan: Plan) -> Plan {
-    if g.zones.contains_key(&plan.zone) { (plan.x, plan.y) = zones::safe_pos(g, &plan.zone, &CAPS, plan.x, plan.y); }
+    let loaded = g.zones.contains_key(&plan.zone);
+    if loaded { (plan.x, plan.y) = zones::safe_pos(g, &plan.zone, &CAPS, plan.x, plan.y); }
     if plan.activity == NpcActivity::Sleep { return plan; }
     let taken: HashSet<Tile> = g.social.npc.actors.iter().filter(|(k, a)| k.as_str() != id && a.plan.zone == plan.zone && a.plan.activity != NpcActivity::Sleep)
         .map(|(_, a)| tile(a.plan.x, a.plan.y)).collect();
     let (tx, ty) = tile(plan.x, plan.y);
-    if !taken.contains(&(tx, ty)) { return plan; }
-    let free = |t: Tile| !taken.contains(&t) && (!g.zones.contains_key(&plan.zone) || zones::walkable(g, &plan.zone, &CAPS, t.0, t.1));
-    let near = (-4..=4i32).flat_map(|dx| (-4..=4i32).map(move |dy| (dx * dx + dy * dy, (tx + dx, ty + dy)))).filter(|(_, t)| free(*t)).min();
-    if let Some((_, t)) = near { (plan.x, plan.y) = centre(t); }
+    let door = plan.zone != OVERWORLD && plan.spot == "entry";
+    if !door && !taken.contains(&(tx, ty)) { return plan; }
+    let free = |t: Tile| !taken.contains(&t) && (!loaded || zones::walkable(g, &plan.zone, &CAPS, t.0, t.1));
+    let far = |a: Tile, b: Tile| (a.0 - b.0).pow(2) + (a.1 - b.1).pow(2);
+    let near = (-6..=6i32).flat_map(|dx| (-6..=6i32).map(move |dy| (tx + dx, ty + dy)))
+        .filter(|t| free(*t) && !(door && far(*t, (tx, ty)) < 5))
+        .min_by_key(|t| (far(*t, (tx, ty)) + 16 * taken.iter().filter(|q| far(*t, **q) < 4).count() as i32, *t));
+    if let Some(t) = near { (plan.x, plan.y) = centre(t); }
     plan
 }
 
@@ -764,6 +780,32 @@ pub mod tests {
             let (a, b) = (g.spot("overworld", "ember_rim").unwrap(), g.spot("overworld", "lagoon_shore").unwrap());
             let path = find_path(&g, "overworld", tile(a.0, a.1), tile(b.0, b.1), MAX_VISITS);
             println!("  {:?} steps in {:?}", path.map(|p| p.len()), t.elapsed());
+        }
+    }
+
+    /// Half the village waits out the rain indoors: with elbow room, and never on the doormat.
+    #[test]
+    fn a_wet_afternoon_leaves_the_door_clear() {
+        let c = content();
+        for (zone, hour) in [("general_store", 14.5), ("bakery", 20.0), ("town_hall", 20.0), ("museum", 18.5)] {
+            // Looked in on from outside, and with somebody standing there as they come.
+            for early in [false, true] {
+                let mut g = Game::with_content(c, WorldSave { seed: 3, ..Default::default() });
+                let (p, _rx) = join(&mut g, "Ada");
+                if early { g.teleport_spot(p, zone, "entry"); }
+                at(&mut g, hour);
+                g.world.weather = Weather::Rain;
+                for _ in 0..90 { super::tick(&mut g); g.tick += 1; }
+                if !early { g.teleport_spot(p, zone, "entry"); }
+                for _ in 0..30 * 90 { super::tick(&mut g); g.tick += 1; }
+                let (ex, ey) = g.spot(zone, "entry").unwrap();
+                let here: Vec<_> = g.social.npc.actors.iter().filter(|(_, a)| a.zone == zone && a.plan.spot == "entry" && a.arrived).map(|(id, a)| (id, a.plan.x, a.plan.y)).collect();
+                assert!(here.len() > 1, "{zone} {early}: {here:?}");
+                for (i, a) in here.iter().enumerate() {
+                    assert!((a.1 - ex).hypot(a.2 - ey) > 1.9, "{zone} {early}: {a:?} blocks the door at {ex},{ey}");
+                    for b in &here[..i] { assert!((a.1 - b.1).hypot(a.2 - b.2) > 1.3, "{zone} {early}: {a:?} on top of {b:?}"); }
+                }
+            }
         }
     }
 
