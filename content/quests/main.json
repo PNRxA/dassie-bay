@@ -16,7 +16,7 @@
     "text": "Say hello to Nibbles in the general store, just west of the plaza",
     "goal": {"type": "talk", "npc": "nibbles"},
     "say": [
-     "Bronwyn sent you? A NEW CUSTOMER! I mean a new neighbour! I mean both! Here, a welcome discount: it's this bun. The bun is free.",
+     "Bronwyn sent you? A NEW CUSTOMER! I mean a new neighbour! I mean both! I had a welcome bun for you! It was a long morning! It was a VERY welcome bun!",
      "Pat the travel post on the plaza! Pat another one later and you can hop between them! Now go on up to Granny! She'll want to look at your face!"
     ]
    },
@@ -24,7 +24,7 @@
     "text": "Meet Granny Kopje by the baobab, north of here. Your map shows her",
     "goal": {"type": "talk", "npc": "granny"},
     "say": [
-     "So you're the one. Come here where I can get hold of you. Hm. Cold hands, good ears. You'll stay, I think.",
+     "So you're the one Bronwyn wrote to. Hm. Cold hands, good ears. You'll stay, I think.",
      "That big tree's the Great Baobab. She's asleep. We all live in her roots, more or less. Go and tell Bronwyn I approve."
     ]
    }

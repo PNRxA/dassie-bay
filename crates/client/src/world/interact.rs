@@ -10,7 +10,7 @@ use godot::prelude::*;
 /// The best thing in reach.
 pub struct Aim { pub at: Vector2, pub label: String, pub(super) act: Act }
 #[derive(Clone)]
-pub(super) enum Act { Send(ClientMsg), Tool(u8, i32, i32), Item(u8, i32, i32), Door(ClientMsg), Move(u32) }
+pub(super) enum Act { Send(ClientMsg), Tool(u8, i32, i32), Item(u8, i32, i32), Door(ClientMsg), Move(u32), /** What is in hand, at home */ Furnish }
 
 /// Furniture being placed or moved.
 pub struct Ghost { /** hotbar slot in hand when it began */ held: u8, pub item: Id, slot: Option<u8>, pub moving: Option<u32>, x: i32, y: i32, rot: u8, ok: bool }
@@ -89,6 +89,7 @@ impl World {
             Act::Tool(slot, x, y) => self.swing(slot, x, y, s),
             Act::Item(slot, x, y) => self.out.push(ClientMsg::UseItem { slot, x, y }),
             Act::Move(id) => self.start_move(id, s),
+            Act::Furnish => self.begin_place(s.held_slot, s),
         }
     }
 
@@ -362,6 +363,12 @@ impl World {
             return;
         }
         self.aim = if input && self.act.is_none() && self.iris_v > 0.6 { self.targets(map, s).into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).map(|a| a.1) } else { None };
+        // Nothing to reach for, a chair in hand and a room of one's own.
+        if self.aim.is_none() && input && self.act.is_none() && self.iris_v > 0.6 && s.zone.owned && s.zone.zone.starts_with("home:")
+            && let Some(d) = s.held().and_then(|h| content().item(&h.item)).filter(|d| matches!(d.kind, ItemKind::Furniture { .. })) {
+            let (x, y) = self.front();
+            self.aim = Some(Aim { at: v2((x as f32 + 0.5) * PX, (y + 1) as f32 * PX), label: format!("Place the {}", d.name.to_lowercase()), act: Act::Furnish });
+        }
         s.prompt = self.aim.as_ref().map(|a| a.label.clone());
         // Walking into a doorway is as good as asking.
         let want = Input::singleton().get_vector("move_left", "move_right", "move_up", "move_down") + v2(self.script.dir.0, self.script.dir.1);

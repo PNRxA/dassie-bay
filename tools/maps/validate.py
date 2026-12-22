@@ -13,7 +13,7 @@ CHARS = set(" DwhsdgmjfrbnipkCvFWcL")
 PROJECTS = ["fix_fountain", "repair_bridge", "relight_lighthouse", "rebuild_choir_hall", "clear_mine", "restore_springs", "mend_ferry", "moon_gate", "grand_baobab", "diving_bell"]
 NPCS = re.findall(r"^\| ([a-z]+) \|", (ROOT / "docs/IDS.md").read_text(), re.M)[1:]
 BELOW = {"marlow", "dulse"}  # their homes are in the Sunken Garden
-NEED = """spawn plaza plaza_bench plaza_stage fountain market dock dock_end baobab beach_fire beach_towels tidepools surf_rock farm_gate farm_field farm_barn
+NEED = """spawn plaza plaza_bench plaza_stage fountain market dock dock_end baobab baobab_roots beach_fire beach_towels tidepools surf_rock farm_gate farm_field farm_barn
 orchard beehives kopje_top kopje_sunrock kopje_sunrock2 kopje_mine kopje_lookout choir_rocks vale_gate vale_nest vale_swamp vale_ruins vale_falls woods_glade woods_pond
 woods_shrine woods_hollow skerries_dock skerries_ice skerries_igloo skerries_floe ember_foot ember_springs ember_rim ember_forge lagoon_shore lagoon_isle lagoon_glow
 lighthouse_point""".split() + [f"door_{z}" for z in ZONES] + ["door_ranch", "door_sunken_garden", *DIGS] + [f"home_{n}" for n in NPCS if n not in BELOW] + [
@@ -163,7 +163,7 @@ class Check:
     def interior(self):
         d, spots = self.d, {k: (int(v["x"]), int(v["y"])) for k, v in self.d["spots"].items()}
         ranch = d["id"].startswith("ranch")
-        for s in ("entry", "pasture", "pot", "shed", "nursery") if ranch else ("entry",) if d.get("dark") else ("entry", "counter"):
+        for s in ("entry", "pasture", "pot", "shed", "nursery") if ranch else ("entry",) if d.get("dark") or d["id"].startswith("home_") else ("entry", "counter"):
             if s not in spots: self.e("missing spot", s); return
         ex = [o for o in d["objects"] if o["kind"] == ("exit_home" if d["id"].startswith("home") else "exit_ranch" if ranch else f"exit_{d['id']}")]
         if len(ex) != 1: return self.e("needs one exit")

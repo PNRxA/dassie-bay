@@ -153,7 +153,7 @@ people leave by walking off, nothing is consumed that a restart could lose.
 - **"How did you make that?"** Once a day, at a friend's furniture, learn its recipe if the host knows it and it unlocks by *skill* within 3 levels
   of yours. Never cards, friendship or quest recipes, so Selkie's shop and the neighbours keep their point. **[cut 2]**
 - **Host.** 5 pebbles for each of the first three guests a day, the usual token.
-- **Solo.** On a day you have been out, a neighbour with 4 or more hearts may call (one day in three) and leaves a stamp in the book. `the_visitors_book` (Granny, after `room_in_the_roots`) counts these.
+- **Solo.** On a day you have been out, a neighbour with 4 or more hearts may call (one day in three) and leaves a stamp in the book. `the_visitors_book` (Granny, after `the_sleeping_tree`) counts these.
 - Ranches (part 3) add the other reason: a friend's coats.
 
 ### Tests and risks

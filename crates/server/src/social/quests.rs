@@ -73,11 +73,15 @@ pub fn offers(g: &Game, p: PlayerId, npc: &str) -> Vec<Id> {
     v.into_iter().take(MAX_OFFERS).map(|q| q.id.clone()).collect()
 }
 
+/// Is a neighbour waiting with the next page of the bay's own story? Then nothing smaller takes its place on the screen by itself.
+fn story_waits(g: &Game, p: PlayerId) -> bool { g.c.quests.values().any(|q| q.kind == QuestKind::Main && offerable(g, p, q)) }
+
 fn begin(g: &mut Game, p: PlayerId, id: &str) {
     let main = g.c.quests.get(id).is_some_and(|q| q.kind == QuestKind::Main);
+    let waits = story_waits(g, p);
     let Some(s) = g.save_mut(p) else { return };
     s.quests.active.insert(id.into(), QuestProgress::default());
-    if s.quests.tracked.is_none() || main { s.quests.tracked = Some(id.into()); }
+    if main || s.quests.tracked.is_none() && !waits { s.quests.tracked = Some(id.into()); }
     settle(g, p, id);
     sync(g, p);
 }
@@ -233,9 +237,11 @@ fn complete(g: &mut Game, p: PlayerId, q: &'static QuestDef) {
     // Leaving `active` before paying makes a second payout impossible.
     if s.quests.active.remove(&q.id).is_none() { return; }
     s.quests.done.insert(q.id.clone());
+    let waits = story_waits(g, p);
+    let Some(s) = g.save_mut(p) else { return };
     if s.quests.tracked.as_ref() == Some(&q.id) {
         let main = |id: &&Id| c.quests.get(*id).is_some_and(|q| q.kind == QuestKind::Main);
-        s.quests.tracked = s.quests.active.keys().find(main).or(s.quests.active.keys().next()).cloned();
+        s.quests.tracked = s.quests.active.keys().find(main).or(s.quests.active.keys().next().filter(|_| !waits)).cloned();
     }
     super::dialogue::heard_news(g, p, &q.id);
     sync(g, p);
@@ -295,6 +301,27 @@ mod tests {
         let mut q = json!({"id": id, "name": id, "kind": "side", "giver": "tilly", "summary": "", "offer": ["o"], "steps": [], "complete": ["done {name}"], "reward": {"pebbles": 10}});
         q.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         q
+    }
+
+    #[test]
+    fn a_favour_never_hides_who_has_the_next_page() {
+        let (mut g, p, _rx) = setup(json!([
+            quest("one", json!({"kind": "main", "steps": [{"text": "", "goal": {"type": "chop", "count": 1}}]})),
+            quest("two", json!({"kind": "main", "requires": [{"type": "quest", "quest": "one"}]})),
+            quest("rug", json!({"kind": "side"})),
+        ]));
+        let tracked = |g: &Game| g.save(p).unwrap().quests.tracked.clone();
+        begin(&mut g, p, "rug");
+        assert_eq!(tracked(&g), None, "`one` is waiting");
+        begin(&mut g, p, "one");
+        assert_eq!(tracked(&g).as_deref(), Some("one"));
+        let one = &g.c.quests["one"];
+        complete(&mut g, p, one);
+        assert_eq!(tracked(&g), None, "and now `two` is");
+        begin(&mut g, p, "two");
+        let two = &g.c.quests["two"];
+        complete(&mut g, p, two);
+        assert_eq!(tracked(&g).as_deref(), Some("rug"));
     }
 
     #[test]

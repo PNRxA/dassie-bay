@@ -43,6 +43,8 @@ struct Shown {
     casting: bool,
     held_at: f64,
     stalled: bool,
+    /// The very first steps in the bay: which keys walk.
+    lost: bool,
     feet: f32,
     hover_slot: Option<usize>,
 }
@@ -56,6 +58,8 @@ struct Snapshot {
 
 pub struct Hud {
     pub stalled: bool,
+    /// Where a newcomer stood on arriving, until they have walked a little.
+    landed: Option<(f32, f32)>,
     face: Gd<Control>,
     entry: Gd<LineEdit>,
     st: Rc<RefCell<Shown>>,
@@ -73,7 +77,7 @@ impl Hud {
     pub fn new(root: &mut Gd<Control>) -> Hud {
         let st = Rc::new(RefCell::new(Shown {
             s: Default::default(), toasts: vec![], fanfares: VecDeque::new(), fanfare_at: 0.0, gains: vec![], region: None, race: None, sleeping: None,
-            chat_at: -99.0, chat_open: false, casting: false, held_at: -99.0, stalled: false, feet: 0.0, hover_slot: None,
+            chat_at: -99.0, chat_open: false, casting: false, held_at: -99.0, stalled: false, lost: false, feet: 0.0, hover_slot: None,
         }));
         let me = st.clone();
         let mut face = full(paint(0.0, 0.0, move |p| draw(p, &me.borrow())));
@@ -86,7 +90,7 @@ impl Hud {
         entry.set_visible(false);
         entry.set_keep_editing_on_text_submit(false);
         root.add_child(&entry);
-        Hud { stalled: false, face, entry, st, last_region: None, last_held: (0, None), region_left: 0.0, said: None, draft: String::new() }
+        Hud { stalled: false, landed: None, face, entry, st, last_region: None, last_held: (0, None), region_left: 0.0, said: None, draft: String::new() }
     }
 
     pub fn reset(&mut self) {
@@ -289,6 +293,9 @@ impl Hud {
             }
         } else { self.region_left = 0.0; }
         st.stalled = self.stalled;
+        let new = s.me.quests.done.is_empty() && s.me.quests.active.get("welcome_to_the_bay").is_some_and(|p| p.step == 0);
+        let from = *self.landed.get_or_insert(s.pos);
+        st.lost = new && (s.pos.0 - from.0).hypot(s.pos.1 - from.1) < 2.0;
         st.feet = feet(s, self.face.get_size().y);
         let mouse = self.face.get_local_mouse_position();
         st.hover_slot = if visible && mouse_mode() { slot_at(self.face.get_size(), mouse) } else { None };
@@ -312,17 +319,23 @@ fn feet(s: &ClientState, view: f32) -> f32 {
     y - if room <= 0.0 { room / 2.0 } else { (y - 10.0 - view / 2.0).clamp(0.0, room) }
 }
 
+/// Words about somebody to see, and where they are at this hour.
+fn about(words: String, npc: &str, s: &ClientState) -> String {
+    match super::screens::npc_place(npc, s) { Some(place) => format!("{words} ({place})"), None => words }
+}
+
 /// Name, step, count, ready.
 type Tracked = (String, String, Option<(u32, u32)>, bool);
 /// The quest being followed.
 fn tracked(s: &ClientState) -> Option<Tracked> {
     let q = &s.me.quests;
     let Some(id) = q.tracked.as_ref().filter(|t| q.active.contains_key(*t)) else {
-        return super::screens::next_up(s).map(|d| ("Somebody's waiting".into(), format!("{} would like a word", text::npc_name(&d.giver)), None, false));
+        return super::screens::next_up(s).map(|d| ("Somebody's waiting".into(), about(format!("{} would like a word", text::npc_name(&d.giver)), &d.giver, s), None, false));
     };
     let d = content().quests.get(id)?;
     let p = q.active.get(id)?;
-    let (step, n) = text::quest_step(d, p);
+    let (mut step, n) = text::quest_step(d, p);
+    if p.ready && let Some(who) = text::quest_npc(d, p) { step = about(step, &who, s); }
     Some((d.name.clone(), step, n, p.ready))
 }
 
@@ -472,6 +485,16 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
         let tw = width(s) + 20.0;
         glass(p, r(((w - tw) / 2.0).floor(), line - 8.0, tw, 17.0), 1.0);
         p.text((w - tw) / 2.0 + 7.0, line - 3.0, &format!("{s}{dots}"), col::CREAM);
+    } else if st.lost && st.s.prompt.is_none() {
+        let keys = [(super::keys::walk_hint(), "walk"), (super::keys::any_hint("run"), "run")];
+        let tw = keys.iter().map(|(k, s)| cap_width(k) + read_width(s) + 16.0).sum::<f32>() - 1.0;
+        let (mut x, y) = (((w - tw) / 2.0).floor(), (h * 0.72).min(line - 8.0).floor());
+        glass(p, r(x, y, tw, 19.0), 1.0);
+        for (k, s) in &keys {
+            p.key(x + 4.0, y + 3.0, k);
+            p.read(x + cap_width(k) + 8.0, y + if big() { 4.0 } else { 6.0 }, s, col::CREAM);
+            x += cap_width(k) + read_width(s) + 16.0;
+        }
     } else if let Some(s) = st.s.prompt.as_ref().filter(|s| st.race.is_none() || !s.starts_with("Race:")) {
         let k = super::keys::any_hint("interact");
         let kw = cap_width(&k);

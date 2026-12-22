@@ -21,7 +21,7 @@
   "       FFF        ",
   "                  "
  ],
- "spots": {"counter": {"x": 8.5, "y": 7.5}, "entry": {"x": 8.5, "y": 12.5}},
+ "spots": {"entry": {"x": 8.5, "y": 12.5}},
  "objects": [
   {"kind": "nest_obj", "x": 4, "y": 3},
   {"kind": "wardrobe_obj", "x": 10, "y": 3},

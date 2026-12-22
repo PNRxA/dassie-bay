@@ -11,9 +11,9 @@
   "dislikes": ["headphones", "swordfish", "squid", "spicy_ramen"],
   "schedule": [
    {"hour": 5, "spot": "kopje_sunrock2", "activity": "sit"},
-   {"hour": 8, "spot": "baobab", "activity": "sit"},
+   {"hour": 8, "spot": "baobab_roots", "activity": "sit"},
    {"hour": 13, "spot": "plaza_bench", "activity": "sit"},
-   {"hour": 16, "spot": "baobab", "activity": "sit"},
+   {"hour": 16, "spot": "baobab_roots", "activity": "sit"},
    {"hour": 19, "spot": "beach_fire", "activity": "sing"},
    {"hour": 21, "spot": "home_granny", "activity": "sleep"}
   ],

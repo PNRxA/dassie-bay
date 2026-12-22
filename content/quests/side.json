@@ -347,7 +347,7 @@
   "giver": "granny",
   "summary": "Granny Kopje has been round to look at your burrow. She has said nothing about it, very loudly.",
   "requires": [
-   {"type": "quest", "quest": "room_in_the_roots"}
+   {"type": "quest", "quest": "the_sleeping_tree"}
   ],
   "offer": ["I popped my head round your door. It's lovely, pebble. It's lovely.", "It's a bit... your feet must be cold. Have you got a loom you can use? Veloria won't mind."],
   "steps": [
@@ -1388,7 +1388,7 @@
   "giver": "granny",
   "summary": "Granny Kopje says that a house isn't finished until somebody has written in it. She has put a book by your door.",
   "requires": [
-   {"type": "quest", "quest": "room_in_the_roots"}
+   {"type": "quest", "quest": "the_sleeping_tree"}
   ],
   "offer": [
    "Come here, my pebble. I've put a book by your door. It's for stamps. Folk come, and they put a paw to it, and then you've had them.",

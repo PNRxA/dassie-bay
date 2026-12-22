@@ -169,7 +169,6 @@ def home(tier):
     if tier == 3: m.many(("bed_obj", 19, 6), ("nest_obj", 22, 5), ("wardrobe_obj", 23, 5), ("storage_chest", 1, 3), ("home_upgrade_desk", 14, 3), ("mailbox", 15, 17), ("lamp_obj", 24, 17))
     if tier == 4: m.many(("bed_obj", 1, 16), ("nest_obj", 4, 15), ("wardrobe_obj", 31, 15), ("storage_chest", 34, 15), ("storage_chest", 35, 15), ("home_upgrade_desk", 9, 13), ("mailbox", 27, 26), ("lamp_obj", 11, 3), ("lamp_obj", 25, 3), ("lamp_obj", 27, 13))
     m.put("guestbook_obj", *{1: (8, 10), 2: (10, 12), 3: (10, 17), 4: (20, 26)}[tier])      # by the door, for visitors
-    m.spot("counter", ex[0], {1: 6, 2: 7, 3: 10, 4: 18}[tier], 0)
     return m
 
 

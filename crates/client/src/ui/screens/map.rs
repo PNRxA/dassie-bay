@@ -64,17 +64,23 @@ fn region_centres(m: &WorldMap) -> Vec<(Id, f32, f32)> {
     }
     m.region_ids.iter().enumerate().filter(|(i, _)| sum[i + 1].2 > 0.0).map(|(i, id)| (id.clone(), (sum[i + 1].0 / sum[i + 1].2) as f32, (sum[i + 1].1 / sum[i + 1].2) as f32)).collect()
 }
-/// Where in the overworld a neighbour is right now by their diary.
-fn npc_spot(npc: &str, s: &ClientState) -> Option<(f32, f32)> {
-    if s.zone.zone == "overworld" && let Some(e) = s.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id, .. } if id == npc)) { return Some((e.x, e.y)); }
-    let (c, n, m) = (content(), content().npcs.get(npc)?, content().maps.get("overworld")?);
-    let _ = c;
+/// Where a neighbour is right now by their diary: the place's id, and the spot in the overworld to walk to.
+fn whereabouts(npc: &str, s: &ClientState) -> Option<(&'static str, (f32, f32))> {
+    let (n, m) = (content().npcs.get(npc)?, content().maps.get("overworld")?);
+    if s.zone.zone == "overworld" && let Some(e) = s.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id, .. } if id == npc)) { return Some(("overworld", (e.x, e.y))); }
     let wet = matches!(s.world.weather, Weather::Rain | Weather::Storm | Weather::Snow) && !n.rainy_schedule.is_empty();
     let day = if wet { &n.rainy_schedule } else { &n.schedule };
     let h = s.time().hour();
     let e = day.iter().rfind(|e| e.hour <= h).or(day.last())?;
-    let spot = if e.zone == "overworld" { e.spot.clone() } else { format!("door_{}", e.zone) };
-    m.spots.get(&spot).map(|p| (p.x, p.y))
+    let p = if e.zone == "overworld" { m.spots.get(&e.spot) } else { m.spots.get(&format!("door_{}", e.zone)) }?;
+    Some((&e.zone, (p.x, p.y)))
+}
+fn npc_spot(npc: &str, s: &ClientState) -> Option<(f32, f32)> { whereabouts(npc, s).map(|w| w.1) }
+/// "Town Hall" or "Burrow Lane": where to look for a neighbour just now.
+pub fn npc_place(npc: &str, s: &ClientState) -> Option<String> {
+    let (zone, (x, y)) = whereabouts(npc, s)?;
+    if zone != "overworld" { return content().maps.get(zone).map(|m| m.name.clone()); }
+    content().maps.get(zone)?.region_at(x as i32, y as i32).map(|r| text::region_name(r))
 }
 
 /// The chart in a frame, with pins. `scale` pixels per tile; `view` = top-left tile.

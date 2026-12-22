@@ -35,7 +35,7 @@
   "                 FFF                  ",
   "                                      "
  ],
- "spots": {"counter": {"x": 18.5, "y": 18.5}, "entry": {"x": 18.5, "y": 26.5}},
+ "spots": {"entry": {"x": 18.5, "y": 26.5}},
  "objects": [
   {"kind": "lamp_obj", "x": 11, "y": 3},
   {"kind": "lamp_obj", "x": 25, "y": 3},

@@ -356,6 +356,7 @@ def village(m):
 def burrow_lane(m):
     m.building("great_baobab", 157, 57, "home")
     m.g[m.rect(154, 58, 166, 61) & m.is_("gfm")] = "p"; m.keep |= m.rect(153, 58, 168, 62)
+    m.spot("baobab_roots", 158, 59)  # for sitting beside the round door, not in it
     m.put("project_grand_baobab", 154, 60); m.put("mailbox", 165, 58); m.put("bench", 166, 61); m.put("lamp_post", 156, 62); m.put("lamp_post", 165, 62)
     # Once she is mended: lights and flowers all round the roots.
     for p in ((154, 58), (166, 58), (155, 55), (165, 55)): m.put("lamp_post", *p, only="grand_baobab")
