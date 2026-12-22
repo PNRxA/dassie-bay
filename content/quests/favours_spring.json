@@ -1,0 +1,834 @@
+[
+  {
+    "id": "favour_ankie_spring",
+    "name": "A Very Small Gate",
+    "kind": "favour",
+    "giver": "ankie",
+    "summary": "It's spring, and Ankie is building a gate that comes up to her knee. It isn't for her.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "ankie", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "There's going to be LAMBS! Up at the farm! And all the gates are MY size! A lamb can't work a latch that's my size!",
+      "So I'm putting a little gate IN the big gate! I need twelve bits of wood! I can't go myself, the trees see me coming! They LEAN!"
+    ],
+    "offer_again": [
+      "The little gate! The lambs went through it all day long! And then they grew, and they STILL went through it! They're wearing half of it!",
+      "Same again? Twelve? I'm making this one BENDIER!"
+    ],
+    "steps": [
+      {"text": "Bring Ankie twelve pieces of wood", "goal": {"type": "deliver", "npc": "ankie", "what": "wood", "count": 12}}
+    ],
+    "complete": [
+      "Twelve! That's the posts, and the latch, and one for if I sit on it! I've hung it so that it shuts behind them ever so slowly.",
+      "So that nobody's tail gets a fright. I know about tails."
+    ],
+    "complete_again": [
+      "Oh, lovely! One of the first lot came by while I was measuring. She's ENORMOUS now! She had a go at it, for old times' sake!",
+      "I'm leaving the dent in. It's a really good dent. I've carved her name under it."
+    ],
+    "reward": {"pebbles": 70, "friendship": [["ankie", 40]]}
+  },
+  {
+    "id": "favour_boulder_spring",
+    "name": "Listening to the Ground",
+    "kind": "favour",
+    "giver": "boulder",
+    "summary": "The spring thaw is in, and the ground has gone soft. Boulder would like to hear it.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "boulder", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Ground's soft. First time since the frost.",
+      "Dig a bit. Four, anywhere it sparkles. I'll listen from here."
+    ],
+    "offer_again": [
+      "Thaw's in. ... You remember the noise?",
+      "Four again. Don't rush the third one. Third's the good one."
+    ],
+    "steps": [
+      {"text": "Dig in four sparkling spots. Boulder will hear it from the kopje", "goal": {"type": "dig", "count": 4}}
+    ],
+    "complete": [
+      "Heard it. Goes \"chuff\". That's winter, letting go.",
+      "Can't dig and listen. Takes two."
+    ],
+    "complete_again": [
+      "There. \"Chuff.\"",
+      "Wrote it down, last time. Spelt it wrong. It's got two Fs."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["boulder", 40]]}
+  },
+  {
+    "id": "favour_bristle_spring",
+    "name": "For Nobody in Particular",
+    "kind": "favour",
+    "giver": "bristle",
+    "summary": "In spring the flounder come in close. Bristle would like two of them, and he'd like it understood that they aren't for him.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "bristle", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Flounder are in, off the beach. Two would do. They're not for me.",
+      "They're not for anybody. I happen to know a fellow who's partial, that's all, and he needn't be told."
+    ],
+    "offer_again": [
+      "Some flounder turned up on a certain deck, a while back. He told the whole dock that they'd jumped aboard. In formation.",
+      "I've let him have that. It'd be a pity, though, if they never did it again. Two, if they're running."
+    ],
+    "steps": [
+      {"text": "Bring Bristle two flounder. They bite off Sunrise Beach", "goal": {"type": "deliver", "npc": "bristle", "what": "flounder", "count": 2}}
+    ],
+    "complete": [
+      "Good clean fish. I'll be down by the ferry later on. I might put them down somewhere, to do up my boot.",
+      "I'm getting forgetful. I might not pick them up again."
+    ],
+    "complete_again": [
+      "That's them. I've tied a bit of ribbon on. It's the sort of thing a flounder would do, if it was showing off.",
+      "There was a jar of pickled samphire at the foot of the tower, after the last lot. It'll have washed up. With a lid on. And a spoon."
+    ],
+    "reward": {"pebbles": 125, "friendship": [["bristle", 40]]}
+  },
+  {
+    "id": "favour_bronwyn_spring",
+    "name": "A Jar for Every Desk",
+    "kind": "favour",
+    "giver": "bronwyn",
+    "summary": "There are six desks at the town hall, and one mayor to sit at them. Bronwyn feels that it's hard on the others, in spring.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "bronwyn", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "I've six desks at the town hall, dear, and only the one of me. The others do look so left out, now it's spring.",
+      "Six daisies would do it. One each. I've found the jars. I was looking for my glasses."
+    ],
+    "offer_again": [
+      "The desks have been asking, dear. Well. I've been asking, while sitting at them. It was so cheerful with the daisies.",
+      "Six, if you should pass any. I've labelled the jars, so that nobody puts a pencil in them. It was me. I put the pencil in."
+    ],
+    "steps": [
+      {"text": "Bring Bronwyn six daisies", "goal": {"type": "deliver", "npc": "bronwyn", "what": "daisy", "count": 6}}
+    ],
+    "complete": [
+      "Oh, how nice. I shall do my letters at a different one every day, and feel very popular.",
+      "This one's got a lean to it. That can be Thursday's. Thursdays do."
+    ],
+    "complete_again": [
+      "One, two... six. And Thursday's is leaning again! I was so hoping that it would.",
+      "I pressed the old ones in the minutes, dear. \"Present: six daisies. Apologies: none.\""
+    ],
+    "reward": {"pebbles": 100, "friendship": [["bronwyn", 40]]}
+  },
+  {
+    "id": "favour_clementine_spring",
+    "name": "Where I Can See Them",
+    "kind": "favour",
+    "giver": "clementine",
+    "summary": "Clementine would like somebody to plant carrots this spring. She doesn't want to eat them. She wants to watch them come up.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "clementine", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Would you plant some carrots? Four? It's the tops. They come up like, um. Like somebody peeping over a wall.",
+      "I'd do it here, but the ferns get jealous. Anywhere's fine. I go for walks. I'll find them."
+    ],
+    "offer_again": [
+      "I went to look at your carrots every evening, you know. From behind the hedge. I don't think they ever noticed.",
+      "Would you do me four more? I've got a little stool for it now. I haven't got any braver. I've just got comfier."
+    ],
+    "steps": [
+      {"text": "Plant four carrots, in any bit of tilled soil", "goal": {"type": "plant", "what": "carrot", "count": 4}}
+    ],
+    "complete": [
+      "Oh, good. I'll go round after supper. I won't touch. I only say \"well done\", and then I go home.",
+      "You can pull them when they're ready. I know that's what they're for. Just... don't tell me which day."
+    ],
+    "complete_again": [
+      "I've seen them. The one on the end's a bit behind the others. It was the one on the end before, as well. I think it's shy.",
+      "I told it there wasn't any hurry. And then I thought, oh. So that's how you say that to somebody."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["clementine", 40]]}
+  },
+  {
+    "id": "favour_coralie_spring",
+    "name": "Perch Go Abroad",
+    "kind": "favour",
+    "giver": "coralie",
+    "summary": "Captain Saltwick has told three customers that perch go abroad for the spring. Coralie would like two of them to be found at home.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "coralie", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Saltwick says there's no perch in spring. Says they go abroad. He's told three customers.",
+      "Catch two. River or pond. They needn't say anything. They've only got to be in."
+    ],
+    "offer_again": [
+      "He's at it again. Perch. Abroad. There's a postcard now. It's his handwriting, and he's spelt \"perch\" with a T.",
+      "Two, please. I'd go myself, but I'd enjoy it, and then he's won."
+    ],
+    "steps": [
+      {"text": "Catch two perch, in the river or a pond, by day", "goal": {"type": "catch", "what": "perch", "count": 2}}
+    ],
+    "complete": [
+      "Two. Both at home. Not so much as a suitcase.",
+      "I told him. He says that those are the two who couldn't get the time off. ... It's not over, this."
+    ],
+    "complete_again": [
+      "Local perch. Two. Good. I've put you down as the expert witness.",
+      "He asked if either of them had caught the sun. I looked. I actually looked. That stays in this shop."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["coralie", 40]]}
+  },
+  {
+    "id": "favour_dassington_spring",
+    "name": "Pressed for Time",
+    "kind": "favour",
+    "giver": "dassington",
+    "summary": "Every spring, Professor Dassington presses a bluebell for each decade he has kept the museum. He is up to four.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "dassington", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Bluebells, if you'd be so kind! Four! One for each decade that I have kept this museum. I press them in the visitors' ledger.",
+      "Strictly speaking, they are a kind of hyacinth. Strictly speaking, it's SPRING, and I don't care!"
+    ],
+    "offer_again": [
+      "It's bluebell time! And it's still four. One doesn't get another decade merely by asking. I did ask.",
+      "The last ones have gone the most beautiful brown. Twitch says that they look like proper exhibits. I was very moved."
+    ],
+    "steps": [
+      {"text": "Bring Dassington four bluebells, from Whisper Woods or the meadow", "goal": {"type": "deliver", "npc": "dassington", "what": "bluebell", "count": 4}}
+    ],
+    "complete": [
+      "Splendid specimens! Volume three, I think. Between \"Newts\" and \"Nobody Is Quite Sure\".",
+      "There's one in here from my very first spring. A single bluebell. I remember thinking the page looked rather empty. So it was."
+    ],
+    "complete_again": [
+      "Into the book! Now, do you see that smudge? That's your thumb, from last time. I've labelled it.",
+      "\"Thumb. Friendly. Provenance certain.\" There's not much in this building that I can say that about."
+    ],
+    "reward": {"pebbles": 90, "friendship": [["dassington", 40]]}
+  },
+  {
+    "id": "favour_dulse_spring",
+    "name": "Never Rounded Down",
+    "kind": "favour",
+    "giver": "dulse",
+    "summary": "There are a great many small ones about in the spring. Dulse has run out of things to count them with.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "dulse", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "I count with scallops, love. One shell, one somebody. But it's spring, and they've all had little ones, and I'm four short.",
+      "I could round down. I've never rounded down in my life."
+    ],
+    "offer_again": [
+      "I could do with four more scallops, love. The last lot are all spoken for. One of them's four foot long now.",
+      "I've still got his shell. I give it a click at bedtime, and round the wreck he comes. He has to duck."
+    ],
+    "steps": [
+      {"text": "Bring Dulse four scallops. There are plenty on Sunrise Beach", "goal": {"type": "deliver", "npc": "dulse", "what": "scallop", "count": 4}}
+    ],
+    "complete": [
+      "One, two, three, four. There. Nobody's been rounded.",
+      "You'd not believe the weight off. I'll sleep tonight. After I've been round and counted."
+    ],
+    "complete_again": [
+      "Four. Lovely. I've put them at the front of the tin. New ones like to see what's going on.",
+      "That's somebody's whole start in life, that is, going in a toffee tin. I always say good evening to them. It's only manners."
+    ],
+    "reward": {"pebbles": 80, "friendship": [["dulse", 40]]}
+  },
+  {
+    "id": "favour_flop_spring",
+    "name": "Loosening Up",
+    "kind": "favour",
+    "giver": "flop",
+    "summary": "Spring means slush, and slush means a stiff champion. Flop wants somebody to run a race while he does the hard part, which is shouting.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "flop", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "The champion wakes! The champion CREAKS! It's spring, the ice has gone to soup, and he's been lying on the same side since Tuesday!",
+      "Go and race! Any race! I'll warm up by doing the commentary! It uses muscles I haven't even GOT!"
+    ],
+    "offer_again": [
+      "It's the spring opener! The old team! You ran, and I shouted, and I pulled something in my neck! What a DAY that was!",
+      "Same again! Any course you like! I've done neck stretches! I've done them since breakfast! I can see my own BACK!"
+    ],
+    "steps": [
+      {"text": "Finish any race. The Village Dash starts in the plaza", "goal": {"type": "race", "course": "", "count": 1}}
+    ],
+    "complete": [
+      "And they're over the line! I couldn't see it from here, so I made it up! You were in front, and then there was a GOOSE!",
+      "Was there a goose? ... There's usually a goose. Anyway, I'm lovely and loose now. Thanks for being the legs."
+    ],
+    "complete_again": [
+      "What a race! I'd written you a new ending! You stop, just before the line, and you let the goose go first!",
+      "There wasn't a dry eye in the house! It was my eye! And then I touched my toes, folks! He's found out where they ARE!"
+    ],
+    "reward": {"pebbles": 60, "friendship": [["flop", 40]]}
+  },
+  {
+    "id": "favour_granny_spring",
+    "name": "Lambs and One Cloud",
+    "kind": "favour",
+    "giver": "granny",
+    "summary": "Granny Kopje is knitting the whole bay into a blanket. She has got as far as spring, and she has run out of lamb.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "granny", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "I'm knitting the bay, my pebble. All of it, for a blanket. I've got up to the lambs, and I've run out of lamb.",
+      "Three tufts. It catches on the thistles, up on the kopje. The sheep leave it there for me. They don't know that they do."
+    ],
+    "offer_again": [
+      "You know that blanket? I've had to put in more lambs. The first ones looked lonely.",
+      "Three tufts. And when you're back, stop and hold a corner. It's got a good bit bigger than me."
+    ],
+    "steps": [
+      {"text": "Bring Granny three tufts of wool. The kopje's the place for it", "goal": {"type": "deliver", "npc": "granny", "what": "wool_tuft", "count": 3}}
+    ],
+    "complete": [
+      "Ooh, feel that. That's never been told off in its life.",
+      "That's two lambs, and one over for a cloud. It's all the same stuff. Clouds have only got less to do."
+    ],
+    "complete_again": [
+      "There, they're in. Put your hand here. Feel that bump? That's the ones you brought before. They've settled.",
+      "I've done you as well, look. By the gate, with your arms full. I didn't need a pattern."
+    ],
+    "reward": {"pebbles": 85, "friendship": [["granny", 40]]}
+  },
+  {
+    "id": "favour_marlow_spring",
+    "name": "Something for the Edges",
+    "kind": "favour",
+    "giver": "marlow",
+    "summary": "The light comes down green in spring, and everything in Marlow's garden leans towards it. So do the flower beds. They want an edge.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "marlow", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Everything's leaning, now it's spring. I think that the beds are, too. They're not where I left them. I don't like to bring it up.",
+      "If there were three bits of coral along the side, they might take the hint. Only ones that the sea has finished with."
+    ],
+    "offer_again": [
+      "The edging has been a great success. The beds have stayed exactly where they were. It's the path that wanders, now.",
+      "Three more pieces, if you should happen to see any. There's no rush. It can't get far. It's a path."
+    ],
+    "steps": [
+      {"text": "Bring Marlow three bits of coral. Some wash up on Sunrise Beach", "goal": {"type": "deliver", "npc": "marlow", "what": "coral_piece", "count": 3}}
+    ],
+    "complete": [
+      "Oh, these are kind ones. There's not a sharp corner on them. You can tell that they've been sat on by a fish.",
+      "I'll put them in this evening. One, and then a little think, and then another one."
+    ],
+    "complete_again": [
+      "Thank you. I always put yours where I can see them from the gate. I was admiring them this morning, and I went to count them.",
+      "They go all the way round. I hadn't noticed. You've been and hemmed the whole garden."
+    ],
+    "reward": {"pebbles": 85, "friendship": [["marlow", 40]]}
+  },
+  {
+    "id": "favour_moss_spring",
+    "name": "The Loan of a Fern",
+    "kind": "favour",
+    "giver": "moss",
+    "summary": "In spring the ferns come up rolled tight, like scrolls. Moss would like to borrow three.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "moss", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "The ferns are still rolled up. Each of them is a scroll, and nobody has read it. Bring me three.",
+      "I will look at them, and then I will put them back. I believe that this is known as a library."
+    ],
+    "offer_again": [
+      "Spring. I came to the end of the last three ferns. They unrolled. I will not spoil it for you.",
+      "I should like three more. I am told that it is a series."
+    ],
+    "steps": [
+      {"text": "Bring Moss three fiddlehead ferns, from Whisper Woods", "goal": {"type": "deliver", "npc": "moss", "what": "fern_fiddle", "count": 3}}
+    ],
+    "complete": [
+      "This one says nothing yet. This one says nothing yet. This one... also nothing. How full they are.",
+      "Here is a little something for your trouble. I have kept the receipt. Nobody is to read anything into that."
+    ],
+    "complete_again": [
+      "Thank you. I have learned to read slowly. In another life I was paid by the page.",
+      "This one is very like the first one you brought me. Or I am very like I was. One of us has been consistent."
+    ],
+    "reward": {"pebbles": 80, "friendship": [["moss", 40]]}
+  },
+  {
+    "id": "favour_nerida_spring",
+    "name": "Drawn from Life",
+    "kind": "favour",
+    "giver": "nerida",
+    "summary": "Dr. Nerida is drawing a caterpillar this spring. The caterpillar has not been told, and has not been found.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "nerida", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "One: the caterpillars are out. Two: they won't hold still. Three: by the time I've drawn the front, the back has left.",
+      "Would you catch one, count its feet properly, and come and tell me? I've only left room for a small number."
+    ],
+    "offer_again": [
+      "I need another caterpillar. One: the drawing came out very well. Two: he's since become a moth. Three: he says that it's nothing like him.",
+      "Same method, please. Catch, count, report. People think that science is finding things out. It's mostly going back to check."
+    ],
+    "steps": [
+      {"text": "Catch a caterpillar. They're on tree trunks, by day", "goal": {"type": "catch", "what": "caterpillar", "count": 1}}
+    ],
+    "complete": [
+      "Sixteen? I see. And six of those are its real feet, and the other ten are only helping?",
+      "I'm writing that down. \"The other ten are only helping.\" I went into marine biology, and I've never been so moved by a leg."
+    ],
+    "complete_again": [
+      "Sixteen again! I know it's always sixteen. I still had my fingers crossed, on both hands. It makes it hard to hold the pencil.",
+      "Twitch has looked over the drawing. One: the legs are right. Two: the spots are right. Three: apparently I've given it your eyes."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["nerida", 40]]}
+  },
+  {
+    "id": "favour_nibbles_spring",
+    "name": "The Shelf with a Hat On",
+    "kind": "favour",
+    "giver": "nibbles",
+    "summary": "Nibbles has had a spring clean, and now one of his shelves is empty. He couldn't bear to look at it, so he has put a hat on it.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "nibbles", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "SPRING CLEAN! I've dusted a whole shelf! And now there's nothing ON it! I put a hat there so that it wouldn't feel bad!",
+      "Four turnips! Home-grown! You can't go wrong! It says \"shop\"! It says \"dinner\"! It says \"TURNIP\"!"
+    ],
+    "offer_again": [
+      "You know those turnips? GONE! In a DAY! I'd not even put the sign up! ... I gave them away. But QUICKLY! What a TURNOVER!",
+      "Four more! Same shelf! I've got the hat back on it, and it's not helping!"
+    ],
+    "steps": [
+      {"text": "Bring Nibbles four turnips. They grow in spring, from the seed stall", "goal": {"type": "deliver", "npc": "nibbles", "what": "turnip", "count": 4}}
+    ],
+    "complete": [
+      "LOOK at them! All in a row! That's not a shelf, that's a CHOIR!",
+      "I'm not going to sell them. I'm going to let people NEARLY buy them. It gives them something to think about on the way home."
+    ],
+    "complete_again": [
+      "They're BACK! People come in and they don't say hello now! They say, \"Any turnips?\" It's a CATCHPHRASE! I've got a CATCHPHRASE!",
+      "I've done them a little sign. \"Turnips! Ask About Our Hat!\" Nobody's asked about the hat yet. I'm READY for them."
+    ],
+    "reward": {"pebbles": 215, "friendship": [["nibbles", 40]]}
+  },
+  {
+    "id": "favour_parker_spring",
+    "name": "A Wave, Slowly",
+    "kind": "favour",
+    "giver": "parker",
+    "summary": "The birds are trying out new songs this spring, and Yowl has notes for them. Parker would like to send him a wave. A slow one.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "parker", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Hear that? Yowl's up there telling the birds they came in early. He does it every spring. They never take the notes.",
+      "Could you go give him a wave from me? Take your time over it. He'll know who it's from. I'm the only slow one he knows."
+    ],
+    "offer_again": [
+      "Hey. It's wave season. He told me the last one dragged. He told me twice. He did an impression.",
+      "So I'd kind of like to do it again. Maybe leave a gap in the middle this time. Let it breathe."
+    ],
+    "steps": [
+      {"text": "Wave to Yowl from Parker: use any emote beside him. Slowly", "goal": {"type": "emote", "near_npc": "yowl"}}
+    ],
+    "complete": [
+      "Did he say, \"TOO LATE\"? ... Nice. That's hello, in Yowl.",
+      "I could've gone up there, I guess. But then it's just me saying hi. This way there's an arrangement."
+    ],
+    "complete_again": [
+      "Mmm. I heard him from here. \"WHAT was THAT?\" That's a good review. He only asks when he wants to know.",
+      "One of these days he's gonna wave back. It'll be so quick we'll both miss it. Keep an eye out, friend."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["parker", 40]]}
+  },
+  {
+    "id": "favour_pip_spring",
+    "name": "A Question for a Crab",
+    "kind": "favour",
+    "giver": "pip",
+    "summary": "Pip has a question about spring that only a crab could answer. The crabs have stopped coming when Pip calls.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "pip", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Do crabs KNOW when it's spring? Or do they only get warm, and think that they're in a good mood?",
+      "I want to ask one, but they've started hiding! I only asked them SIX things! Can you catch one? You've got a calmer face!"
+    ],
+    "offer_again": [
+      "I've been thinking about that crab, and what if we asked it WRONG? What if it was just being POLITE?",
+      "Can you catch another one, and ask if the first one was telling the truth? Don't say that it was my idea! They KNOW me!"
+    ],
+    "steps": [
+      {"text": "Catch a crab on the shore, and put the question to it", "goal": {"type": "catch", "what": "crab", "count": 1}}
+    ],
+    "complete": [
+      "What did it say? Did it go sideways? Was it sideways LEFT, or sideways RIGHT?",
+      "That's a yes! I think! What if left's only a yes in the MORNING? Oh no. Now I've got two questions!"
+    ],
+    "complete_again": [
+      "It WAVED? With the big claw or the little claw? What if they've been waving the whole TIME, and we thought it was walking?",
+      "I've got a page that's only for crabs now! Your name's at the top, because you're the one they talk to!"
+    ],
+    "reward": {"pebbles": 60, "friendship": [["pip", 40]]}
+  },
+  {
+    "id": "favour_pterry_spring",
+    "name": "Spares",
+    "kind": "favour",
+    "giver": "pterry",
+    "summary": "Pterry is doing the spring inventory at the post office. It says that there should be three spare feathers. There are not.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "pterry", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Spring inventory! Stamps, string, sealing wax, spares. We appear to be short of spares. Feathers, three.",
+      "They needn't match. It's purely so that the shelf marked \"Spares\" has something on it. An empty shelf invites questions."
+    ],
+    "offer_again": [
+      "Inventory. Stamps, yes. String, yes. Spares... I used the spares. There was a hat that wanted cheering up.",
+      "All right. It was my hat. Three feathers, please, and I'd be obliged if one of them was a bit much."
+    ],
+    "steps": [
+      {"text": "Bring Pterry three feathers. They turn up all over the bay", "goal": {"type": "deliver", "npc": "pterry", "what": "feather", "count": 3}}
+    ],
+    "complete": [
+      "Gull, tern, and... pigeon. Good, sturdy, administrative feathers.",
+      "I shall file them in order of cheerfulness. No, I shan't tell you which is which. They'd only start to compare."
+    ],
+    "complete_again": [
+      "Oh, that IS a bit much. That's going at the front.",
+      "I've gone back through the records. We only ever run short in the spring, when you're about. I'm starting to doubt my own inventory."
+    ],
+    "reward": {"pebbles": 65, "friendship": [["pterry", 40]]}
+  },
+  {
+    "id": "favour_rexford_spring",
+    "name": "The Top Bed",
+    "kind": "favour",
+    "giver": "rexford",
+    "summary": "Rexford has a window box for his spring herbs. He put it up himself, standing on a chair. Then he gave back the chair.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "rexford", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "I planted PARSLEY! In the window box! It has come up! It is GLORIOUS! It is a foot and a half above my ARMS!",
+      "It NODS at me, {name}! It KNOWS! Bring me four sprigs from some humbler, LOWER garden!"
+    ],
+    "offer_again": [
+      "The window box! ACT TWO! I demanded that it be lowered! And it WAS lowered! By the thickness of a BISCUIT!",
+      "Four sprigs, old friend! I have been a king, a storm and a wolf! I will NOT be upstaged by a GARNISH!"
+    ],
+    "steps": [
+      {"text": "Bring Rexford four sprigs of parsley. It grows in spring and summer", "goal": {"type": "deliver", "npc": "rexford", "what": "parsley", "count": 4}}
+    ],
+    "complete": [
+      "Ahh! Green! Willing! Within REACH! Into the butter with you, my darlings!",
+      "And let the ones upstairs WATCH. Let them see what comes to parsley that takes DIRECTION!"
+    ],
+    "complete_again": [
+      "You enter bearing GREENERY! There ought to be trumpets! There ought at LEAST to be a triangle!",
+      "The ones upstairs have gone to seed, you know. All that height, and no supper to be in. I went out and read to them for a bit."
+    ],
+    "reward": {"pebbles": 150, "friendship": [["rexford", 40]]}
+  },
+  {
+    "id": "favour_saltwick_spring",
+    "name": "The Ship's Mouse",
+    "kind": "favour",
+    "giver": "saltwick",
+    "summary": "The spring tides have got into the ferry's timbers, and she squeaks. Captain Saltwick has told everybody that it's a mouse.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "saltwick", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "She's got a squeak, the old barge. It's the spring tides. I've been telling the passengers that it's the ship's mouse.",
+      "But now they've started bringing him cheese. Four bits of driftwood for wedges, and I can tell them that he's retired."
+    ],
+    "offer_again": [
+      "The squeak's back! I had to say he'd only gone to fetch his sister. Now she's aboard as well. You can hear it. It's in harmony.",
+      "Four bits of driftwood, shipmate. And I'll have to think them up something nice. Folk have got attached."
+    ],
+    "steps": [
+      {"text": "Bring Saltwick four bits of driftwood, from Sunrise Beach", "goal": {"type": "deliver", "npc": "saltwick", "what": "driftwood", "count": 4}}
+    ],
+    "complete": [
+      "That's the stuff. In she goes, and... hear that? Not a peep! He's packed his trunk, and he's gone!",
+      "There was a do. There were little hats. He made a speech, but it was all in the one note."
+    ],
+    "complete_again": [
+      "That's them settled. They've bought a small hotel, just round the point. She does the breakfasts.",
+      "There was a parcel on deck this morning. Cheddar, and a card. \"Good luck with the hotel.\" I'd know that handwriting. That's CORALIE'S."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["saltwick", 40]]}
+  },
+  {
+    "id": "favour_selkie_spring",
+    "name": "Something on Toast",
+    "kind": "favour",
+    "giver": "selkie",
+    "summary": "The woods smell of garlic in spring. Selkie has been asked a great many deep questions this week, and she would like some lunch.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "selkie", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "I've been called mysterious four times since Monday. It makes one so hungry.",
+      "The wild garlic's up, in the woods. Three would do. I want something on toast that nobody has ever written a song about."
+    ],
+    "offer_again": [
+      "It's spring. The moon is new, the tide is listening, and I want garlic on toast.",
+      "Three, as before. I've been gazing at the horizon since the snow went. People thought it was longing. It was. It was for this."
+    ],
+    "steps": [
+      {"text": "Bring Selkie three wild garlic, from Whisper Woods", "goal": {"type": "deliver", "npc": "selkie", "what": "wild_garlic", "count": 3}}
+    ],
+    "complete": [
+      "There. Smell that? It's the least enigmatic smell in the whole world.",
+      "Someone will come down to the shore tonight, and ask me what the sea dreams of. And I'm going to breathe on them."
+    ],
+    "complete_again": [
+      "You've brought the little ones. They're the strongest. Either you remembered, or you guessed. I've never minded which.",
+      "Sit down, it's hot. I'll tell you what the sea dreams of, if you'll pass the salt."
+    ],
+    "reward": {"pebbles": 80, "friendship": [["selkie", 40]]}
+  },
+  {
+    "id": "favour_stig_spring",
+    "name": "Before the Damp",
+    "kind": "favour",
+    "giver": "stig",
+    "summary": "Rust season. Stig wants copper for new hinges, before the spring damp gets into the old ones.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "stig", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Damp's coming up. Every hinge on the lane'll be crying by the weekend.",
+      "Copper doesn't mind the wet. Five lumps of ore. There's plenty on the kopje."
+    ],
+    "offer_again": [
+      "Hinges. That time again. None of the ones you did me copper for has made a sound.",
+      "There's more lane than you'd think. Five."
+    ],
+    "steps": [
+      {"text": "Bring Stig five copper ore. The kopje's full of it", "goal": {"type": "deliver", "npc": "stig", "what": "copper_ore", "count": 5}}
+    ],
+    "complete": [
+      "Good weight. That's the bakery, the post office, and Granny's back gate.",
+      "Nobody'll notice. That's how you know it's a good hinge."
+    ],
+    "complete_again": [
+      "That'll do. ... Granny came by. Says that her gate's gone too quiet. Can't hear who's coming.",
+      "So I put the squeak back. Just hers. Took me longer than the other nine."
+    ],
+    "reward": {"pebbles": 90, "friendship": [["stig", 40]]}
+  },
+  {
+    "id": "favour_sunny_spring",
+    "name": "Dress Code",
+    "kind": "favour",
+    "giver": "sunny",
+    "summary": "Sunny's spring basking class starts today. There is a dress code, and it's a daisy.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "sunny", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "New spring class! Starts TODAY! Everybody's stiff! Everybody's a bit shy! You know what fixes that? A DAISY! Behind the EAR!",
+      "Nobody can be tense in a daisy! It can't be DONE! Five, please! It's a small class! It's EXCLUSIVE!"
+    ],
+    "offer_again": [
+      "Daisy season! Moss wore his last one till it fell OFF! He said he was \"letting it leave\"! It took NINE DAYS!",
+      "Five more! They've all signed up AGAIN! To lie down! They already know HOW! They just LIKE it!"
+    ],
+    "steps": [
+      {"text": "Bring Sunny five daisies, for behind ears", "goal": {"type": "deliver", "npc": "sunny", "what": "daisy", "count": 5}}
+    ],
+    "complete": [
+      "YES! One for Moss! One for Moss's OTHER ear! He'll say that he doesn't need it, and then he'll breathe IN!",
+      "See that? You only HELD them, and both your shoulders came down! I SAW them go! They're ELEVATORS!"
+    ],
+    "complete_again": [
+      "Perfect! Quick, get one behind your ear, before the class sees! ... Too late! They think you're the TEACHER! Look CALM!",
+      "Oh, that's GOOD. That's really good. They've all gone quiet! What are you DOING? Is it NOTHING? It's SO well done!"
+    ],
+    "reward": {"pebbles": 90, "friendship": [["sunny", 40]]}
+  },
+  {
+    "id": "favour_tilly_spring",
+    "name": "It's a Wrist",
+    "kind": "favour",
+    "giver": "tilly",
+    "summary": "Everything's coming up at once, as it does in spring, and Tilly is doing it all left-handed. There's nothing wrong with the right. She has said so.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "tilly", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Right. It's all coming up, and it all wants a drink. Water twelve of them. Yours, mine, anybody's. Wet's wet.",
+      "What? I'm holding it like this because I like holding it like this. It's a wrist. I've got another one."
+    ],
+    "offer_again": [
+      "You again. Good. No, the wrist's fine. It's a knee this time. Don't look at it.",
+      "Twelve plants want watering. And I'll have you know that I'm asking BEFORE I've fallen over anything. That's progress."
+    ],
+    "steps": [
+      {"text": "Water twelve plants. Yours, Tilly's, anybody's", "goal": {"type": "water", "count": 12}}
+    ],
+    "complete": [
+      "All twelve? Good. ... It was the wheelbarrow. It won. Not a word to Ankie, or she'll build me something.",
+      "Feels better already, that. Funny how a thing eases off when it's not only you doing it."
+    ],
+    "complete_again": [
+      "That's them seen to. I sat down while you did it. Outdoors, in daylight. If anybody asks, I was inspecting a bench.",
+      "Ankie heard about the wrist. So there's a ramp now. I've nothing that needs a ramp. I go up and down it of an evening. It's a grand ramp."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["tilly", 40]]}
+  },
+  {
+    "id": "favour_twitch_spring",
+    "name": "The Flowerpot's Open",
+    "kind": "favour",
+    "giver": "twitch",
+    "summary": "Twitch has a flowerpot on Granny Kopje's roof. It opens for the spring today, and somebody has to tell the ladybugs.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "twitch", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "I've got a flowerpot on the ROOF! It's got straw in! It's for LADYBUGS! They've only just woken UP, and they've got nowhere to GO!",
+      "But they don't know about it yet! Can you catch two and TELL them? Do a nice voice! Say that there's a VIEW!"
+    ],
+    "offer_again": [
+      "The flowerpot's open AGAIN! I counted all the guests! Thirty-one! That's a hundred and eighty-six LEGS! On ONE ROOF!",
+      "Can you tell two NEW ones? The old ones know already! They've told their MUMS!"
+    ],
+    "steps": [
+      {"text": "Catch two ladybugs, by day, and tell them about the flowerpot", "goal": {"type": "catch", "what": "ladybug", "count": 2}}
+    ],
+    "complete": [
+      "What did they DO? Did they open their WINGS? That's them checking for their LUGGAGE!",
+      "I've put out a lid of water and a tiny flag! Nobody's come yet! But I saw one go past, and it went past really SLOWLY!"
+    ],
+    "complete_again": [
+      "They're COMING! The flag's up! I've done a second flowerpot, in case anybody SNORES!",
+      "There was one waiting on the edge before I'd even got the straw in! She was just STANDING there! With her arms folded! ALL of them!"
+    ],
+    "reward": {"pebbles": 60, "friendship": [["twitch", 40]]}
+  },
+  {
+    "id": "favour_veloria_spring",
+    "name": "An Unkind Hem",
+    "kind": "favour",
+    "giver": "veloria",
+    "summary": "Veloria has made a coat for the spring. It's a good coat, with an unkind hem.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "veloria", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "Spring coat, lovely coat, wrong hem, it scratches, feel that, no, don't. Somebody's going to have that next to their KNEES.",
+      "Wool, darling, three tufts, the fluffy sort, off the thistles, up on the kopje, off you go, thank you, mind your own hem."
+    ],
+    "offer_again": [
+      "The hem, darling, you remember the hem, they ALL want the hem now, they come in and say \"the soft one\", they don't even ask to see it.",
+      "Three tufts, same as before. I'd send Stig, but he'd iron them."
+    ],
+    "steps": [
+      {"text": "Bring Veloria three tufts of wool. It catches on the kopje", "goal": {"type": "deliver", "npc": "veloria", "what": "wool_tuft", "count": 3}}
+    ],
+    "complete": [
+      "Oh, that's better. Shut your eyes and feel. There, you see? It's stopped arguing.",
+      "That's all tailoring is. You find out where a thing's cross, and you put something soft there. I've built a career on it."
+    ],
+    "complete_again": [
+      "Yes, that, exactly that, you've picked the good ones, you've got cleverer hands than you had. I can tell from how you've rolled it.",
+      "I've done your collar as well. When? Just now, while you were talking. You weren't? Well, one of us was."
+    ],
+    "reward": {"pebbles": 85, "friendship": [["veloria", 40]]}
+  },
+  {
+    "id": "favour_yowl_spring",
+    "name": "Warm UP",
+    "kind": "favour",
+    "giver": "yowl",
+    "summary": "Every spring, the birds come in before the downbeat. Maestro Yowl wants somebody to show them how a song is begun.",
+    "requires": [
+      {"type": "season", "season": "spring"},
+      {"type": "friendship", "npc": "yowl", "level": 3},
+      {"type": "quest", "quest": "the_dry_fountain"}
+    ],
+    "offer": [
+      "(Agitato) The BIRDS! It is SPRING, and they are IMPROVISING! Not ONE of them has warmed UP!",
+      "You will sing! Any song! Any stage! Forty points, or thereabouts! I want them to hear what a BEGINNING sounds like!"
+    ],
+    "offer_again": [
+      "(Allegro) They have FORGOTTEN! All of it! One winter, and it's gone clean out of their HEADS! Once MORE, {name}! For the WRENS!",
+      "Warm up! UP, I say! Begin at the ankles!"
+    ],
+    "steps": [
+      {"text": "Sing any song on a choir stage, scoring 40 or more. There's one in the plaza", "goal": {"type": "sing", "song": "", "min_score": 40}}
+    ],
+    "complete": [
+      "(Listening) ... Do you hear? The blackbird! He WAITED! He waited for the end of the BAR!",
+      "I have been shouting at that bird since MARCH! And you go and do it by SINGING! It never CROSSED my mind!"
+    ],
+    "complete_again": [
+      "The blackbird did your second verse! With ORNAMENTS! He's been PRACTISING! In the off-season! In a HEDGE!",
+      "(Con affetto) I always say that they come to that branch to be corrected. I looked today. They were all facing YOUR way."
+    ],
+    "reward": {"pebbles": 60, "friendship": [["yowl", 40]]}
+  }
+]
