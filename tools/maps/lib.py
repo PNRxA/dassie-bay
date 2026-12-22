@@ -269,7 +269,10 @@ class Map:
             if not (1 <= a < self.w - 1 and 1 <= b < self.h - 1): return False
             if self.solid[b, a] or self.used[b, a] or self.g[b, a] not in on: return False
             if w and self.keep[b, a]: return False
-        if w == 0: return not self.keep[y, x]
+        if w == 0:
+            W, H = SIZES[kind]["sprite"] if "flat" in SIZES[kind]["flags"] else (16, 16)
+            under = self.g[y - H // 16 + 1:y + 1, x:x + W // 16]
+            return not self.keep[y, x] and bool(np.isin(under, list(on)).all())
         if margin and self.solid[max(0, y - h + 1 - margin):y + margin + 1, max(0, x - margin):x + w + margin].any():
             return False
         # Open tiles around the footprint must stay connected to each other.

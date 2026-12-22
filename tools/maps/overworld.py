@@ -282,7 +282,7 @@ def link(m, x, y, width=1.7):
     m.road([(x + .5, y + .5), mid, (tx + .5, ty + .5)], width, ch=m.g[ty, tx] if m.g[ty, tx] in "dn" else "p", over="gmfsdjrbn")
 
 
-def travel(m, x, y): m.put("travel_post", x, y); m.low[y:y + 4, x - 1:x + 2] = True; m.keep[y:y + 3, x - 1:x + 2] = True
+def travel(m, x, y, only=None): m.put("travel_post", x, y, only=only); m.low[y:y + 4, x - 1:x + 2] = True; m.keep[y:y + 3, x - 1:x + 2] = True
 
 
 def sign(m, x, y, text): m.put("signpost", x, y, text=text); m.keep[y + 1, x] = True; m.low[y:y + 4, x] = True
@@ -551,7 +551,7 @@ def lagoon(m):
 def skerries(m):
     pier = m.rect(166, 192, 169, 206)
     m.g[pier & m.is_("Dw")] = "k"; m.g[m.rect(164, 192, 171, 194)] = "k"; m.keep |= pier | m.rect(164, 192, 171, 194)
-    m.spot("skerries_dock", 168, 205); travel(m, 172, 206) if m.g[206, 172] in "np" else travel(m, 171, 207)
+    m.spot("skerries_dock", 168, 205); travel(m, 172, 206, only="mend_ferry")
     m.put("igloo", 147, 217); m.shade("igloo", 147, 217); m.spot("home_flop", 148, 218); m.spot("skerries_igloo", 151, 219)
     m.keep |= m.rect(146, 218, 153, 220)
     # The belly-slide: one long ribbon of ice from the knoll, right round the island and home.

@@ -142,7 +142,7 @@ def museum():
     # Upper gallery and the four smaller wings.
     m.put("statue_founders", 30, 19); m.many(("bench", 25, 19), ("bench", 36, 19), ("plant_pot_obj", 22, 15), ("plant_pot_obj", 41, 15), ("lamp_obj", 24, 23), ("lamp_obj", 39, 23), ("rug_obj", 30, 21), ("plant_pot_obj", 22, 23), ("plant_pot_obj", 41, 23), ("bookshelf_obj", 30, 15), ("bookshelf_obj", 32, 15))
     for x0, y0, x1, y1, wing in (*[(*rooms[k], k) for k in ("bugs", "shells")],):
-        for y in (y0 + 1, y0 + 4, y1 - 3, y1): m.row("display_case", [x for x in range(x0 + 1, x1, 3) if m.g[y, x] == "F"], y)
+        for y in (y0 + 1, y0 + 4, y1 - 3, y1): m.row("display_case", [x for x in range(x0 + 2, x1, 3) if m.g[y, x] == "F"], y)
         m.many(("plant_pot_obj", x0, y0), ("plant_pot_obj", x1, y0), ("bench", x0 + 8, y0 + 6), ("lamp_obj", x0, y1), ("lamp_obj", x1, y1))
         m.spot(f"wing_{wing}", x0 + 9, y0 + 7, 0)
     for wing in ("minerals", "relics"):
