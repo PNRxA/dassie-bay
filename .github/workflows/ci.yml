@@ -7,9 +7,10 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request replaces the run in progress. On main every run that started finishes.
+# A newer push to a pull request replaces the run in progress. On main every commit gets its own run, so one
+# that waits long for a macOS machine holds up nobody.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
