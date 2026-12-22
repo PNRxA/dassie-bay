@@ -186,6 +186,11 @@ impl Screen for MapScreen {
             note = format!("{}: {}", d.name, text::quest_step(d, p).0);
             if let Some(n) = text::quest_npc(d, p) && let Some((x, y)) = npc_spot(&n, s) { pins.push(Pin { x, y, what: What::Quest(text::npc_name(&n)) }); }
         }
+        if let Some(d) = super::quests::next_up(s) {
+            let n = text::npc_name(&d.giver);
+            note = format!("{n} would like a word.");
+            if let Some((x, y)) = npc_spot(&d.giver, s) { pins.push(Pin { x, y, what: What::Quest(n) }); }
+        }
         let me = my_place(s);
         if let Some((x, y)) = me { pins.push(Pin { x, y, what: What::Me(s.me.appearance.clone()) }); }
         let (w, h) = (426.0, 160.0);
@@ -215,10 +220,12 @@ impl Screen for MapScreen {
 pub struct TravelScreen { sel: Option<u32> }
 impl Screen for TravelScreen {
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
-        let all = posts();
+        // Posts already found come first.
+        let mut all = posts();
+        all.sort_by_key(|p| !cx.s.me.travel.contains(&p.0));
         let me = my_place(cx.s).unwrap_or_default();
         let here = all.iter().min_by(|a, b| { let d = |o: &MapObject| (o.x as f32 - me.0).hypot(o.y as f32 - me.1); d(a.1).total_cmp(&d(b.1)) }).map(|a| a.0);
-        if self.sel.is_none() { self.sel = all.iter().map(|a| a.0).find(|i| Some(*i) != here && cx.s.me.travel.contains(i)); }
+        if self.sel.is_none() { self.sel = all.iter().map(|a| a.0).find(|i| Some(*i) != here && cx.s.me.travel.contains(i)).or(here); }
         let rows: Kids = all.iter().map(|(i, o)| {
             let (i, open, here) = (*i, cx.s.me.travel.contains(i), Some(*i) == here);
             let name = if open { post_name(o) } else { "Not found yet".into() };

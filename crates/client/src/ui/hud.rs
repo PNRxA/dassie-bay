@@ -186,7 +186,7 @@ impl Hud {
                 push(Queued::Sfx("mail"));
                 self.toast(Some("icon_mail".into()), "You've got post!", col::BLUE);
             }
-            ServerMsg::QuestDone { quest, reward } => self.fanfare(Fanfare { icon: "marker_done".into(), over: "Quest complete".into(), title: text::quest_name(quest), sub: String::new(), rewards: text::reward(reward), portrait: false, sfx: "quest_done" }),
+            ServerMsg::QuestDone { quest, reward } => self.fanfare(Fanfare { icon: "star".into(), over: "Quest complete".into(), title: text::quest_name(quest), sub: String::new(), rewards: text::reward(reward), portrait: false, sfx: "quest_done" }),
             ServerMsg::LevelUp { skill, level, recipes } => self.fanfare(Fanfare {
                 icon: text::skill_key(*skill).into(), over: "Getting better all the time".into(), title: format!("{} level {level}", text::skill_name(*skill)),
                 sub: if recipes.is_empty() { String::new() } else { "New recipes:".into() },
@@ -293,7 +293,7 @@ impl Hud {
 /// How far down the screen the player stands. The camera stops at the edges of a map.
 fn feet(s: &ClientState, view: f32) -> f32 {
     let y = s.pos.1 * 16.0;
-    let Some(m) = content().map(&s.zone.zone) else { return view / 2.0 };
+    let Some(m) = content().map(if s.zone.template.is_empty() { &s.zone.zone } else { &s.zone.template }) else { return view / 2.0 };
     let room = m.height as f32 * 16.0 - view;
     y - if room <= 0.0 { room / 2.0 } else { (y - 10.0 - view / 2.0).clamp(0.0, room) }
 }
@@ -303,7 +303,9 @@ type Tracked = (String, String, Option<(u32, u32)>, bool);
 /// The quest being followed.
 fn tracked(s: &ClientState) -> Option<Tracked> {
     let q = &s.me.quests;
-    let id = q.tracked.as_ref().filter(|t| q.active.contains_key(*t))?;
+    let Some(id) = q.tracked.as_ref().filter(|t| q.active.contains_key(*t)) else {
+        return super::screens::next_up(s).map(|d| ("Somebody's waiting".into(), format!("{} would like a word", text::npc_name(&d.giver)), None, false));
+    };
     let d = content().quests.get(id)?;
     let p = q.active.get(id)?;
     let (step, n) = text::quest_step(d, p);
@@ -333,7 +335,7 @@ fn glass(p: &mut Painter, q: Rect2, a: f32) { p.boxed(q, fade(GLASS, a), fade(GL
 fn draw(p: &mut Painter, st: &Shown) {
     let (w, h) = (p.size.x, p.size.y);
     clock(p, st);
-    if let Some(q) = &st.s.quest && st.race.is_none() { quest(p, w, q); }
+    if let Some(q) = &st.s.quest && st.race.is_none() && st.fanfares.is_empty() { quest(p, w, q); }
     if let Some(r) = &st.race { race(p, w, h, r); }
     hotbar(p, st, w, h);
     toasts(p, st, w);
@@ -354,11 +356,18 @@ fn draw(p: &mut Painter, st: &Shown) {
 fn clock(p: &mut Painter, st: &Shown) {
     let t = GameTime(st.s.time);
     let (icon, weather) = text::weather_info(st.s.weather);
+    // A clear night has a moon, not a sun.
+    let weather = if st.s.weather == Weather::Sunny && !(360..1170).contains(&t.minute_of_day()) { "Clear" } else { weather };
     p.nine("panel", r(5.0, 5.0, 104.0, 36.0));
     p.ui(text::season_key(t.season()), 11.0, 11.0);
     let time = text::clock(t.minute_of_day() / 10 * 10);
     p.title(30.0, 11.0, &time, col::WOOD);
-    p.ui(icon, 86.0, 11.0);
+    if weather == "Clear" {
+        p.disc(94.0, 19.0, 6.5, hex(0x6f66a8));
+        p.disc(94.0, 19.0, 5.5, hex(0xfff3c4));
+        p.disc(98.0, 16.0, 5.0, hex(0x6f66a8));
+        p.disc(99.0, 15.0, 5.0, hex(0xf8e8c0));
+    } else { p.ui(icon, 86.0, 11.0); }
     p.text(12.0, 28.0, &format!("{} {}", t.season().name(), t.day_of_season()), col::SOFT);
     if width(weather) < 45.0 { p.text_r(102.0, 28.0, weather, col::SOFT); }
     // purse
@@ -442,7 +451,7 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
         let tw = width(s) + 20.0;
         glass(p, r(((w - tw) / 2.0).floor(), line - 8.0, tw, 17.0), 1.0);
         p.text((w - tw) / 2.0 + 7.0, line - 3.0, &format!("{s}{dots}"), col::CREAM);
-    } else if let Some(s) = &st.s.prompt {
+    } else if let Some(s) = st.s.prompt.as_ref().filter(|s| st.race.is_none() || !s.starts_with("Race:")) {
         let k = if mouse_mode() || !pad() { "E" } else { "A" };
         let tw = width(s) + 27.0;
         let px = ((w - tw) / 2.0).floor();
@@ -598,10 +607,11 @@ fn race(p: &mut Painter, w: f32, h: f32, r_: &Race) {
     if let Some((at, s)) = r_.split && now() - at < 1.6 { p.title_oc(w / 2.0, h * 0.3, &text::seconds(s), col::GOLD, col::BARK); }
     if let Some((at, n)) = r_.countdown {
         let k = (now() - at) as f32;
-        p.disc(w / 2.0, h * 0.36, 25.0 - k.min(1.0) * 4.0, fade(col::DARK, 0.6));
-        p.title_oc(w / 2.0, (h * 0.36 - 6.0).round(), &n.to_string(), col::GOLD, col::BARK);
-        p.text_oc(w / 2.0, h * 0.36 + 32.0, "Ready…", col::CREAM, col::DARK);
-    } else if t < 1.0 && r_.started.is_some() { p.title_oc(w / 2.0, (h * 0.36 - 6.0).round(), "Go!", col::GOLD, col::BARK); }
+        let y = (h * 0.27).round();
+        p.disc(w / 2.0, y, 22.0 - k.min(1.0) * 4.0, fade(col::DARK, 0.7));
+        p.title_oc(w / 2.0, y - 6.0, &n.to_string(), col::GOLD, col::BARK);
+        p.text_oc(w / 2.0, y - 36.0, "Ready…", col::CREAM, col::DARK);
+    } else if t < 1.0 && r_.started.is_some() { p.title_oc(w / 2.0, (h * 0.27).round() - 6.0, "Go!", col::GOLD, col::BARK); }
 }
 
 /// Used by the players screen.

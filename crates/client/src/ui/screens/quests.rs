@@ -1,4 +1,5 @@
 //! Quest log, the daily notice board and restoration projects.
+use crate::state::ClientState;
 use super::*;
 use crate::ui::text;
 use std::collections::BTreeMap;
@@ -54,7 +55,7 @@ impl Screen for QuestLog {
             chip(&format!("Doing ({})", q.active.len()), !self.finished, |s: &mut QuestLog, _| s.finished = false).key("doing"),
             chip(&format!("Done ({})", q.done.len()), self.finished, |s: &mut QuestLog, _| s.finished = true).key("done"),
         ]);
-        let list = if rows.is_empty() { nothing(if self.finished { "Nothing finished yet. No hurry at all." } else { "No quests just now. Look for a neighbour with a ! above them." }, 150.0) } else { scroll("quests", col_of(1, rows)) };
+        let list = if rows.is_empty() { nothing(&if self.finished { "Nothing finished yet. No hurry at all.".to_string() } else { waiting(cx.s).first().map_or("No quests just now. Look for a neighbour with a ! above them.".into(), |d| format!("{} would like a word. Look for the ! above them.", text::npc_name(&d.giver))) }, 150.0) } else { scroll("quests", col_of(1, rows)) };
         let mut side: Kids = vec![];
         if let Some(d) = self.sel.as_ref().and_then(|s| c.quests.get(s)) {
             side.push(row_of(6, vec![portrait(&d.giver, 0, 1.0), col_of(3, vec![
@@ -145,7 +146,7 @@ impl Screen for ProjectBoard {
         let who: Vec<String> = cx.s.world.players.iter().filter(|p| st.contributors.contains(&p.id)).map(|p| p.name.clone()).collect();
         let others = st.contributors.len().saturating_sub(who.len());
         let thanks = match (who.len(), others) { (0, 0) => "Be the first to pitch in!".into(), (0, n) => format!("{n} helping so far"), (_, 0) => format!("Helped by {}", text::list(&who, "and")), (_, n) => format!("Helped by {} and {n} more", who.join(", ")) };
-        let locked: Vec<String> = d.requires.iter().filter(|q| !met(q, cx)).map(text::requirement).collect();
+        let locked: Vec<String> = d.requires.iter().filter(|q| !met(q, cx.s)).map(text::requirement).collect();
         let foot = if st.done { row_of(4, vec![ui_icon("check_on"), tc("Finished, together. Go and look!", col::GREEN)]).center() }
             else if !locked.is_empty() { row_of(4, vec![ui_icon("icon_lock"), para(&format!("First: {}", text::list(&locked, "and")), 330.0, col::RED)]).center() }
             else { row_of(4, vec![
@@ -170,13 +171,23 @@ impl Screen for ProjectBoard {
         centred(window::<ProjectBoard>(390.0, 236.0, "icon_home", &d.name, vec![], body))
     }
 }
-fn met(q: &Requirement, cx: &Cx) -> bool {
+pub fn met(q: &Requirement, s: &ClientState) -> bool {
     match q {
-        Requirement::Quest { quest } => cx.s.me.quests.done.contains(quest), Requirement::Friendship { npc, level } => cx.s.me.friends.get(npc).is_some_and(|f| f.level() >= *level),
-        Requirement::Skill { skill, level } => cx.s.skill_level(*skill) >= *level, Requirement::Project { project } => cx.s.project_done(project), Requirement::Item { item } => cx.s.count(item) > 0,
-        Requirement::Museum { count } => cx.s.world.museum.len() as u32 >= *count, Requirement::Season { season } => cx.s.time().season() == *season,
+        Requirement::Quest { quest } => s.me.quests.done.contains(quest), Requirement::Friendship { npc, level } => s.me.friends.get(npc).is_some_and(|f| f.level() >= *level),
+        Requirement::Skill { skill, level } => s.skill_level(*skill) >= *level, Requirement::Project { project } => s.project_done(project), Requirement::Item { item } => s.me.gear.contains(item) || s.count(item) > 0,
+        Requirement::Museum { count } => s.world.museum.len() as u32 >= *count, Requirement::Season { season } => s.time().season() == *season,
     }
 }
+/// Quests somebody is waiting to hand over, the bay's own story first.
+pub fn waiting(s: &ClientState) -> Vec<&'static QuestDef> {
+    let q = &s.me.quests;
+    let mut v: Vec<_> = content().quests.values().filter(|d| !q.active.contains_key(&d.id) && !q.done.contains(&d.id) && d.requires.iter().all(|r| met(r, s))).collect();
+    v.sort_by_key(|d| (d.kind != QuestKind::Main, d.kind == QuestKind::Friendship));
+    v
+}
+/// The one to suggest when nothing else is being followed.
+pub fn next_up(s: &ClientState) -> Option<&'static QuestDef> { if s.me.quests.tracked.is_some() { None } else { waiting(s).first().copied() } }
+
 /// A tight `- n +` that moves `by` at a time (ten times that with Shift).
 fn stepper_by<S: Screen>(n: u32, max: u32, by: u32, f: impl Fn(&mut S, u32) + 'static, key: &str) -> Gd<Control> {
     let f = std::rc::Rc::new(f);
