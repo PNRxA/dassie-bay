@@ -12,7 +12,8 @@ the rest on neighbours, quests, decorating and lying on rocks.
 - **Growth comes from new places and better tools**, not from repeating the same thing faster. Forage, bugs and digging stay
   roughly level all game, so a stroll is always worth a stroll. Fishing, mining and crops grow with tiers and regions.
 - **No activity is compulsory.** Any one of them can pay for the whole game; it only takes a little longer.
-- **There is always something to save for** until the 40,000 pebble burrow, then golden statues and the museum.
+- **There is always something to save for**: your own burrow up to 40,000 pebbles, and then the bay's. Once the Great Baobab stands, three more places open,
+  45,000 together. They are sized so that a bay of one gets there in about a season and a half, and a bay of three in a week.
 
 <!-- simulated -->
 | Pebbles per day | Week 1: arrival | Weeks 2-3: finding your feet | Weeks 4-7: settled in | Week 8 on: thriving |
@@ -25,9 +26,9 @@ the rest on neighbours, quests, decorating and lying on rocks.
 | Mining | 18 | 128 | 504 | 1319 |
 | Crops, after seeds | 99 | 236 | 518 | 854 |
 | Cooking | 0 | 27 | 93 | 192 |
-| Daily tasks | 146 | 146 | 146 | 146 |
+| Daily tasks | 148 | 148 | 148 | 148 |
 | A race and a song | 106 | 106 | 106 | 106 |
-| **Total** | **845** | **1224** | **2069** | **3527** |
+| **Total** | **846** | **1226** | **2070** | **3529** |
 | Without crops or dailies | 599 | 815 | 1310 | 2335 |
 
 Racing and singing in full, gold and top scores every time: at most 528 a day, then 5 a go.
@@ -35,10 +36,10 @@ Racing and singing in full, gold and top scores every time: at most 528 a day, t
 | Days of income for | Week 1 | Weeks 2-3 | Weeks 4-7 | Week 8 on |
 |---|---:|---:|---:|---:|
 | a tier 2 tool (2,000) | 2.4 | 1.6 | 1.0 | 0.6 |
-| home tier 2 (3,000) | 3.6 | 2.5 | 1.5 | 0.9 |
+| home tier 2 (3,000) | 3.5 | 2.4 | 1.4 | 0.9 |
 | a tier 3 tool (8,000) | 9.5 | 6.5 | 3.9 | 2.3 |
 | home tier 3 (12,000) | 14.2 | 9.8 | 5.8 | 3.4 |
-| home tier 4 (40,000) | 47.4 | 32.7 | 19.3 | 11.3 |
+| home tier 4 (40,000) | 47.3 | 32.6 | 19.3 | 11.3 |
 
 | Crop | Seed | Sells | Days | Again after | Profit per plot per day |
 |---|---:|---:|---:|---:|---:|
@@ -68,6 +69,17 @@ Racing and singing in full, gold and top scores every time: at most 528 a day, t
 | Ice Lettuce | 13 | 30 x 1-1 | 2 |  | 6.8 |
 | Parsley | 9 | 22 x 1-1 | 2 |  | 5.2 |
 
+| Small paws, pebbles per day | Week 1 | Weeks 2-3 | Weeks 4-7 | Week 8 on |
+|---|---:|---:|---:|---:|
+| One more, one time in four | 45 | 36 | 29 | 27 |
+
+| After the Great Baobab | Pebbles | Materials would sell for | Days for one player | For three |
+|---|---:|---:|---:|---:|
+| The Lookout Terrace | 8,000 | 560 | 2.4 | 0.8 |
+| The Lantern Walk | 14,000 | 1,100 | 4.3 | 1.4 |
+| The Lagoon Stage | 23,000 | 1,490 | 6.9 | 2.3 |
+| **Together** | 45,000 | 3,150 | 13.6 | 4.5 |
+
 | The Sunken Garden, pebbles per day | Week 1 | Weeks 2-3 | Weeks 4-7 | Week 8 on |
 |---|---:|---:|---:|---:|
 | Netting there, in the time spent fishing | 200 | 260 | 300 | 320 |
@@ -95,6 +107,11 @@ scene: about the same as fishing for somebody who has settled in, and less than 
 the first week, which is meant kindly. The ranch is about a tenth of a day's income for a minute's work, and it waits: nothing is lost by staying away, and
 baskets stop at three rounds. The first tuftback comes with the paddock and the next egg with the quest, so nobody has to buy a whole herd. Bigger paddocks
 are a luxury: tier 2 takes about two seasons to earn back and tier 3 four or five. They are for people who want more animals, not more pebbles. A chest from a torn map is worth about 320, and holds one for each of the two who joined the halves.
+**Favours** pay what the thing would sell for, a quarter more, and 40 for the walk; where nothing is handed over, 60. Each neighbour asks once a season, so buying
+what they want and bringing it is a kindness to yourself and not a trade: about 57 is left of each, and at most 150 a day for somebody who misses nobody. No hand-in sells for more
+than 290, and each can be found, grown or made in the season that asks for it (tested). **Small paws**, the hyraxes' one more in four, are worth 30 to 45 a day, most in the first week.
+It pays in what is lying about, which is why it does not grow with better tools. **The three places** are counted with what their materials would sell for.
+
 Assumed: a net lands four times in five, and swimming from one fish to the next takes twice as long as running.
 
 ## Hard rules (tested)
@@ -108,7 +125,8 @@ Assumed: a net lands four times in five, and swimming from one fish to the next 
 4. **Everything has a source and a use.**
 5. **Nothing that can be repeated at once pays without end.** The first three races and the first three songs of a day pay in
    full, 5 pebbles a go after that; Yowl's friendship comes once a day. In a festival hunt everybody finds their share and no more.
-6. **A request for "any fish" takes the least valuable one**, and never a tool, gear, a story item, an egg or a legendary (rarity 5).
+6. **A favour has one price**: 1.25 x what is handed over, in fives, + 40; or 60. Forty friendship with whoever asked, and nothing else. Once a season each.
+7. **A request for "any fish" takes the least valuable one**, and never a tool, gear, a story item, an egg or a legendary (rarity 5).
 
 ## Prices
 | | Sells for | Notes |
@@ -125,10 +143,10 @@ Assumed: a net lands four times in five, and swimming from one fish to the next 
 
 ## Sunstones
 Three daily tasks give 2 or 3 each: about 6 or 7 a day, so 60 to 70 a season, plus achievements (about 625 in all, most of them
-long-term) and festivals. Selkie's cheap things cost 3 to 15 (every day or two), recipe cards 15 to 45 (a few times a season),
+long-term), the twenty albums (3 each, 60 in all, and 200 pebbles) and festivals. Favours give none. Selkie's cheap things cost 3 to 15 (every day or two), recipe cards 15 to 45 (a few times a season),
 eggs 25 to 60. Every egg can also be dug up in the right region, so sunstones are a shortcut and never a gate.
 
-Daily tasks pay little in pebbles on purpose: they should suggest something nice to do, not be a job.
+Daily tasks pay little in pebbles on purpose: they should suggest something nice to do, not be a job. Every season has at least four of its own, at the same pay as the rest.
 
 ## Skills
 Every skill unlocks recipes from level 2, with the last golden pieces at level 9. Early levels come quickly (100 xp, then 300,

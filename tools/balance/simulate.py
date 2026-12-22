@@ -51,6 +51,8 @@ STAGES = [
          share=dict(forage=.04, fish=.16, bug=.07, tree=.01, rock=.12, dig=.04)),
 ]
 # What a working player sinks into, in pebbles.
+# After the burrow: what the bay itself saves for once the baobab stands (see `places`).
+AFTER = "grand_baobab"
 GOALS = [("a tier 2 tool", 2000), ("home tier 2", 3000), ("a tier 3 tool", 8000), ("home tier 3", 12000), ("home tier 4", 40000)]
 
 
@@ -97,6 +99,55 @@ GLOWING = .25
 BIG_DIG = dict(pebbles=150, days=5)
 CHEST = dict(pebbles=200, stardust=2)
 POST_HALVES = 2 / 10  # one in days 1-5 and one in days 6-10 of a season
+
+# Small paws, from systems/gathering.rs: one more, one time in four, of what a hyrax picks by hand (never rarity 4 and 5, never from what is hit).
+SMALL_PAWS = .25
+# Favours come once a season each; a day is this share of one.
+SEASON_DAYS = 10
+SEASONS = ["spring", "summer", "autumn", "winter"]
+
+
+def by_hand(st, nodes):
+    """Pebbles per day from what is picked by hand and can come in twos."""
+    rules = [r for r in load("forage") if ITEMS[r["item"]]["rarity"] <= 3]
+    n = lambda k: st["share"][k] * DAY / T[k]
+    out = n("forage") * mean(expected(rules, r, st["season"]) for r in st["regions"])
+    found, all_ = [], []
+    for r in st["regions"]:
+        for k, c in nodes.get(r, {}).items():
+            it = OBJECTS[k]["interact"]
+            if it["type"] == "pick" or it["type"] == "node" and it["tool"] == "axe" and it["tier"] <= st["tier"]:
+                all_ += [(drops_value(it["drops"]), it["type"] == "pick")] * c
+    # The same better half of what is around as in `simulate`, and of that the part that is picked.
+    best = sorted(all_, reverse=True)[: max(1, len(all_) // 2)]
+    return out + min(n("tree"), len(best) / 2) * sum(v for v, pick in best if pick) / len(best)
+
+
+def favours():
+    """What the neighbours ask for, season by season, and what is left once the thing itself is paid for."""
+    done = [q for q in load("quests") if q["kind"] == "favour"]
+    if not done: return []
+    L = ["", "| Favours, pebbles | " + " | ".join(s.capitalize() for s in SEASONS) + " |", "|---|" + "---:|" * len(SEASONS)]
+    rows = {"Paid for all of them": [], "Worth of what is handed over": [], "Left, per favour": [], "Left, per day": [], "Dearest hand-in": []}
+    for s in SEASONS:
+        of = [q for q in done if any(r["type"] == "season" and r["season"] == s for r in q["requires"])]
+        worth = [SELL[g["what"]] * g["count"] for q in of for g in [q["steps"][0]["goal"]] if g["type"] == "deliver"]
+        paid = sum(q["reward"]["pebbles"] for q in of)
+        left = paid - sum(worth)
+        for k, v in zip(rows, (paid, sum(worth), left / max(1, len(of)), left / SEASON_DAYS, max(worth, default=0))): rows[k].append(v)
+    return L + [f"| {k} | " + " | ".join(f"{v:,.0f}" for v in r) + " |" for k, r in rows.items()]
+
+
+def places(totals):
+    """The projects that open once the tree stands, as days of everything one player earns."""
+    after = [p for p in load("projects") if {"type": "project", "project": AFTER} in p.get("requires", [])]
+    if not after: return []
+    late = totals[-1]
+    L = ["", "| After the Great Baobab | Pebbles | Materials would sell for | Days for one player | For three |", "|---|---:|---:|---:|---:|"]
+    cost = [(p["name"], p["pebbles"], sum(n * SELL[i] for i, n in p["items"])) for p in after]
+    for name, a, b in cost + [("**Together**", sum(c[1] for c in cost), sum(c[2] for c in cost))]:
+        L.append(f"| {name} | {a:,} | {b:,} | {(a + b) / late:.1f} | {(a + b) / late / 3:.1f} |")
+    return L
 
 
 def extras(res):
@@ -211,6 +262,11 @@ def main():
     for c in sorted(CROPS, key=lambda c: -crop_per_plot_day(c)):
         d = CROPS[c]
         L.append(f"| {d['name']} | {SEED_PRICE[d['seed']]} | {SELL[d['produce']]} x {d['yields'][0]}-{d['yields'][1]} | {sum(d['stages'])} | {d.get('regrow_days', '')} | {crop_per_plot_day(c):.1f} |")
+    L += favours()
+    paws = [SMALL_PAWS * by_hand(st, nodes) for st in STAGES]
+    L += ["", "| Small paws, pebbles per day | " + " | ".join(s["name"].split(":")[0] for s in STAGES) + " |", "|---|" + "---:|" * len(STAGES)]
+    L.append("| One more, one time in four | " + " | ".join(str(round(x)) for x in paws) + " |")
+    L += places(totals)
     L += extras(res)
     text = "\n".join(L)
     print(text)
