@@ -303,7 +303,7 @@ impl World {
                                 Interact::Shop { shop } => format!("Browse {}", c.shops.get(shop).map_or("the shop", |q| &q.name)),
                                 Interact::Craft { .. } => format!("Use {}", name.to_lowercase()),
                                 Interact::MuseumDesk => "Donate or browse the collection".into(),
-                                Interact::ProjectBoard { project } => format!("Help with: {}", c.projects.get(project).map_or("project", |q| &q.name)),
+                                Interact::ProjectBoard { project } => format!("{}: {}", if s.project_done(project) { "Look at" } else { "Help with" }, c.projects.get(project).map_or("project", |q| &q.name)),
                                 Interact::DailyBoard => "Read the notice board".into(),
                                 Interact::Mailbox => "Check the post".into(),
                                 Interact::Nest => "Tend the nest".into(),

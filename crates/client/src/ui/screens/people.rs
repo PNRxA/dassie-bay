@@ -45,16 +45,16 @@ impl Screen for Neighbours {
                     let have = pts.saturating_sub(k * 100).min(100);
                     p.ui(if have >= 100 { "heart_full" } else if have >= 50 { "heart_half" } else { "heart_empty" }, i as f32 * 15.0, row as f32 * 14.0);
                 } if row == 0 { p.text(82.0, 3.0, &format!("Level {}", pts / 100), col::INK); } else if pts < 1000 { p.text(82.0, 17.0, &format!("{} to the next", 100 - pts % 100), col::SOFT); } else { p.text(82.0, 17.0, "Best of friends", col::PURPLE); } }));
+                for d in c.scenes.values().filter(|d| d.npc == n.id && me.scenes.contains_key(&d.id)) {
+                    let id = d.id.clone();
+                    side.push(button(&format!("Remember \u{201c}{}\u{201d}", d.name), move |_: &mut Neighbours, cx| { cx.send(ClientMsg::PlayScene(id.clone())); cx.close_all(); }).key(&d.id));
+                }
                 side.push(para(&n.bio, sw, col::INK));
                 let known = known_tastes(&n.id, me);
                 side.push(para(&if known.is_empty() { "You'll learn what they like as you get to know them.".to_string() } else { format!("Fond of {}.", text::list(&known, "and")) }, sw, col::TEAL));
                 let today = Some(day.day_index());
                 let (talked, gifted) = (f.talked_day == today, f.gifted_day == today);
                 side.push(row_of(3, vec![ui_icon(if talked { "check_on" } else { "check_off" }), dim("Chat"), gap(4.0, 0.0), ui_icon(if gifted { "check_on" } else { "check_off" }), dim("Gift today")]));
-                for d in c.scenes.values().filter(|d| d.npc == n.id && me.scenes.contains_key(&d.id)) {
-                    let id = d.id.clone();
-                    side.push(button(&format!("Remember \u{201c}{}\u{201d}", d.name), move |_: &mut Neighbours, cx| { cx.send(ClientMsg::PlayScene(id.clone())); cx.close_all(); }).key(&d.id));
-                }
                 if let Some((lv, rw)) = n.rewards.iter().find(|(l, _)| **l > f.level()) {
                     side.push(dim(&format!("At level {lv}")));
                     side.push(rewards(rw, sw));

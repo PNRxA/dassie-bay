@@ -109,7 +109,23 @@ impl Lab {
             // As if they had come to the bay so many days ago.
             "stayed" => { let p = who(g)?; let day = clock::today(g).saturating_sub(num(2)? as u32); g.save_mut(p)?.arrived_day = Some(day); day.to_string() }
             // Their burrow, as big as that.
-            "burrow" => { let p = who(g)?; let tier = (num(2)? as u32).clamp(1, 4); g.save_mut(p)?.home.tier = tier; systems::zones::home_zone(p) }
+            "pal" => {
+                let p = who(g)?;
+                let name = g.c.companions.get(*w.get(2)?)?.name.clone();
+                let nest = &mut g.save_mut(p)?.nest;
+                nest.companions.insert(w[2].into(), name);
+                nest.following = Some(w[2].into());
+                let nest = nest.clone();
+                g.send(p, ServerMsg::Me(SelfUpdate::Nest(nest)));
+                "ok".into()
+            }
+            // The big dig that is on now, and how many spadefuls it has had.
+            "digs" => {
+                g.world.big_dig = BigDig { site: (*w.get(1)?).into(), done: num(2).unwrap_or(0.0) as u32, begun: clock::dawn_index(g.world.time), ..Default::default() };
+                g.send_all(ServerMsg::World(WorldUpdate::BigDig(g.world.big_dig.clone())));
+                "ok".into()
+            }
+            "burrow" => { let p = who(g)?; let tier = (num(2)? as u32).clamp(1, 4); g.save_mut(p)?.home.tier = tier; systems::placement::refit(g, p); systems::zones::reload_home(g, p); systems::zones::home_zone(p) }
             // A ranch that big, with grown animals: `herd Ann 2 tuftback:0 tuftback:2 quillhen:1`.
             "herd" => {
                 let p = who(g)?;
@@ -137,7 +153,7 @@ impl Lab {
                 let (zone, x, y) = (*w.get(1)?, num(2)? as f32, num(3)? as f32);
                 let r = num(4).unwrap_or(16.0) as f32;
                 g.zones.get(zone)?.entities.values().filter(|e| (e.x - x).hypot(e.y - y) <= r)
-                    .map(|e| match &e.kind { EntityKind::Npc { id, .. } => format!("{id}:{:?}", e.anim), EntityKind::Pickup { item, .. } => item.clone(), k => format!("{k:?}").split([' ', '{']).next().unwrap_or("").to_string() }).collect::<Vec<_>>().join(" ")
+                    .map(|e| match &e.kind { EntityKind::Npc { id, .. } => format!("{id}:{:?}", e.anim), EntityKind::Pickup { item, .. } => item.clone(), EntityKind::DigSpot => format!("dig@{}@{}", e.x, e.y), k => format!("{k:?}").split([' ', '{']).next().unwrap_or("").to_string() }).collect::<Vec<_>>().join(" ")
             }
             "stats" => {
                 let mut t = self.ticks.clone();
