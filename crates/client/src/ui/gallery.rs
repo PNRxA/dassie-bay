@@ -109,6 +109,13 @@ fn larder_ids() -> Vec<Id> {
 fn larder(s: &mut ClientState) { for (i, id) in larder_ids().into_iter().take(22).enumerate() { if let Some(q) = s.me.inventory.slots.get_mut(i + 8) { *q = Some(Stack { item: id, count: 1 + i as u32 % 5 }); } } }
 fn guests(n: u32) -> Vec<GuestEntry> { (0..n).map(|i| { let who = [("Maximilian", None, 2), ("Nia", None, 3), ("", Some("tilly"), 0)][i as usize % 3]; GuestEntry { from: who.2, npc: who.1.map(Into::into), name: who.0.into(), stamp: (i * 3 % 8) as u8, day: 17 - (n - 1 - i).min(17) } }).collect() }
 fn cross(_: &ClientState, spot: &str, with: Option<&str>) -> Treasure { let q = content().maps.get("overworld").and_then(|m| m.spots.get(spot)).map_or((80, 80), |q| (q.x as i32 + 3, q.y as i32 + 2)); Treasure { x: q.0, y: q.1, shared_with: with.map(Into::into) } }
+/// Following the quest about the roped-off dig, which is where the longest name is.
+fn digging(s: &mut ClientState) {
+    let id = Id::from("something_large_below");
+    s.world.big_dig = BigDig { site: "dig_kopje".into(), ..Default::default() };
+    s.me.quests.active = [(id.clone(), QuestProgress::default())].into();
+    s.me.quests.tracked = Some(id);
+}
 fn open(ui: &mut Ui, s: impl Screen) { ui.core.nav.push(Nav::Open(Box::new(s))); }
 fn msg(ui: &mut Ui, s: &mut ClientState, m: ServerMsg) { s.apply(&m); ui.on_msg(&m, s); }
 fn at_title(ui: &mut Ui, m: title::Mode) { ui.phase = super::Phase::Title; open(ui, title::Title::at(m)); }
@@ -125,6 +132,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("failed", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: "This bay has a different version of the game. Ask your friend which one they are playing.".into() }); }),
     ("hud", |u, s| { msg(u, s, ServerMsg::Chat { from: "Juniper".into(), entity: Some(1), text: "turnip soup at mine tonight?".into() }); u.hud.toast(Some("mackerel".into()), "New in your collection: Mackerel", super::kit::col::GOLD); u.on_msg(&ServerMsg::Gained(vec![("wood".into(), 3), ("sardine".into(), 1)]), s); }),
     ("hud_large", |u, s| { msg(u, s, ServerMsg::Chat { from: "Juniper".into(), entity: Some(1), text: "turnip soup at mine tonight?".into() }); msg(u, s, ServerMsg::Notice { kind: NoticeKind::Info, text: "The bakery opens at 8 am.".into(), icon: None }); s.prompt = Some("Talk to Tilly".into()); }),
+    ("hud_dig", |_, s| digging(s)),
     ("hud_region", |_, s| s.region = Some("fern_vale".into())),
     ("hud_toasts", |u, s| {
         for (k, t, i) in [(NoticeKind::Info, "The bakery opens at 8 am.", None), (NoticeKind::Good, "Friends helped finish the old wooden bridge over the river!", Some("wood")), (NoticeKind::Warn, "Your bag is full.", None), (NoticeKind::Social, "Maximilian has joined the bay.", None)] { msg(u, s, ServerMsg::Notice { kind: k, text: t.into(), icon: i.map(Into::into) }); }
@@ -152,6 +160,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("collection_hint", |u, _| open(u, Collected::at(1, Some("luna_moth")))),
     ("museum", |u, _| open(u, Desk::default())),
     ("quests", |u, _| open(u, QuestLog::default())),
+    ("quests_dig", |u, s| { digging(s); open(u, QuestLog::default()); }),
     ("dailies", |u, _| open(u, Dailies)),
     ("project", |u, s| { let id = content().projects.keys().next().cloned().unwrap_or("bridge".into()); if let Some(p) = content().projects.get(&id) { let st = ProjectState { pebbles: p.pebbles / 3, items: p.items.iter().map(|(i, n)| (i.clone(), n / 2)).collect(), contributors: [1, 2].into(), done: false }; s.world.projects.insert(id.clone(), st); } open(u, ProjectBoard::new(id)); }),
     ("neighbours", |u, _| open(u, Neighbours::on("tilly"))),
@@ -163,6 +172,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("trade", |u, _| open(u, Trade::staged(TradeState { with: "Maximilian".into(), mine: TradeSide { pebbles: 200, items: vec![st("wood", 12), st("turnip", 5)], accepted: false }, theirs: TradeSide { pebbles: 0, items: vec![st("luna_moth", 1), st("moonstone", 2), st("straw_hat", 1)], accepted: true }, rev: 1 }, vec![(10, 12), (16, 5)]))),
     ("map", |u, _| open(u, MapScreen::default())),
     ("map_close", |u, _| open(u, MapScreen::close_up())),
+    ("map_dig", |u, s| { digging(s); open(u, MapScreen::default()); }),
     ("travel", |u, _| open(u, TravelScreen::default())),
     ("mail", |u, _| open(u, MailBox::on(3))),
     ("mail_write", |u, _| open(u, Compose::staged())),
