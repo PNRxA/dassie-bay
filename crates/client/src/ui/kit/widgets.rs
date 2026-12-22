@@ -241,7 +241,10 @@ fn wire(b: &mut Gd<Button>, focus: Option<Callback>, press: Callback) {
     // must not count as pointing there again.
     let look = focus.clone();
     b.signals().mouse_entered().connect(move || if mouse_mode() && me.get_focus_mode() == FocusMode::ALL {
-        if !me.has_focus() { me.grab_focus(); }
+        if !moved() { under(me.clone().upcast()); return; }
+        // Somebody writing keeps the pen until they click.
+        let writing = me.get_viewport().and_then(|v| v.gui_get_focus_owner()).is_some_and(|f| f.is_class("LineEdit") || f.is_class("TextEdit"));
+        if !me.has_focus() && !writing { me.grab_focus(); }
         if let Some(f) = &look { push(Queued::Call(f.clone())); }
     });
     let me = b.clone();

@@ -37,6 +37,11 @@ thread_local! {
     static CLOCK: Cell<f64> = const { Cell::new(0.0) };
     /// The last input came from a mouse (hover then moves focus, and focus does not scroll).
     static MOUSE: Cell<bool> = const { Cell::new(true) };
+    /// The pointer has moved since the last layout. What appears under a still pointer was not pointed at,
+    /// and Godot does not say what is under it until it moves.
+    static MOVED: Cell<bool> = const { Cell::new(false) };
+    /// What appeared under the still pointer. The first move points at it after all.
+    static UNDER: RefCell<Option<Gd<Control>>> = const { RefCell::new(None) };
 }
 
 pub fn push(q: Queued) { QUEUE.with_borrow_mut(|v| v.push_back(q)); }
@@ -47,6 +52,16 @@ pub fn now() -> f64 { CLOCK.get() }
 pub fn advance_clock(dt: f64) { CLOCK.set(CLOCK.get() + dt); }
 pub fn mouse_mode() -> bool { MOUSE.get() }
 pub fn set_mouse_mode(on: bool) { MOUSE.set(on); }
+pub fn moved() -> bool { MOVED.get() }
+pub fn under(c: Gd<Control>) { UNDER.with_borrow_mut(|u| *u = Some(c)); }
+/// A new layout: nothing in it has been pointed at.
+pub fn still() { MOVED.set(false); UNDER.with_borrow_mut(|u| *u = None); }
+/// The pointer moved. Godot tells controls before it tells us, so what it found is asked again.
+pub fn pointer_moved() {
+    if MOVED.replace(true) { return; }
+    let c = UNDER.with_borrow_mut(Option::take);
+    if let Some(mut c) = c.filter(|c| c.is_instance_valid() && c.is_inside_tree()) && hovered().is_some_and(|h| h == c) { c.emit_signal("mouse_entered", &[]); }
+}
 
 thread_local! {
     static BIG: Cell<bool> = const { Cell::new(false) };
@@ -141,6 +156,8 @@ pub trait Screen: Any {
     fn left(&mut self) -> bool { false }
     /// Every key goes to this screen's `input` first, even those with a job elsewhere.
     fn listening(&self) -> bool { false }
+    /// Which of its layouts is up. The focus starts afresh on another one.
+    fn layout(&self) -> u32 { 0 }
     /// On its way out, whoever closed it.
     fn closed(&mut self, _cx: &mut Cx) {}
     /// Escape / B.

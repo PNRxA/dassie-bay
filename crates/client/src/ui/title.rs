@@ -292,6 +292,7 @@ impl Title {
 }
 
 impl Screen for Title {
+    fn layout(&self) -> u32 { self.mode as u32 }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let front = match self.mode {
             Mode::Main => self.main(cx), Mode::Bays => self.bays(cx), Mode::NewBay => self.new_bay(cx), Mode::Host => self.host(cx), Mode::Join => self.join_page(cx), Mode::Creator => self.creator(cx),
