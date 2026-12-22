@@ -617,7 +617,7 @@ class Hyrax(Folk):
         self.face_side(cv, x, y, p)
         h = self.limb_to(cv, 15 + x, g - 7 + by, ARM_SIDE, "lap" if sit else p.arm, k=.9)
         cv.part(ell(h[0], h[1], 1.2, 1.2), self.snout_ramp(), sep=False)
-        self.an.update(hand=list(h), head=[15 + x, y], neck=[15 + x, y + 12], back=[9 + x, y + 13])
+        self.an.update(hand=list(h), head=[15 + x, y], neck=[15 + x, y + 12], back=[11 + x, y + 13])
 
     def body_side(self, cv, x, y, body, by): pass
 

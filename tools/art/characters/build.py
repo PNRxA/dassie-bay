@@ -9,6 +9,8 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
+import wear  # noqa: E402
+from atlas import AtlasBuilder  # noqa: E402
 from kit import GAME  # noqa: E402
 from players import PLAYERS  # noqa: E402
 from sheets import contact  # noqa: E402
@@ -31,6 +33,10 @@ def main():
     for name, im in sheets.items():
         im.save(OUT / f"{name}.png", optimize=True)
     (OUT / "anchors.json").write_text(json.dumps(anchors, separators=(",", ":")))
+    atlas = AtlasBuilder("wear")
+    for key, (im, ox, oy) in wear.sprites().items():
+        atlas.add(key, im, ox, oy)
+    atlas.save()
     if shots:
         views = [(0, 0), (0, 15), (0, 11), (0, 13), (1, 0), (2, 0), (2, 2), (2, 4), (2, 11), (2, 7), (0, 7), (0, 14)]
         contact([crop(sheets[n], r, i) for n in PLAYERS for r, i in views], 24, 4).save(shots / "art_players.png")
