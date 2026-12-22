@@ -126,7 +126,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("neighbours", |u, _| open(u, Neighbours::on("tilly"))),
     ("neighbours_unmet", |u, _| open(u, Neighbours::on("rexford"))),
     ("players", |u, _| open(u, Players)),
-    ("players_host", |u, _| { u.core.hosting = Some((7777, "sunbeam".into())); u.core.trade_asks = vec![(2, "Nia".into())]; open(u, Players); }),
+    ("players_host", |u, _| { u.core.hosting = Some((DEFAULT_PORT, "sunbeam".into())); u.core.trade_asks = vec![(2, "Nia".into())]; open(u, Players); }),
     ("trade_ask", |u, s| { u.core.trade_asks.clear(); msg(u, s, ServerMsg::TradeRequested { from: 2, name: "Maximilian".into() }); }),
     ("trade", |u, _| open(u, Trade::staged(TradeState { with: "Maximilian".into(), mine: TradeSide { pebbles: 200, items: vec![st("wood", 12), st("turnip", 5)], accepted: false }, theirs: TradeSide { pebbles: 0, items: vec![st("luna_moth", 1), st("moonstone", 2), st("straw_hat", 1)], accepted: true } }, vec![(10, 12), (16, 5)]))),
     ("map", |u, _| open(u, MapScreen::default())),
@@ -175,8 +175,8 @@ fn sample_book() -> book::Book {
     book::Book {
         profile: super::Profile { name: "Juniper".into(), appearance: look(Species::Hyrax, 2, &[(WearSlot::Head, "straw_hat")]), token: String::new() }, created: true,
         bays: vec![book::Bay { name: "Dassie Bay".into(), played: now - 3600 }, book::Bay { name: "Turnip Cove".into(), played: now - 86400 * 3 }],
-        servers: vec![book::Server { address: "192.168.1.24:7777".into(), password: String::new(), played: now - 7200 }, book::Server { address: "bay.example.org".into(), password: "sunbeam".into(), played: now - 86400 * 9 }],
-        host_port: 7777, host_password: "sunbeam".into(), fake: true,
+        servers: vec![book::Server { address: format!("192.168.1.24:{DEFAULT_PORT}"), password: String::new(), played: now - 7200 }, book::Server { address: "bay.example.org".into(), password: "sunbeam".into(), played: now - 86400 * 9 }],
+        host_port: DEFAULT_PORT, host_password: "sunbeam".into(), fake: true,
     }
 }
 fn look(species: Species, palette: u8, wear: &[(WearSlot, &str)]) -> Appearance { Appearance { species, palette, wearing: wear.iter().map(|(s, i)| (*s, i.to_string())).collect() } }

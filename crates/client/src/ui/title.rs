@@ -138,7 +138,7 @@ impl Title {
         let body = col_of(5, vec![
             label_row("Bay", entry(&self.bay, "Bay name", 24, |s: &mut Title, v| s.bay = v).first()),
             label_row("Password", entry(&pw, "None: anyone with the address may visit", 32, |s: &mut Title, v| s.password = Some(v))),
-            label_row("Port", row_of(6, vec![entry(&port, "7777", 5, |s: &mut Title, v| s.port = Some(v)), space()])),
+            label_row("Port", row_of(6, vec![entry(&port, &DEFAULT_PORT.to_string(), 5, |s: &mut Title, v| s.port = Some(v)), space()])),
             card(col_of(3, vec![
                 row_of(5, vec![dim("At home, friends join"), tc(&format!("{shown}:{port}"), col::ORANGE), space()]),
                 para("From further away, open this port on your router and share your public address. The bay is open while you are playing.", 270.0, col::SOFT),

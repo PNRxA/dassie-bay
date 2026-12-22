@@ -202,7 +202,7 @@ impl World {
                 EntityKind::Bug { item } => match tool_slot(s, ToolKind::Net) { Some(t) => add(q, at, 0.8, 2.3, format!("Net the {}", name_of(item).to_lowercase()), Act::Tool(t, tile.0, tile.1)), None => add(q, at, 0.1, 2.0, format!("Look at the {}", name_of(item).to_lowercase()), talk) },
                 EntityKind::FishShadow { .. } => if let Some(t) = tool_slot(s, ToolKind::FishingRod) { add(q, at, 1.2, 4.2, "Cast a line".into(), Act::Tool(t, tile.0, tile.1)); },
                 EntityKind::Companion { id, name, .. } => add(q, at, -0.9, 1.5, format!("Pet {}", if name.is_empty() { c.companions.get(id).map_or(id.as_str(), |d| &d.name) } else { name }), talk),
-                EntityKind::Player { name, .. } => add(q, at, -0.6, 1.6, format!("Say hello to {name}"), talk),
+                EntityKind::Player { name, .. } => add(q, at, -1.4, 1.6, format!("Say hello to {name}"), talk),
                 EntityKind::Critter { .. } => {}
             }
         }

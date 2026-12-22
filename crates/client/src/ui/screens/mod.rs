@@ -121,10 +121,6 @@ pub fn on_msg(m: &ServerMsg, cx: &mut Cx, top: Option<&dyn Any>) {
             cx.trade_asks.push((*from, name.clone()));
             if top.is_none() { cx.open(TradeAsk { from: *from, name: name.clone() }); }
         }
-        ServerMsg::Sleeping { asleep, .. } => {
-            let mine = cx.s.entities.get(&cx.s.my_entity).is_some_and(|e| e.anim == Anim::Sleep);
-            if *asleep > 0 && mine && !top.is_some_and(|t| t.is::<Asleep>()) { cx.open(Asleep { since: now() }); }
-        }
         _ => {}
     }
 }

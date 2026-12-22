@@ -15,7 +15,7 @@ pub use protocol::*;
 pub use save::*;
 
 /// Bump on any wire-incompatible change. The server refuses other versions.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 pub const DEFAULT_PORT: u16 = 7345;
 /// World pixels per tile. Positions on the wire are in tiles (f32), not pixels.
 pub const TILE_PX: i32 = 16;

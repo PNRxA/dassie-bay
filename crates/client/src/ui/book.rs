@@ -31,7 +31,7 @@ pub struct Book {
 }
 impl Default for Book {
     fn default() -> Self {
-        Book { profile: Default::default(), created: false, bays: vec![], servers: vec![], host_port: 7777, host_password: String::new(), fake: false }
+        Book { profile: Default::default(), created: false, bays: vec![], servers: vec![], host_port: dassie_shared::DEFAULT_PORT, host_password: String::new(), fake: false }
     }
 }
 
@@ -99,4 +99,7 @@ mod tests {
     fn agos() {
         assert_eq!([0, 120, 7200, 86_400, 260_000].map(|d| ago(1_000_000, 1_000_000 - d)), ["just now", "2 minutes ago", "2 hours ago", "1 day ago", "3 days ago"]);
     }
+    /// A friend who types only the host's address must find the door.
+    #[test]
+    fn hosts_where_a_bare_address_looks() { assert_eq!(Book::default().host_port, dassie_shared::DEFAULT_PORT); }
 }

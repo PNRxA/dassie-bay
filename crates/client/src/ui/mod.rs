@@ -87,11 +87,27 @@ pub struct Ui {
     /// After closing, the world stays deaf for a moment so the same key press does not also act there.
     deaf: f64,
     ping: Ping,
+    bed: Bedtime,
 }
 
 /// Our own round-trip timer; nonces have the top bit set so they never collide with the app's.
 #[derive(Default)]
 struct Ping { next: f64, nonce: u32, sent: f64, quiet: f64 }
+
+/// When to dim the world for sleep. The news that someone went to bed and our own lying down arrive in either order,
+/// and the pose lags behind getting up, so each lie-down opens the curtain once.
+#[derive(Default)]
+struct Bedtime { told: Option<f64>, shown: bool }
+impl Bedtime {
+    fn news(&mut self, asleep: u32, now: f64) { self.told = (asleep > 0).then_some(now); }
+    /// True once per lie-down.
+    fn due(&mut self, lying: bool, free: bool, now: f64) -> bool {
+        if !lying { self.shown = false; return false; }
+        let due = !self.shown && free && self.told.is_some_and(|t| now - t < 1.5);
+        self.shown |= due;
+        due
+    }
+}
 
 const LOCKOUT: f64 = 0.18;
 
@@ -110,7 +126,7 @@ impl Ui {
         let screens = kit::full(kit::plain());
         root.add_child(&screens);
         let core = Core { actions: vec![], settings, book, nav: vec![], dirty: false, keep: false, hosting: None, retry: None, trade_asks: vec![], ping: None };
-        let mut ui = Ui { core, root, screens, stack: vec![], hud, phase: Phase::Playing, deaf: 0.0, ping: Ping::default() };
+        let mut ui = Ui { core, root, screens, stack: vec![], hud, phase: Phase::Playing, deaf: 0.0, ping: Ping::default(), bed: Bedtime::default() };
         ui.set_phase(Phase::Title);
         ui
     }
@@ -132,6 +148,7 @@ impl Ui {
         self.ping.quiet = 0.0;
         if let ServerMsg::Pong(n) = m && *n == self.ping.nonce { self.core.ping = Some(((kit::now() - self.ping.sent) * 1000.0) as u32); }
         self.hud.on_msg(m, s);
+        if let ServerMsg::Sleeping { asleep, .. } = m { self.bed.news(*asleep, kit::now()); }
         if let ServerMsg::Me(SelfUpdate::Appearance(a)) = m && self.core.book.created && self.core.book.profile.appearance.palette != a.palette {
             self.core.book.profile.appearance.palette = a.palette;
             self.core.book.save();
@@ -159,6 +176,8 @@ impl Ui {
                 }
             }
         }
+        let lying = s.entities.get(&s.my_entity).is_some_and(|e| e.anim == Anim::Sleep);
+        if self.bed.due(lying, self.stack.is_empty(), kit::now()) { self.core.nav.push(Nav::Open(Box::new(screens::Asleep { since: kit::now() }))); }
         if let Some(o) = self.stack.last_mut() { o.screen.tick(&mut Cx { s, core: &mut self.core }, dt); }
         self.navigate(s);
         // A press must land on the control it started on.
@@ -387,5 +406,24 @@ fn menu_keys() {
         let mut k = InputEventKey::new_gd();
         k.set_physical_keycode(key);
         if map.has_action(action) && !map.action_has_event(action, &k) { map.action_add_event(action, &k); }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Bedtime;
+    #[test]
+    fn the_curtain_falls_once_per_lie_down() {
+        let mut b = Bedtime::default();
+        // The news comes first, the pose a moment later.
+        b.news(1, 10.0);
+        assert!(!b.due(false, true, 10.0));
+        assert!(b.due(true, true, 10.1));
+        // Someone else turns in while our getting up is still on its way.
+        b.news(1, 10.5);
+        assert!(!b.due(true, true, 10.5));
+        assert!(!b.due(false, true, 10.6));
+        // A sleepy emote is not bed.
+        assert!(!b.due(true, true, 20.0));
     }
 }

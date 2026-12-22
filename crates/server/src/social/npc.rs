@@ -12,6 +12,8 @@ use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
 const OVERWORLD: &str = "overworld";
 const STROLL: f32 = 2.4;
 const HURRY: f32 = 3.6;
+/// How long someone on the move stops for a player who has business with them.
+const WAIT: f32 = 6.0;
 /// Tiles left on a path above which neighbours pick up the pace.
 const FAR: usize = 18;
 /// A little beyond the view radius, so nobody pops in or out at the edge.
@@ -51,6 +53,8 @@ struct Actor {
     arrived: bool,
     /// In conversation until this tick.
     busy: Option<(PlayerId, u64)>,
+    /// Won't stop again for someone they have business with until this tick.
+    waited: u64,
     /// Earliest tick to think again (next stroll, or retry after finding no way).
     think_at: u64,
     /// A long way still being worked out.
@@ -179,7 +183,7 @@ fn cast(g: &mut Game) {
         let plan = settle_in(g, id, plan);
         let mut a = Actor {
             zone: plan.zone.clone(), x: plan.x, y: plan.y, facing: Facing::Down, anim: Anim::Idle, entity: None, path: vec![],
-            plan, arrived: true, busy: None, think_at: 0, search: None,
+            plan, arrived: true, busy: None, waited: 0, think_at: 0, search: None,
         };
         a.facing = a.resting_face();
         g.social.npc.actors.insert(id.clone(), a);
@@ -407,6 +411,7 @@ fn show(g: &mut Game, id: &str) {
 fn refresh_markers(g: &mut Game) {
     let told = std::mem::take(&mut g.social.npc.markers);
     let mut now = HashMap::new();
+    let mut waits = vec![];
     for (id, a) in &g.social.npc.actors {
         let Some(e) = a.entity else { continue };
         for (p, pl) in &g.players {
@@ -414,10 +419,17 @@ fn refresh_markers(g: &mut Game) {
             let m = marker(g, *p, id);
             // Entering clients got the marker with the entity itself; saying it twice does no harm.
             if told.get(&(*p, e)) != Some(&m) { g.entity_changed_for(*p, e); }
+            let business = matches!(m, Marker::QuestOffer | Marker::QuestTurnIn);
+            if business && !a.path.is_empty() && a.busy.is_none() && a.waited <= g.tick && pl.lingering.is_none() && (pl.body.x - a.x).hypot(pl.body.y - a.y) <= REACH { waits.push((id.clone(), *p)); }
             now.insert((*p, e), m);
         }
     }
     g.social.npc.markers = now;
+    // On their way somewhere, but someone with news for them has just walked up: hear them out.
+    for (id, p) in waits {
+        attend(g, &id, p, WAIT);
+        if let Some(a) = g.social.npc.actors.get_mut(&id) { a.waited = g.tick + ((WAIT * 4.0) * TICK_HZ as f32) as u64; }
+    }
 }
 
 // ---- finding the way ----
@@ -558,6 +570,27 @@ pub mod tests {
     fn at(g: &mut Game, hour: f64) { g.world.time = hour * 60.0; g.world.weather = Weather::Sunny; }
     fn npc_entity(g: &Game, zone: &str, id: &str) -> Option<Entity> {
         g.zones.get(zone)?.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id: i, .. } if i == id)).cloned()
+    }
+
+    #[test]
+    fn stops_for_someone_with_business() {
+        for wanted in [true, false] {
+            let mut c = bay();
+            if wanted {
+                c.quests = list::<QuestDef>(json!([{"id": "q", "name": "Q", "kind": "side", "summary": "", "offer": [""], "complete": [""], "reward": {}, "giver": "tilly", "steps": [{"text": "", "goal": {"type": "talk", "npc": "stig"}}]}])).into_iter().map(|q| (q.id.clone(), q)).collect();
+            }
+            let mut g = game_with(c);
+            at(&mut g, 9.95);
+            let (p, _rx) = join(&mut g, "Ada");
+            // Catch her a few steps into the walk to the museum.
+            for _ in 0..600 { run(&mut g, 1); if npc_entity(&g, "overworld", "tilly").is_some_and(|e| e.anim == Anim::Walk) { break; } }
+            let e = npc_entity(&g, "overworld", "tilly").expect("in view");
+            let pl = g.players.get_mut(&p).unwrap();
+            (pl.body.x, pl.body.y) = (e.x, e.y + 0.5);
+            run(&mut g, 60);
+            let e = npc_entity(&g, "overworld", "tilly").expect("still in view");
+            assert_eq!(e.anim == Anim::Idle && g.in_reach(p, e.x, e.y), wanted, "{e:?}");
+        }
     }
 
     #[test]
