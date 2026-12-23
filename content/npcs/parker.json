@@ -70,7 +70,6 @@
    {"text": "We've sat here and not said anything so many times now, I reckon we could put it out on a record. Side one. Side two.", "min_days": 40, "min_level": 5},
    {"text": "I know where you are most evenings, just listening. There's a gap in the quiet, about your size. Then there isn't.", "min_days": 40, "min_level": 7},
    {"text": "Had a tune stuck in my head all week, and I couldn't place it. It's you. It's how you come down steps.", "min_days": 80, "min_level": 5},
-   {"text": "I go and listen to her do the new one. Then she does the bit after, with nothing in. I play along with that. It's my best stuff.", "after_quest": "a_verse_of_our_own"},
    {"text": "Your tune's got five notes now. Last one's a bit flat. Don't you dare come up here and fix it.", "after_scene": ["scene_parker", 0]},
    {"text": "Crickets are still doing the end of your tune. They've started adding bits. I had to have a word. They took it pretty well.", "after_scene": ["scene_parker", 1]},
    {"text": "The baobab creaks less now. It used to be a kind of an E. Now it's more of a sigh, and it comes out in tune.", "after_project": "grand_baobab@3", "until_project": "grand_baobab"},

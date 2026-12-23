@@ -72,7 +72,6 @@
    {"text": "People ask who does your clothes, and I say, that isn't clothes, darling, that's how they stand, I only follow it round.", "min_days": 40, "min_level": 5},
    {"text": "I've talked at you for miles, darling, and do you know what you did? You remembered it. You said it back. Nobody ever plays me back.", "min_days": 40, "min_level": 7},
    {"text": "I've stopped asking what you think, darling, I look at your eyebrows, they're terribly rude, and they've never once been wrong.", "min_days": 80, "min_level": 5},
-   {"text": "My line had eleven commas in it, darling, she took out all the words and kept one comma, it's the good one, it's after \"far\".", "after_quest": "a_verse_of_our_own"},
    {"text": "Somebody told Nibbles I was heard talking SLOWLY, darling, it was you, I denied it, I sat down, I denied it for an hour, it was lovely.", "after_scene": ["scene_veloria", 0]},
    {"text": "Nobody keeps still like you, darling, the dummy doesn't keep still like you, I've told the dummy, sleeve's done, come whenever, come now.", "after_scene": ["scene_veloria", 1]},
    {"text": "Lights on a tree, darling, it's only jewellery, start low, work up, step back, and never, ever rush a neckline!", "after_project": "grand_baobab@2", "until_project": "grand_baobab"},

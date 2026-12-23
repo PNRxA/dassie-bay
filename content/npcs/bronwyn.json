@@ -79,7 +79,6 @@
    {"text": "We've had the same conversation about ducks four times now. It gets better. I think, last time, the duck won.", "min_days": 40, "min_level": 5},
    {"text": "You finish my sentences now, dear. It's a great help. I'm often just as curious as anybody how they'll... yes. Come out.", "min_days": 40, "min_level": 7},
    {"text": "I was telling somebody all about you yesterday, dear. I went on and on. They were so interested. It turned out to be you.", "min_days": 80, "min_level": 5},
-   {"text": "I've put a new label on the teapot, dear. It used to say \"Pot\". Now it says, \"We'll keep your tea\". It's been so much better behaved.", "after_quest": "a_verse_of_our_own"},
    {"text": "I've put \"Today\" on the kettle as well, dear. And on the stairs. It hasn't been wrong yet. I can't say that of \"Kettle\".", "after_scene": ["scene_bronwyn", 0]},
    {"text": "I put who was here on all my labels now. The teapot says, \"Moss, twice.\" Pterry's had a very puzzling parcel.", "after_scene": ["scene_bronwyn", 1]},
    {"text": "My head's in the kitchen, dear, and the rest of me's still coming in at the door. We're having a lovely time, all the way along.", "tea": ""},

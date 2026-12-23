@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 /// Writers: turn yours to `true` with the last of it.
 const VOICES_DONE: bool = false;
-const TALES_DONE: bool = false;
-const WALKS_DONE: bool = false;
+const TALES_DONE: bool = true;
+const WALKS_DONE: bool = true;
 const BAY_TASKS_DONE: bool = false;
 /// Cast, party and two turns for every festival.
 const FESTIVALS_DONE: bool = false;
@@ -14,7 +14,7 @@ const FESTIVALS_DONE: bool = false;
 const COMPANIONS_DONE: bool = false;
 const PACERS_DONE: bool = false;
 
-const VOICES: usize = 78;
+const VOICES: usize = 66;
 const TALES: usize = 26;
 const WALKS: usize = 52;
 const BAY_TASKS: usize = 36;

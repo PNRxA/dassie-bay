@@ -81,7 +81,6 @@
    {"text": "You nod just before I get to point three. I've tested it with several different point threes. You're very consistent.", "min_days": 40, "min_level": 5},
    {"text": "Long-term study, sample of one. Subject still asks what the squiggle is. Subject still waits for the answer. Study to continue indefinitely.", "min_days": 40, "min_level": 7},
    {"text": "One: I've started saying \"ooh\". Two: that's yours. Three: you can't have it back, I need it for work.", "min_days": 80, "min_level": 3},
-   {"text": "I was asked for one line. One. I'd like that noted. I had a two ready, and I went home and said it to the octopus.", "after_quest": "a_verse_of_our_own"},
    {"text": "Second lantern's still lit. I check it at eight. One: it doesn't need checking. Two: see one.", "after_scene": ["scene_nerida", 0]},
    {"text": "I've filed those other pages. Under \"Also\". It's become my largest file.", "after_scene": ["scene_nerida", 1]},
    {"text": "One: the ivy is off the Moon Gate. Two: there's a small moon on it, and it's lit. Three: I have looked for the plug.", "after_project": "moon_gate@1", "until_project": "moon_gate@2"},
