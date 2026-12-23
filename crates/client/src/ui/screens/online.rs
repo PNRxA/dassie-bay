@@ -68,7 +68,7 @@ impl Screen for OnlineScreen {
                 let away = move |_: &mut OnlineScreen, cx: &mut Cx| {
                     let (id, who) = (id.clone(), who.clone());
                     let title = if who.is_empty() { "Send them away?".to_string() } else { format!("Send {who} away?") };
-                    cx.over(Confirm::new(&title, "They have to leave, and you get a new code, so that they can't come back with the old one. The others can stay.", "Send away", call(move |_: &mut OnlineScreen, cx| cx.act(UiAction::SendAway { id: id.clone(), name: who.clone() }))));
+                    cx.over(Confirm::new(&title, "They have to leave, and you get a new code, so that they can't come back with the old one. The others can stay.", "Send away", call(move |_: &mut OnlineScreen, cx| cx.act(UiAction::SendAway { id: id.clone(), name: who.clone() }))).or("Never mind"));
                 };
                 row_of(4, vec![guest_line(name, how, c), button("Send away", away).key(&format!("away {}", g.id)).mid()])
             }).collect();
