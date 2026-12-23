@@ -1315,3 +1315,50 @@ def windmill(s, d):
 
 for _k in D:
     D[_k] = glazed(D[_k])
+
+
+# ---------------------------------------------------------------- what the bay does for the Great Baobab, drawn over her
+
+@obj("trunk_braces")
+def trunk_braces(s, d):
+    t = Cv(176, 176)
+    for side in (-1, 1):
+        x = lambda k: round(87.5 + side * k)
+        # A prop under the big limb, on a stone, held to the trunk by two crosspieces.
+        foot, top, y1, y0 = 53, 60, 170, 70
+        t.line(x(foot) - 1, y1, x(top) - 1, y0, "wood4"); t.line(x(foot), y1, x(top), y0, "wood3"); t.line(x(foot) + 1, y1, x(top) + 1, y0, "wood2")
+        t.rect(x(foot) - 4, y1 - 1, 9, 4, "stone2"); t.rect(x(foot) - 4, y1 - 1, 9, 1, "stone4")
+        t.rect(x(top) - 5, y0 - 1, 11, 3, "wood3"); t.rect(x(top) - 5, y0 - 1, 11, 1, "wood4")
+        for y, k in ((104, 59), (112, 58)):
+            t.line(x(k), y, x(42), y + 4, "wood3"); t.line(x(k), y + 1, x(42), y + 5, "wood1"); t.px(x(k), y, "yellow3")
+    # Rope round the trunk, over her door, and a patch on the bark.
+    for k in range(-47, 48):
+        yy = 135 + round((1 - (k / 47) ** 2) * 3)
+        t.px(88 + k, yy, "yellow2" if k % 3 else "yellow1"); t.px(88 + k, yy + 1, "yellow1")
+    t.rect(73, 118, 11, 7, "wood4"); t.rect(73, 124, 11, 1, "wood2")
+    t.pts([(74, 119), (82, 119), (74, 123), (82, 123)], "wood1")
+    t.outline()
+    return t
+
+
+BULBS = ("yellow3", "pink2", "purple3", "yellow3", "grass4")
+
+
+def strings(ropes):
+    def draw(s, d):
+        t = Cv(176, 176)
+        n = 0
+        for x0, y0, x1, y1, sag in ropes:
+            for x in range(x0, x1 + 1):
+                u = (x - x0) / (x1 - x0)
+                y = round(y0 + (y1 - y0) * u + math.sin(u * math.pi) * sag)
+                t.px(x, y, "wood0")
+                if (x - x0) % 7 == 3:
+                    b = BULBS[n % len(BULBS)]; n += 1
+                    t.rect(x - 1, y + 1, 3, 3, b); t.px(x - 1, y + 1, "white3"); t.px(x, y + 4, b)
+        return t
+    return draw
+
+
+D["trunk_lights_low"] = strings([(48, 74, 88, 70, 9), (88, 70, 128, 74, 9), (22, 62, 48, 74, 7), (128, 74, 154, 62, 7)])
+D["trunk_lights_high"] = strings([(8, 46, 40, 38, 8), (40, 38, 88, 26, 10), (88, 26, 136, 38, 10), (136, 38, 168, 46, 8), (52, 26, 88, 12, 6), (88, 12, 124, 26, 6)])

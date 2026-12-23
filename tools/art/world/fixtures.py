@@ -533,7 +533,8 @@ def rubble(s, d):
     return finish(t, (26, 33.4, 25, 2.2), outline=False)
 
 
-def moon_gate(opened):
+def moon_gate(opened, woken=0):
+    """`woken`: how many quarters of the work are done. The ivy goes, moon after moon lights up, and light comes through the crack."""
     def one(f):
         t = Cv(56, 68)
         st = T("#4b4a6b", "#6a6a8f", "#8f90b0", "#b9bbd0", "#e2e3ec")
@@ -559,13 +560,21 @@ def moon_gate(opened):
             t.ell(27.5, 38, 8, 8, st[0]); t.ell(27.5, 38, 6.6, 6.6, H("#33304f"))
             for dx, dy in ((0, -5), (5, 0), (0, 5), (-5, 0)):
                 t.ell(27.5 + dx * .8, 38 + dy * .8, 1.4, 1.4, st[0])
+            if woken >= 2:      # a line of light down the middle, and in the hollows of the seal
+                t.rect(27, 14, 2, 50, "purple3" if woken == 2 else "yellow3")
+                for dx, dy in ((0, -5), (5, 0), (0, 5), (-5, 0))[:woken + 1]:
+                    t.ell(27.5 + dx * .8, 38 + dy * .8, 1.2, 1.2, "yellow3")
+            if woken == 3:      # ajar
+                t.rect(26, 15, 4, 48, "purple3"); t.rect(27, 15, 2, 48, "white3")
+                for k, w in ((62, 9), (63, 13)): t.put(t.m_rect(28 - w // 2, k, w, 1) & inn, "yellow3")
         # crescent crown and four moon phases
         g = ("yellow2", "yellow3") if opened else (st[3], st[4])
         t.put(t.m_ell(27.5, 6, 5.4, 5.4) & ~t.m_ell(30, 4.6, 4.6, 4.6), g[0]); t.put(t.m_ell(27.5, 6, 5.4, 5.4) & ~t.m_ell(28.6, 5.6, 5.4, 5.4) , g[1])
-        for x, y, k in ((7, 22, 1.4), (5, 42, 0), (48, 22, -1.4), (50, 42, 9)):
-            q = t.m_ell(x, y, 2.6, 2.6); t.put(q, H("#33304f")); t.put(q & ~t.m_ell(x + k * 1.2, y, 2.4, 2.4) if k != 9 else q, g[0])
+        for i, (x, y, k) in enumerate(((7, 22, 1.4), (5, 42, 0), (48, 22, -1.4), (50, 42, 9))):
+            q = t.m_ell(x, y, 2.6, 2.6); t.put(q, H("#33304f")); t.put(q & ~t.m_ell(x + k * 1.2, y, 2.4, 2.4) if k != 9 else q, "yellow3" if i < woken else g[0])
+            if i < woken: t.put(t.m_ell(x, y, 3.8, 3.8) & ~t.m_ell(x, y, 2.8, 2.8), "yellow2")
         t.outline()
-        if not opened:
+        if not opened and not woken:
             ivy(t, [(8, 12, 4), (47, 14, 5), (20, 20, 3)], "summer")
         return finish(t, (27.5, 65, 27, 2.4), outline=False)
     return lambda s, d: [one(i) for i in range(4)] if opened else one(0)
@@ -573,6 +582,9 @@ def moon_gate(opened):
 
 D["moon_gate_closed"] = moon_gate(False)
 D["moon_gate_open"] = moon_gate(True)
+D["moon_gate_swept"] = moon_gate(False, 1)
+D["moon_gate_stirring"] = moon_gate(False, 2)
+D["moon_gate_ajar"] = moon_gate(False, 3)
 
 
 # ---------------------------------------------------------------- farm and fences

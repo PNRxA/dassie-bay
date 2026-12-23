@@ -11,6 +11,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from lib import ROOT, SIZES, load_solids
+from validate import present
 
 sys.path.insert(0, str(ROOT / "tools/art"))
 from palette import c  # noqa: E402
@@ -130,7 +131,7 @@ def true(id, box=None, season="summer", done=(), wallpaper="wall_plain", floorin
             (w, h), l = SIZES[o["kind"]]["sprite"], SIZES[o["kind"]]["left"]
             px, py = (o["x"] - x0 + pad) * 16 - l, (o["y"] - y0 + pad + 1) * 16
             dr.rectangle([px, py - h, px + w, py], outline=c("ink", 1), fill=c("red", 1) if w > 60 and h > 60 else c("jungle", 1) if "tree" in o["kind"] else c("pink", 2))
-    obs = [o for o in d["objects"] if ("if_project" not in o or o["if_project"] in done) and not ("unless_project" in o and o["unless_project"] in done)]
+    obs = [o for o in d["objects"] if present(o, done)]
     flat = lambda o: "flat" in SIZES.get(o["kind"], {}).get("flags", ())
     for o in sorted(obs, key=lambda o: (not flat(o), o["y"], o["x"])):
         f = frames.get(f"{o['kind']}_{season}") or frames.get(o["kind"])

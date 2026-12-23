@@ -13,6 +13,25 @@ CHARS = set(" DwhsdgmjfrbnipkCvFWcL")
 PROJECTS = ["fix_fountain", "repair_bridge", "relight_lighthouse", "rebuild_choir_hall", "clear_mine", "restore_springs", "mend_ferry", "moon_gate", "grand_baobab", "diving_bell", "kopje_terrace", "lantern_walk", "lagoon_stage"]
 NPCS = re.findall(r"^\| ([a-z]+) \|", (ROOT / "docs/IDS.md").read_text(), re.M)[1:]
 BELOW = {"marlow", "dulse"}  # their homes are in the Sunken Garden
+
+
+def reached(p, done):
+    """`moon_gate@2` is there from the second quarter of the work on, and still when it is finished."""
+    return p in done or p.split("@")[0] in done
+
+
+def present(o, done):
+    return ("if_project" not in o or reached(o["if_project"], done)) and not ("unless_project" in o and reached(o["unless_project"], done))
+
+
+def ends_before(a, b):
+    """Has `a` gone by the time `b` comes?"""
+    when = lambda p: (p.split("@")[0], int(p.split("@")[1]) if "@" in p else 4)
+    if "unless_project" not in a or "if_project" not in b: return False
+    (p, until), (q, since) = when(a["unless_project"]), when(b["if_project"])
+    return p == q and until <= since
+
+
 NEED = """spawn plaza plaza_bench plaza_stage fountain market dock dock_end baobab baobab_roots beach_fire beach_towels tidepools surf_rock farm_gate farm_field farm_barn
 orchard beehives kopje_top kopje_sunrock kopje_sunrock2 kopje_mine kopje_lookout choir_rocks vale_gate vale_nest vale_swamp vale_ruins vale_falls woods_glade woods_pond
 woods_shrine woods_hollow skerries_dock skerries_ice skerries_igloo skerries_floe ember_foot ember_springs ember_rim ember_forge lagoon_shore lagoon_isle lagoon_glow
@@ -40,7 +59,7 @@ class Check:
     def blocked(self, done):
         out = set()
         for o in self.d["objects"]:
-            if ("if_project" not in o or o["if_project"] in done) and o.get("unless_project") not in done: out.update(self.tiles(o))
+            if present(o, done): out.update(self.tiles(o))
         return out
 
     def passable(self, done, gear):
@@ -90,15 +109,14 @@ class Check:
             if k not in IDS: self.e("unknown object", k); continue
             if content and k not in content: self.e("object not in content", k)
             for p in (o.get("if_project"), o.get("unless_project")):
-                if p and p not in PROJECTS: self.e("unknown project", p)
+                if p and (p.split("@")[0] not in PROJECTS or p.split("@")[1:] not in ([], ["1"], ["2"], ["3"])): self.e("unknown project", p)
             if not (0 <= o["x"] < d["width"] and 0 <= o["y"] < d["height"]): self.e(k, "off map")
             if k == "signpost" and not o.get("text"): self.e("blank sign", o["x"], o["y"])
             if (self.g[o["y"], o["x"]] in "D ") and k not in ("buoy", "ferry_boat", "rowboat", "seesaw"): self.e(k, "in the deep at", o["x"], o["y"])
             for t in self.tiles(o):
                 if not (0 <= t[0] < d["width"] and 0 <= t[1] < d["height"]): self.e(k, "off map"); continue
                 for other in owner.get(t, ()):
-                    a, b = (o.get("if_project"), o.get("unless_project")), (other.get("if_project"), other.get("unless_project"))
-                    if not (a[0] and a[0] == b[1] or b[0] and b[0] == a[1]): self.e(k, "overlaps", other["kind"], "at", t)
+                    if not (ends_before(o, other) or ends_before(other, o)): self.e(k, "overlaps", other["kind"], "at", t)
                 owner.setdefault(t, []).append(o)
 
     def overworld(self):

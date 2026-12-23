@@ -355,6 +355,9 @@ def village(m):
 
 def burrow_lane(m):
     m.building("great_baobab", 157, 57, "home")
+    # What a quarter, a half and three quarters of the work look like. All of it stays.
+    for k, kind in enumerate(("trunk_braces", "trunk_lights_low", "trunk_lights_high"), 1):
+        m.objects.append({"kind": kind, "x": 157, "y": 57, "if_project": f"grand_baobab@{k}"})
     m.g[m.rect(154, 58, 166, 61) & m.is_("gfm")] = "p"; m.keep |= m.rect(153, 58, 168, 62)
     m.spot("baobab_roots", 158, 59)  # for sitting beside the round door, not in it
     m.put("project_grand_baobab", 154, 60); m.put("mailbox", 165, 58); m.put("bench", 166, 61); m.put("lamp_post", 156, 62); m.put("lamp_post", 165, 62)
@@ -550,7 +553,10 @@ def lagoon(m):
     m.spot("lagoon_shore", 66, 185); m.put("sunstone_stall_obj", 65, 182)
     m.spot("lagoon_glow", 28, 199, 1); m.spot("lagoon_isle", 56, 206, 2)
     cottage(m, "selkie", "seal", 78, 181); travel(m, 58, 180)
-    m.put("moon_gate_closed", 55, 202, unless="moon_gate"); m.put("moon_gate_open", 55, 202, only="moon_gate")
+    m.put("moon_gate_closed", 55, 202, unless="moon_gate@1"); m.put("moon_gate_open", 55, 202, only="moon_gate")
+    # It wakes a quarter at a time.
+    for kind, since, until in (("moon_gate_swept", "@1", "@2"), ("moon_gate_stirring", "@2", "@3"), ("moon_gate_ajar", "@3", "")):
+        m.objects.append({"kind": kind, "x": 55, "y": 202, "if_project": f"moon_gate{since}", "unless_project": f"moon_gate{until}"})
     m.put("door_crystal_grotto", 56, 199, only="moon_gate"); m.spot("door_crystal_grotto", 56, 200)
     m.fill(m.rect(54, 200, 54, 202), "C"); m.fill(m.rect(58, 200, 58, 202), "C"); m.fill(m.rect(55, 202, 57, 203), "p")
     m.used |= m.rect(51, 194, 61, 202)
