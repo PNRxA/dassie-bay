@@ -160,7 +160,7 @@ fn quests() {
         for (step, s) in q.steps.iter().enumerate() {
             for ready in [false, step + 1 == q.steps.len()] {
                 let Some((_, host, guests)) = q.meeting(&QuestProgress { step, ready, ..Default::default() }) else { continue };
-                k.that(guests.iter().any(|x| x == host) || host.is_empty() && matches!(s.goal, Goal::Sing { .. }), at, "whoever is waited for has to be there");
+                k.that(guests.iter().any(|x| x == host) || host.is_empty() && matches!(s.goal, Goal::Sing { .. } | Goal::Together { .. }), at, "whoever is waited for has to be there");
             }
         }
         k.reward(at, &q.reward);

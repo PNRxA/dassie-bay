@@ -99,22 +99,21 @@ pub fn offers(g: &Game, p: PlayerId, npc: &str) -> Vec<Id> {
     v.into_iter().take(MAX_OFFERS).map(|q| q.id.clone()).collect()
 }
 
-/// Is a neighbour waiting with the next page of the bay's own story? Then nothing smaller takes its place on the screen by itself.
-fn story_waits(g: &Game, p: PlayerId) -> bool { g.c.quests.values().any(|q| q.kind == QuestKind::Main && offerable(g, p, q)) }
-
-/// Or does it wait for something that the bay has yet to finish building? The tracker says so when it is left free.
-fn story_builds(g: &Game, p: PlayerId) -> bool {
-    let Some(s) = g.save(p) else { return false };
-    g.c.quests.values().any(|q| q.kind == QuestKind::Main && !s.quests.done.contains(&q.id) && !s.quests.active.contains_key(&q.id)
-        && q.requires.iter().filter(|r| !g.meets(p, r)).all(|r| matches!(r, Requirement::Project { .. })))
+/// The rank of what comes next in the bay's own story, or else in a chapter beside it: a page some neighbour is waiting to turn, or one
+/// that waits for the bay to finish building. Nothing smaller takes its place on the screen by itself; the tracker says so when it is left free.
+fn pending(g: &Game, p: PlayerId) -> u8 {
+    let Some(s) = g.save(p) else { return 2 };
+    g.c.quests.values().filter(|q| q.rank() < 2 && !s.quests.done.contains(&q.id) && !s.quests.active.contains_key(&q.id)
+        && (offerable(g, p, q) || q.requires.iter().filter(|r| !g.meets(p, r)).all(|r| matches!(r, Requirement::Project { .. })))).map(|q| q.rank()).min().unwrap_or(2)
 }
 
 fn begin(g: &mut Game, p: PlayerId, id: &str) {
-    let main = g.c.quests.get(id).is_some_and(|q| q.kind == QuestKind::Main);
-    let waits = story_waits(g, p) || story_builds(g, p);
+    let rank = |id: &str| g.c.quests.get(id).map_or(2, |q| q.rank());
+    let (mine, next) = (rank(id), pending(g, p));
+    let free = g.save(p).is_some_and(|s| s.quests.tracked.as_deref().is_none_or(|t| mine < rank(t)));
     let Some(s) = g.save_mut(p) else { return };
     s.quests.active.insert(id.into(), QuestProgress::default());
-    if main || s.quests.tracked.is_none() && !waits { s.quests.tracked = Some(id.into()); }
+    if mine == 0 || free && mine <= next { s.quests.tracked = Some(id.into()); }
     settle(g, p, id);
     sync(g, p);
 }
@@ -312,11 +311,11 @@ fn finish(g: &mut Game, p: PlayerId, q: &'static QuestDef, npc: &str) -> Option<
 /// `id` is over: what to follow instead, if it was that.
 fn follow_on(g: &mut Game, p: PlayerId, id: &str) {
     let c = g.c;
-    let waits = story_waits(g, p) || story_builds(g, p);
+    let next = pending(g, p);
     let Some(s) = g.save_mut(p) else { return };
     if s.quests.tracked.as_deref() != Some(id) { return; }
-    let main = |id: &&Id| c.quests.get(*id).is_some_and(|q| q.kind == QuestKind::Main);
-    s.quests.tracked = s.quests.active.keys().find(main).or(s.quests.active.keys().next().filter(|_| !waits)).cloned();
+    let rank = |id: &Id| c.quests.get(id).map_or(2, |q| q.rank());
+    s.quests.tracked = s.quests.active.keys().min_by_key(|id| rank(id)).filter(|id| rank(id) == 0 || rank(id) <= next).cloned();
 }
 
 fn complete(g: &mut Game, p: PlayerId, q: &'static QuestDef) {
@@ -534,6 +533,31 @@ mod tests {
         let two = &g.c.quests["two"];
         complete(&mut g, p, two);
         assert_eq!(tracked(&g).as_deref(), Some("rug"));
+    }
+
+    #[test]
+    fn a_chapter_beside_the_story_comes_before_an_errand() {
+        let (mut g, p, _rx) = setup(json!([
+            quest("one", json!({"kind": "main"})),
+            quest("errand", json!({"kind": "side"})),
+            quest("garden", json!({"kind": "side", "chapter": true})),
+            quest("garden_two", json!({"kind": "side", "chapter": true, "requires": [{"type": "quest", "quest": "garden"}]})),
+        ]));
+        let tracked = |g: &Game| g.save(p).unwrap().quests.tracked.clone();
+        begin(&mut g, p, "garden");
+        assert_eq!(tracked(&g), None, "`one` is waiting");
+        begin(&mut g, p, "one");
+        begin(&mut g, p, "errand");
+        let c = g.c;
+        complete(&mut g, p, &c.quests["one"]);
+        assert_eq!(tracked(&g).as_deref(), Some("garden"));
+        complete(&mut g, p, &c.quests["garden"]);
+        assert_eq!(tracked(&g), None, "its next page is waiting");
+        g.save_mut(p).unwrap().quests.tracked = Some("errand".into());
+        begin(&mut g, p, "garden_two");
+        assert_eq!(tracked(&g).as_deref(), Some("garden_two"));
+        complete(&mut g, p, &c.quests["garden_two"]);
+        assert_eq!(tracked(&g).as_deref(), Some("errand"));
     }
 
     /// Between putting the first pebble in and the last there is no quest, and the screen must not hide that behind an errand.

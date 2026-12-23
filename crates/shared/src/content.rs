@@ -325,6 +325,8 @@ pub struct QuestDef {
     #[serde(default)] pub complete_again: Vec<String>,
     #[serde(default)] pub turn_in: Option<Id>,
     pub reward: Reward,
+    /// Part of a longer story beside the main one, like the Sunken Garden: comes before any errand.
+    #[serde(default)] pub chapter: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -345,6 +347,8 @@ pub struct QuestStep {
 }
 
 impl QuestDef {
+    /// What the tracker prefers: the bay's own story (0), then a chapter beside it (1), then everything else (2).
+    pub fn rank(&self) -> u8 { if self.kind == QuestKind::Main { 0 } else if self.chapter { 1 } else { 2 } }
     /// Where everybody is gathering for this, who waits there already ("" if nobody does), and who else comes.
     pub fn meeting(&self, at: &crate::QuestProgress) -> Option<(&Id, &str, &[Id])> {
         let step = if at.ready { self.steps.last() } else { self.steps.get(at.step) }.filter(|s| !s.meet.is_empty())?;

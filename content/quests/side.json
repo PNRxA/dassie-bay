@@ -1545,7 +1545,7 @@
   "id": "a_round_for_two_shores",
   "name": "A Round for Two Shores",
   "kind": "side",
-  "giver": "yowl",
+  "chapter": true, "giver": "yowl",
   "summary": "Maestro Yowl has written a round. Half of it is sung on the hill, and half of it under the sea. He would like it to come out even.",
   "requires": [
    {"type": "quest", "quest": "an_answer"},
@@ -1591,7 +1591,7 @@
   "id": "the_green_room",
   "name": "The Green Room",
   "kind": "side",
-  "giver": "nerida",
+  "chapter": true, "giver": "nerida",
   "summary": "Under the bay there is a garden, and somebody is keeping it tidy. Dr. Nerida has four reasons to build a bell, and has only written down three.",
   "requires": [
    {"type": "quest", "quest": "the_tide_pearl"},
@@ -1638,7 +1638,7 @@
   "id": "down_the_rope",
   "name": "Down the Rope",
   "kind": "side",
-  "giver": "nerida",
+  "chapter": true, "giver": "nerida",
   "summary": "The bell is ready, and the bench is dry. Nerida will hold the rope. All you have to do is sit still, go down, and ask somebody how they've been.",
   "requires": [
    {"type": "quest", "quest": "the_green_room"},
@@ -1686,7 +1686,7 @@
   "id": "the_one_who_rang",
   "name": "The One Who Rang",
   "kind": "side",
-  "giver": "marlow",
+  "chapter": true, "giver": "marlow",
   "summary": "There is a great bronze bell in the garden, up to its shoulders in sand. Marlow keeps walking round it and talking about eelgrass.",
   "requires": [
    {"type": "quest", "quest": "down_the_rope"}
@@ -1723,7 +1723,7 @@
   "id": "seven_years_of_evenings",
   "name": "Seven Years of Evenings",
   "kind": "side",
-  "giver": "dulse",
+  "chapter": true, "giver": "dulse",
   "summary": "Marlow rang the garden bell at dusk for seven years. Dulse wants to know who was listening. Sound goes up, she says. Everything does, if you leave go of it.",
   "requires": [
    {"type": "quest", "quest": "the_one_who_rang"}
@@ -1764,7 +1764,7 @@
   "id": "an_answer",
   "name": "An Answer",
   "kind": "side",
-  "giver": "marlow",
+  "chapter": true, "giver": "marlow",
   "summary": "The bell is clear, and the book has been read. Marlow would like to ring again. He would also like to be somewhere else while he does it.",
   "requires": [
    {"type": "quest", "quest": "seven_years_of_evenings"}
@@ -1809,7 +1809,7 @@
   "id": "supper_on_the_sand",
   "name": "Supper on the Sand",
   "kind": "side",
-  "giver": "dulse",
+  "chapter": true, "giver": "dulse",
   "summary": "Everybody's asked to supper on the beach, upstairs and downstairs both. Dulse is doing the numbers. She has left one out.",
   "requires": [
    {"type": "quest", "quest": "an_answer"}
@@ -1821,7 +1821,7 @@
   "steps": [
    {
     "text": "Cook in the big pot by the beach fire, on Sunrise Beach",
-    "goal": {"type": "together", "what": "pot", "count": 1}
+    "meet": "beach_fire", "guests": ["rexford", "marlow", "nerida", "bristle", "selkie", "yowl", "bronwyn", "granny", "parker", "saltwick", "coralie", "flop", "pip", "tilly", "ankie", "stig", "boulder", "nibbles", "pterry", "clementine", "twitch", "moss", "sunny", "veloria", "dassington"], "goal": {"type": "together", "what": "pot", "count": 1}
    },
    {
     "text": "Ask Nerida who could hold the rope while Dulse has her supper",

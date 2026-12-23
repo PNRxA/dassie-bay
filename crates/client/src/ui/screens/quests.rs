@@ -38,18 +38,18 @@ impl Screen for QuestLog {
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let c = content();
         let q = &cx.s.me.quests;
-        let rank = |k: QuestKind| match k { QuestKind::Main => 0, QuestKind::Friendship => 1, QuestKind::Side => 2, QuestKind::Favour => 3 };
+        let rank = |d: &QuestDef| if d.chapter { 1 } else { match d.kind { QuestKind::Main => 0, QuestKind::Friendship => 2, QuestKind::Side => 3, QuestKind::Favour => 4 } };
         let favours = &cx.s.me.favours;
         let mut ids: Vec<&QuestDef> = if self.finished { q.done.iter().chain(favours.keys()).filter_map(|i| c.quests.get(i)).collect() } else { q.active.keys().filter_map(|i| c.quests.get(i)).collect() };
         // A favour that is on again stands under both headings, and under Done as what was done.
         let doing = |id: &str| if self.finished { None } else { q.active.get(id) };
-        ids.sort_by_key(|d| (!doing(&d.id).is_some_and(|p| p.ready), rank(d.kind), d.name.clone()));
+        ids.sort_by_key(|d| (!doing(&d.id).is_some_and(|p| p.ready), rank(d), d.name.clone()));
         self.sel.always(|s| ids.iter().any(|d| d.id == *s), q.tracked.clone().filter(|t| ids.iter().any(|d| d.id == *t)).or_else(|| ids.first().map(|d| d.id.clone())));
         let rows: Kids = ids.iter().map(|d| {
             let (id, id2, name, giver) = (d.id.clone(), d.id.clone(), d.name.clone(), d.giver.clone());
             let ready = doing(&d.id).is_some_and(|p| p.ready);
             let tracked = !self.finished && q.tracked.as_ref() == Some(&d.id);
-            let (done, main) = (self.finished, d.kind == QuestKind::Main);
+            let (done, main) = (self.finished, d.rank() < 2);
             line(24.0, self.sel.is(&d.id), move |p| {
                 let w = p.size.x;
                 let key = if done { "check_on" } else if ready { "marker_done" } else if main { "star" } else { "marker_quest" };
@@ -210,7 +210,7 @@ pub fn met(q: &Requirement, s: &ClientState) -> bool {
 pub fn waiting(s: &ClientState) -> Vec<&'static QuestDef> {
     let q = &s.me.quests;
     let mut v: Vec<_> = content().quests.values().filter(|d| d.kind != QuestKind::Favour && !q.active.contains_key(&d.id) && !q.done.contains(&d.id) && d.requires.iter().all(|r| met(r, s))).collect();
-    v.sort_by_key(|d| (d.kind != QuestKind::Main, d.kind == QuestKind::Friendship));
+    v.sort_by_key(|d| (d.rank(), d.kind == QuestKind::Friendship));
     v
 }
 /// Who has a small thing to ask, as far as their other business lets them: the favours that a talk would bring up now.
@@ -221,14 +221,18 @@ pub fn asking(s: &ClientState) -> Vec<&'static QuestDef> {
 /// What the bay's own story waits for when no neighbour can take it any further: something that everybody builds together.
 pub fn building(s: &ClientState) -> Option<&'static ProjectDef> {
     let q = &s.me.quests;
-    let mut open = None;
-    for d in content().quests.values().filter(|d| d.kind == QuestKind::Main && !q.done.contains(&d.id)) {
-        let mut unmet = d.requires.iter().filter(|r| !met(r, s)).peekable();
-        if unmet.peek().is_none() && !q.active.contains_key(&d.id) { return None; }
-        if q.active.contains_key(&d.id) { if d.steps.iter().any(|t_| matches!(t_.goal, Goal::Hatch { .. })) { continue; } return None; }
-        if let (Some(Requirement::Project { project }), None) = (unmet.next(), unmet.next()) { open = open.or(content().projects.get(project)); }
+    // The main story first, then the chapters beside it.
+    for rank in 0..2 {
+        let mut open = None;
+        for d in content().quests.values().filter(|d| d.rank() == rank && !q.done.contains(&d.id)) {
+            let mut unmet = d.requires.iter().filter(|r| !met(r, s)).peekable();
+            if unmet.peek().is_none() && !q.active.contains_key(&d.id) { return None; }
+            if q.active.contains_key(&d.id) { if d.steps.iter().any(|t_| matches!(t_.goal, Goal::Hatch { .. })) { continue; } return None; }
+            if let (Some(Requirement::Project { project }), None) = (unmet.next(), unmet.next()) { open = open.or(content().projects.get(project)); }
+        }
+        if open.is_some() { return open; }
     }
-    open
+    None
 }
 /// The quest being followed. One that only mornings can move on, with its egg already in the nest, makes room for the rest of the story.
 pub fn followed(s: &ClientState) -> Option<&'static QuestDef> {
