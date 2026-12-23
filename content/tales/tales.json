@@ -108,6 +108,7 @@
    "And one wrapper, on the rail. Folded. Lovely manners."
   ],
   "listener": ["twitch", "WHO WAS IT?"],
+  "from": 20,
   "after_quest": "supper_on_the_sand"
  },
  {
@@ -151,6 +152,7 @@
    "So now I start at that end. I say good morning, and I ask after their holes."
   ],
   "listener": ["clementine", "Um. What are their names?"],
+  "from": 20,
   "after_quest": "down_the_rope"
  },
  {
