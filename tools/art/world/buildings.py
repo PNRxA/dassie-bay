@@ -946,6 +946,7 @@ def great_baobab(s, d):
     # root toes
     for x, w in ((34, 13), (48, 10), (128, 10), (142, 13), (62, 8), (114, 8)):
         t.put(t.m_ell(x, 171, w, 7) & t.m_rect(0, 160, W, 13), f"{bark}{2 if x < 88 else 1}"); t.put(t.m_ell(x - 2, 169, w * .6, 4) & t.m_rect(0, 160, W, 13), f"{bark}{3 if x < 88 else 2}")
+    awake, s = s == "awake", "spring" if s == "awake" else s
     f = fol("acacia" if s in ("summer", "autumn") else "birch", s)
     if s == "summer":
         f = T("#3a6b50", "#5c9455", "#8cbc60", "#bfdc7c")
@@ -954,10 +955,19 @@ def great_baobab(s, d):
     if s != "winter":
         back = [(31, 50, 21, 11), (145, 50, 21, 11), (60, 58, 18, 8), (116, 58, 18, 8)]
         front = [(21, 40, 16, 10), (154, 40, 16, 10), (40, 34, 19, 11), (136, 34, 19, 11), (62, 24, 19, 11), (114, 24, 19, 11), (88, 17, 21, 12), (88, 36, 22, 10), (64, 42, 16, 8), (112, 42, 16, 8), (34, 22, 13, 7), (142, 22, 13, 7)]
-        crown(t, back, [f[0], mix(f[0], f[1], .7), f[1], f[2]], "gbb", 2.8, 3.3)
-        crown(t, front, f, "gbf", 2.8, 3.3)
+        if awake:  # every season at once, from the left to the right
+            year = [T("#4b8455", "#7cb85e", "#add970", "#dcf09a"), T("#2f6f62", "#469a6c", "#7cc47a", "#b8e39a"), T("#a8483a", "#dc7a3c", "#f2ac4c", "#fbdc82"), T("#5d74ac", "#8fb0d8", "#c4def0", "#f4fbff")]
+            of = lambda b: min(3, int(b[0] / 44))
+            for y, balls, seed in ((1, back, "gbb"), (0, front, "gbf")):
+                for k, g in enumerate(year):
+                    some = [b for b in balls if of(b) == k]
+                    if some:
+                        crown(t, some, [g[0], mix(g[0], g[1], .7), g[1], g[2]] if y else g, f"{seed}{k}", 2.8, 3.3)
+        else:
+            crown(t, back, [f[0], mix(f[0], f[1], .7), f[1], f[2]], "gbb", 2.8, 3.3)
+            crown(t, front, f, "gbf", 2.8, 3.3)
         if s == "spring":  # big white baobab blossoms
-            for x, y in ((24, 34), (44, 28), (70, 18), (96, 12), (122, 24), (148, 34), (88, 34), (58, 38), (132, 42), (16, 44), (110, 14)):
+            for x, y in ((24, 34), (44, 28), (70, 18), (96, 12), (122, 24), (148, 34), (88, 34), (58, 38), (132, 42), (16, 44), (110, 14))[:2 if awake else None]:
                 t.art(x - 2, y - 2, [".ww.", "wwww", "wyyw", ".ww."], dict(w="white3", y="yellow2"))
     else:
         for x, y, a in ((18, 56, 2.7), (158, 56, .45), (44, 28, 2.1), (132, 28, 1.05), (88, 20, 1.57), (20, 40, 2.3), (156, 40, .85), (86, 42, 2.25), (90, 36, .85)):
@@ -965,8 +975,11 @@ def great_baobab(s, d):
     t.outline()
     if s == "winter":
         t.snowcap(3, m=t.m_rect(0, 0, W, 100), minrun=4)
-    # sleeping face in the bark: two closed eyes and a smile
+    # sleeping face in the bark: two closed eyes and a smile. Once she is awake, she looks at whoever is at the door.
     for x in (68, 100):
+        if awake:
+            t.ell(x + 1, 101, 4, 5, f"{bark}0"); t.rect(x - 1, 98, 2, 2, "white3"); t.rect(x + 2, 103, 1, 1, "white1")
+            continue
         t.curve([(x - 5, 100), (x + 1, 105), (x + 7, 100)], f"{bark}0", 2); t.pts([(x - 6, 101), (x + 1, 105), (x + 8, 101)], f"{bark}0")
     t.curve([(83, 110), (89, 114), (95, 110)], f"{bark}0", 1)
     t.rect(59, 106, 6, 2, H("#b97a68")); t.rect(112, 106, 6, 2, H("#a56a60"))

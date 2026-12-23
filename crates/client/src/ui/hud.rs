@@ -751,6 +751,17 @@ mod tests {
     }
 
     #[test]
+    fn the_tracker_knows_where_everybody_meets() {
+        let mut s = ClientState::default();
+        s.me.quests.active.insert("wake_the_baobab".into(), QuestProgress { step: 2, ..Default::default() });
+        s.me.quests.tracked = Some("wake_the_baobab".into());
+        s.world.time = 60.0;
+        assert_eq!(tracked(&s).unwrap().1, "Go to Granny Kopje (now at the great baobab)");
+        s.me.quests.active.get_mut("wake_the_baobab").unwrap().ready = true;
+        assert_eq!(tracked(&s).unwrap().1, "Go and see Mayor Bronwyn (now at the great baobab)");
+    }
+
+    #[test]
     fn the_tracker_knows_what_was_left_at_home() {
         let mut s = ClientState::default();
         s.me.quests.active.insert("four_pearls".into(), QuestProgress::default());

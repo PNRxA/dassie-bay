@@ -1599,7 +1599,7 @@
    }
   ],
   "complete": [
-   "Everyone's come. Look at them, dear, all up ladders. Stig is hanging lanterns and pretending it's structural.",
+   "Everyone's coming. They've all asked me for a ladder, dear. Stig has been counting lanterns, and pretending it's structural.",
    "When she's all tucked up, we'll sing. Not to wake her. Just so she knows we're here. If she wakes, she wakes. Find me when it's ready."
   ],
   "complete_if_done": [
@@ -1633,15 +1633,21 @@
   ],
   "steps": [
    {
-    "text": "Thank the tree with Granny. Use any emote beside her",
+    "text": "Thank the tree. Use any emote beside Granny",
+    "meet": "baobab_roots",
+    "guests": ["granny", "bronwyn", "selkie", "bristle", "parker", "yowl", "rexford", "ankie", "stig", "saltwick", "boulder", "flop", "pip", "tilly", "nibbles", "pterry", "coralie", "clementine", "twitch", "moss", "sunny", "veloria", "dassington", "nerida"],
     "goal": {"type": "emote", "near_npc": "granny"}
    },
    {
-    "text": "Sing \"Kelp Lullaby\" on a choir stage, scoring 40 or more",
+    "text": "Sing \"Kelp Lullaby\" on the stage at the plaza, scoring 40 or more",
+    "meet": "plaza_stage",
+    "guests": ["granny", "bronwyn", "selkie", "bristle", "parker", "yowl", "rexford", "ankie", "stig", "saltwick", "boulder", "flop", "pip", "tilly", "nibbles", "pterry", "coralie", "clementine", "twitch", "moss", "sunny", "veloria", "dassington", "nerida"],
     "goal": {"type": "sing", "song": "kelp_lullaby", "min_score": 40}
    },
    {
-    "text": "Go to Granny Kopje, under the baobab",
+    "text": "Go to Granny Kopje",
+    "meet": "baobab_roots",
+    "guests": ["granny", "bronwyn", "selkie", "bristle", "parker", "yowl", "rexford", "ankie", "stig", "saltwick", "boulder", "flop", "pip", "tilly", "nibbles", "pterry", "coralie", "clementine", "twitch", "moss", "sunny", "veloria", "dassington", "nerida"],
     "goal": {"type": "talk", "npc": "granny"},
     "say": [
      "Shh. Shh, my pebble. Put your hand here, next to mine. ... There. Did you feel her breathe in?",

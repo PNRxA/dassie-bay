@@ -84,6 +84,8 @@ pub struct World {
     seated: HashMap<EntityId, (Vector2, f32)>,
     cells: HashMap<(i32, i32), Vec<u32>>,
     season: Option<Season>,
+    /// The Great Baobab as whoever sang to her sees her.
+    awake: bool,
     blocked: Blocked,
     /// Something solid came or went: work `blocked` out again before anyone next moves.
     stale: bool,
@@ -198,7 +200,7 @@ impl World {
         p.large(settings.text_size > 0);
         World {
             root, p, art, actors: Actors::default(), terrain, ground, sorted, above, glow, over, iris, cams: [cam_a, cam_b],
-            iris_m, lights, sky, sea, audio, fx, map: None, zone: String::new(), props: vec![], seated: HashMap::new(), cells: HashMap::new(), season: None,
+            iris_m, lights, sky, sea, audio, fx, map: None, zone: String::new(), props: vec![], seated: HashMap::new(), cells: HashMap::new(), season: None, awake: false,
             blocked: Blocked::default(), stale: false, tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, acc: 0.0,
             facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cost: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
             fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
@@ -269,8 +271,9 @@ impl World {
         let Some(map) = self.map else { return };
         let c = content();
         let season = s.time().season();
-        if self.season != Some(season) || self.props.len() != map.objects.len() {
-            self.season = Some(season);
+        let awake = s.me.quests.done.contains("wake_the_baobab");
+        if self.season != Some(season) || self.awake != awake || self.props.len() != map.objects.len() {
+            (self.season, self.awake) = (Some(season), awake);
             let sn = season.name().to_lowercase();
             let mut cache: HashMap<&str, _> = HashMap::new();
             let art = &mut self.art;
@@ -278,7 +281,7 @@ impl World {
                 let (def, full, empty) = *cache.entry(o.kind.as_str()).or_insert_with(|| {
                     let k = &o.kind;
                     let def = c.objects.get(k);
-                    let full = art.frame("objects", &format!("{k}_{sn}")).or_else(|| art.frame("objects", k));
+                    let full = if awake { art.frame("objects", &format!("{k}_awake")) } else { None }.or_else(|| art.frame("objects", &format!("{k}_{sn}"))).or_else(|| art.frame("objects", k));
                     let empty = art.frame("objects", &format!("{k}_depleted_{sn}")).or_else(|| art.frame("objects", &format!("{k}_depleted")));
                     let axe = matches!(def.map(|d| &d.interact), Some(Interact::Node { tool: ToolKind::Axe, .. }));
                     let pick = matches!(def.map(|d| &d.interact), Some(Interact::Pick { .. }));
@@ -410,7 +413,7 @@ impl World {
             self.simulate(map, s, f, input);
         }
         self.pred.smooth(f);
-        if self.season != Some(s.time().season()) { self.refresh_props(s); }
+        if self.season != Some(s.time().season()) || self.awake != s.me.quests.done.contains("wake_the_baobab") { self.refresh_props(s); }
         let me = if self.attract { v2(self.pred.body.x, self.pred.body.y) } else { let v = self.pred.view((self.acc / TICK_DT).min(1.0)); v2(v.0, v.1) };
         s.pos = (me.x, me.y);
         s.region = map.region_at(me.x.floor() as i32, me.y.floor() as i32).cloned();

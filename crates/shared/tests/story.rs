@@ -153,7 +153,15 @@ fn quests() {
             // At a place it is what there is to see, on the screen.
             let speaks = matches!(s.goal, Goal::Talk { .. } | Goal::Deliver { .. } | Goal::Gift { .. } | Goal::Visit { .. }) || matches!(&s.goal, Goal::Emote { at, .. } if !at.is_empty());
             k.that(speaks || (s.say.is_empty() && s.say_if_done.is_empty() && s.say_again.is_empty()), at, "nobody is there to say this step's pages");
-            k.that(s.guests.is_empty() || matches!(&s.goal, Goal::Talk { npc } | Goal::Deliver { npc, .. } if s.guests.iter().all(|x| x != npc && c.npcs.contains_key(x))), at, "guests keep a neighbour company");
+            k.that(s.guests.iter().all(|x| c.npcs.contains_key(x)), at, "who is that guest?");
+            if s.meet.is_empty() { k.that(s.guests.is_empty() || matches!(&s.goal, Goal::Talk { npc } | Goal::Deliver { npc, .. } if !s.guests.contains(npc)), at, "guests keep a neighbour company"); }
+            k.that(s.meet.is_empty() || c.maps["overworld"].spots.contains_key(&s.meet), at, "no such spot to meet at");
+        }
+        for (step, s) in q.steps.iter().enumerate() {
+            for ready in [false, step + 1 == q.steps.len()] {
+                let Some((_, host, guests)) = q.meeting(&QuestProgress { step, ready, ..Default::default() }) else { continue };
+                k.that(guests.iter().any(|x| x == host) || host.is_empty() && matches!(s.goal, Goal::Sing { .. }), at, "whoever is waited for has to be there");
+            }
         }
         k.reward(at, &q.reward);
 

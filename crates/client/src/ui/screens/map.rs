@@ -64,10 +64,15 @@ fn region_centres(m: &WorldMap) -> Vec<(Id, f32, f32)> {
     }
     m.region_ids.iter().enumerate().filter(|(i, _)| sum[i + 1].2 > 0.0).map(|(i, id)| (id.clone(), (sum[i + 1].0 / sum[i + 1].2) as f32, (sum[i + 1].1 / sum[i + 1].2) as f32)).collect()
 }
+/// The spot where a neighbour waits for this player, for a quest that brings everybody together.
+fn waits(npc: &str, s: &ClientState) -> Option<&'static Id> {
+    s.me.quests.active.iter().filter_map(|(id, p)| content().quests.get(id)?.meeting(p)).find(|(_, host, _)| *host == npc).map(|m| m.0)
+}
 /// Where a neighbour is right now by their diary: the place's id, and the spot in the overworld to walk to.
 fn whereabouts(npc: &str, s: &ClientState) -> Option<(&'static str, (f32, f32))> {
     let (n, m) = (content().npcs.get(npc)?, content().maps.get("overworld")?);
     if s.zone.zone == "overworld" && let Some(e) = s.sees(npc) { return Some(("overworld", (e.x, e.y))); }
+    if let Some(p) = waits(npc, s).and_then(|spot| m.spots.get(spot)) { return Some(("overworld", (p.x, p.y))); }
     // At somebody's table: all burrows are in the one tree.
     if s.visiting.contains_key(npc) { return m.spots.get("baobab").map(|p| ("overworld", (p.x, p.y))); }
     // On the day of a festival everybody is there.
@@ -94,10 +99,10 @@ const CORNERS: [(&str, &str); 10] = [("dock", "The dock"), ("dock_end", "The end
 /// well name the place where they usually are, and it is evening.
 pub fn npc_place(npc: &str, s: &ClientState) -> Option<String> {
     if s.zone.zone != "overworld" && s.sees(npc).is_some() { return Some("right here".into()); }
-    if let Some(host) = s.visiting.get(npc) && s.sees(npc).is_none() {
+    if let Some(host) = s.visiting.get(npc) && s.sees(npc).is_none() && waits(npc, s).is_none() {
         return Some(if *host == s.my_id { "now at yours, for tea".into() } else { match s.world.players.iter().find(|p| p.id == *host) { Some(p) => format!("now at {}'s, for tea", p.name), None => "now out to tea".into() } });
     }
-    if let Some((e, until)) = content().npcs.get(npc).and_then(|n| diary(n, s)) && e.activity == NpcActivity::Sleep && s.world.festival.is_none() { return Some(format!("asleep until {until}:00")); }
+    if let Some((e, until)) = content().npcs.get(npc).and_then(|n| diary(n, s)) && e.activity == NpcActivity::Sleep && s.world.festival.is_none() && waits(npc, s).is_none() { return Some(format!("asleep until {until}:00")); }
     let (zone, (x, y)) = whereabouts(npc, s)?;
     // "The" only has a capital at the start.
     let now = |at: &str, name: &str| format!("now {at} {}", name.strip_prefix("The ").map_or(name.to_string(), |n| format!("the {n}")));
@@ -228,6 +233,8 @@ impl Screen for MapScreen {
             if let Some(n) = text::quest_npc(d, p) && let Some((x, y)) = npc_spot(&n, s) { pins.push(Pin { x, y, what: What::Quest(text::npc_name(&n)) }); }
             let place = d.steps.get(p.step).filter(|_| !p.ready).and_then(|t_| if let Goal::Visit { region } | Goal::Emote { at: region, .. } = &t_.goal { content().place(region).filter(|(map, _)| *map == "overworld").map(|(_, at)| at) } else { None });
             if let Some(at) = place { pins.push(Pin { x: at.x, y: at.y, what: What::Quest("somewhere round here".into()) }); }
+            // Everybody is there, but nobody in particular is waiting.
+            if let Some((spot, "", _)) = d.meeting(p) && let Some(at) = content().maps.get("overworld").and_then(|m| m.spots.get(spot)) { pins.push(Pin { x: at.x, y: at.y, what: What::Quest("everybody".into()) }); }
             let digs = !p.ready && matches!(d.steps.get(p.step).map(|t_| &t_.goal), Some(Goal::Together { what, .. }) if what == "dig");
             if digs && let Some(at) = content().maps.get("overworld").and_then(|m| m.spots.get(&s.world.big_dig.site)) { pins.push(Pin { x: at.x, y: at.y, what: What::Quest("the roped-off dig".into()) }); }
         }

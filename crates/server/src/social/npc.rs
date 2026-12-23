@@ -36,9 +36,17 @@ pub struct State {
     markers: HashMap<(PlayerId, EntityId), Marker>,
     /// Interiors with a door standing in the overworld, as of this many finished projects.
     open: Option<(usize, HashSet<Id>)>,
-    /// Who has been asked to join whom, by somebody's quest.
-    called: HashMap<Id, Id>,
+    /// Who has been asked to join whom, by somebody's quest, and until when.
+    called: HashMap<Id, (Call, u64)>,
 }
+
+/// Keep this neighbour company, or take the nth place round this spot in the overworld.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Call { Beside(Id), At(Id, usize) }
+/// From how far away a gathering is seen to: out of sight, so that everybody is there already.
+pub const GATHER: f32 = SIGHT + 20.0;
+/// Seconds a gathering lasts once it has done what it came for: the last words are still being read.
+const LINGER: u64 = 90;
 
 struct Actor {
     zone: Id,
@@ -195,6 +203,11 @@ fn plan(g: &Game, id: &str) -> Option<Plan> {
         let (x, y) = g.spot(&e.zone, &e.spot)?;
         return Some(Plan { zone: e.zone.clone(), spot: e.spot.clone(), x, y, activity: NpcActivity::Sleep, look: None });
     }
+    if let Some((Call::At(spot, k), _)) = g.social.npc.called.get(id) && let Some((x, y)) = g.spot(OVERWORLD, spot) {
+        // In front of it, whatever it is, and not behind.
+        let at = crowd(g, x, y).filter(|at| at.1 > y - 1.0).nth(*k).unwrap_or((x, y));
+        return Some(Plan { zone: OVERWORLD.into(), spot: format!("meet:{spot}"), x: at.0, y: at.1, activity: NpcActivity::Idle, look: Some((x, y)) });
+    }
     if let Some(f) = festivals::current(g).and_then(|f| g.c.festivals.get(&f)) && let Some((x, y)) = g.spot(OVERWORLD, &f.spot) {
         let i = g.c.npcs.keys().position(|k| k == id)?;
         let at = crowd(g, x, y).nth(i).unwrap_or((x, y));
@@ -203,7 +216,8 @@ fn plan(g: &Game, id: &str) -> Option<Plan> {
             activity: NpcActivity::Idle, look: Some((x, y)),
         });
     }
-    if let Some(mut host) = g.social.npc.called.get(id).filter(|h| !g.social.npc.called.contains_key(*h)).and_then(|h| plan(g, h)).filter(|h| h.activity != NpcActivity::Sleep) {
+    if let Some((Call::Beside(host), _)) = g.social.npc.called.get(id) && !g.social.npc.called.contains_key(host)
+        && let Some(mut host) = plan(g, host).filter(|h| h.activity != NpcActivity::Sleep) {
         host.look = Some((host.x, host.y));
         host.activity = NpcActivity::Idle;
         return Some(host);
@@ -288,7 +302,11 @@ pub fn tick(g: &mut Game) {
     let eyes: Vec<(Id, f32, f32)> = g.players.values().map(|p| (p.save.zone.clone(), p.body.x, p.body.y)).collect();
     let seen = |zone: &str, x: f32, y: f32| eyes.iter().any(|(z, ex, ey)| z == zone && (x - ex).abs().max((y - ey).abs()) <= SIGHT);
     let mut visits = VISITS_PER_TICK;
-    if g.tick.is_multiple_of(HALF_SECOND) { g.social.npc.called = quests::called(g); }
+    if g.tick.is_multiple_of(HALF_SECOND) {
+        let (now, new) = (g.tick, quests::called(g));
+        g.social.npc.called.retain(|_, c| c.1 > now);
+        g.social.npc.called.extend(new.into_iter().map(|(id, c)| { let until = if matches!(c, Call::At(..)) { now + LINGER * TICK_HZ as u64 } else { 0 }; (id, (c, until)) }));
+    }
     for (i, id) in g.c.npcs.keys().enumerate() {
         // Plans are looked at twice a second, everyone at a different moment.
         if (g.tick + i as u64).is_multiple_of(HALF_SECOND) { replan(g, id); }
@@ -788,6 +806,42 @@ pub mod tests {
         g.save_mut(p).unwrap().quests.active.clear();
         run(&mut g, 40);
         assert_eq!(place(&g, "saltwick").unwrap().0, OVERWORLD, "and home again");
+    }
+
+    /// The end of the story: everybody is under the tree with you, by day or by night, and goes home afterwards.
+    #[test]
+    fn the_whole_bay_gathers_to_sing() {
+        let mut g = Game::new(WorldSave::default());
+        at(&mut g, 1.0);
+        let (p, _rx) = join(&mut g, "Ada");
+        let tree = g.spot(OVERWORLD, "baobab_roots").unwrap();
+        let there = |g: &Game| g.c.npcs.keys().filter(|n| place(g, n).is_some_and(|(z, x, y)| z == OVERWORLD && (x - tree.0).hypot(y - tree.1) < 18.0)).count();
+        let story = |g: &mut Game, pr| { g.save_mut(p).unwrap().quests.active.insert("wake_the_baobab".into(), pr); run(g, 40); };
+        put(&mut g, p, 160.5, 113.5);
+        story(&mut g, QuestProgress::default());
+        assert!(place(&g, "granny").is_some_and(|(_, x, y)| (x - tree.0).hypot(y - tree.1) < 6.0), "she is up, and waiting");
+        assert!(there(&g) < 6);
+        put(&mut g, p, tree.0, tree.1 + 48.0);
+        run(&mut g, 40);
+        assert!(there(&g) >= 16, "whoever was not in sight is here already: {}", there(&g));
+        put(&mut g, p, tree.0, tree.1 + 3.0);
+        run(&mut g, 25 * TICK_HZ);
+        assert_eq!(there(&g), 24, "and the others have come up the lane");
+        put(&mut g, p, 156.5, 109.5);
+        story(&mut g, QuestProgress { step: 1, ..Default::default() });
+        run(&mut g, 200);
+        let stage = g.spot(OVERWORLD, "plaza_stage").unwrap();
+        assert!(count_near(&g, OVERWORLD, stage.0, stage.1, 14.0) >= 20, "and at the stage");
+        put(&mut g, p, tree.0, tree.1 + 3.0);
+        story(&mut g, QuestProgress { step: 3, ready: true, ..Default::default() });
+        run(&mut g, 25 * TICK_HZ);
+        assert!(place(&g, "bronwyn").is_some_and(|(_, x, y)| (x - tree.0).hypot(y - tree.1) < 6.0), "she has a speech");
+        g.save_mut(p).unwrap().quests.active.clear();
+        run(&mut g, 20 * TICK_HZ);
+        assert_eq!(there(&g), 24, "nobody leaves in the middle of a speech");
+        put(&mut g, p, 40.0, 40.0);
+        run(&mut g, 80 * TICK_HZ);
+        assert!(there(&g) < 6);
     }
 
     #[test]

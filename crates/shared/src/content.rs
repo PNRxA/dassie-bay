@@ -339,9 +339,22 @@ pub struct QuestStep {
     #[serde(default)] pub say_again: Vec<String>,
     /// Neighbours who keep the one of a `Talk` or `Deliver` goal company for as long as somebody is at this step.
     #[serde(default)] pub guests: Vec<Id>,
+    /// Or everybody meets at this spot in the overworld, whatever the hour: the one of the goal (among the `guests`, too)
+    /// waits there, and the others come as soon as the player is on the way. After the last step they stay until it is handed in.
+    #[serde(default)] pub meet: Id,
 }
 
 impl QuestDef {
+    /// Where everybody is gathering for this, who waits there already ("" if nobody does), and who else comes.
+    pub fn meeting(&self, at: &crate::QuestProgress) -> Option<(&Id, &str, &[Id])> {
+        let step = if at.ready { self.steps.last() } else { self.steps.get(at.step) }.filter(|s| !s.meet.is_empty())?;
+        let host = match &step.goal {
+            _ if at.ready => self.turn_in.as_ref().unwrap_or(&self.giver),
+            Goal::Talk { npc } | Goal::Deliver { npc, .. } | Goal::Emote { near_npc: npc, .. } => npc,
+            _ => "",
+        };
+        Some((&step.meet, host, &step.guests))
+    }
     /// The bay project this quest asks to give to.
     pub fn project(&self) -> Option<&Id> {
         self.steps.iter().find_map(|s| match &s.goal { Goal::Contribute { project, .. } if !project.is_empty() => Some(project), _ => None })

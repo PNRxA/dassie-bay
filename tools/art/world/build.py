@@ -43,6 +43,8 @@ def objects():
                 add(base, i, DRAW[i]("summer", dep))
                 for s in SEASONS:
                     add(f"{base}_{s}", i, DRAW[i](s, dep))
+                if i == "great_baobab":     # for whoever sang to her
+                    add(f"{base}_awake", i, DRAW[i]("awake", dep))
             else:
                 add(base, i, DRAW[i]("summer", dep))
                 if "W" in d["flags"]:
