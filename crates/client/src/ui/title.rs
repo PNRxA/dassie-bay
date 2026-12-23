@@ -114,11 +114,9 @@ impl Title {
             (cx.book.host_port, cx.book.host_password) = (port, password.clone());
         }
         if how != Open::Alone && cx.online.off.is_none() { cx.book.host_by_address = public; }
-        cx.hosting = public.then(|| (port, password.clone()));
         cx.book.played_bay(&bay, &file);
         let a = UiAction::StartLocal { bay, file, public, port, password, profile, online };
-        cx.retry = Some(a.clone());
-        cx.act(a);
+        cx.attempt(a);
     }
     fn join(&mut self, address: String, password: String, cx: &mut Cx) {
         let address = address.trim().to_string();
@@ -132,26 +130,47 @@ impl Title {
             };
             return;
         }
-        (cx.hosting, cx.tried) = (None, None);
         cx.book.joined(&address, &password);
         let a = UiAction::Join { to: To::Address(address), password, profile: cx.book.profile.clone() };
-        cx.retry = Some(a.clone());
-        cx.act(a);
+        cx.attempt(a);
     }
 
     fn join_code(&mut self, typed: &str, password: String, cx: &mut Cx) {
         if typed.trim().is_empty() { self.error = "Ask your friend for their code, then type it here.".into(); return; }
         let code = match crate::online::read_code(typed) { Ok(c) => c, Err(e) => { self.error = e; return; } };
-        (cx.hosting, cx.tried) = (None, Some((code.clone(), password.clone())));
         let a = UiAction::Join { to: To::Code(code), password, profile: cx.book.profile.clone() };
-        cx.retry = Some(a.clone());
-        cx.act(a);
+        cx.attempt(a);
+    }
+    /// The password to visit with: what was typed on this page, or what we have for the code or address in the field.
+    fn visit_password(&self, code: bool, cx: &Cx) -> String {
+        self.join_password.clone().unwrap_or_else(|| cx.password_for(code, (if code { &self.code } else { &self.address }).as_deref().unwrap_or("")))
+    }
+    /// Another code or address. The dots below belong to the one they were kept with, and go when it does.
+    fn set_place(&mut self, code: bool, to: String, cx: &mut Cx) {
+        let old = self.visit_password(code, cx);
+        *(if code { &mut self.code } else { &mut self.address }) = Some(to);
+        if old != self.visit_password(code, cx) { cx.dirty = true; }
+    }
+    /// All of what was copied; the code may be somewhere in it.
+    fn paste(&mut self, all: &str, cx: &mut Cx) {
+        let new = crate::online::find_code(all).unwrap_or_else(|| clean_text(all, 40));
+        let old = self.code.clone().unwrap_or_default();
+        // Whatever was typed below was for the one that was here.
+        if !old.trim().is_empty() && crate::online::read_code(&old).ok() != crate::online::read_code(&new).ok() { self.join_password = None; }
+        self.set_place(true, new, cx);
+        self.error.clear();
+    }
+    /// With a code or by address; a password typed for the one is not for the other.
+    fn way(&mut self, from: bool, to: bool) {
+        if from != to { self.join_password = None; }
+        self.by_code = Some(to);
+        self.error.clear();
     }
     /// The two ways to play together, and why there is only one if so.
     fn ways(&self, code: bool, cx: &Cx) -> Kids {
         let mut v = vec![row_of(3, vec![
-            chip("With a code", code, |s: &mut Title, _| { s.by_code = Some(true); s.error.clear(); }).min(0.0, 17.0).grow().off(cx.online.off.is_some()),
-            chip("By address", !code, |s: &mut Title, _| { s.by_code = Some(false); s.error.clear(); }).min(0.0, 17.0).grow(),
+            chip("With a code", code, move |s: &mut Title, _| s.way(code, true)).min(0.0, 17.0).grow().off(cx.online.off.is_some()),
+            chip("By address", !code, move |s: &mut Title, _| s.way(code, false)).min(0.0, 17.0).grow(),
         ])];
         if let Some(why) = &cx.online.off { v.push(para(why, wide(280.0), col::SOFT)); }
         v
@@ -243,10 +262,7 @@ impl Title {
         let recent = cx.book.servers.clone();
         // As the last time.
         let code = cx.online.off.is_none() && self.by_code.unwrap_or(cx.tried.is_some() || recent.first().is_none_or(|s| s.code));
-        if code && self.code.is_none() && let Some((c, p)) = cx.tried.clone() {
-            self.code = Some(c);
-            if !p.is_empty() { self.join_password = Some(p); }
-        }
+        if code && self.code.is_none() && let Some((c, _)) = &cx.tried { self.code = Some(c.clone()); }
         let recent: Vec<_> = recent.into_iter().filter(|s| s.code == code).collect();
         let empty = recent.is_empty();
         let mut rows: Kids = vec![];
@@ -264,14 +280,14 @@ impl Title {
         let visit: Gd<Control>;
         if code {
             let go = |s: &mut Title, cx: &mut Cx| {
-                let p = s.join_password.clone().unwrap_or_else(|| cx.book.password_for_code(s.code.as_deref().unwrap_or("")));
+                let p = s.visit_password(true, cx);
                 let c = s.code.clone().unwrap_or_default();
                 s.join_code(&c, p, cx);
             };
             // There is no typing on a gamepad, and codes come by message anyway.
-            let paste = button("Paste", |s: &mut Title, cx| { let all = godot::classes::DisplayServer::singleton().clipboard_get().to_string(); s.code = Some(crate::online::find_code(&all).unwrap_or_else(|| clean_text(&all, 40))); s.error.clear(); cx.sfx("ui_click"); });
-            body.push(label_row("Code", row_of(3, vec![entry_with(self.code.as_deref().unwrap_or(""), "7K3M-QX9D", 40, cx.settings.hide_codes, |s: &mut Title, _, v| s.code = Some(v), go).key("code").first().grow(), paste]).grow()));
-            password = entry_with(&self.join_password.clone().unwrap_or_default(), "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go);
+            let paste = button("Paste", |s: &mut Title, cx| { let all = godot::classes::DisplayServer::singleton().clipboard_get().to_string(); s.paste(&all, cx); cx.sfx("ui_click"); });
+            body.push(label_row("Code", row_of(3, vec![entry_with(self.code.as_deref().unwrap_or(""), "7K3M-QX9D", 40, cx.settings.hide_codes, |s: &mut Title, cx, v| s.set_place(true, v, cx), go).key("code").first().grow(), paste]).grow()));
+            password = entry_with(&self.visit_password(true, cx), "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go);
             visit = primary("Visit", go);
             hide = Some(screens::hide_address::<Title>("The host can", cx));
         } else {
@@ -279,16 +295,11 @@ impl Title {
             let addr = self.address.clone().unwrap_or_default();
             let go = |s: &mut Title, cx: &mut Cx| {
                 let a = s.address.clone().unwrap_or_default();
-                let p = s.join_password.clone().unwrap_or_else(|| cx.book.password_for(&a));
+                let p = s.visit_password(false, cx);
                 s.join(a, p, cx);
             };
-            body.push(label_row("Address", entry_with(&addr, "play.example.org or 192.168.1.24", 100, false, |s: &mut Title, cx, v| {
-                // The dots below belong to the address they were saved with, and go when it does.
-                let old = cx.book.password_for(s.address.as_deref().unwrap_or(""));
-                if s.join_password.is_none() && old != cx.book.password_for(&v) { cx.dirty = true; }
-                s.address = Some(v);
-            }, go).first()));
-            password = entry_with(&self.join_password.clone().unwrap_or_else(|| cx.book.password_for(&addr)), "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go);
+            body.push(label_row("Address", entry_with(&addr, "play.example.org or 192.168.1.24", 100, false, |s: &mut Title, cx, v| s.set_place(false, v, cx), go).first()));
+            password = entry_with(&self.visit_password(false, cx), "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go);
             visit = primary("Visit", go);
         }
         body.push(label_row("Password", password));
@@ -456,6 +467,72 @@ impl Screen for Failed {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use super::book::{Book, Server};
+
+    const PIPS: &str = "7K3M-QX9D";
+    const EVES: &str = "AYHW-Y98E";
+    fn core() -> Core {
+        let saved = |address: &str, password: &str, code| Server { address: address.into(), password: password.into(), code, ..Default::default() };
+        Core::new(Default::default(), Book { servers: vec![saved("bay.example.org", "turnip", false), saved(EVES, "acorn", true)], fake: true, ..Default::default() })
+    }
+    fn sent(core: &mut Core) -> (String, String) {
+        match core.actions.pop() { Some(UiAction::Join { to: To::Code(c), password, .. }) => (c, password), _ => panic!("no visit by code") }
+    }
+
+    #[test]
+    fn a_password_that_did_not_help_stays_with_its_code() {
+        let (s, mut core) = (Default::default(), core());
+        let mut cx = Cx { s: &s, core: &mut core };
+        Title::default().join_code(PIPS, "pond".into(), &mut cx);
+        assert_eq!(sent(cx.core), (PIPS.into(), "pond".into()));
+        // Back on the page, with what was typed.
+        let mut t = Title { code: Some(PIPS.into()), ..Default::default() };
+        assert_eq!(t.visit_password(true, &cx), "pond");
+        t.set_place(true, " 7k3mqx9d".into(), &mut cx);
+        assert!(t.visit_password(true, &cx) == "pond" && !cx.dirty, "the same one");
+        // Another code gets its own, if it has one, and the dots change at once.
+        t.set_place(true, EVES.into(), &mut cx);
+        assert!(t.visit_password(true, &cx) == "acorn" && cx.dirty);
+        t.paste("It's 7K3M-QX9E today", &mut cx);
+        assert_eq!((t.code.as_deref(), t.visit_password(true, &cx)), (Some("7K3M-QX9E"), String::new()));
+        // An address too, and its own is not lost.
+        t.set_place(true, PIPS.into(), &mut cx);
+        t.address = Some("bay.example.org".into());
+        t.way(true, false);
+        assert_eq!(t.visit_password(false, &cx), "turnip");
+    }
+    #[test]
+    fn a_typed_password_is_for_what_stands_above_it() {
+        let (s, mut core) = (Default::default(), core());
+        let mut cx = Cx { s: &s, core: &mut core };
+        // Before the code, and with a slip in the code.
+        let mut t = Title { join_password: Some("sunbeam".into()), ..Default::default() };
+        t.paste(PIPS, &mut cx);
+        t.paste("7k3m qx9d", &mut cx);
+        assert_eq!(t.visit_password(true, &cx), "sunbeam");
+        t.paste(EVES, &mut cx);
+        assert_eq!(t.visit_password(true, &cx), "acorn");
+        t.join_password = Some("sunbeam".into());
+        t.address = Some("bay.example.org".into());
+        t.way(true, true);
+        assert_eq!(t.visit_password(true, &cx), "sunbeam");
+        t.way(true, false);
+        assert_eq!(t.visit_password(false, &cx), "turnip");
+    }
+    #[test]
+    fn only_a_code_that_failed_is_there_to_be_changed() {
+        let (s, mut core) = (Default::default(), core());
+        let mut cx = Cx { s: &s, core: &mut core };
+        let open = |public| UiAction::StartLocal { bay: "Ours".into(), file: String::new(), public, port: 7345, password: "p".into(), profile: Default::default(), online: false };
+        let join = |to| UiAction::Join { to, password: String::new(), profile: Default::default() };
+        for (next, hosting) in [(open(true), Some((7345, "p".to_string()))), (open(false), None), (join(To::Address("bay.example.org".into())), None)] {
+            Title::default().join_code(PIPS, String::new(), &mut cx);
+            assert!(cx.tried.is_some() && cx.retry.is_some() && cx.hosting.is_none());
+            cx.attempt(next);
+            assert!(cx.tried.is_none() && cx.retry.is_some() && cx.hosting == hosting);
+        }
+    }
     #[test]
     fn the_server_grants_every_hat_on_offer() {
         assert_eq!(super::HATS[1..], dassie_shared::STARTER_HATS);

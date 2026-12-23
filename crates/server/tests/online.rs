@@ -347,7 +347,7 @@ async fn a_dedicated_server_keeps_its_code() {
     // Starts it, waits for the bay to open, and hands on what it logs after that.
     let run = |address: &str| {
         let mut c = Running(Command::new(env!("CARGO_BIN_EXE_dassie-server")).args(["--host", "127.0.0.1", "--port", &port.port().to_string()])
-            .env("DASSIE_DB", dir.path().join("bay.db")).env("LILYPAD_SERVER", address).env_remove("LILYPAD_IDENTITY").env("LILYPAD_NO_PORT_MAPPING", "true").env("RUST_LOG", "info,portmapper=trace").env("NO_COLOR", "1").stdout(Stdio::piped()).spawn().unwrap());
+            .env("DASSIE_DB", dir.path().join("bay.db")).env("LILYPAD_SERVER", address).env_remove("LILYPAD_IDENTITY").env("LILYPAD_NO_PORT_MAPPING", "1").env("DASSIE_NEVER_PAUSE", "").env("RUST_LOG", "info,portmapper=trace").env("NO_COLOR", "1").stdout(Stdio::piped()).spawn().unwrap());
         let out = c.0.stdout.take().unwrap();
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || for l in BufReader::new(out).lines().map_while(Result::ok) { let _ = tx.send(l); });

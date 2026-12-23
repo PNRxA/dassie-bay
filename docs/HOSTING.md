@@ -16,14 +16,16 @@ Hosting from inside the game needs none of this.
 | `--port`, `-p` | `DASSIE_PORT` | `7345` | TCP port |
 | `--db` | `DASSIE_DB` | `dassie-bay.db` | The save file, made if missing |
 | `--max-players` | `DASSIE_MAX_PLAYERS` | `16` | 1 to 200 |
-| `--never-pause` | `DASSIE_NEVER_PAUSE=true` | off | Let time pass while nobody is online |
+| `--never-pause` | `DASSIE_NEVER_PAUSE=1` | off | Let time pass while nobody is online |
 | `--max-per-address` | `DASSIE_MAX_PER_ADDRESS` | `8` | Players from one internet address at a time |
 | `--trusted-proxy` | `DASSIE_TRUSTED_PROXY` | none | Addresses of your reverse proxy, see [below](#who-may-come-in) |
 | `--lilypad-server` | `LILYPAD_SERVER` | none | Lets friends join with a code, see [below](#joining-with-a-code) |
 | `--lilypad-identity` | `LILYPAD_IDENTITY` | `<save file>.lilypad.key` | The key file that keeps the code the same, made if missing |
-| `--no-port-mapping` | `LILYPAD_NO_PORT_MAPPING` | off | Never ask the router for a port for those friends, see [below](#joining-with-a-code) |
+| `--no-port-mapping` | `LILYPAD_NO_PORT_MAPPING=1` | off | Never ask the router for a port for those friends, see [below](#joining-with-a-code) |
 | `--list-players` | | | Show who has a save here, and exit |
 | `--remove-player <name>` | | | Delete someone's save for good, and exit |
+
+The two variables with `=1` are switches: `0`, `no`, `off`, `false` or nothing leave them off, anything else turns them on.
 
 `RUST_LOG=debug` logs more. Ctrl-C, SIGTERM, closing the terminal window or logging off saves and closes.
 
@@ -112,8 +114,8 @@ computer they have reached. If you move your bay, keep the save file and tell yo
 - Guests with a code seem to come from another address each time, so leaving and coming back resets what is counted by address, and one
   person can take more seats than `--max-per-address`. That is why all of them together get no more wrong passwords than one internet address
   gets visits (players of the bay have a dozen of their own), and have an allowance for new players apart from everyone else's. Those who only
-  hold a connection with the code, without coming in, make room for others when it gets tight, after 45 seconds, or 5 minutes for a
-  player who was in the bay. Slow friends are not sent away while there is room.
+  hold a connection with the code, without coming in, make room for others when it gets tight, after 45 seconds, or 5 minutes for
+  the one a player was last in the bay with. Slow friends are not sent away while there is room.
 - Someone who comes and goes without doing anything leaves no save behind.
 - A full bay lets a returning player in if someone else has lost their connection, or is new and hasn't done anything yet.
 

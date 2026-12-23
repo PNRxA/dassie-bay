@@ -343,14 +343,21 @@ const LIVE: [(&str, Live); 4] = [
         7 => { let mut v = online(Some(State::Online), vec![]); if let Some(h) = &mut v.host { h.code = Some("AYHW-Y98E".into()); } u.set_online(v, s); assert!(u.hud.says("AYHW-Y98E")); }
         _ => {}
     }),
-    // One wrong letter, and back to put it right.
+    // One wrong letter, and back to put it right. The password was for the other code, and goes with it.
     ("title_join_again", |u, _, frame| match frame {
         3 => { let mut b = None; super::walk(&u.root, &mut |c| if let Ok(k) = c.clone().try_cast::<godot::classes::Button>() && k.get_text() == "Change the code" { b = Some(k); }); b.expect("a way back").emit_signal("pressed", &[]); }
         5 => u.set_phase(super::Phase::Title),
-        12 => { let mut t = String::new(); super::walk(&u.root, &mut |c| if super::meta(c, "k") == "code" && let Ok(e) = c.clone().try_cast::<godot::classes::LineEdit>() { t = e.get_text().to_string(); }); assert_eq!(t, "7K3M-QX9E"); }
+        12 => {
+            let mut e = fields(u);
+            assert_eq!([0, 1].map(|i| e[i].get_text().to_string()), ["7K3M-QX9E", "sunbeam"]);
+            e[0].set_text("7K3M-QX9D");
+            e[0].emit_signal("text_changed", &["7K3M-QX9D".to_variant()]);
+        }
+        14 => assert_eq!(fields(u).iter().map(|e| e.get_text().to_string()).collect::<Vec<_>>(), ["7K3M-QX9D", ""]),
         _ => {}
     }),
 ];
+fn fields(u: &Ui) -> Vec<Gd<godot::classes::LineEdit>> { let mut v = vec![]; super::walk(&u.root, &mut |c| if c.is_visible_in_tree() && let Ok(e) = c.clone().try_cast() { v.push(e); }); v }
 fn focus(u: &Ui, key: &str) { super::walk(&u.root, &mut |c| if super::meta(c, "k") == key { c.clone().grab_focus(); }); assert_eq!(focused(u), key); }
 fn focused(u: &Ui) -> String { u.root.get_viewport().and_then(|v| v.gui_get_focus_owner()).map_or(String::new(), |c| super::meta(&c, "k")) }
 

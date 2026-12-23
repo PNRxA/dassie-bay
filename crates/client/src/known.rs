@@ -101,8 +101,11 @@ impl Known {
         let name = if name.is_empty() { self.visits.iter().find(|v| v.bay == bay).map_or("a new bay".into(), |v| v.name.clone()) } else { name.to_string() };
         // Whoever hosts from the game has a new key every time, and the old one never comes back: one for each bay and name is enough, or they would crowd out the rest.
         let code = address.starts_with(CODE);
-        self.visits.retain(|v| v.address != address && !(code && v.bay == bay && v.name == name && v.address.starts_with(CODE)));
-        self.visits.push(Visit { address, bay, name });
+        let old = |v: &Visit| v.bay == bay && (v.address == address || code && v.name == name && v.address.starts_with(CODE));
+        // It takes the place of the old one, as the order says what we have known for longest.
+        let at = self.visits.iter().take_while(|v| !old(v)).filter(|v| v.address != address).count();
+        self.visits.retain(|v| v.address != address && !old(v));
+        self.visits.insert(at, Visit { address, bay, name });
         if self.visits.len() > MOST { self.visits.remove(0); }
         true
     }
@@ -166,6 +169,8 @@ mod tests {
             let n = k.visits.len();
             for i in 0..5 { k.note(&by_code(&[40 + i; 32]), &bay, "Turnip Cove"); }
             assert!(k.visits.len() <= n + 1);
+            // And does not put it behind the others.
+            assert_eq!(ask(&k), words);
         }
         // The other way round: she was there first, and it still says where we really have been.
         let mut k = Known::default();

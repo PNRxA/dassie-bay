@@ -1,5 +1,5 @@
 //! Dedicated server.
-use clap::Parser;
+use clap::{Parser, builder::FalseyValueParser};
 use dassie_server::{AddressRange, GuestDoor, ServerConfig, ServerHandle, remove_resident, residents, start};
 use dassie_shared::{DEFAULT_PORT, PROTOCOL_VERSION};
 use lilypad::{HostOptions, HostStatus, Hosting, Lilypad};
@@ -29,7 +29,7 @@ struct Args {
     #[arg(long, env = "DASSIE_MAX_PLAYERS", default_value_t = 16, value_parser = clap::value_parser!(u16).range(1..=200))]
     max_players: u16,
     /// Let time pass while nobody is online
-    #[arg(long, env = "DASSIE_NEVER_PAUSE")]
+    #[arg(long, env = "DASSIE_NEVER_PAUSE", value_parser = FalseyValueParser::new())]
     never_pause: bool,
     /// Most connections from one internet address (addresses of private networks are not limited)
     #[arg(long, env = "DASSIE_MAX_PER_ADDRESS", default_value_t = 8, value_parser = clap::value_parser!(u16).range(1..=1000))]
@@ -46,7 +46,7 @@ struct Args {
     lilypad_identity: Option<std::ffi::OsString>,
     /// Never ask the router to open a port for friends with a code (UPnP, NAT-PMP, PCP). More of them may then have to go by
     /// way of the Lilypad server, which is slower
-    #[arg(long, env = "LILYPAD_NO_PORT_MAPPING")]
+    #[arg(long, env = "LILYPAD_NO_PORT_MAPPING", value_parser = FalseyValueParser::new())]
     no_port_mapping: bool,
     /// Show who has a save in this bay, and exit. The server must not be running
     #[arg(long, conflicts_with = "remove_player")]
@@ -162,4 +162,24 @@ async fn asked_to_stop() -> std::io::Result<&'static str> {
         _ = off.recv() => "logging off",
         _ = down.recv() => "shutting down",
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::{CommandFactory, FromArgMatches};
+
+    /// As a variable, where people write what they are used to. (`online.rs` starts the program with some.)
+    #[test]
+    fn switches_take_any_yes_or_no() {
+        let read = |v: &'static str| {
+            let c = Args::command().mut_args(|a| if a.get_id() == "never_pause" || a.get_id() == "no_port_mapping" { a.env(None::<&str>).default_value(v) } else { a });
+            let a = Args::from_arg_matches(&c.try_get_matches_from(["dassie-server"]).unwrap_or_else(|e| panic!("{v:?}: {e}"))).unwrap();
+            assert_eq!(a.never_pause, a.no_port_mapping);
+            a.never_pause
+        };
+        for v in ["1", "true", "yes", "on", "TRUE"] { assert!(read(v), "{v}"); }
+        for v in ["", "0", "false", "no", "off"] { assert!(!read(v), "{v:?}"); }
+        assert!(Args::parse_from(["dassie-server", "--no-port-mapping"]).no_port_mapping);
+    }
 }

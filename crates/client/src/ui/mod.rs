@@ -172,7 +172,7 @@ impl Ui {
         let hud = hud::Hud::new(&mut root);
         let screens = kit::full(kit::plain());
         root.add_child(&screens);
-        let core = Core { actions: vec![], settings, book, nav: vec![], dirty: false, focus: None, keep: false, hosting: None, online: Default::default(), retry: None, tried: None, to_code: false, trade_asks: vec![], draft: None, ping: None };
+        let core = Core::new(settings, book);
         let mut ui = Ui { core, root, screens, stack: vec![], line: vec![], hud, phase: Phase::Playing, deaf: 0.0, ping: Ping::default(), off: None, in_list: None, gone: false, bed: Bedtime::default(), said_code: None };
         ui.set_phase(Phase::Title);
         ui

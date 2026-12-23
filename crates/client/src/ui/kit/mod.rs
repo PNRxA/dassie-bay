@@ -15,7 +15,7 @@ pub use skin::*;
 pub use widgets::*;
 
 pub use super::turns::Window;
-use super::{Settings, UiAction, book::Book};
+use super::{Settings, To, UiAction, book::Book};
 use crate::state::ClientState;
 use dassie_shared::*;
 use godot::classes::{Control, InputEvent};
@@ -158,6 +158,31 @@ pub struct Core {
     pub draft: Option<super::screens::Draft>,
     /// Round trip to the server in milliseconds.
     pub ping: Option<u32>,
+}
+
+impl Core {
+    pub fn new(settings: Settings, book: Book) -> Core {
+        Core { actions: vec![], settings, book, nav: vec![], dirty: false, focus: None, keep: false, hosting: None, online: Default::default(), retry: None, tried: None, to_code: false, trade_asks: vec![], draft: None, ping: None }
+    }
+    /// Try to get into a bay. Whatever an earlier attempt left behind is not about this one.
+    pub fn attempt(&mut self, a: UiAction) {
+        (self.hosting, self.tried) = match &a {
+            UiAction::StartLocal { public: true, port, password, .. } => (Some((*port, password.clone())), None),
+            UiAction::Join { to: To::Code(code), password, .. } => (None, Some((code.clone(), password.clone()))),
+            _ => (None, None),
+        };
+        self.retry = Some(a.clone());
+        self.actions.push(a);
+    }
+    /// The password we have for exactly this code or address, however it is typed. For a code we just tried in vain it is the
+    /// one we tried it with.
+    pub fn password_for(&self, code: bool, typed: &str) -> String {
+        if !code { return self.book.password_for(typed); }
+        match &self.tried {
+            Some((c, p)) if crate::online::read_code(typed).as_ref() == Ok(c) => p.clone(),
+            _ => self.book.password_for_code(typed),
+        }
+    }
 }
 
 /// Somebody would like to trade.

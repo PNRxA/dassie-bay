@@ -88,10 +88,12 @@ pub fn looks_like_code(typed: &str) -> bool {
 }
 /// XXXX-XXXX, with any dash.
 fn in_two(t: &str) -> bool { let c: Vec<char> = t.chars().collect(); c.len() == 9 && c.iter().enumerate().all(|(i, c)| c.is_ascii_alphanumeric() == (i != 4)) }
+/// What Lilypad reads over inside a code. Anything else in a message, a curly quote or an emoji, is not part of one.
+fn joins(c: char) -> bool { matches!(c, '-' | '\u{2010}'..='\u{2015}' | '_' | '.') }
 /// The code in a message that may have more in it.
 pub fn find_code(text: &str) -> Option<String> {
     if let Ok(c) = read_code(text) { return Some(c); }
-    let words: Vec<&str> = text.split(|c: char| c.is_whitespace() || ",;:!?\"'()[]<>*`".contains(c)).map(|w| w.trim_matches(['.', '-', '_'])).collect();
+    let words: Vec<&str> = text.split(|c: char| !c.is_ascii_alphanumeric() && !joins(c)).map(|w| w.trim_matches(joins)).collect();
     // The usual way to write one says most; other words of eight letters need a digit to be one.
     words.iter().filter(|w| in_two(w) && w.contains(|c: char| c.is_ascii_digit())).chain(words.iter().filter(|w| in_two(w) && **w == w.to_uppercase()))
         .chain(words.iter().filter(|w| w.len() == 8 && w.contains(|c: char| c.is_ascii_digit()))).find_map(|w| read_code(w).ok())
@@ -289,9 +291,8 @@ mod tests {
 
     #[test]
     fn codes_are_found_where_they_turn_up() {
-        for s in ["7K3M-QX9D", "Come and play! The code is 7K3M-QX9D", "code: 7k3m-qx9d.", "“7K3M-QX9D” (it changes)", "Together tomorrow? 7K3MQX9D!", "a well-made well-kept bay, 7K3M–QX9D"] {
-            let s = s.replace(['“', '”'], "\"");
-            assert_eq!(find_code(&s).as_deref(), Some("7K3M-QX9D"), "{s}");
+        for s in ["7K3M-QX9D", "Come and play! The code is 7K3M-QX9D", "code: 7k3m-qx9d.", "“7K3M-QX9D” (it changes)", "‘7K3M-QX9D’", "«7k3mqx9d»", "7K3M-QX9D😊", "🐟7K3M-QX9D❤️ see you", "Code：7K3M‑QX9D。", "The code — 7K3M-QX9D — is new…", "_7K3M-QX9D_", "Together tomorrow? 7K3MQX9D!", "a well-made well-kept bay, 7K3M–QX9D"] {
+            assert_eq!(find_code(s).as_deref(), Some("7K3M-QX9D"), "{s}");
         }
         assert_eq!(find_code(&format!("{} ABCD-EFGH", "words ".repeat(40))).as_deref(), Some("ABCD-EFGH"), "no digit, and far back");
         for s in ["", "together tomorrow", "see you at the well-made bench", "bay.example.org:7345", "ring me: 555-1234"] { assert_eq!(find_code(s), None, "{s}"); }

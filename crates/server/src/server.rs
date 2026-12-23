@@ -126,7 +126,7 @@ impl GuestDoor {
     pub fn tend_at(&self, now: Instant, hosting: &lilypad::Hosting, places: usize) -> usize {
         let (peers, players) = (hosting.peers(), self.players());
         let here: Vec<IpAddr> = peers.iter().map(|p| p.stand_in_ip()).collect();
-        let out = self.porch.lock().unwrap_or_else(PoisonError::into_inner).look(now, &here, |ip| players.iter().any(|p| p.from == *ip), places);
+        let out = self.porch.lock().unwrap_or_else(PoisonError::into_inner).look(now, &here, players.iter().map(|p| (p.from, p.key.as_str())), places);
         for p in peers.iter().filter(|p| out.contains(&p.stand_in_ip())) { hosting.kick(p.id); }
         out.len()
     }
