@@ -133,7 +133,7 @@ fn check_goal(p: &mut Problems, at: &str, g: &Goal) {
         Goal::Albums { count } => (*count > 0 && *count as usize <= c.achievements.values().filter(|a| matches!(a.goal, Goal::Album { .. })).count(), "more than there are"),
         Goal::Favours { count } | Goal::BayTasks { count } => (*count > 0, "zero"),
         // Against what the bay is to have in the end: the words arrive bit by bit (`company.rs` counts them).
-        Goal::Hear { count } => ((1..=78).contains(count), "more than there are"),
+        Goal::Hear { count } => ((1..=66).contains(count), "more than there are"),
         Goal::Tales { count } => ((1..=26).contains(count), "more than there are"),
         Goal::Walks { npc: n, count } => (npc(n) && (1..=if n.is_empty() { 52 } else { 2 }).contains(count), "no such neighbour, or more than there are"),
         Goal::Bond { stage } => ((1..BOND_STAGES.len() as u32).contains(stage), "no such stage"),

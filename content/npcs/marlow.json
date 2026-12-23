@@ -71,7 +71,6 @@
    {"text": "You know which stone wobbles, and you step over it without looking. I put that stone in. I'd never told anybody. You just learned it.", "min_days": 40, "min_level": 5},
    {"text": "I cut the kelp back for you, the first time. Now it moves over by itself. It took one look at you and thought, oh, only them.", "min_days": 40, "min_level": 7},
    {"text": "I've stopped ducking when I see you. I noticed it because I've stopped hitting my head. It seems that it was the ducking.", "min_days": 80, "min_level": 3},
-   {"text": "The new verse comes down through the water, some nights. One doesn't get the words. One gets the shape of everybody.", "after_quest": "a_verse_of_our_own"},
    {"text": "I rang one extra, last night. It's for you. It's the one after the last one. Dulse says it's cheating.", "after_scene": ["scene_marlow", 0]},
    {"text": "You said that you liked it quiet in between. So I've made the quiet a bit longer. Dulse thinks that I've forgotten what comes next.", "after_scene": ["scene_marlow", 1]},
    {"text": "I've come in as far as I go. The rest of me is outside, being no trouble. Do tell me if it's in front of anybody.", "tea": ""},

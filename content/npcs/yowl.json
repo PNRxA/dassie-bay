@@ -77,7 +77,6 @@
    {"text": "You clapped in the RIGHT PLACE yesterday! NOT in the pause! Do you know how long that takes? I've got RELATIVES who can't do it!", "min_days": 40, "min_level": 5},
    {"text": "(Cantabile) One learns a voice. I'd know yours from the far end of the lane, in a gale, with a bucket on. Don't ask about the bucket.", "min_days": 40, "min_level": 7},
    {"text": "(Subito) I took a breath to SHOUT for you, and you were already THERE! I had nowhere to PUT it! I had to sing a whole ARIA!", "min_days": 80, "min_level": 3},
-   {"text": "I gave them TWENTY-SIX lines, and they came back as FOUR! I've sung it every night since, looking for what's MISSING! (Piano.) Nothing is.", "after_quest": "a_verse_of_our_own"},
    {"text": "I've told EVERYONE! \"I could hear both of you!\" It's going on the POSTER! It's going at the TOP of the poster!", "after_scene": ["scene_yowl", 0]},
    {"text": "We've kept the MIDDLE open for you! Nobody ELSE is to hum it! I had to shush a NIGHTJAR!", "after_scene": ["scene_yowl", 1]},
    {"text": "(Mezza voce) I am using my INDOOR voice! This IS it! That was a very SMALL cup! I hardly LEANT on it!", "tea": ""},
