@@ -44,6 +44,7 @@ For tests and pictures. World options work only in a solo bay, or in debug build
 | `--solo` | Straight into a solo bay |
 | `--join <address>`, `--password <word>` | Straight into someone's bay |
 | `--host-online` | Into a solo bay, and open it to friends with a code |
+| `--no-port-mapping` | When playing with a code, never ask the router for a port. For tests |
 | `--join-code <code>`, `--password <word>` | Straight into a bay with this code |
 | `--view` | Look at a map without a server |
 | `--save <name>` | Which solo bay. Use this to keep tests out of your own |
@@ -67,11 +68,12 @@ The game needs the address of a [Lilypad](https://github.com/PNRxA/lilypad) serv
 built. Without either, the online choices are greyed out. This one is for trying things out; tests start their own.
 ```sh
 cargo run -p dassie-server --example pond             # says the address
-LILYPAD_SERVER='<that address>' scripts/play.sh --host-online --save test
+LILYPAD_SERVER='<that address>' scripts/play.sh --host-online --no-port-mapping --save test
 ```
 Only the build steps of the release workflow set an address, which the repository variable `LILYPAD_SERVER` replaces. Everything else,
 CI included, does without or uses a server of its own. The address is for the game: `dassie-server` takes one from its operator only.
-For a newer Lilypad change the tag in `Cargo.toml`, for both crates, and run `scripts/quit.sh`: it quits while the Lilypad server is silent.
+For a newer Lilypad change the tag in `Cargo.toml`, for both crates, and run `scripts/quit.sh`: it builds the game and
+quits it while the Lilypad server is silent. Tests must leave the router alone: `set_port_mapping(false)` on every `Lilypad` they make.
 
 ## Content and assets
 `content/*.json` is compiled into both programs, so a change needs a rebuild. `cargo test -p dassie-shared` checks references, story order

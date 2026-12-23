@@ -84,8 +84,10 @@ Only you can harvest or pick up what is yours. If the connection drops, the game
 **With a code.** Choose *Host with friends* and *With a code*, and tell your friends the code you get, such as `7K3M-QX9D`. They choose
 *Join friends* and type it in. You can also open the bay while you play, and see the code again, under *Visitors*. This needs a game that
 was built with the address of a [Lilypad](https://github.com/PNRxA/lilypad) server; in others it is greyed out, and the ways below work.
-The same window sends a guest away for good, changes the code and closes the bay to newcomers.
-You and your friends' computers see each other's internet addresses; a switch beside the code hides yours.
+The same window sends a guest away for good, changes the code and closes the bay to newcomers. The code is a new one each time you host.
+If others can watch your screen, *Hide code* keeps it out of sight there; *Copy code* still works.
+You and your friends' computers see each other's internet addresses, and your games may ask your routers to open a port for this. The switch
+*Hide it?* prevents both. Set it before you open the bay, or before you join; to change it later, stop hosting and start again.
 
 **Host by address.** Choose *Host with friends* and *By address*, pick a port and, if you like, a password. The screen shows the address for friends on
 your home network. For friends further away, forward that TCP port on your router and give them your public address. The bay is open while

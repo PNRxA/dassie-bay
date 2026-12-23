@@ -69,12 +69,18 @@ tools/          Python generators for art, audio and maps (outputs are committed
   `Who` that comes with the door says at once who it is, and `net::next` lets nothing else out. Behind a door nobody is at home, nobody
   speaks for others with `X-Forwarded-For`, and every guest has limits of their own. Never give Lilypad the bay's own listener.
 - The game likewise decides by how it connected (`net::Way`) and not by the address: a bay joined with a code seems to be on this computer
-  but isn't. It gets no `old_token`, and what we know about it is filed under `lilypad:` and the host's key. Its local address is never shown or saved.
+  but isn't. It gets no `old_token`, and what we know about it is filed under the host's key, in a way no address can look (`known::by_code`).
+  Its local address is never shown or saved.
 - What a player signs to come in ends with the public key of the host they have reached with a code, or says that there is none
   (`handshake.rs`). Lilypad has checked that key (`Joining::host_id`), and the door compares it with its own (`GuestDoor::host_from`), read
   anew each time. So a host, or a Lilypad server, that passes a friend's bay on cannot go in there as you, and a known bay at another host
   raises no question. The code would not do: the Lilypad server knows it, and it changes while guests are in. By address there is no such
-  proof, and `known.rs` asks. A new player has nothing to protect yet, and nothing proves the bay to the player.
+  proof, and `known.rs` asks. As hosts with a code can claim to be any bay, that question names all we know it by, addresses first. A new player has nothing to protect yet, and nothing proves the bay to the player.
+- A code belongs to one host. The address book remembers whose it was (`Book::other_host`): should another key answer, the player is asked
+  and the saved password stays here.
+- Guests have a new stand-in address each time they join, so limits by address start over. What must not is counted for the whole door: wrong
+  passwords (`Gate::guess`), new players (`Bay::door_newcomers`) and lines nobody plays over (`porch.rs`, which game and server both call
+  through `GuestDoor::tend`).
 - Sending a guest away is a new code first and then the kick, or they would be back in between. The game never knocks again by itself.
 - `online.rs` holds all of Lilypad in the client.
 - Lilypad may still be busy when the game ends. It keeps the game's library loaded for that (`scripts/quit.sh` tries it), which would stop the
