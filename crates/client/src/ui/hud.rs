@@ -326,6 +326,13 @@ fn about(words: String, npc: &str, s: &ClientState) -> String {
 
 /// Name, step, count, ready.
 pub(super) type Tracked = (String, String, Option<(u32, u32)>, bool);
+/// Where enough of what a step asks for is waiting, when it is not in the bag.
+fn left_behind(s: &ClientState, what: &str, missing: u32) -> Option<&'static str> {
+    let enough = |stacks: &mut dyn Iterator<Item = &Stack>| missing > 0 && stacks.filter(|i| content().matches(what, &i.item)).map(|i| i.count).sum::<u32>() >= missing;
+    if enough(&mut s.me.home.storage.slots.iter().flatten()) { return Some(" (in your chest at home)"); }
+    enough(&mut s.me.mail.iter().flat_map(|l| &l.attached)).then_some(" (in your post)")
+}
+
 /// The quest being followed.
 pub(super) fn tracked(s: &ClientState) -> Option<Tracked> {
     let q = &s.me.quests;
@@ -337,6 +344,7 @@ pub(super) fn tracked(s: &ClientState) -> Option<Tracked> {
     let (mut step, n) = text::quest_step(d, p, &s.world.big_dig);
     // Somebody to talk to, or to bring what is in the bag already.
     let talk = d.steps.get(p.step).is_some_and(|q| match &q.goal { Goal::Talk { .. } => true, Goal::Deliver { count, .. } => p.count >= *count, _ => false });
+    if !p.ready && let Some(Goal::Deliver { what, count, .. } | Goal::Have { what, count }) = d.steps.get(p.step).map(|q| &q.goal) && let Some(place) = left_behind(s, what, count.saturating_sub(p.count)) { step += place; }
     if (p.ready || talk) && let Some(who) = text::quest_npc(d, p) { step = about(step, &who, s); }
     Some((d.name.clone(), step, n, p.ready))
 }
@@ -740,6 +748,21 @@ mod tests {
         s.me.quests.tracked = Some("welcome_to_the_bay".into());
         s.world.time = 21.0 * 60.0 + 40.0;
         assert_eq!(tracked(&s).unwrap().1, "Say hello to Nibbles, just west of the plaza (now at the plaza)");
+    }
+
+    #[test]
+    fn the_tracker_knows_what_was_left_at_home() {
+        let mut s = ClientState::default();
+        s.me.quests.active.insert("four_pearls".into(), QuestProgress::default());
+        s.me.quests.tracked = Some("four_pearls".into());
+        let pearl = || Stack { item: "tide_pearl".into(), count: 1 };
+        assert_eq!(tracked(&s).unwrap().1, "Hand Bronwyn the Tide Pearl");
+        s.me.mail.push(Letter { id: 1, from: "Pterry".into(), subject: String::new(), body: String::new(), attached: vec![pearl()], read: false, day: 0 });
+        assert_eq!(tracked(&s).unwrap().1, "Hand Bronwyn the Tide Pearl (in your post)");
+        s.me.home.storage.slots.push(Some(pearl()));
+        assert_eq!(tracked(&s).unwrap().1, "Hand Bronwyn the Tide Pearl (in your chest at home)");
+        s.me.quests.active.get_mut("four_pearls").unwrap().count = 1;
+        assert!(tracked(&s).unwrap().1.starts_with("Hand Bronwyn the Tide Pearl ("), "where she is now");
     }
 
     /// Every stretch between two quests in which the bay has something to finish building: the screen says what, how much and where.

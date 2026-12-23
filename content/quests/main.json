@@ -1285,7 +1285,7 @@
   "offer": ["All right! The belly slide! Start at the flag, through every gate, tummy DOWN! It doesn't matter how fast! It matters that you go \"weee\"!"],
   "steps": [
    {
-    "text": "Finish the belly slide race at Seal Skerries",
+    "text": "Finish the belly slide at Seal Skerries. It starts at the flag by the pier",
     "goal": {"type": "race", "course": "belly_slide", "count": 1}
    }
   ],
