@@ -371,7 +371,11 @@ fn travel(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, visits:
     let lost = path.is_none();
     let Some(a) = g.social.npc.actors.get_mut(id) else { return };
     match path {
-        Some(p) if !p.is_empty() => a.path = p,
+        Some(mut p) if !p.is_empty() => {
+            // Nobody saw them set out: they are nearly here already, and somebody waiting for them does not wait long.
+            while unseen && p.len() > 1 && let Some(&(x, y)) = p.last() && !seen(&zone, x, y) { (a.x, a.y) = (x, y); p.pop(); }
+            a.path = p;
+        }
         // Already on the tile: the last half step.
         Some(_) => a.path = vec![(x, y)],
         None => a.think_at = now + 10 * TICK_HZ as u64,
@@ -738,6 +742,27 @@ pub mod tests {
         run(&mut g, 2);
         assert!(npc_entity(&g, "overworld", "tilly").is_none());
         assert!(npc_entity(&g, "overworld", "stig").is_some());
+    }
+
+    /// Whoever waits at the springs for Moss, who is out on the ice, sees them come round the corner and not in two minutes.
+    #[test]
+    fn whoever_is_waited_for_is_nearly_here() {
+        let mut g = Game::new(WorldSave::default());
+        at(&mut g, 17.99);
+        let (p, _rx) = join(&mut g, "Ada");
+        run(&mut g, 2);
+        let (from, to) = (g.spot(OVERWORLD, "skerries_ice").unwrap(), g.spot(OVERWORLD, "ember_springs").unwrap());
+        put(&mut g, p, to.0, to.1 + 3.0);
+        let a = g.social.npc.actors.get_mut("moss").unwrap();
+        (a.zone, a.x, a.y, a.arrived) = (OVERWORLD.into(), from.0, from.1, false);
+        let mut first = None;
+        for _ in 0..40 * TICK_HZ {
+            run(&mut g, 1);
+            if first.is_none() && let Some(e) = npc_entity(&g, OVERWORLD, "moss") { first = Some((e.x - to.0).hypot(e.y - to.1)); }
+        }
+        assert!(first.is_some_and(|d| d > VIEW_RADIUS * 0.6), "came from out of sight: {first:?}");
+        let a = &g.social.npc.actors["moss"];
+        assert!(a.arrived && (a.x - to.0).hypot(a.y - to.1) < 7.0, "{} {}", a.x, a.y);
     }
 
     #[test]
