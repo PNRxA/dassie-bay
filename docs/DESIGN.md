@@ -80,7 +80,8 @@ tools/          Python generators for art, audio and maps (outputs are committed
   and the saved password stays here.
 - Guests have a new stand-in address each time they join, so limits by address start over. What must not is counted for the whole door: wrong
   passwords (`Gate::guess`), new players (`Bay::door_newcomers`) and lines nobody plays over (`porch.rs`, which game and server both call
-  through `GuestDoor::tend`).
+  through `GuestDoor::tend`). Lilypad lets go of lines without a connection to us by itself, after five minutes, or one if it is full. So
+  the game never keeps a line while a player thinks: before a question, and back on the title, it leaves (`App::leave`), and joins anew.
 - Sending a guest away is a new code first and then the kick, or they would be back in between. The game never knocks again by itself.
 - `online.rs` holds all of Lilypad in the client.
 - Lilypad may still be busy when the game ends. It keeps the game's library loaded for that (`scripts/quit.sh` tries it), which would stop the

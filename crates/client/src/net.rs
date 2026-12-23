@@ -344,6 +344,8 @@ pub mod tests {
     #[test]
     fn backoff_grows_and_caps() {
         assert!(backoff(1) < 0.5 && backoff(3) > backoff(2) && backoff(30) == 8.0);
+        // In a full game Lilypad gives the place of whoever has had no connection for a minute to somebody else.
+        assert!(CONNECT_TIMEOUT.as_secs_f32() + backoff(MAX_ATTEMPTS) < 60.0);
     }
 
     pub fn hello(token: &str) -> Hello { Hello { identity: Identity::from_secret([1; 32]), old_token: token.into(), name: "n".into(), appearance: Default::default(), password: String::new(), known: Known::default() } }

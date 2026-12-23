@@ -104,6 +104,7 @@ pub fn other_host_words(was: &str) -> String { format!("The last time, this code
 pub fn words(e: &Error) -> String {
     match e {
         Error::CodeNotFound => "No bay is open under that code. Whoever hosts from the game has a new one each time, and may change it, so ask your friend for the latest. If it's that one, check the spelling.".into(),
+        Error::NotUsed => "The bay gave your place away because your game had been quiet for too long. You can come back in with the same code.".into(),
         Error::VersionMismatch { host } => match host.parse::<u32>() { Ok(v) if v > PROTOCOL_VERSION => NEWER.into(), Ok(v) if v < PROTOCOL_VERSION => OLDER.into(), _ => e.to_string() },
         _ => e.to_string(),
     }
@@ -308,6 +309,7 @@ mod tests {
         assert!(v(PROTOCOL_VERSION + 1).contains("update yours") && v(PROTOCOL_VERSION - 1).contains("Ask your friend to update"));
         assert!(words(&Error::VersionMismatch { host: "x".into() }).contains("(x)"));
         assert!(words(&Error::CodeNotFound).contains("new one each time"));
+        assert!(words(&Error::NotUsed).contains("come back in"));
         assert_eq!(words(&Error::HostFull), Error::HostFull.to_string());
     }
 
@@ -484,6 +486,40 @@ mod tests {
         assert_ne!(now(&host), last);
         host.tend();
         assert!(bob.ended().is_none(), "the others stay");
+    }
+
+    /// Lilypad lets go of lines that lead to no game. A question on the screen or the title holds none, so nobody loses anything
+    /// by thinking it over; players keep theirs; and whoever was let go may try again.
+    #[test]
+    fn a_line_nobody_uses_is_let_go() {
+        let (_rt, address) = pond();
+        let bay = bay();
+        let online = || Online::at(Some(address.clone()));
+        let (mut host, mut asked, mut player, mut stuck) = (online(), online(), online(), online());
+        host.lily().unwrap().set_patience(1, 3);
+        host.host(|who| bay.open_door(who).map_err(|e| e.to_string()));
+        let code = until(|| host.view(true).host.filter(|h| h.state == State::Online)?.code);
+        let lines = |host: &Online| host.view(true).host.unwrap().guests.len();
+        // As the game does before it asks "Is this the right bay?", and when a visit is over.
+        asked.join(&code).unwrap();
+        until(|| asked.arrived());
+        until(|| (lines(&host) == 1).then_some(()));
+        asked.leave();
+        until(|| (lines(&host) == 0).then_some(()));
+        assert!(asked.ended().is_none());
+
+        player.join(&code).unwrap();
+        let net = Net::connect(until(|| player.arrived()), hello(""));
+        until(|| matches!(net.poll()?, NetEvent::Msg(m) if matches!(*m, ServerMsg::Welcome { .. })).then_some(()));
+        stuck.join(&code).unwrap();
+        until(|| stuck.arrived());
+        let (why, again) = until(|| stuck.ended());
+        assert!(again && why.contains("quiet for too long"), "{why}");
+        until(|| (lines(&host) == 1).then_some(()));
+        assert!(player.ended().is_none(), "whoever plays stays");
+        // The answer to the question was yes.
+        asked.join(&code).unwrap();
+        until(|| asked.arrived());
     }
 
     /// Both ends as the game has them: names, ways, a goodbye, and what is said when there is nobody.
