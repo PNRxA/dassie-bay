@@ -29,7 +29,7 @@ impl Screen for OnlineScreen {
         let close = || button("Back", |_: &mut OnlineScreen, cx| cx.close()).key("back").grow();
         let mut rows: Kids = vec![];
         let Some(h) = cx.online.host.clone() else {
-            rows.push(para("Friends can join you here with a short code, from wherever they are. There is no address and no router to see to, and nothing else on your computer is opened.", w, col::INK));
+            rows.push(para("Friends can join you here with a short code, from wherever they are. There is no address and no router to see to.", w, col::INK));
             if let Some(why) = &cx.online.off { rows.push(para(why, w, col::SOFT)); }
             rows.push(row_of(4, vec![primary("Host online", |_: &mut OnlineScreen, cx| { cx.act(UiAction::HostOnline); }).key("go").first().grow().off(cx.online.off.is_some()), close()]));
             return centred(window::<OnlineScreen>(300.0, 0.0, "icon_friends", "Playing online", vec![], col_of(7, rows)));
@@ -67,6 +67,8 @@ impl Screen for OnlineScreen {
         if let Some(code) = h.code.clone() { b.push(copy_code::<OnlineScreen>(code).key("copy").first().grow()); }
         b.push(button("Stop hosting", move |_: &mut OnlineScreen, cx| stop(cx, some)).key("stop").grow());
         b.push(close());
+        // While there is no code yet, whoever presses Enter once more must not undo it all: the focus stays in its place.
+        if h.state == State::Starting { b.reverse(); }
         rows.push(row_of(4, b));
         // As tall as the list needs, up to what fits.
         let tall = if some { (158.0 + 18.0 * h.guests.len() as f32).min(236.0) } else { 0.0 };
