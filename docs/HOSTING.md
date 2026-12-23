@@ -56,7 +56,8 @@ has a copy of that file can answer under your code, so keep it as private as the
   gives them none of the rights of someone who sits there, and `--trusted-proxy` does not count for them.
 - The two computers learn each other's internet addresses, those of their home networks included. Players can hide theirs with a switch
   beside the code, and then go by way of the Lilypad server.
-- Use the option, not Lilypad's own `lilypad host`, for this server: guests sign for the code, and only a bay that knows it can check that.
+- Use the option, not Lilypad's own `lilypad host`, for this server: with that, everybody with a code looks like someone at the bay's own
+  computer.
 - The code of a server can't be changed while it runs. To keep someone out, set a password. For another code, stop the server and move the
   key file away.
 - A password, if there is one, is asked for as well.
@@ -96,8 +97,9 @@ Players then join `wss://bay.example.org`. The scheme matters: a bare name means
 file holds only public halves, so nobody can use it, or a bay of their own, to play as somebody else elsewhere.
 
 **Bays have an id** in their save file, made on first start. Games remember which bay they met at which address and ask the player when
-another one answers there, or when a known bay turns up at a new address. With a code there is no need for the second question: what a
-player signs is good for the code they typed only, so nobody in the middle can use it to go to the real bay. If you move your bay, keep the save file and tell your friends
+another one answers there, or when a known bay turns up at a new address. A bay hosted from
+the game has another code each time, so its friends are asked each time. The question matters: it stops a stranger from passing
+your friend's bay on to you and going in there as you. If you move your bay, keep the save file and tell your friends
 that they will be asked once. Two servers from copies of one save file have the same id.
 
 **Limits** keep one visitor from spoiling it for the others:

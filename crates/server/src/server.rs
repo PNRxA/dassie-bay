@@ -84,8 +84,7 @@ impl ServerHandle {
     /// Opens a door of its own for guests who are carried here by a program on this computer, such as a tunnel, and so all
     /// seem to be on it. `who` says whose connection it is, right after `accept`, and its answer takes the place of the
     /// address for everything: they are limited one by one, and nobody among them counts as the player at this computer.
-    /// Give the tunnel this address, never `addr`, and then tell the door the code with `GuestDoor::code_from`: nobody gets
-    /// in before that.
+    /// Give the tunnel this address, never `addr`.
     pub fn open_door(&self, who: Who) -> Result<GuestDoor> {
         if !self.is_running() { bail!("the bay is closed"); }
         let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).context("opening a door for guests")?;
@@ -113,9 +112,6 @@ pub struct GuestDoor { addr: SocketAddr, door: Arc<Door>, task: tokio::task::Joi
 impl GuestDoor {
     /// Where the tunnel should connect to. On this computer only.
     pub fn addr(&self) -> SocketAddr { self.addr }
-    /// Where to look up the bay's code, each time a guest signs in. It must come from the tunnel's own end here, never from
-    /// a guest. Once only.
-    pub fn code_from(&self, now: impl Fn() -> Option<String> + Send + Sync + 'static) { let _ = self.door.code.set(Box::new(now)); }
     /// Names of the players inside who came this way, with the address `who` gave them.
     pub fn players(&self) -> Vec<(IpAddr, String)> { let mut v: Vec<_> = self.door.inside().values().filter(|p| !p.1.is_empty()).cloned().collect(); v.sort(); v }
 }

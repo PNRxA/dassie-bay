@@ -15,7 +15,7 @@ use futures_util::{SinkExt, StreamExt, stream::SplitSink};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, atomic::{AtomicBool, AtomicU64, Ordering}};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::{AtomicBool, AtomicU64, Ordering}};
 use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Notify, mpsc};
@@ -68,15 +68,10 @@ pub struct Net {
 /// Turns the address a connection comes from into the one that counts, for limits and for trust.
 pub type Who = Arc<dyn Fn(SocketAddr) -> IpAddr + Send + Sync>;
 
-/// The code of the bay, if it has one at the moment.
-pub type CodeNow = Box<dyn Fn() -> Option<String> + Send + Sync>;
-
 /// A second way into the bay, for guests somebody else carries here. Nobody who comes through it is at home.
 #[derive(Default)]
 pub struct Door {
     pub closed: AtomicBool,
-    /// What guests must have signed. Until this is set there is no code, and nobody gets in.
-    pub code: OnceLock<CodeNow>,
     /// Players who came this way and are still here, by connection: whence, as `Who` has it, and their name.
     inside: Mutex<HashMap<u64, (IpAddr, String)>>,
 }
@@ -203,12 +198,7 @@ async fn connection(net: &Arc<Net>, conn: u64, out: &Notify, stream: TcpStream, 
         return refuse(ws, &format!("Your game and this bay have different maps and items. Everyone needs the same version of the game; this bay runs {}.", greeting.game), false).await;
     }
     if !net.gate.visit(conn) { return refuse(ws, "Too many visits in a short time. Try again in a minute.", true).await; }
-    // Which way they came is what we know, not what they say: a signature for another code was meant for another host.
-    let way = match &caller.door { None => Some(DIRECT.to_string()), Some(d) => d.code.get().and_then(|now| now()) };
-    let Some(way) = way else { return refuse(ws, "The bay is getting a new code. Try again in a moment.", true).await };
-    if !verify(&key, &signature, &greeting.challenge, &greeting.bay, &way) {
-        return refuse(ws, if caller.door.is_some() { "This bay has another code. Ask your friend which one it is now." } else { "Your game couldn't prove who you are." }, false).await;
-    }
+    if !verify(&key, &signature, &greeting.challenge, &greeting.bay) { return refuse(ws, "Your game couldn't prove who you are.", false).await; }
     if !net.password.is_empty() && !same_secret(&password, &net.password) {
         // Slow guessing down.
         tokio::time::sleep(Duration::from_millis(800)).await;

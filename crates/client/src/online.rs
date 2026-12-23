@@ -40,7 +40,7 @@ pub struct Guest { /** `Peer::id` */ pub id: String, pub name: String, pub line:
 pub struct Line { pub direct: bool, pub ping: u32 }
 impl Line { fn new(route: Route, ping: Duration) -> Line { Line { direct: route == Route::Direct, ping: ping.as_millis() as u32 } } }
 
-struct Hosted { hosting: Arc<Hosting>, door: GuestDoor, note: String }
+struct Hosted { hosting: Hosting, door: GuestDoor, note: String }
 struct Joined { joining: Joining, code: Code, told: bool, over: Option<Instant> }
 
 pub struct Online {
@@ -83,9 +83,7 @@ impl Online {
         self.host = Some(self.lily().and_then(|lily| {
             let peers = lily.peers();
             let door = open(Arc::new(move |addr| peers.guest_ip(addr)))?;
-            let hosting = Arc::new(lily.host(door.addr(), HostOptions { max_guests: lilypad_guests(ServerConfig::default().max_players), relay_only, ..Default::default() }));
-            let own = Arc::downgrade(&hosting);
-            door.code_from(move || own.upgrade()?.code().map(|c| c.to_string()));
+            let hosting = lily.host(door.addr(), HostOptions { max_guests: lilypad_guests(ServerConfig::default().max_players), relay_only, ..Default::default() });
             Ok(Hosted { hosting, door, note: String::new() })
         }));
     }
@@ -240,74 +238,76 @@ mod tests {
         let Ok(ClientMsg::Hello { old_token, .. }) = decode(&b) else { panic!("no hello") };
         assert_eq!(old_token, None, "somebody else's computer got the old secret");
 
-        // Another bay than the last time.
-        let mut known = Known::default();
-        known.expect(&by_code(&code), &[8; 16], "Ann's");
-        let net = go(known.clone());
-        assert!(!matches!(greet(), Ok(Message::Binary(_))), "signed in without asking");
-        let e = until(|| net.poll());
-        assert!(matches!(&e, NetEvent::Doubt(_, Doubt::Changed { was }) if was == "Ann's"), "{e:?}");
-        // The player says it's fine: filed under the code, and not asked again.
-        known.expect(&by_code(&code), &[7; 16], "");
-        let _net = go(known);
-        assert!(matches!(greet(), Ok(Message::Binary(_))));
+        // A bay we know from elsewhere, and another one than the last time: we are asked first, and until we say yes there is
+        // not a word from us, let alone a signature.
+        for (place, bay) in [("ws://ann.example:7345/", [7; 16]), ("lilypad:AAAA-BBBB", [7; 16]), (by_code(&code).as_str(), [8; 16])] {
+            let mut known = Known::default();
+            known.expect(place, &bay, "Ann's");
+            let net = go(known.clone());
+            let heard = greet();
+            assert!(matches!(heard, Ok(Message::Close(_)) | Err(_)), "signed in without asking: {heard:?}");
+            let e = until(|| net.poll());
+            assert!(matches!(&e, NetEvent::Doubt(_, Doubt::Moved { name: n, .. } | Doubt::Changed { was: n }) if n == "Ann's"), "{e:?}");
+            // The player says it's fine: filed under the code, and not asked again.
+            known.expect(&by_code(&code), &[7; 16], "");
+            let _net = go(known);
+            assert!(matches!(greet(), Ok(Message::Binary(_))));
+        }
     }
 
     /// A host goes to the bay of a friend of ours at the same time, and lets us talk to it through them, hoping to be let
-    /// in as us. That is why we are not asked about a known bay under a new code: it must not work, whichever door they try.
+    /// in as us. The question about a known bay under another code is what stops them.
     #[test]
-    fn a_host_in_the_middle_cannot_go_anywhere_as_us() {
+    fn a_host_in_the_middle_gets_nothing_from_us_unasked() {
         let (_rt, address) = pond();
         let bay = bay();
         let mut real = Online::at(Some(address.clone()));
         real.host(|who| bay.open_door(who).map_err(|e| e.to_string()));
         let code = until(|| real.view(true).host.filter(|h| h.state == State::Online)?.code);
         let mut ours = Online::at(Some(address.clone()));
-        let mut known = Known::default();
         let mut visit = |code: &str, known: &Known| {
             ours.join(code).unwrap();
             let net = Net::connect(until(|| ours.arrived()), crate::net::Hello { known: known.clone(), ..hello("") });
-            let mut met = None;
-            let end = until(|| match net.poll()? {
-                NetEvent::Met(b) => { met = Some(b); None }
-                NetEvent::Msg(m) if matches!(*m, ServerMsg::Welcome { .. }) => Some(Ok(())),
-                NetEvent::Failed(why) => Some(Err(why)),
-                NetEvent::Doubt(..) => Some(Err("asked".into())),
+            until(|| match net.poll()? {
+                NetEvent::Met(bay) => Some(Ok(bay)),
+                NetEvent::Doubt(bay, Doubt::Moved { .. }) => Some(Err(bay)),
+                e @ (NetEvent::Failed(_) | NetEvent::Doubt(..)) => panic!("{e:?}"),
                 _ => None,
-            });
-            (end, met)
+            })
         };
         // We are friends of the bay.
-        let (end, met) = visit(&code, &known);
-        assert_eq!(end, Ok(()));
-        known.expect(&by_code(&code), &met.unwrap(), "Ann's");
-        until(|| real.view(true).host.unwrap().guests.iter().all(|g| g.name.is_empty()).then_some(()));
+        let id = visit(&code, &Known::default()).expect("a first visit");
+        let mut known = Known::default();
+        known.expect(&by_code(&code), &id, "Ann's");
 
-        // The one in the middle knows its code, and tries its other door as well, if it has one that can be reached.
         let theirs = Lilypad::new(Config { server: address.parse().unwrap(), game: LILYPAD_GAME.into(), version: PROTOCOL_VERSION.to_string() }).unwrap();
         let guest = theirs.join(&code, JoinOptions::default()).unwrap();
-        let by_code = until(|| match guest.status() { JoinStatus::Connected { addr, .. } => Some(addr), _ => None });
-        for to in [by_code, bay.addr()] {
-            let ear = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-            let hosting = theirs.host(ear.local_addr().unwrap(), HostOptions::default());
-            let their_code = until(|| hosting.code().filter(|_| hosting.status() == HostStatus::Online)).to_string();
-            let pipe = std::thread::spawn(move || {
-                let (a, b) = (ear.accept().unwrap().0, std::net::TcpStream::connect(to).unwrap());
-                let (mut a2, mut b2) = (a.try_clone().unwrap(), b.try_clone().unwrap());
-                std::thread::spawn(move || { let _ = std::io::copy(&mut { a }, &mut b2); });
-                let _ = std::io::copy(&mut { b }, &mut a2);
-            });
-            let (end, met) = visit(&their_code, &known);
-            let why = end.expect_err("somebody in the middle was let in as us");
-            assert!(met.is_none() && (why.contains("another code") || why.contains("couldn't prove")), "{why}");
-            assert!(real.view(true).host.unwrap().guests.iter().all(|g| g.name.is_empty()));
-            pipe.join().unwrap();
-        }
-        // With the new code of a friend there are no questions.
+        let to = until(|| match guest.status() { JoinStatus::Connected { addr, .. } => Some(addr), _ => None });
+        let ear = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let hosting = theirs.host(ear.local_addr().unwrap(), HostOptions::default());
+        let their_code = until(|| hosting.code().filter(|_| hosting.status() == HostStatus::Online)).to_string();
+        // Everything they hear from us on the way.
+        let middle = std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            let (mut us, mut bay) = (ear.accept().unwrap().0, std::net::TcpStream::connect(to).unwrap());
+            let (mut a, mut b) = (us.try_clone().unwrap(), bay.try_clone().unwrap());
+            std::thread::spawn(move || { let _ = std::io::copy(&mut b, &mut a); });
+            let (mut heard, mut buf) = (vec![], [0; 4096]);
+            while let Ok(n @ 1..) = us.read(&mut buf) { heard.extend_from_slice(&buf[..n]); let _ = bay.write_all(&buf[..n]); }
+            heard
+        });
+        assert_eq!(visit(&their_code, &known), Err(id), "went in without a question");
+        let heard = middle.join().unwrap();
+        let after = heard.windows(4).position(|w| w == b"\r\n\r\n").expect("a WebSocket is asked for") + 4;
+        assert!(heard.len() - after <= 8, "more than a goodbye: {} bytes", heard.len() - after);
+
+        // Our friend's own new code raises the same question, and nothing after we said yes.
         real.new_code();
         let new = until(|| real.view(true).host.filter(|h| h.state == State::Online)?.code);
         assert_ne!(new, code);
-        assert_eq!(visit(&new, &known).0, Ok(()));
+        assert_eq!(visit(&new, &known), Err(id));
+        known.expect(&by_code(&new), &id, "");
+        assert_eq!(visit(&new, &known), Ok(id));
     }
 
     /// Out, and staying out, also by hand; others stay, and a closed bay takes nobody new.

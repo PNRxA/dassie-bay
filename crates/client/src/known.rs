@@ -1,6 +1,5 @@
 //! Which bay answered at which address. A bay cannot prove where it belongs (see `dassie_shared::handshake`),
 //! so when an address and a bay do not fit what we remember, the player is asked before anything is signed.
-//! With a code it can: what we sign says which code we typed, so a bay we know may come under any code without a question.
 use crate::config::real;
 use crate::disk::{self, Read};
 use dassie_shared::{BayId, to_hex};
@@ -45,6 +44,7 @@ impl Doubt {
     pub fn words(&self, code: bool) -> String {
         match self {
             Doubt::Changed { was } if code => format!("The last time you used this code, it led to \"{was}\". Now another bay answers. That's fine if your friend started a new one. If not, ask them first."),
+            Doubt::Moved { name, from } if code => format!("You know this bay: it says it's \"{name}\", which you know from {}. A new code is nothing unusual, but is this the one your friend gave you? If it came from a stranger, stay out: they could go to \"{name}\" as you.", spoken(from)),
             Doubt::Changed { was } => format!("The last time you came here, this was \"{was}\". Now another bay answers. That's fine if your friend started a new one. If not, ask them first."),
             Doubt::Moved { name, from } => format!("This says it's \"{name}\", which you know from {}. That's fine if the bay moved or has two addresses. If a stranger sent you here, stay out: they could go to \"{name}\" as you.", spoken(from)),
         }
@@ -73,8 +73,8 @@ impl Known {
         let (at, bay) = (label(url), to_hex(bay));
         let here = self.visits.iter().find(|v| v.address == at);
         if here.is_some_and(|v| v.bay == bay) { return None; }
-        // The more serious one first. With a code there is nothing to fear: nobody can go to the real bay with what we sign for theirs.
-        if !at.starts_with(CODE) && let Some(v) = self.visits.iter().rev().find(|v| v.bay == bay) { return Some(Doubt::Moved { name: v.name.clone(), from: v.address.clone() }); }
+        // The more serious one first.
+        if let Some(v) = self.visits.iter().rev().find(|v| v.bay == bay) { return Some(Doubt::Moved { name: v.name.clone(), from: v.address.clone() }); }
         here.map(|v| Doubt::Changed { was: v.name.clone() })
     }
 
@@ -121,14 +121,13 @@ mod tests {
         // Codes: a new one each time, and only the last is kept.
         k.note(&by_code("7K3M-QX9D"), &a, "Ann's");
         assert_eq!((k.doubt(&by_code("7K3M-QX9D"), &a), k.visits.len()), (None, 4));
-        assert_eq!(k.doubt(&by_code("AAAA-BBBB"), &a), None, "a friend's bay has another code each time");
+        assert_eq!(k.doubt(&by_code("AAAA-BBBB"), &a), Some(Doubt::Moved { name: "Ann's".into(), from: "lilypad:7K3M-QX9D".into() }));
         k.note(&by_code("AAAA-BBBB"), &a, "");
         assert_eq!((k.doubt(&by_code("AAAA-BBBB"), &a), k.visits.len()), (None, 4));
-        assert_eq!(k.doubt(&by_code("AAAA-BBBB"), &b), Some(Doubt::Changed { was: "Ann's".into() }));
-        k.note(&by_code("EEEE-EEEE"), &[8; 16], "Eve's");
-        let moved = k.doubt("ws://e.example:7345/", &[8; 16]).unwrap();
-        assert!(matches!(&moved, Doubt::Moved { .. }) && moved.words(false).contains("the code EEEE-EEEE") && !moved.words(false).contains(CODE), "by address there is no such proof");
+        assert_eq!(k.doubt(&by_code("AAAA-BBBB"), &b), Some(Doubt::Moved { name: "Bob's".into(), from: "a.example:7345".into() }));
         assert_eq!(k.doubt(&by_code("AAAA-BBBB"), &[9; 16]), Some(Doubt::Changed { was: "Ann's".into() }));
+        let words = k.doubt(&by_code("CCCC-DDDD"), &a).unwrap().words(true);
+        assert!(words.contains("the code AAAA-BBBB") && !words.contains(CODE), "{words}");
         let back: Known = serde_json::from_str(&serde_json::to_string(&k).unwrap()).unwrap();
         assert_eq!(back, k);
     }

@@ -274,7 +274,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("pause_online", |u, _| { u.core.online = online(Some(State::Online), vec![]); open(u, Pause); }),
     ("confirm", |u, _| { let yes: Callback = std::rc::Rc::new(|_, _| {}); open(u, Confirm::new("Leave the bay?", "Everything is saved as you go. The bay will wait for you.", "Set sail", yes)); }),
     ("doubt", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Moved { name: "Turnip Cove".into(), from: "bay.example.org:7345".into() }.words(false), "Go in", super::UiAction::Leave); }),
-    ("doubt_code", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Changed { was: "Turnip Cove".into() }.words(true), "Go in", super::UiAction::Leave); }),
+    ("doubt_code", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Moved { name: "Turnip Cove".into(), from: crate::known::by_code("7K3M-QX9D") }.words(true), "Go in", super::UiAction::Leave); }),
     ("settings", |u, _| open(u, SettingsScreen::default())),
     ("controls", |u, _| open(u, SettingsScreen::controls())),
     ("controls_asking", |u, _| open(u, SettingsScreen::asking("interact"))),
