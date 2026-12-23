@@ -4,7 +4,9 @@
 //! random challenge together with the bay's id, so what one bay hears is of no use at any other, and
 //! nothing can be used twice. Saves are filed under the public half.
 //!
-//! What a bay cannot prove is which address it should be found at, so the game remembers the id it met at each
+//! Anybody can claim a bay's id, visit that bay at the same time, and pass its challenge on. So the answer also says
+//! which way the player came: the code they typed, or `DIRECT`. The bay checks that against its own code, and somebody in the
+//! middle has another one. For addresses there is no such proof. There the game remembers the id it met at each
 //! address and asks the player when something does not fit (`dassie-client`, `known.rs`).
 use crate::{PROTOCOL_VERSION, content_fingerprint};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
@@ -13,6 +15,8 @@ use serde::{Deserialize, Serialize};
 /// The first bytes of a greeting, and the version right after them, stay the same in every version of the game.
 const HAIL: &[u8] = b"dassie-bay\n";
 const DOMAIN: &[u8] = b"dassie-bay sign-in\0";
+/// In place of a code, for those who came without. No code looks like it.
+pub const DIRECT: &str = "direct";
 
 /// Fresh random bytes from the system.
 pub fn random<const N: usize>() -> [u8; N] {
@@ -66,7 +70,8 @@ impl Greeting {
     }
 }
 
-fn signed_words(challenge: &[u8; 32], bay: &BayId) -> Vec<u8> { [DOMAIN, &PROTOCOL_VERSION.to_le_bytes(), challenge, bay].concat() }
+/// All of a fixed length but the last.
+fn signed_words(challenge: &[u8; 32], bay: &BayId, way: &str) -> Vec<u8> { [DOMAIN, &PROTOCOL_VERSION.to_le_bytes(), challenge, bay, way.as_bytes()].concat() }
 
 /// A player's key pair.
 #[derive(Clone)]
@@ -80,13 +85,15 @@ impl Identity {
     /// The secret half, for the player's own disk only.
     pub fn secret(&self) -> [u8; 32] { self.0.to_bytes() }
     pub fn public(&self) -> PublicKey { self.0.verifying_key().to_bytes() }
-    pub fn answer(&self, g: &Greeting) -> Vec<u8> { self.0.sign(&signed_words(&g.challenge, &g.bay)).to_bytes().to_vec() }
+    /// `way`: the code the player came with, in the one way codes are written, or `DIRECT`.
+    pub fn answer(&self, g: &Greeting, way: &str) -> Vec<u8> { self.0.sign(&signed_words(&g.challenge, &g.bay, way)).to_bytes().to_vec() }
 }
 
-/// Did the owner of `key` answer this very greeting?
-pub fn verify(key: &PublicKey, signature: &[u8], challenge: &[u8; 32], bay: &BayId) -> bool {
+/// Did the owner of `key` answer this very greeting, having come this `way`? That is for the bay to know, never for the
+/// visitor to say.
+pub fn verify(key: &PublicKey, signature: &[u8], challenge: &[u8; 32], bay: &BayId, way: &str) -> bool {
     let (Ok(key), Ok(signature)) = (VerifyingKey::from_bytes(key), Signature::from_slice(signature)) else { return false };
-    key.verify_strict(&signed_words(challenge, bay), &signature).is_ok()
+    key.verify_strict(&signed_words(challenge, bay, way), &signature).is_ok()
 }
 
 #[cfg(test)]
@@ -97,12 +104,16 @@ mod tests {
     fn an_answer_is_good_for_one_question_at_one_bay() {
         let me = Identity::from_secret([7; 32]);
         let g = Greeting::new([1; 16]);
-        let s = me.answer(&g);
-        assert!(verify(&me.public(), &s, &g.challenge, &g.bay));
-        assert!(!verify(&me.public(), &s, &Greeting::new(g.bay).challenge, &g.bay), "another challenge");
-        assert!(!verify(&me.public(), &s, &g.challenge, &[2; 16]), "passed on to another bay");
-        assert!(!verify(&Identity::generate().public(), &s, &g.challenge, &g.bay), "somebody else's key");
-        assert!(!verify(&me.public(), &s[..63], &g.challenge, &g.bay) && !verify(&[0; 32], &[0; 64], &g.challenge, &g.bay));
+        let s = me.answer(&g, DIRECT);
+        assert!(verify(&me.public(), &s, &g.challenge, &g.bay, DIRECT));
+        assert!(!verify(&me.public(), &s, &Greeting::new(g.bay).challenge, &g.bay, DIRECT), "another challenge");
+        assert!(!verify(&me.public(), &s, &g.challenge, &[2; 16], DIRECT), "passed on to another bay");
+        assert!(!verify(&me.public(), &s, &g.challenge, &g.bay, "7K3M-QX9D"), "came directly, passed on to a bay with a code");
+        let by_code = me.answer(&g, "7K3M-QX9D");
+        assert!(verify(&me.public(), &by_code, &g.challenge, &g.bay, "7K3M-QX9D"));
+        assert!(!verify(&me.public(), &by_code, &g.challenge, &g.bay, "7K3M-QX9E") && !verify(&me.public(), &by_code, &g.challenge, &g.bay, DIRECT));
+        assert!(!verify(&Identity::generate().public(), &s, &g.challenge, &g.bay, DIRECT), "somebody else's key");
+        assert!(!verify(&me.public(), &s[..63], &g.challenge, &g.bay, DIRECT) && !verify(&[0; 32], &[0; 64], &g.challenge, &g.bay, DIRECT));
         assert!(!s.windows(8).any(|w| me.secret().windows(8).any(|v| v == w)));
         assert_eq!(from_hex::<32>(&to_hex(&me.secret())), Some([7; 32]));
         assert_eq!((from_hex::<2>("zz00"), from_hex::<2>("00"), from_hex::<1>("é")), (None, None, None));

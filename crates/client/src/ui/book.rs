@@ -33,6 +33,8 @@ pub struct Book {
     pub host_password: String,
     /// The last time we hosted it was by address, although a code would have been possible.
     pub host_by_address: bool,
+    /// Playing with a code: go by way of the online server only, so that nobody sees our internet address.
+    pub hide_address: bool,
     /// 0: from before the usual port changed, when 7777 stood in the field unasked.
     #[serde(default)]
     pub edition: u8,
@@ -42,7 +44,7 @@ pub struct Book {
 }
 impl Default for Book {
     fn default() -> Self {
-        Book { profile: Default::default(), created: false, bays: vec![], servers: vec![], host_port: dassie_shared::DEFAULT_PORT, host_password: String::new(), host_by_address: false, edition: EDITION, fake: false }
+        Book { profile: Default::default(), created: false, bays: vec![], servers: vec![], host_port: dassie_shared::DEFAULT_PORT, host_password: String::new(), host_by_address: false, hide_address: false, edition: EDITION, fake: false }
     }
 }
 const EDITION: u8 = 1;

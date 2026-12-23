@@ -160,7 +160,7 @@ async fn unwelcome_hellos_are_refused_with_a_reason() {
         (Box::new(edit(|_, c, _, _| c[0] ^= 1)), "different maps"),
         (Box::new(edit(|_, _, k, _| *k = identity("bob").public())), "prove"), (Box::new(edit(|_, _, _, s| s[3] ^= 1)), "prove"), (Box::new(edit(|_, _, _, s| s.clear())), "prove"),
         // Signed, but for another greeting.
-        (Box::new(edit(|_, _, _, s| *s = identity("ann").answer(&Greeting::new([0; 16])))), "prove"),
+        (Box::new(edit(|_, _, _, s| *s = identity("ann").answer(&Greeting::new([0; 16]), DIRECT))), "prove"),
         (Box::new(with("")), "needs a password"), (Box::new(with("nope")), "not the password"), (Box::new(|_| ClientMsg::SortInventory), "didn't sound"),
     ];
     for (edit, why) in cases {

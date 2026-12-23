@@ -128,7 +128,7 @@ impl Screen for Players {
         if let Some(h) = &online.host {
             let mut c = vec![t("Friends join with")];
             if let Some(code) = &h.code { c.push(hc(code, col::ORANGE)); }
-            if h.state != State::Online { let (w, col_) = state_word(&h.state); c.push(tc(w, col_)); }
+            if h.state != State::Online || !h.open { let (w, col_) = state_word(h); c.push(tc(w, col_)); }
             side.push(card(col_of(4, c)));
             // With an address there as well it gets tight, and the next window has the button too.
             if let (Some(code), None) = (code, &cx.hosting) { side.push(copy_code::<Players>(code)); }

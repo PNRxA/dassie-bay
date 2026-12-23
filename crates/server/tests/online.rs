@@ -38,33 +38,37 @@ fn bay(config: ServerConfig) -> Bay {
 }
 
 /// The bay online, as the game and `dassie-server` do it.
-struct Online { host: Lilypad, hosting: Hosting, door: GuestDoor, pond: lilypad_server::Server }
+struct Online { host: Lilypad, hosting: Arc<Hosting>, door: GuestDoor, pond: lilypad_server::Server }
 impl Online {
     async fn new(b: &Bay) -> Online {
         let pond = pond().await;
         let host = lily(&pond);
         let peers = host.peers();
         let door = b.server.open_door(Arc::new(move |a| peers.guest_ip(a))).unwrap();
-        let hosting = host.host(door.addr(), HostOptions::default());
+        let hosting = Arc::new(host.host(door.addr(), HostOptions::default()));
+        let own = Arc::downgrade(&hosting);
+        door.code_from(move || own.upgrade()?.code().map(|c| c.to_string()));
         timeout(SOON, hosting.online()).await.unwrap().unwrap();
         Online { host, hosting, door, pond }
     }
     async fn guest(&self) -> Guest {
         let lily = lily(&self.pond);
-        let joining = lily.join(&self.hosting.code().unwrap().to_string(), JoinOptions::default()).unwrap();
+        let code = self.code();
+        let joining = lily.join(&code, JoinOptions::default()).unwrap();
         let addr = timeout(SOON, joining.connected()).await.unwrap().unwrap();
-        Guest { addr, _joining: joining, _lily: lily }
+        Guest { addr, code, _joining: joining, _lily: lily }
     }
+    fn code(&self) -> String { self.hosting.code().unwrap().to_string() }
 }
-struct Guest { addr: SocketAddr, _joining: Joining, _lily: Lilypad }
+struct Guest { addr: SocketAddr, code: String, _joining: Joining, _lily: Lilypad }
 
 /// Signs in and says how that went, with the old secret or a header if there is one.
-async fn visit(at: SocketAddr, who: &str, old: Option<&str>, header: Option<&str>) -> Result<(Ws, PlayerSave), String> {
+async fn visit(at: SocketAddr, way: &str, who: &str, old: Option<&str>, header: Option<&str>) -> Result<(Ws, PlayerSave), String> {
     let mut r = format!("ws://{at}/").into_client_request().unwrap();
     if let Some(h) = header { r.headers_mut().insert("x-forwarded-for", h.parse().unwrap()); }
     let mut ws = tokio_tungstenite::connect_async(r).await.map_err(|e| e.to_string())?.0;
     let Some(Ok(Message::Binary(b))) = futures_util::StreamExt::next(&mut ws).await else { return Err("no greeting".into()) };
-    let mut m = hello(&Greeting::decode(&b).unwrap(), who, who);
+    let mut m = hello_by(&Greeting::decode(&b).unwrap(), way, who, who);
     if let ClientMsg::Hello { old_token, .. } = &mut m { *old_token = old.map(Into::into); }
     ws.send(Message::Binary(encode(&m).into())).await.unwrap();
     match next(&mut ws).await {
@@ -74,9 +78,9 @@ async fn visit(at: SocketAddr, who: &str, old: Option<&str>, header: Option<&str
     }
 }
 /// How many of `n` new players get in from there at once.
-async fn seats(at: SocketAddr, name: &str, n: usize) -> usize {
+async fn seats(at: SocketAddr, way: &str, name: &str, n: usize) -> usize {
     let mut kept = vec![];
-    for i in 0..n { if let Ok((ws, _)) = visit(at, &format!("{name}{i}"), None, None).await { kept.push(ws); } }
+    for i in 0..n { if let Ok((ws, _)) = visit(at, way, &format!("{name}{i}"), None, None).await { kept.push(ws); } }
     kept.len()
 }
 
@@ -84,28 +88,28 @@ async fn seats(at: SocketAddr, name: &str, n: usize) -> usize {
 async fn a_guest_never_has_the_rights_of_the_player_at_this_computer() {
     let b = bay(ServerConfig { max_players: 40, max_per_address: 3, ..Default::default() });
     // The host plays, on the bay's own listener, under a key of their own.
-    let (host, _) = visit(b.server.addr(), "host", None, None).await.unwrap();
+    let (host, _) = visit(b.server.addr(), DIRECT, "host", None, None).await.unwrap();
     let net = Online::new(&b).await;
     let bob = net.guest().await;
     // He has got hold of Ann's old secret somehow, but it is worth something at home only.
-    let (_bob, save) = visit(bob.addr, "bob", Some(ANNS_SECRET), None).await.unwrap();
+    let (_bob, save) = visit(bob.addr, &bob.code, "bob", Some(ANNS_SECRET), None).await.unwrap();
     assert_ne!(save.id, 1, "a guest opened an old save");
     // Nor does he inherit anything when the host's connection is gone for a moment.
     drop(host);
     let eve = net.guest().await;
     for i in 0..4 {
         tokio::time::sleep(Duration::from_millis(700)).await;
-        let (_ws, save) = visit(eve.addr, &format!("eve{i}"), Some(ANNS_SECRET), None).await.unwrap();
+        let (_ws, save) = visit(eve.addr, &eve.code, &format!("eve{i}"), Some(ANNS_SECRET), None).await.unwrap();
         assert_ne!(save.id, 1, "a guest opened an old save while the host was away");
     }
     // Limits count him, by himself.
     let cid = net.guest().await;
-    assert_eq!(seats(cid.addr, "cid", 5).await, 3, "seats for one guest");
+    assert_eq!(seats(cid.addr, &cid.code, "cid", 5).await, 3, "seats for one guest");
     let dan = net.guest().await;
-    assert_eq!(seats(dan.addr, "dan", 1).await, 1, "others are not affected");
+    assert_eq!(seats(dan.addr, &dan.code, "dan", 1).await, 1, "others are not affected");
     // The player at this computer has all of it still.
-    assert_eq!(seats(b.server.addr(), "home", 5).await, 5);
-    let (_ann, save) = visit(b.server.addr(), "ann", Some(ANNS_SECRET), None).await.unwrap();
+    assert_eq!(seats(b.server.addr(), DIRECT, "home", 5).await, 5);
+    let (_ann, save) = visit(b.server.addr(), DIRECT, "ann", Some(ANNS_SECRET), None).await.unwrap();
     assert_eq!((save.id, save.pebbles), (1, 1234));
 }
 
@@ -115,12 +119,12 @@ async fn strangers_who_find_the_guests_door_get_nothing_either() {
     let net = Online::new(&b).await;
     assert!(net.door.addr().ip().is_loopback() && net.door.addr() != b.server.addr());
     // Straight to the port, as some other program on this computer could.
-    let (ws, save) = visit(net.door.addr(), "mallory", Some(ANNS_SECRET), None).await.unwrap();
+    let (ws, save) = visit(net.door.addr(), &net.code(), "mallory", Some(ANNS_SECRET), None).await.unwrap();
     assert_ne!(save.id, 1, "an unknown connection opened an old save");
     drop(ws);
     tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(seats(net.door.addr(), "m", 5).await, 3, "all of them together count as one");
-    let (_ann, save) = visit(b.server.addr(), "ann", Some(ANNS_SECRET), None).await.unwrap();
+    assert_eq!(seats(net.door.addr(), &net.code(), "m", 5).await, 3, "all of them together count as one");
+    let (_ann, save) = visit(b.server.addr(), DIRECT, "ann", Some(ANNS_SECRET), None).await.unwrap();
     assert_eq!(save.id, 1);
 }
 
@@ -132,11 +136,34 @@ async fn guests_cannot_say_who_they_are() {
     let net = Online::new(&b).await;
     let bob = net.guest().await;
     let mut kept = vec![];
-    for i in 0..5 { if let Ok(v) = visit(bob.addr, &format!("b{i}"), None, Some(&format!("192.168.1.{i}"))).await { kept.push(v); } }
+    for i in 0..5 { if let Ok(v) = visit(bob.addr, &bob.code, &format!("b{i}"), None, Some(&format!("192.168.1.{i}"))).await { kept.push(v); } }
     assert_eq!(kept.len(), 2);
     let mut kept = vec![];
-    for i in 0..5 { if let Ok(v) = visit(b.server.addr(), &format!("p{i}"), None, Some(&format!("198.51.100.{i}"))).await { kept.push(v); } }
+    for i in 0..5 { if let Ok(v) = visit(b.server.addr(), DIRECT, &format!("p{i}"), None, Some(&format!("198.51.100.{i}"))).await { kept.push(v); } }
     assert_eq!(kept.len(), 5, "the real proxy is still believed");
+}
+
+/// What is signed has to fit the way they came, as the bay knows it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_signature_is_good_for_one_way_in() {
+    let b = bay(ServerConfig::default());
+    let net = Online::new(&b).await;
+    let bob = net.guest().await;
+    let refused = |r: Result<(Ws, PlayerSave), String>, why: &str| match r { Err(e) => assert!(e.contains(why), "{e}"), Ok(_) => panic!("let in, not: {why}") };
+    for way in [DIRECT, "7K3M-QX9D", "", &bob.code.to_lowercase()] { refused(visit(bob.addr, way, "bob", None, None).await, "another code"); }
+    refused(visit(b.server.addr(), &bob.code, "bob", None, None).await, "couldn't prove");
+    drop(visit(bob.addr, &bob.code, "bob", None, None).await.unwrap());
+    // The door knows of a new code at once, even for those who have been inside.
+    net.hosting.new_code().unwrap();
+    if let Err(e) = visit(bob.addr, &bob.code, "bob", None, None).await { assert!(e.contains("new code") || e.contains("another code"), "{e}"); } else { panic!("the old code still works"); }
+    timeout(SOON, async { while net.hosting.code().is_none() { tokio::time::sleep(Duration::from_millis(20)).await; } }).await.unwrap();
+    assert_ne!(net.code(), bob.code);
+    refused(visit(bob.addr, &bob.code, "bob", None, None).await, "another code");
+    let new = net.guest().await;
+    drop(visit(new.addr, &new.code, "bob", None, None).await.unwrap());
+    // A door nobody has told the code yet.
+    let door = b.server.open_door(Arc::new(|a: SocketAddr| a.ip())).unwrap();
+    refused(visit(door.addr(), DIRECT, "bob", None, None).await, "getting a new code");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -145,7 +172,7 @@ async fn guests_play_and_are_told_when_the_door_closes() {
     let mut ann = Bot::join(b.server.addr(), "ann", "Ann").await;
     let net = Online::new(&b).await;
     let way = net.guest().await;
-    let mut bob = Bot::join(way.addr, "zed", "Zed").await;
+    let mut bob = Bot::join_by(&way.code, way.addr, "zed", "Zed").await;
     bob.send(ClientMsg::Chat("hello from afar".into())).await;
     ann.wait(|m| matches!(m, ServerMsg::Chat { from, text, .. } if from == "Zed" && text == "hello from afar")).await;
     // The host sees who came with the code, and how.
@@ -171,7 +198,7 @@ async fn the_farewell_reaches_guests() {
     let b = bay(ServerConfig { farewell: Some("The host has gone home.".into()), ..Default::default() });
     let net = Online::new(&b).await;
     let way = net.guest().await;
-    let mut bob = Bot::join(way.addr, "bob", "Bob").await;
+    let mut bob = Bot::join_by(&way.code, way.addr, "bob", "Bob").await;
     let Bay { server, _dir } = b;
     tokio::task::spawn_blocking(move || server.shutdown()).await.unwrap().unwrap();
     drop(net);
@@ -212,7 +239,7 @@ async fn a_dedicated_server_keeps_its_code() {
         let lily = lily(&pond);
         let joining = lily.join(&code, JoinOptions::default()).unwrap();
         let at = timeout(SOON, joining.connected()).await.unwrap().unwrap();
-        Bot::join(at, "bob", "Bob").await;
+        Bot::join_by(&code, at, "bob", "Bob").await;
         codes.push(code);
         assert!(Command::new("kill").arg(c.0.id().to_string()).status().unwrap().success());
         assert!(c.0.wait().unwrap().success(), "clean exit");

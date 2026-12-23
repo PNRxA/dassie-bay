@@ -69,6 +69,7 @@ impl INode for UiGallery {
             ui.core.nav.push(Nav::CloseAll);
             ui.core.hosting = None;
             ui.core.online = online(None, vec![]);
+            ui.core.book.hide_address = false;
             ui.core.settings.text_size = u8::from(large);
             ui.core.ping = Some(24);
             ui.hud.reset();
@@ -214,6 +215,11 @@ const SHOTS: &[(&str, Setup)] = &[
     ("online_alone", |u, _| { u.core.online = online(Some(State::Online), vec![]); open(u, OnlineScreen); }),
     ("online_guests", |u, _| { u.core.online = online(Some(State::Online), sample_guests(3)); open(u, OnlineScreen); }),
     ("online_crowd", |u, _| { u.core.hosting = Some((DEFAULT_PORT, "sunbeam".into())); u.core.online = online(Some(State::Online), sample_guests(12)); open(u, OnlineScreen); }),
+    ("online_sent_away", |u, _| { let mut v = online(Some(State::Online), sample_guests(1)); if let Some(h) = &mut v.host { h.note = "Nia is out, and the old code no longer works. Friends who come later need the new one.".into(); } u.core.online = v; open(u, OnlineScreen); }),
+    ("online_old_server", |u, _| { let mut v = online(Some(State::Online), sample_guests(1)); if let Some(h) = &mut v.host { h.note = "Nia is out, but can come back: the code stays the same. Close the bay to newcomers to prevent that.".into(); } u.core.online = v; open(u, OnlineScreen); }),
+    ("online_closed", |u, _| { let mut v = online(Some(State::Online), sample_guests(2)); if let Some(h) = &mut v.host { h.open = false; } u.core.online = v; open(u, OnlineScreen); }),
+    ("online_hidden", |u, _| { u.core.online.own = true; u.core.book.hide_address = true; open(u, OnlineScreen); }),
+    ("failed_sent_away", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: lilypad::Error::Kicked.to_string() }); }),
     ("online_retrying", |u, _| { u.core.online = online(Some(State::Retrying(lilypad::Error::ServerUnreachable.to_string())), sample_guests(2)); open(u, OnlineScreen); }),
     ("online_failed", |u, _| { u.core.online = online(Some(State::Failed(lilypad::Error::ServerNotTrusted.to_string())), vec![]); open(u, OnlineScreen); }),
     ("hud_code", |u, s| { u.set_online(online(Some(State::Online), vec![]), s); }),
@@ -268,7 +274,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("pause_online", |u, _| { u.core.online = online(Some(State::Online), vec![]); open(u, Pause); }),
     ("confirm", |u, _| { let yes: Callback = std::rc::Rc::new(|_, _| {}); open(u, Confirm::new("Leave the bay?", "Everything is saved as you go. The bay will wait for you.", "Set sail", yes)); }),
     ("doubt", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Moved { name: "Turnip Cove".into(), from: "bay.example.org:7345".into() }.words(false), "Go in", super::UiAction::Leave); }),
-    ("doubt_code", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Moved { name: "Turnip Cove".into(), from: crate::known::by_code("7K3M-QX9D") }.words(true), "Go in", super::UiAction::Leave); }),
+    ("doubt_code", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Changed { was: "Turnip Cove".into() }.words(true), "Go in", super::UiAction::Leave); }),
     ("settings", |u, _| open(u, SettingsScreen::default())),
     ("controls", |u, _| open(u, SettingsScreen::controls())),
     ("controls_asking", |u, _| open(u, SettingsScreen::asking("interact"))),
@@ -295,7 +301,7 @@ const SHOTS: &[(&str, Setup)] = &[
 
 fn online(state: Option<State>, guests: Vec<Guest>) -> View {
     let code = !matches!(state, None | Some(State::Starting | State::Failed(_)));
-    View { off: None, own: state.is_some(), host: state.map(|state| Host { code: code.then(|| "7K3M-QX9D".into()), state, guests }), joined: None }
+    View { off: None, own: state.is_some(), host: state.map(|state| Host { code: code.then(|| "7K3M-QX9D".into()), state, guests, open: true, note: String::new() }), joined: None }
 }
 fn offline(u: &mut Ui) { u.core.online = View { off: Some("Playing online with a code is not set up in this build.".into()), ..Default::default() }; }
 fn sample_guests(n: u32) -> Vec<Guest> { (0..n).map(|i| Guest { id: i.to_string(), name: ["Maximilian", "Nia", ""][i as usize % 3].into(), line: Line { direct: i % 3 != 1, ping: 23 + i * 61 } }).collect() }

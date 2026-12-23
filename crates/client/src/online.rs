@@ -24,7 +24,13 @@ pub struct View {
     pub joined: Option<(String, Line)>,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Host { pub code: Option<String>, pub state: State, pub guests: Vec<Guest> }
+pub struct Host {
+    pub code: Option<String>, pub state: State, pub guests: Vec<Guest>,
+    /// Newcomers may come in.
+    pub open: bool,
+    /// What came of the last thing the player did here.
+    pub note: String,
+}
 #[derive(Clone, Debug, PartialEq)]
 pub enum State { Starting, Online, Retrying(String), Failed(String) }
 /// The name is empty until the bay has let them in.
@@ -34,7 +40,7 @@ pub struct Guest { /** `Peer::id` */ pub id: String, pub name: String, pub line:
 pub struct Line { pub direct: bool, pub ping: u32 }
 impl Line { fn new(route: Route, ping: Duration) -> Line { Line { direct: route == Route::Direct, ping: ping.as_millis() as u32 } } }
 
-struct Hosted { hosting: Hosting, door: GuestDoor }
+struct Hosted { hosting: Arc<Hosting>, door: GuestDoor, note: String }
 struct Joined { joining: Joining, code: Code, told: bool, over: Option<Instant> }
 
 pub struct Online {
@@ -43,6 +49,8 @@ pub struct Online {
     lily: Option<Lilypad>,
     host: Option<Result<Hosted, String>>,
     joined: Option<Joined>,
+    /// Never connect directly, so that nobody at the other end sees our internet address. From the next time on.
+    pub hide: bool,
 }
 
 /// From the environment, or as the game was built. An empty one is none.
@@ -56,7 +64,7 @@ impl Online {
     pub fn new() -> Online { Online::at(server_address()) }
     fn at(address: Option<String>) -> Online {
         let server = address.ok_or("Playing online with a code is not set up in this build.".to_string()).and_then(|a| a.parse().map_err(|e: Error| e.to_string()));
-        Online { server, lily: None, host: None, joined: None }
+        Online { server, lily: None, host: None, joined: None, hide: false }
     }
 
     /// Kept for the rest of the program once there is one.
@@ -71,21 +79,46 @@ impl Online {
     /// Put our bay online. `open` opens a door for guests in it, and only that one is passed on.
     pub fn host(&mut self, open: impl FnOnce(Who) -> Result<GuestDoor, String>) {
         self.stop_hosting();
+        let relay_only = self.hide;
         self.host = Some(self.lily().and_then(|lily| {
             let peers = lily.peers();
             let door = open(Arc::new(move |addr| peers.guest_ip(addr)))?;
-            let hosting = lily.host(door.addr(), HostOptions { max_guests: lilypad_guests(ServerConfig::default().max_players), ..Default::default() });
-            Ok(Hosted { hosting, door })
+            let hosting = Arc::new(lily.host(door.addr(), HostOptions { max_guests: lilypad_guests(ServerConfig::default().max_players), relay_only, ..Default::default() }));
+            let own = Arc::downgrade(&hosting);
+            door.code_from(move || own.upgrade()?.code().map(|c| c.to_string()));
+            Ok(Hosted { hosting, door, note: String::new() })
         }));
     }
     /// The door goes first, and guests with it, so that the bay's words to them still get through.
-    pub fn stop_hosting(&mut self) { if let Some(Ok(Hosted { hosting, door })) = self.host.take() { drop(door); drop(hosting); } }
+    pub fn stop_hosting(&mut self) { if let Some(Ok(Hosted { hosting, door, .. })) = self.host.take() { drop(door); drop(hosting); } }
+
+    /// Out with a guest (`Guest::id`) and, as they know the code, on with another one. In this order, or they would be back in between.
+    pub fn remove(&mut self, id: &str, name: &str) {
+        let Some(Ok(h)) = &mut self.host else { return };
+        let Some(p) = h.hosting.peers().into_iter().find(|p| p.id.to_string() == id) else { return };
+        let name = if name.is_empty() { "Your guest" } else { name };
+        h.note = match h.hosting.new_code() {
+            Ok(()) => format!("{name} is out, and the old code no longer works. Friends who come later need the new one."),
+            Err(_) => format!("{name} is out, but can come back: the code stays the same. Close the bay to newcomers to prevent that."),
+        };
+        h.hosting.kick(p.id);
+    }
+    pub fn new_code(&mut self) {
+        let Some(Ok(h)) = &mut self.host else { return };
+        h.note = match h.hosting.new_code() {
+            Ok(()) => "The old code no longer works. Whoever is here may stay.".into(),
+            Err(e) => format!("{e} It stays the same."),
+        };
+    }
+    /// Let newcomers in, or not. Whoever is here stays.
+    pub fn set_open(&mut self, open: bool) { if let Some(Ok(h)) = &mut self.host { h.hosting.set_open(open); h.note.clear(); } }
 
     /// Look for the bay with this code. `arrived` tells when it is there, `ended` when it is not, or no longer.
     pub fn join(&mut self, typed: &str) -> Result<(), String> {
         self.joined = None;
         let code = typed.parse::<Code>().map_err(|e| e.to_string())?;
-        let joining = self.lily()?.join(&code.to_string(), JoinOptions::default()).map_err(|e| e.to_string())?;
+        let relay_only = self.hide;
+        let joining = self.lily()?.join(&code.to_string(), JoinOptions { relay_only }).map_err(|e| e.to_string())?;
         self.joined = Some(Joined { joining, code, told: false, over: None });
         Ok(())
     }
@@ -96,12 +129,12 @@ impl Online {
         j.told = true;
         Some(Way::Code { code: j.code.to_string(), url })
     }
-    /// It did not work, or it is over: why. From then on there is no point in knocking again.
-    pub fn ended(&mut self) -> Option<String> {
+    /// It did not work, or it is over: why, and whether to offer another try. Whoever was sent away should not knock again.
+    pub fn ended(&mut self) -> Option<(String, bool)> {
         let j = self.joined.as_mut()?;
         let JoinStatus::Ended(e) = j.joining.status() else { return None };
         let since = j.over.get_or_insert_with(Instant::now).elapsed();
-        (!j.told || since > LAST_WORDS).then(|| e.to_string())
+        (!j.told || since > LAST_WORDS).then(|| (e.to_string(), e != Error::Kicked))
     }
 
     /// We have left the bay, and ours, if it was ours, has said its goodbyes.
@@ -114,8 +147,8 @@ impl Online {
 
     pub fn view(&self, own: bool) -> View {
         let host = self.host.as_ref().map(|h| match h {
-            Err(why) => Host { code: None, state: State::Failed(why.clone()), guests: vec![] },
-            Ok(Hosted { hosting, door }) => {
+            Err(why) => Host { code: None, state: State::Failed(why.clone()), guests: vec![], open: true, note: String::new() },
+            Ok(Hosted { hosting, door, note }) => {
                 let names = door.players();
                 let mut guests: Vec<Guest> = hosting.peers().into_iter().map(|p| {
                     let name = names.iter().find(|n| n.0 == p.stand_in_ip()).map_or(String::new(), |n| n.1.clone());
@@ -123,7 +156,7 @@ impl Online {
                 }).collect();
                 guests.sort_by(|a, b| (a.name.is_empty(), &a.name).cmp(&(b.name.is_empty(), &b.name)));
                 let state = match hosting.status() { HostStatus::Starting => State::Starting, HostStatus::Online => State::Online, HostStatus::Retrying(e) => State::Retrying(e.to_string()), HostStatus::Failed(e) => State::Failed(e.to_string()) };
-                Host { code: hosting.code().map(|c| c.to_string()), state, guests }
+                Host { code: hosting.code().map(|c| c.to_string()), state, guests, open: hosting.is_open(), note: note.clone() }
             }
         });
         let joined = self.joined.as_ref().and_then(|j| match j.joining.status() { JoinStatus::Connected { route, ping, .. } => Some((j.code.to_string(), Line::new(route, ping))), _ => None });
@@ -179,7 +212,7 @@ mod tests {
     }
 
     /// The other end of a code is somebody else's computer, however much it looks like ours. It never gets the old
-    /// secret, and a bay we know from elsewhere is asked about before we say a word.
+    /// secret, and what we know about bays is looked up before we say a word.
     #[test]
     fn a_bay_joined_with_a_code_is_not_at_home() {
         let (_rt, address) = pond();
@@ -207,16 +240,113 @@ mod tests {
         let Ok(ClientMsg::Hello { old_token, .. }) = decode(&b) else { panic!("no hello") };
         assert_eq!(old_token, None, "somebody else's computer got the old secret");
 
+        // Another bay than the last time.
         let mut known = Known::default();
-        known.expect("ws://ann.example:7345/", &[7; 16], "Ann's");
+        known.expect(&by_code(&code), &[8; 16], "Ann's");
         let net = go(known.clone());
         assert!(!matches!(greet(), Ok(Message::Binary(_))), "signed in without asking");
         let e = until(|| net.poll());
-        assert!(matches!(&e, NetEvent::Doubt(_, Doubt::Moved { name, .. }) if name == "Ann's"), "{e:?}");
+        assert!(matches!(&e, NetEvent::Doubt(_, Doubt::Changed { was }) if was == "Ann's"), "{e:?}");
         // The player says it's fine: filed under the code, and not asked again.
         known.expect(&by_code(&code), &[7; 16], "");
         let _net = go(known);
         assert!(matches!(greet(), Ok(Message::Binary(_))));
+    }
+
+    /// A host goes to the bay of a friend of ours at the same time, and lets us talk to it through them, hoping to be let
+    /// in as us. That is why we are not asked about a known bay under a new code: it must not work, whichever door they try.
+    #[test]
+    fn a_host_in_the_middle_cannot_go_anywhere_as_us() {
+        let (_rt, address) = pond();
+        let bay = bay();
+        let mut real = Online::at(Some(address.clone()));
+        real.host(|who| bay.open_door(who).map_err(|e| e.to_string()));
+        let code = until(|| real.view(true).host.filter(|h| h.state == State::Online)?.code);
+        let mut ours = Online::at(Some(address.clone()));
+        let mut known = Known::default();
+        let mut visit = |code: &str, known: &Known| {
+            ours.join(code).unwrap();
+            let net = Net::connect(until(|| ours.arrived()), crate::net::Hello { known: known.clone(), ..hello("") });
+            let mut met = None;
+            let end = until(|| match net.poll()? {
+                NetEvent::Met(b) => { met = Some(b); None }
+                NetEvent::Msg(m) if matches!(*m, ServerMsg::Welcome { .. }) => Some(Ok(())),
+                NetEvent::Failed(why) => Some(Err(why)),
+                NetEvent::Doubt(..) => Some(Err("asked".into())),
+                _ => None,
+            });
+            (end, met)
+        };
+        // We are friends of the bay.
+        let (end, met) = visit(&code, &known);
+        assert_eq!(end, Ok(()));
+        known.expect(&by_code(&code), &met.unwrap(), "Ann's");
+        until(|| real.view(true).host.unwrap().guests.iter().all(|g| g.name.is_empty()).then_some(()));
+
+        // The one in the middle knows its code, and tries its other door as well, if it has one that can be reached.
+        let theirs = Lilypad::new(Config { server: address.parse().unwrap(), game: LILYPAD_GAME.into(), version: PROTOCOL_VERSION.to_string() }).unwrap();
+        let guest = theirs.join(&code, JoinOptions::default()).unwrap();
+        let by_code = until(|| match guest.status() { JoinStatus::Connected { addr, .. } => Some(addr), _ => None });
+        for to in [by_code, bay.addr()] {
+            let ear = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let hosting = theirs.host(ear.local_addr().unwrap(), HostOptions::default());
+            let their_code = until(|| hosting.code().filter(|_| hosting.status() == HostStatus::Online)).to_string();
+            let pipe = std::thread::spawn(move || {
+                let (a, b) = (ear.accept().unwrap().0, std::net::TcpStream::connect(to).unwrap());
+                let (mut a2, mut b2) = (a.try_clone().unwrap(), b.try_clone().unwrap());
+                std::thread::spawn(move || { let _ = std::io::copy(&mut { a }, &mut b2); });
+                let _ = std::io::copy(&mut { b }, &mut a2);
+            });
+            let (end, met) = visit(&their_code, &known);
+            let why = end.expect_err("somebody in the middle was let in as us");
+            assert!(met.is_none() && (why.contains("another code") || why.contains("couldn't prove")), "{why}");
+            assert!(real.view(true).host.unwrap().guests.iter().all(|g| g.name.is_empty()));
+            pipe.join().unwrap();
+        }
+        // With the new code of a friend there are no questions.
+        real.new_code();
+        let new = until(|| real.view(true).host.filter(|h| h.state == State::Online)?.code);
+        assert_ne!(new, code);
+        assert_eq!(visit(&new, &known).0, Ok(()));
+    }
+
+    /// Out, and staying out, also by hand; others stay, and a closed bay takes nobody new.
+    #[test]
+    fn guests_can_be_sent_away() {
+        let (_rt, address) = pond();
+        let bay = bay();
+        let online = || Online::at(Some(address.clone()));
+        let (mut host, mut bob, mut eve) = (online(), online(), online());
+        host.host(|who| bay.open_door(who).map_err(|e| e.to_string()));
+        let now = |host: &Online| until(|| host.view(true).host.filter(|h| h.state == State::Online)?.code);
+        let code = now(&host);
+        let enter = |o: &mut Online, code: &str, name: &str| {
+            o.join(code).unwrap();
+            let mut h = hello("");
+            (h.identity, h.name) = (Identity::generate(), name.into());
+            let net = Net::connect(until(|| o.arrived()), h);
+            until(|| matches!(net.poll()?, NetEvent::Msg(m) if matches!(*m, ServerMsg::Welcome { .. })).then_some(()));
+            net
+        };
+        let (_b, _e) = (enter(&mut bob, &code, "Bob"), enter(&mut eve, &code, "Eve"));
+        let out = until(|| host.view(true).host?.guests.into_iter().find(|g| g.name == "Eve"));
+        host.remove(&out.id, &out.name);
+        assert!(host.view(true).host.unwrap().note.contains("Eve is out, and the old code"));
+        let (why, again) = until(|| eve.ended());
+        assert!(why.contains("removed you") && !again, "{why}");
+        let new = now(&host);
+        assert_ne!(new, code);
+        eve.join(&code).unwrap();
+        assert!(until(|| eve.ended()).0.contains("No game with that code"));
+        assert!(bob.ended().is_none() && host.view(true).host.unwrap().guests.iter().any(|g| g.name == "Bob"), "the others stay");
+
+        host.set_open(false);
+        assert!(!host.view(true).host.unwrap().open);
+        eve.join(&new).unwrap();
+        assert!(until(|| eve.ended()).0.contains("not letting anybody new in"));
+        assert!(bob.ended().is_none());
+        host.set_open(true);
+        let _e = enter(&mut eve, &new, "Eve");
     }
 
     /// Both ends as the game has them: names, ways, a goodbye, and what is said when there is nobody.
@@ -238,10 +368,10 @@ mod tests {
         host.stop_hosting();
         let last = until(|| match net.poll()? { NetEvent::Failed(why) => Some(why), _ => None });
         assert!(last.contains("closed the bay to visitors"), "{last}");
-        assert!(until(|| guest.ended()).contains("host has closed"));
+        assert!(until(|| guest.ended()).0.contains("host has closed"));
         // The code is good for nothing now, and that has words of its own.
         guest.join(&code).unwrap();
-        assert!(until(|| guest.ended()).contains("No game with that code"));
+        assert!(until(|| guest.ended()).0.contains("No game with that code"));
         host.close();
         guest.close();
     }

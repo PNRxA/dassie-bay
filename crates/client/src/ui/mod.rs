@@ -41,6 +41,11 @@ pub enum UiAction {
     /// Give friends a code for the bay we are in, which is ours; and take it back.
     HostOnline,
     StopOnline,
+    /// A guest who came with the code (`online::Guest`), and stays away.
+    SendAway { id: String, name: String },
+    NewCode,
+    /// Whether newcomers may come in with the code.
+    LetIn(bool),
     Leave,
     Quit,
     SetHeldSlot(u8),
@@ -192,6 +197,9 @@ impl Ui {
     }
     /// We have just opened our bay to friends far away, and they are waiting for the code.
     pub fn show_code(&mut self) { self.core.nav.push(Nav::Open(Box::new(screens::OnlineScreen))); }
+    pub fn hides_address(&self) -> bool { self.core.book.hide_address }
+    /// We were sent away.
+    pub fn no_retry(&mut self) { self.core.retry = None; }
     /// A bay let us in by this code, which may be good for another time.
     pub fn came_by_code(&mut self, code: &str, password: &str, bay: &str) { self.core.book.joined_by_code(code, password, bay); }
 

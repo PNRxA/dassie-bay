@@ -202,6 +202,7 @@ impl Title {
                 para("You get a short code to pass on, and friends come in with it from wherever they are. There is no address and no router to see to.", wide(270.0), col::INK),
                 para("The code is a new one each time, and works for as long as you are playing. It stays in sight under Visitors.", wide(270.0), col::SOFT),
             ])));
+            rows.push(screens::hide_address::<Title>("Friends who join can", cx));
         } else {
             let port = self.port.clone().unwrap_or_else(|| cx.book.host_port.to_string());
             let pw = self.password.clone().unwrap_or_else(|| cx.book.host_password.clone());
@@ -241,6 +242,7 @@ impl Title {
         }
         let mut body = self.ways(code, cx);
         let password: Gd<Control>;
+        let mut hide = None;
         let visit: Gd<Control>;
         if code {
             let go = |s: &mut Title, cx: &mut Cx| {
@@ -253,6 +255,7 @@ impl Title {
             body.push(label_row("Code", row_of(3, vec![entry_with(&self.code, "7K3M-QX9D", 40, false, |s: &mut Title, _, v| s.code = v, go).key("code").first().grow(), paste]).grow()));
             password = entry_with(&self.join_password.clone().unwrap_or_default(), "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go);
             visit = primary("Visit", go);
+            hide = Some(screens::hide_address::<Title>("The host can", cx));
         } else {
             if self.address.is_none() { self.address = Some(recent.first().map_or(String::new(), |s| s.address.clone())); }
             let addr = self.address.clone().unwrap_or_default();
@@ -270,10 +273,14 @@ impl Title {
             password = entry_with(&self.join_password.clone().unwrap_or_else(|| cx.book.password_for(&addr)), "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go);
             visit = primary("Visit", go);
         }
+        body.push(label_row("Password", password));
+        body.extend(hide);
         body.extend([
-            label_row("Password", password),
             self.error_line(),
-            dim(if empty { "" } else { "Visited before" }),
+        ]);
+        // With a complaint in large lettering there is no room for a heading.
+        if self.error.is_empty() || !big() { body.push(dim(if empty { "" } else { "Visited before" })); }
+        body.extend([
             scroll("servers", col_of(2, rows)),
             row_of(4, vec![visit.grow(), button("Back", |s: &mut Title, _| s.go(Mode::Main)).grow()]),
         ]);

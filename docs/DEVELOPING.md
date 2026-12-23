@@ -71,7 +71,7 @@ LILYPAD_SERVER='<that address>' scripts/play.sh --host-online --save test
 ```
 Only the build steps of the release workflow set an address, which the repository variable `LILYPAD_SERVER` replaces. Everything else,
 CI included, does without or uses a server of its own. The address is for the game: `dassie-server` takes one from its operator only.
-For a newer Lilypad change the tag in `Cargo.toml`, for both crates.
+For a newer Lilypad change `rev` in `Cargo.toml`, for both crates.
 
 ## Content and assets
 `content/*.json` is compiled into both programs, so a change needs a rebuild. `cargo test -p dassie-shared` checks references, story order

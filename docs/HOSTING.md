@@ -52,8 +52,13 @@ has a copy of that file can answer under your code, so keep it as private as the
 - Friends need a game that was built with the address of the same Lilypad server, or `LILYPAD_SERVER` in the environment when they start
   it. Without one the game says that playing online with a code is not set up.
 - Lilypad connects the two computers directly if it can and passes everything through its server if not. The game shows which.
-- Guests with a code are told apart, and [limited](#who-may-come-in), one by one. The bay does not learn their internet addresses. Being
-  carried in by a program on the bay's own computer gives them none of the rights of someone who sits there.
+- Guests with a code are told apart, and [limited](#who-may-come-in), one by one. Being carried in by a program on the bay's own computer
+  gives them none of the rights of someone who sits there, and `--trusted-proxy` does not count for them.
+- The two computers learn each other's internet addresses, those of their home networks included. Players can hide theirs with a switch
+  beside the code, and then go by way of the Lilypad server.
+- Use the option, not Lilypad's own `lilypad host`, for this server: guests sign for the code, and only a bay that knows it can check that.
+- The code of a server can't be changed while it runs. To keep someone out, set a password. For another code, stop the server and move the
+  key file away.
 - A password, if there is one, is asked for as well.
 
 ## On the internet: wss:// through a reverse proxy
@@ -91,10 +96,9 @@ Players then join `wss://bay.example.org`. The scheme matters: a bare name means
 file holds only public halves, so nobody can use it, or a bay of their own, to play as somebody else elsewhere.
 
 **Bays have an id** in their save file, made on first start. Games remember which bay they met at which address and ask the player when
-another one answers there, or when a known bay turns up at a new address. If you move your bay, keep the save file and tell your friends
+another one answers there, or when a known bay turns up at a new address. With a code there is no need for the second question: what a
+player signs is good for the code they typed only, so nobody in the middle can use it to go to the real bay. If you move your bay, keep the save file and tell your friends
 that they will be asked once. Two servers from copies of one save file have the same id.
-
-Someone who hosts from the game has another code each time, so there the question about a known bay comes more often: with every new code.
 
 **Limits** keep one visitor from spoiling it for the others:
 - Connections that have not signed in share 64 places. When these run out, the address with the most of them loses its oldest.

@@ -70,7 +70,11 @@ tools/          Python generators for art, audio and maps (outputs are committed
   speaks for others with `X-Forwarded-For`, and every guest has limits of their own. Never give Lilypad the bay's own listener.
 - The game likewise decides by how it connected (`net::Way`) and not by the address: a bay joined with a code seems to be on this computer
   but isn't. It gets no `old_token`, and is checked against the bays we know under `lilypad:CODE`. Its local address is never shown or saved.
-- `online.rs` holds all of Lilypad in the client. The code is on the wire nowhere else: the protocol knows nothing of it.
+- What a player signs to come in names the way they came: the code they typed, or the word `direct`. A door checks it against the bay's own
+  code of the moment (`GuestDoor::code_from`), never against anything a guest says, and `direct` counts at the bay's own listener only. So a
+  host who passes a friend's bay on cannot go there as you, and a known bay under a new code raises no question. By address it still does.
+- Sending a guest away is a new code first and then the kick, or they would be back in between. The game never knocks again by itself.
+- `online.rs` holds all of Lilypad in the client.
 
 ### Kinds of map
 Every map in `content/maps` is a template for a zone. The overworld and the caves exist once. `home_1..4` and `ranch_1..3` exist once per player, as `home:<player>` and

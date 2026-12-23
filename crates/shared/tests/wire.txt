@@ -1,4 +1,4 @@
-protocol 8
+protocol 9
 Anim: Enum({0: Named { name: "Idle", value: Unit }, 1: Named { name: "Walk", value: Unit }, 2: Named { name: "Run", value: Unit }, 3: Named { name: "Swim", value: Unit }, 4: Named { name: "Act", value: Unit }, 5: Named { name: "Sit", value: Unit }, 6: Named { name: "Sleep", value: Unit }, 7: Named { name: "Fish", value: Unit }, 8: Named { name: "Sing", value: Unit }, 9: Named { name: "Climb", value: Unit }})
 Appearance: Struct([Named { name: "species", value: TypeName("Species") }, Named { name: "palette", value: U8 }, Named { name: "wearing", value: Map { key: TypeName("WearSlot"), value: Str } }])
 BigDig: Struct([Named { name: "site", value: Str }, Named { name: "done", value: U32 }, Named { name: "begun", value: I64 }, Named { name: "helpers", value: Seq(U32) }, Named { name: "finished", value: Bool }])

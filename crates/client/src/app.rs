@@ -219,6 +219,9 @@ impl App {
             }
             UiAction::HostOnline => self.host_online(),
             UiAction::StopOnline => { self.online.stop_hosting(); self.glance = 0.0; }
+            UiAction::SendAway { id, name } => { self.online.remove(&id, &name); self.glance = 0.0; }
+            UiAction::NewCode => { self.online.new_code(); self.glance = 0.0; }
+            UiAction::LetIn(open) => { self.online.set_open(open); self.glance = 0.0; }
             UiAction::Leave => { let kept = self.leave(); self.set_phase(Phase::Title); self.tell_lost(kept); }
             UiAction::Quit => self.quit(),
             UiAction::SetHeldSlot(s) => { self.state.held_slot = s; self.send(ClientMsg::Hold(s)); }
@@ -252,6 +255,7 @@ impl App {
     fn join(&mut self, to: To, password: String, profile: Profile) {
         self.leave_and_tell();
         self.visit.to = to.clone();
+        self.online.hide = self.ui().hides_address();
         let sorry = match to {
             To::Address(a) => match parse_address(&a) {
                 Ok(url) => { self.set_phase(Phase::Connecting("Crossing the water...".into())); return self.connect(Way::Address(url), password, profile); }
@@ -284,7 +288,11 @@ impl App {
             self.set_phase(Phase::Connecting("Crossing the water...".into()));
             self.connect(way, password, profile);
         }
-        if let Some(why) = self.online.ended() { self.leave_and_tell(); self.set_phase(Phase::Failed(why)); }
+        if let Some((why, again)) = self.online.ended() {
+            self.leave_and_tell();
+            if !again { self.ui().no_retry(); }
+            self.set_phase(Phase::Failed(why));
+        }
         if self.go_online && self.phase == Phase::Playing { self.go_online = false; self.host_online(); self.ui().show_code(); }
         self.glance -= dt;
         if self.glance > 0.0 { return; }
@@ -296,6 +304,7 @@ impl App {
     }
     /// Friends get a door of their own; the one we came in by is never passed on.
     fn host_online(&mut self) {
+        self.online.hide = self.ui().hides_address();
         let Some(l) = &self.local else { return };
         self.online.host(|who| l.open_door(who));
         self.glance = 0.0;
