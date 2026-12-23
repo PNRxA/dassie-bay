@@ -70,6 +70,7 @@
    {"text": "You've heard the one about the squid. How many arms had it, last time? ... That many? It's grown. They do that.", "min_days": 40, "min_level": 3},
    {"text": "I looked up from the ropes, saw someone on the dock, and thought, that's one of ours. And it was you! So I was right.", "min_days": 40, "min_level": 5},
    {"text": "Best thing about an old crew: you can leave the end off the story and they laugh regardless. You laughed yesterday before I'd begun.", "min_days": 40, "min_level": 7},
+   {"text": "You've got into the old stories! I never put you there! I get to the bit with the squid, and there you are, holding the rope!", "min_days": 80, "min_level": 5},
    {"text": "That squid's been round again about your page. I've offered him the whole of next Tuesday. He says that it's not the same.", "after_scene": ["scene_saltwick", 0]},
    {"text": "I've had your page out to show folk. It's never smudged. I hold it up, and I don't add one word. It's near enough killing me.", "after_scene": ["scene_saltwick", 1]},
    {"text": "That first barrel's out of her! Well, it came out. Well, it floated off. But there's a PLANK there now!", "after_project": "mend_ferry@1", "until_project": "mend_ferry"},

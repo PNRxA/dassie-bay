@@ -2,7 +2,7 @@
 //!
 //! Every neighbour always has a place, whether or not anybody is there to see it. Out of sight they
 //! simply turn up where they should be; in sight they walk there, through doors and all.
-use super::{coop::tea, dialogue, festivals, quests};
+use super::{coop::tea, dialogue, festivals, quests, tales};
 use crate::game::*;
 use crate::systems::zones;
 use dassie_shared::*;
@@ -50,7 +50,7 @@ const LENT: u64 = 2 * TICK_HZ as u64;
 
 /// Keep this neighbour company, or take the nth place round this spot in the overworld.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Call { Beside(Id), At(Id, usize), /** Not to bed yet: here instead */ Up(Id) }
+pub enum Call { Beside(Id), At(Id, usize), /** As `At`, but no longer than somebody asks for it */ Round(Id, usize), /** Not to bed yet: here instead */ Up(Id) }
 /// From how far away a gathering is seen to: out of sight, so that everybody is there already.
 pub const GATHER: f32 = SIGHT + 20.0;
 /// Seconds a gathering lasts once it has done what it came for: the last words are still being read.
@@ -71,6 +71,8 @@ struct Actor {
     arrived: bool,
     /// In conversation until this tick.
     busy: Option<(PlayerId, u64)>,
+    /// Stands or sits still and looks at this until then: at another neighbour, or at whoever they go for a walk with.
+    turned: Option<Turned>,
     /// Won't stop again for someone they have business with until this tick.
     waited: u64,
     /// Earliest tick to think again (next stroll, or retry after finding no way).
@@ -78,6 +80,8 @@ struct Actor {
     /// A long way still being worked out.
     search: Option<Box<Search>>,
 }
+
+struct Turned { at: (f32, f32), sit: bool, until: u64 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Plan { zone: Id, spot: Id, x: f32, y: f32, activity: NpcActivity, /** Guests of a festival, or at a table, look at this. */ look: Option<(f32, f32)> }
@@ -160,6 +164,37 @@ fn stand_in(g: &mut Game, id: &str) -> bool {
         a.search = None;
     }
     true
+}
+
+/// Where a neighbour is who has got to where they mean to be and has nothing else to do.
+pub fn settled(g: &Game, npc: &str) -> Option<(&'static Id, f32, f32)> {
+    let a = g.social.npc.actors.get(npc).filter(|a| a.arrived && !a.hidden() && a.entity.is_some())?;
+    let (zone, _) = g.c.maps.get_key_value(&a.zone)?;
+    at_leisure(g, npc).then_some((zone, a.x, a.y))
+}
+/// Have they got to the place that a `Call::Round` or a walk gave them?
+pub fn reached(g: &Game, npc: &str, spot: &str) -> bool { g.social.npc.actors.get(npc).is_some_and(|a| a.arrived && a.plan.spot == spot) }
+/// Is somebody's quest or the fire waiting for them?
+pub fn called(g: &Game, npc: &str) -> bool { g.social.npc.called.contains_key(npc) }
+/// Players whom a neighbour is listening to.
+pub fn in_talks(g: &Game) -> HashSet<PlayerId> { g.social.npc.actors.values().filter_map(|a| a.busy).map(|b| b.0).collect() }
+/// Has this player been told that one of these has a quest for them, or waits for them with one?
+pub fn has_business(g: &Game, p: PlayerId, npcs: [&str; 2]) -> bool {
+    npcs.iter().filter_map(|n| g.social.npc.actors.get(*n)?.entity).any(|e| matches!(g.social.npc.markers.get(&(p, e)), Some(Marker::QuestOffer | Marker::QuestTurnIn)))
+}
+/// Leave whatever they do for so long and look there. A player who talks to them comes first.
+pub fn turn_to(g: &mut Game, npc: &str, at: (f32, f32), sit: bool, seconds: f32) {
+    let until = g.tick + (seconds * TICK_HZ as f32) as u64;
+    if let Some(a) = g.social.npc.actors.get_mut(npc) { a.turned = Some(Turned { at, sit, until }); }
+}
+pub fn turned(g: &Game, npc: &str) -> bool { g.social.npc.actors.get(npc).is_some_and(|a| a.turned.is_some()) }
+pub fn let_go(g: &mut Game, npc: &str) { if let Some(t) = g.social.npc.actors.get_mut(npc).and_then(|a| a.turned.as_mut()) { t.until = 0; } }
+/// Words over a neighbour's head for the players within `dist`, less those in `but`. Returns who that was.
+pub fn say(g: &Game, npc: &str, text: &str, kind: SayKind, dist: f32, but: &[PlayerId]) -> Vec<PlayerId> {
+    let Some((zone, entity, x, y)) = whereabouts(g, npc) else { return vec![] };
+    let to: Vec<PlayerId> = g.player_ids().into_iter().filter(|p| !but.contains(p) && g.is_near(*p, &zone, x, y, dist)).collect();
+    for p in &to { g.send(*p, ServerMsg::Say { entity, text: text.into(), kind }); }
+    to
 }
 
 /// Is this neighbour where the schedule, the weather and the day want them?
@@ -254,7 +289,7 @@ fn plan(g: &Game, id: &str) -> Option<Plan> {
         let (x, y) = g.spot(&e.zone, &e.spot)?;
         return Some(Plan { zone: e.zone.clone(), spot: e.spot.clone(), x, y, activity: NpcActivity::Sleep, look: None });
     }
-    if let Some((Call::At(spot, k), _)) = g.social.npc.called.get(id) && let Some((x, y)) = g.spot(OVERWORLD, spot) {
+    if let Some((Call::At(spot, k) | Call::Round(spot, k), _)) = g.social.npc.called.get(id) && let Some((x, y)) = g.spot(OVERWORLD, spot) {
         // In front of it, whatever it is, and not behind.
         let at = crowd(g, x, y).filter(|at| at.1 > y - 1.0).nth(*k).unwrap_or((x, y));
         return Some(Plan { zone: OVERWORLD.into(), spot: format!("meet:{spot}"), x: at.0, y: at.1, activity: NpcActivity::Idle, look: Some((x, y)) });
@@ -323,7 +358,7 @@ fn cast(g: &mut Game) {
         let plan = settle_in(g, id, plan);
         let mut a = Actor {
             zone: plan.zone.clone(), x: plan.x, y: plan.y, facing: Facing::Down, anim: Anim::Idle, entity: None, path: vec![],
-            plan, arrived: true, busy: None, waited: 0, think_at: 0, search: None,
+            plan, arrived: true, busy: None, turned: None, waited: 0, think_at: 0, search: None,
         };
         a.facing = a.resting_face();
         g.social.npc.actors.insert(id.clone(), a);
@@ -364,6 +399,8 @@ pub fn tick(g: &mut Game) {
             // Whoever still lingers at a gathering is not called away by anything smaller.
             if matches!(c, Call::At(..)) { g.social.npc.called.insert(id, (c, now + LINGER * TICK_HZ as u64)); } else { g.social.npc.called.entry(id).or_insert((c, 0)); }
         }
+        // Quests first, the fire after.
+        for (id, c) in tales::calls(g) { g.social.npc.called.entry(id).or_insert((c, 0)); }
     }
     for (i, id) in g.c.npcs.keys().enumerate() {
         // Plans are looked at twice a second, everyone at a different moment.
@@ -412,6 +449,16 @@ fn travel(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, visits:
             }
             _ => { a.busy = None; a.facing = a.resting_face(); }
         }
+    }
+    if let Some(a) = g.social.npc.actors.get_mut(id) && let Some(t) = &a.turned {
+        if now < t.until {
+            a.facing = towards(t.at.0 - a.x, t.at.1 - a.y);
+            a.anim = if t.sit || a.arrived && a.plan.activity == NpcActivity::Sit { Anim::Sit } else { Anim::Idle };
+            return;
+        }
+        a.turned = None;
+        a.anim = Anim::Idle;
+        if a.arrived { a.facing = a.resting_face(); }
     }
     let Some(a) = g.social.npc.actors.get(id) else { return };
     if !a.path.is_empty() { return walk(g, id); }

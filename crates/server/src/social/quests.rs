@@ -342,6 +342,11 @@ fn complete(g: &mut Game, p: PlayerId, q: &'static QuestDef) {
     g.fx_on(p, Fx::Sparkle);
 }
 
+/// Is this player looking for that neighbour: with something for them, or because the story goes on there?
+pub fn expects(g: &Game, p: PlayerId, npc: &str) -> bool {
+    match marker(g, p, npc) { Marker::QuestTurnIn => true, Marker::QuestOffer => g.c.quests.values().any(|q| q.giver == npc && q.kind == QuestKind::Main && offerable(g, p, q)), _ => false }
+}
+
 /// What the bubble over a neighbour's head should say to this player about quests.
 pub fn marker(g: &Game, p: PlayerId, npc: &str) -> Marker {
     let Some(s) = g.save(p) else { return Marker::None };

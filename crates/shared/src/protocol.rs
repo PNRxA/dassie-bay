@@ -517,6 +517,9 @@ pub fn bubble_rows(text: &str) -> Vec<String> {
     }
     rows
 }
+/// Seconds that somebody needs who reads slowly, to notice these words over a head and get to their end. Whoever speaks next waits
+/// for it, and the bubble stays a little longer still.
+pub fn reading_time(text: &str) -> f32 { 1.8 + 0.065 * text.chars().count() as f32 }
 /// A page as bubbles, one after another, for whoever only listens. Breaks after a sentence if one ends in it.
 pub fn bubbles(page: &str) -> Vec<String> {
     let words: Vec<&str> = page.split_whitespace().collect();

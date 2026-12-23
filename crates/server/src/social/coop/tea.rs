@@ -78,7 +78,7 @@ pub fn offered(g: &Game, p: PlayerId, npc: &str) -> bool {
 fn comes_up(g: &Game, p: PlayerId, npc: &str) -> bool { g.c.npcs.get(npc).and_then(|n| n.tea_after.as_ref()).is_none_or(|q| g.save(p).is_some_and(|s| s.quests.done.contains(q))) }
 
 /// Nobody has time for tea on the day of a festival.
-fn feast_day(g: &Game) -> bool { let t = g.time(); g.c.festivals.values().any(|f| (f.season, f.day) == (t.season(), t.day_of_season())) }
+pub fn feast_day(g: &Game) -> bool { let t = g.time(); g.c.festivals.values().any(|f| (f.season, f.day) == (t.season(), t.day_of_season())) }
 
 /// "Come to tea?"
 pub fn invite(g: &mut Game, p: PlayerId, npc: &str) {

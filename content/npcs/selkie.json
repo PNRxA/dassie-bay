@@ -76,6 +76,7 @@
    {"text": "You've stopped asking me what I mean. Either you've understood me, or you've given up. I'm flattered by both.", "min_days": 40, "min_level": 3},
    {"text": "I began a tale last night and got it wrong, and you mended it. Do you see? It's in two mouths now. That's how they live.", "min_days": 40, "min_level": 5},
    {"text": "The heron used to fly off when you came down the path. Now she only looks up. I've known her eleven years, and I get less.", "min_days": 40, "min_level": 7},
+   {"text": "I used to know which stories I hadn't told you. I've lost track. Lately I've only been telling you what I had for lunch.", "min_days": 80, "min_level": 5},
    {"text": "Your things are still on the second hook. I haven't moved them. I say good morning to them, which I would deny.", "after_scene": ["scene_selkie", 0]},
    {"text": "Your hook's still empty, and it's still yours. It's become my favourite thing to walk past.", "after_scene": ["scene_selkie", 1]},
    {"text": "\"Good evening,\" I say to that gate, going by. It's a very good line. I tell people that it was mine.", "after_scene": ["scene_gate_evening", 0]},

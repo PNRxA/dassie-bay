@@ -168,6 +168,9 @@ pub fn renamed(g: &mut Game, old: &str, new: &str) {
     for (song, board) in changed { g.send_all(ServerMsg::World(WorldUpdate::SongBoard(song, board))); }
 }
 
+/// On a stage?
+pub fn taken_up(g: &Game, p: PlayerId) -> bool { seat(g, p).is_some() }
+
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 /// A reconnected client is no longer in the minigame.
 pub fn on_join(g: &mut Game, p: PlayerId) { on_leave(g, p); }

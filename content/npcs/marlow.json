@@ -15,6 +15,7 @@
    {"hour": 11, "spot": "coral_terraces", "zone": "sunken_garden", "activity": "wander"},
    {"hour": 14, "spot": "kelp_wood", "zone": "sunken_garden", "activity": "work"},
    {"hour": 18, "spot": "garden_bell", "zone": "sunken_garden", "activity": "idle"},
+   {"hour": 20, "spot": "bell_rope", "zone": "sunken_garden", "activity": "idle"},
    {"hour": 21, "spot": "home_marlow", "zone": "sunken_garden", "activity": "sleep"}
   ],
   "rainy_schedule": [
@@ -22,6 +23,7 @@
    {"hour": 12, "spot": "wreck", "zone": "sunken_garden", "activity": "wander"},
    {"hour": 15, "spot": "marlow_garden", "zone": "sunken_garden", "activity": "sit"},
    {"hour": 18, "spot": "garden_bell", "zone": "sunken_garden", "activity": "idle"},
+   {"hour": 20, "spot": "bell_rope", "zone": "sunken_garden", "activity": "idle"},
    {"hour": 21, "spot": "home_marlow", "zone": "sunken_garden", "activity": "sleep"}
   ],
   "lines": [
@@ -52,7 +54,7 @@
    {"text": "It's raining on the roof. The roof is the sea. It sounds like a great many people being quietly pleased.", "weather": "rain", "zone": "sunken_garden"},
    {"text": "Rough up top today. Down here it only makes the kelp nod. I nod back. It would be rude not to.", "weather": "storm", "zone": "sunken_garden"},
    {"text": "You're early. The anemones aren't open yet. Come and be quiet with me until they are.", "hours": [6, 10], "zone": "sunken_garden"},
-   {"text": "This is the time of day when I stand by the bell. It's a good place to stand.", "hours": [18, 21], "zone": "sunken_garden"},
+   {"text": "This is the time of day when I stand by the bell. It's a good place to stand.", "hours": [18, 20], "zone": "sunken_garden"},
    {"text": "You're one of the long-boned ones! My aunt had elbows like that. We're cousins, if you go back far enough and then turn left.", "player_species": "dinosaur"},
    {"text": "How easily you go! I've lived here all my life, and I still turn round like a wardrobe on a staircase.", "player_species": "seal", "zone": "sunken_garden"},
    {"text": "You held your nose the whole way down. That's very brave. It's a small nose, and it's a long way.", "player_species": "hyrax", "zone": "sunken_garden"},
@@ -68,6 +70,7 @@
    {"text": "I've stopped tidying before you come. Then I noticed I'd stopped tidying, and I sat down in the middle of it and felt very well.", "min_days": 40, "min_level": 3},
    {"text": "You know which stone wobbles, and you step over it without looking. I put that stone in. I'd never told anybody. You just learned it.", "min_days": 40, "min_level": 5},
    {"text": "I cut the kelp back for you, the first time. Now it moves over by itself. It took one look at you and thought, oh, only them.", "min_days": 40, "min_level": 7},
+   {"text": "I've stopped ducking when I see you. I noticed it because I've stopped hitting my head. It seems that it was the ducking.", "min_days": 80, "min_level": 3},
    {"text": "I rang one extra, last night. It's for you. It's the one after the last one. Dulse says it's cheating.", "after_scene": ["scene_marlow", 0]},
    {"text": "You said that you liked it quiet in between. So I've made the quiet a bit longer. Dulse thinks that I've forgotten what comes next.", "after_scene": ["scene_marlow", 1]},
    {"text": "I've come in as far as I go. The rest of me is outside, being no trouble. Do tell me if it's in front of anybody.", "tea": ""},
