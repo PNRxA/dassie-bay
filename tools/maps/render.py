@@ -132,8 +132,8 @@ def true(id, box=None, season="summer", done=(), wallpaper="wall_plain", floorin
             px, py = (o["x"] - x0 + pad) * 16 - l, (o["y"] - y0 + pad + 1) * 16
             dr.rectangle([px, py - h, px + w, py], outline=c("ink", 1), fill=c("red", 1) if w > 60 and h > 60 else c("jungle", 1) if "tree" in o["kind"] else c("pink", 2))
     obs = [o for o in d["objects"] if present(o, done)]
-    flat = lambda o: "flat" in SIZES.get(o["kind"], {}).get("flags", ())
-    for o in sorted(obs, key=lambda o: (not flat(o), o["y"], o["x"])):
+    has = lambda o, flag: flag in SIZES.get(o["kind"], {}).get("flags", ())
+    for o in sorted(obs, key=lambda o: (not has(o, "flat"), o["y"], has(o, "over"), o["x"])):  # as `depth` in the client
         f = frames.get(f"{o['kind']}_{season}") or frames.get(o["kind"])
         if not f: continue
         px, py = (o["x"] - x0 + pad) * 16 - f.get("ox", 0), (o["y"] - y0 + pad + 1) * 16 - f.get("oy", 0)

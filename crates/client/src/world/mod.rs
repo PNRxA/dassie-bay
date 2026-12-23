@@ -714,7 +714,8 @@ impl World {
                     let mut sp = sprite(f, anim_i(f.1, t + phase), anchor, false, WHITE);
                     if !area.intersects(sp.dst) { continue; }
                     let (solid, lit) = q.def.map_or(((0, 0), 0.0), |d| (d.solid, d.light));
-                    if lit > 0.0 && !depleted {
+                    let over = q.def.is_some_and(|d| d.over);
+                    if lit > 0.0 && !depleted && !over {
                         let flicker = if self.settings.calm { 0.0 } else if o.kind == "campfire" || o.kind == "furnace_obj" { 0.06 * (t * 9.0 + phase).sin() + 0.04 * (t * 23.0).sin() } else { 0.0 };
                         let c = light_color(&o.kind);
                         self.lights.add(anchor + v2(solid.0.max(1) as f32 * PX / 2.0, -(f.1.h as f32 * 0.55).min(40.0)), lit * (1.0 + flicker), c);
@@ -723,8 +724,7 @@ impl World {
                     if o.kind.starts_with("house_") || o.kind.starts_with("cottage_") || o.kind == "great_baobab" { building = true; }
                     if q.def.is_some_and(|d| d.flat) { self.p.tex(self.ground, sp.tex, sp.dst, sp.src, WHITE); continue; }
                     if let Some(k) = self.shaking.get(&i).filter(|_| !self.settings.calm) { sp.rot = (k * 55.0).sin() * 0.05 * (1.0 - k / 0.35); sp.pivot = anchor + v2(solid.0.max(1) as f32 * PX / 2.0, 0.0); }
-                    // Walk-through scenery sits a little behind its tile's front edge; gates and caves behind whoever enters.
-                    let y = if solid.0 > 0 { anchor.y } else if o.kind.starts_with("door_") || o.kind == "moon_gate_open" { anchor.y - PX } else { anchor.y - 5.0 };
+                    let y = anchor.y + depth(&o.kind, solid.0 > 0, over);
                     // See-through when it hides us.
                     let covers = f.1.h > 30 && what != Some(&Interact::Seesaw) && y > me.y && sp.dst.grow(-3.0).intersects(body) && !depleted;
                     let a = self.fade.entry(i).or_insert(1.0);
@@ -734,6 +734,11 @@ impl World {
                     if what == Some(&Interact::Seesaw) && let Some(right) = plank::barrel(s, i) && let Some(b) = self.art.frame("objects", "barrel_obj") {
                         let at = plank::seat(o, right, plank::tilt(s, i, t, self.settings.calm));
                         list.push(y + 0.1, sprite(b, 0, at - v2(b.1.w as f32 / 2.0, 0.0), false, WHITE));
+                    }
+                    if over && lit > 0.0 && lit_up > 0.0 && let Some((glass, bulbs)) = self.art.bulbs(f.1) {
+                        let on = (lit_up * 4.0).min(1.0) * sp.color.a;
+                        self.lights.shape(glass.rid, sp.dst, on);
+                        for (at, c) in bulbs.iter() { self.lights.add(sp.dst.position + *at, lit, rgba(*c, 0.4 * on)); }
                     }
                     if building && lit_up > 0.0 {
                         // Not everyone goes to bed at the same time.
@@ -1102,6 +1107,13 @@ pub fn crop_stage(d: &CropDef, s: &Soil) -> u32 {
     d.stages.iter().take_while(|k| { sum += **k; sum <= s.age }).count() as u32
 }
 
+/// Where an object stands among all that is drawn from back to front, in px from the lower edge of its tile.
+fn depth(kind: &str, solid: bool, over: bool) -> f32 {
+    // Hung on something: just in front of that, and behind whoever stands before it.
+    if over { 0.1 } else if solid { 0.0 }
+    // Walk-through scenery sits a little behind its tile's front edge; gates and caves behind whoever enters.
+    else if kind.starts_with("door_") || kind == "moon_gate_open" { -PX } else { -5.0 }
+}
 fn light_color(kind: &str) -> Color {
     let c = match kind {
         k if k.contains("glow_shroom") || k.contains("jelly") => 0x9af0d8,
@@ -1131,6 +1143,23 @@ fn room_styles<'a>(map: &WorldMap, z: &'a ZoneState, plain: (&'a str, &'a str)) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What the bay puts on the baobab can be seen: it is drawn after her, and so is anything else that hangs on something.
+    #[test]
+    fn what_hangs_on_something_is_drawn_over_it() {
+        let c = content();
+        let def = |o: &MapObject| c.objects.get(&o.kind);
+        let mut seen = vec![];
+        for m in c.maps.values() {
+            for o in m.objects.iter().filter(|o| def(o).is_some_and(|d| d.over)) {
+                let under: Vec<_> = m.objects.iter().filter(|u| (u.x, u.y) == (o.x, o.y) && def(u).is_some_and(|d| d.solid.0 > 0)).collect();
+                assert_eq!(under.len(), 1, "{} hangs on nothing", o.kind);
+                assert!(depth(&o.kind, false, true) > depth(&under[0].kind, true, false), "{} behind {}", o.kind, under[0].kind);
+                seen.push(o.kind.as_str());
+            }
+        }
+        assert_eq!(seen, ["trunk_braces", "trunk_lights_high", "trunk_lights_low"]);
+    }
 
     #[test]
     fn running_is_held_or_tapped() {

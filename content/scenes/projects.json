@@ -53,7 +53,7 @@
   "project": "moon_gate@2",
   "map": "overworld",
   "spot": "lagoon_isle",
-  "hour": 21,
+  "hour": 22,
   "cast": [{"who": "you", "at": [4, 1], "facing": "Left"}, {"who": "dassington", "at": [-1, -2], "facing": "Up"}, {"who": "pip", "at": [0.5, -1], "facing": "Up"}, {"who": "coralie", "at": [6, 0], "facing": "Left"}],
   "beats": [
    {"type": "say", "who": "dassington", "text": "A door, strictly speaking, has a handle. This one has four small hollows, and an attitude. I have prepared some remarks."},
@@ -152,6 +152,7 @@
   "map": "overworld",
   "spot": "baobab",
   "hour": 15,
+  "headroom": 1.5,
   "cast": [{"who": "you", "at": [-1, 3], "facing": "Right"}, {"who": "ankie", "at": [2.5, 0], "facing": "Up"}, {"who": "stig", "at": [-1.5, 1], "facing": "Right"}],
   "beats": [
    {"type": "say", "who": "ankie", "text": "Don't anybody breathe! It's a brace! It's BRACING! I've only got to hold it until the glue's dry!"},
@@ -197,6 +198,7 @@
   "map": "overworld",
   "spot": "baobab",
   "hour": 21,
+  "headroom": 2.4,
   "cast": [{"who": "you", "at": [-1, 3], "facing": "Right"}, {"who": "bristle", "at": [0, 1], "facing": "Up"}, {"who": "saltwick", "at": [3, 2.5], "facing": "Left"}],
   "beats": [
    {"type": "say", "who": "bristle", "text": "I'm reading the lights in. Low branches. You may as well stand here. It's a good place to look up from."},
@@ -234,6 +236,7 @@
   "map": "overworld",
   "spot": "baobab",
   "hour": 20,
+  "headroom": 1.8,
   "cast": [{"who": "you", "at": [-1, 3], "facing": "Up"}, {"who": "tilly", "at": [2.5, 1], "facing": "Up"}, {"who": "rexford", "at": [-4, 1], "facing": "Right"}],
   "props": [{"item": "picnic_quilt", "at": [2, 2]}],
   "beats": [

@@ -125,6 +125,8 @@ Moss does Nibbles' books. Pip and Twitch are best friends. Rexford and Stig swap
 - **Scenes about a project** (`"project": "moon_gate@1"`, in `scenes/projects.json`): one for each quarter of the Moon Gate and the baobab, each with a different host, at level 0, after the quest that begins
   the work. They are offered from their quarter until the project is finished, once, to each player for themselves: somebody who was away finds them waiting, and when the work is over they are gone.
   So they may be seen in any order, or not at all: nothing in one leans on another or on how it ends, no sum is named, and the hour is the scene's own. The host may have a scene at ten hearts as well.
+  On the stage the work stands at the scene's own quarter, however far it is outside, so its words may describe that and nothing later. `headroom` lifts the picture by so many tiles when they talk about
+  something overhead (the lights in the branches).
 - **Tea** (`tea` on a line): four for a neighbour, said only at tea in somebody's burrow. One `""`, true of any room; three about a piece (`mirror`) or a kind of
   piece (`tag:potted`) that nobody else would notice in that way. A guest never judges the room, never says who made or bought a thing, and never counts on another piece.
   One piece with the tag is enough for the line, so it must be true of every one of them. `book`, `plant` and `cozy` are too wide (a globe, a wreath, a candle):

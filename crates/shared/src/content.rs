@@ -628,6 +628,8 @@ pub struct SceneDef {
     pub spot: Id,
     pub hour: u32,
     #[serde(default)] pub weather: Weather,
+    /// So many tiles further up than the cast is what they are looking at: the picture makes room for it.
+    #[serde(default)] pub headroom: f32,
     pub cast: Vec<CastDef>,
     /// Things the scene is about, there for as long as it plays and only in it.
     #[serde(default)] pub props: Vec<PropDef>,
@@ -716,6 +718,9 @@ pub struct ObjectDef {
     #[serde(default)] pub light: f32,
     /// Drawn under characters regardless of y.
     #[serde(default)] pub flat: bool,
+    /// Hung on something bigger that stands on the same tile, and drawn over it. With a `light`, every bulb in the
+    /// picture has one of that size.
+    #[serde(default)] pub over: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

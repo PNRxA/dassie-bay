@@ -53,13 +53,12 @@ pub type OnStage = Rc<RefCell<Stage>>;
 /// Setting up, from the state of the real bay.
 pub fn set(id: &str, s: &ClientState) -> Option<OnStage> { content().scenes.get(id).and_then(|d| Stage::new(d, s)).map(|q| Rc::new(RefCell::new(q))) }
 
-/// A scene about work on its way plays while it is on its way: a memory of it, too, and a rehearsal before anything was given.
+/// A scene about work on its way plays at the quarter it speaks of, however far the bay is by then, or was.
 fn rewind(projects: &mut std::collections::BTreeMap<Id, ProjectState>, mark: &str) {
     let id = project_of(mark);
     let Some(d) = content().projects.get(id) else { return };
-    let at = |quarters: u32| ProjectState { pebbles: (d.pebbles * quarters).div_ceil(4), ..Default::default() };
-    if project_reached(content(), projects, id) { projects.insert(id.into(), at(3)); }
-    else if !project_reached(content(), projects, mark) { projects.insert(id.into(), at(mark.split('@').nth(1).and_then(|k| k.parse().ok()).unwrap_or(0))); }
+    let quarters: u32 = mark.split('@').nth(1).and_then(|k| k.parse().ok()).unwrap_or(0);
+    projects.insert(id.into(), ProjectState { pebbles: (d.pebbles * quarters).div_ceil(4), ..Default::default() });
 }
 
 impl Stage {
@@ -191,7 +190,7 @@ impl Stage {
         let speaker = match &self.now { Now::Say { who, .. } => self.who(who), _ => NOBODY };
         let (mut sum, mut n) = (Vector2::ZERO, 0.0);
         for e in self.set.entities.values() { let w = if e.id == speaker { 2.0 } else { 1.0 }; sum += v2(e.x, e.y) * w; n += w; }
-        sum / f32::max(n, 1.0) + v2(0.0, 1.6)
+        sum / f32::max(n, 1.0) + v2(0.0, 1.6 - self.def.headroom)
     }
 }
 
@@ -359,19 +358,17 @@ mod tests {
     /// A scene about the gate on its way shows it on its way, also as a memory from after it was opened.
     #[test]
     fn work_on_its_way_looks_that_way_afterwards() {
-        let d = &content().projects["moon_gate"];
         for def in content().scenes.values().filter(|x| x.project.is_some()) {
             let id = project_of(def.project.as_ref().unwrap());
-            for (pebbles, done) in [(0, false), (content().projects[id].pebbles, true)] {
+            let all = content().projects[id].pebbles;
+            for (pebbles, done) in [(0, false), (all / 2, false), (all, false), (all, true)] {
                 let mut s = state();
                 s.world.projects.insert(id.into(), ProjectState { pebbles, done, ..Default::default() });
                 let q = Stage::new(def, &s).unwrap();
-                assert!(q.set.project_done(def.project.as_ref().unwrap()) && !q.set.project_done(id), "{} after {pebbles}", def.id);
+                let now = content().projects[id].quarters(&q.set.world.projects[id]);
+                assert_eq!(Some(now.to_string().as_str()), def.project.as_ref().unwrap().split('@').nth(1), "{} after {pebbles}: the site is as they say it is", def.id);
             }
         }
-        let mut s = state();
-        s.world.projects.insert(d.id.clone(), ProjectState { pebbles: d.pebbles / 2, ..Default::default() });
-        assert_eq!(Stage::new(&content().scenes["scene_gate_ivy"], &s).unwrap().set.world.projects[&d.id].pebbles, d.pebbles / 2, "as it is while it is under way");
     }
 
     #[test]

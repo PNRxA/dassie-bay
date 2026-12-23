@@ -38,8 +38,11 @@ impl Tex {
 }
 
 /// Texture and atlas lookups with cached RIDs.
+/// The shape of all the bulbs in a sprite, and the middle and colour of each.
+pub type Bulbs = (Tex, Rc<[(Vector2, u32)]>);
+
 #[derive(Default)]
-pub struct Art { files: HashMap<String, Option<Tex>>, atlases: HashMap<&'static str, Option<(Rc<Atlas>, Tex)>>, sheet: Option<Gd<Image>>, /** Where heads are on character sheets without anchors. */ heads: HashMap<String, Vec<Option<(f32, f32)>>> }
+pub struct Art { files: HashMap<String, Option<Tex>>, atlases: HashMap<&'static str, Option<(Rc<Atlas>, Tex)>>, sheet: Option<Gd<Image>>, bulbs: HashMap<(i32, i32), Option<Bulbs>>, /** Where heads are on character sheets without anchors. */ heads: HashMap<String, Vec<Option<(f32, f32)>>> }
 
 impl Art {
     /// `path` relative to `res://assets/`, without extension.
@@ -91,19 +94,38 @@ impl Art {
         self.files.insert(key, t.clone());
         t
     }
-    fn light_windows(&mut self, f: Frame) -> Option<Tex> {
+    /// The objects atlas as a picture, to look at its pixels.
+    fn sheet(&mut self) -> Option<Gd<Image>> {
         if self.sheet.is_none() {
             let mut i = self.atlas("objects")?.0.texture.get_image()?;
             if i.is_compressed() { i.decompress(); }
             self.sheet = Some(i);
         }
-        let from = self.sheet.as_ref()?;
+        self.sheet.clone()
+    }
+    /// The bulbs of a string of lights.
+    pub fn bulbs(&mut self, f: Frame) -> Option<Bulbs> {
+        if let Some(b) = self.bulbs.get(&(f.x, f.y)) { return b.clone(); }
+        let b = self.find_all_bulbs(f);
+        self.bulbs.insert((f.x, f.y), b.clone());
+        b
+    }
+    fn find_all_bulbs(&mut self, f: Frame) -> Option<Bulbs> {
+        let from = self.sheet()?;
+        let (glass, middles) = find_bulbs(f.w, f.h, |x, y| { let c = from.get_pixel(f.x + x, f.y + y); (c.a > 0.5).then(|| hex_of(c)) });
+        if middles.is_empty() { return None; }
+        let mut img = Image::create_empty(f.w, f.h, false, godot::classes::image::Format::RGBA8)?;
+        for (x, y) in glass { img.set_pixel(x, y, WHITE); }
+        Some((Tex::new(ImageTexture::create_from_image(&img)?.upcast()), middles.into_iter().map(|(x, y, c)| (v2(x as f32 + 0.5, y as f32 + 0.5), c)).collect()))
+    }
+    fn light_windows(&mut self, f: Frame) -> Option<Tex> {
+        let from = self.sheet()?;
         let mut img = Image::create_empty(f.w, f.h, false, godot::classes::image::Format::RGBA8)?;
         let glass = |x: i32, y: i32| -> Option<u32> {
             if x < 0 || y < 0 || x >= f.w || y >= f.h { return None; }
             let c = from.get_pixel(f.x + x, f.y + y);
             if c.a < 0.5 { return None; }
-            let hex = ((c.r * 255.0).round() as u32) << 16 | ((c.g * 255.0).round() as u32) << 8 | (c.b * 255.0).round() as u32;
+            let hex = hex_of(c);
             GLASS.iter().find(|g| g.0 == hex).map(|g| g.1)
         };
         let mut any = false;
@@ -119,6 +141,33 @@ impl Art {
         }
         if !any { return None; }
         ImageTexture::create_from_image(&img).map(|t| Tex::new(t.upcast()))
+    }
+}
+
+fn hex_of(c: Color) -> u32 { ((c.r * 255.0).round() as u32) << 16 | ((c.g * 255.0).round() as u32) << 8 | (c.b * 255.0).round() as u32 }
+
+type Pixels = Vec<(i32, i32)>;
+/// Everything bright in a sprite of a dark string with bulbs three wide on it, and the middle and colour of each bulb.
+fn find_bulbs(w: i32, h: i32, pixel: impl Fn(i32, i32) -> Option<u32>) -> (Pixels, Vec<(i32, i32, u32)>) {
+    let bright = |x: i32, y: i32| if x < 0 || y < 0 || x >= w || y >= h { None } else { pixel(x, y).filter(|c| (c >> 16 & 255).max(c >> 8 & 255) > 150) };
+    let glass: Pixels = (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).filter(|(x, y)| bright(*x, *y).is_some()).collect();
+    let whole = |x: i32, y: i32| (-1..=1).all(|dy| (-1..=1).all(|dx| bright(x + dx, y + dy).is_some()));
+    let middles = glass.iter().filter(|(x, y)| whole(*x, *y)).filter_map(|(x, y)| Some((*x, *y, bright(*x, *y)?))).collect();
+    (glass, middles)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_light_for_every_bulb() {
+        // `.` is air, `-` the string; as `strings` in tools/art/world/buildings.py draws them.
+        let art = ["..-......-..", "--.------.--", ".wyy....wpp.", ".yyy....ppp.", ".yyy....ppp.", "..y......p.."];
+        let (glass, middles) = find_bulbs(12, 6, |x, y| match art[y as usize].as_bytes()[x as usize] { b'.' => None, b'-' => Some(0x4d2f2e), b'w' => Some(0xfffdf5), b'y' => Some(0xfdf0a8), _ => Some(0xf9c9cb) });
+        assert_eq!(glass.len(), 20);
+        assert_eq!(middles, [(2, 3, 0xfdf0a8), (9, 3, 0xf9c9cb)]);
+        assert_eq!(find_bulbs(3, 3, |_, _| Some(0x4d2f2e)).1, []);
     }
 }
 
