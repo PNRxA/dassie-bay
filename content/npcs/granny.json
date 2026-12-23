@@ -73,6 +73,8 @@
    {"text": "I dropped a stitch, and you'd picked it up before I'd sworn. That's the two of us well run in, my pebble.", "min_days": 40, "min_level": 3},
    {"text": "You know where the good biscuits are. You've known for ages. I've been counting. I've been buying more.", "min_days": 40, "min_level": 5},
    {"text": "Folk ask me which one of mine you are. I say, the one who holds the wool. And they nod, as if they'd always known it.", "min_days": 40, "min_level": 7},
+   {"text": "Somebody told me that you've got my laugh. I said, \"They have not. I've got theirs.\" I'd been wondering where I picked it up.", "min_days": 80, "min_level": 5},
+   {"text": "They came for my line, and I said, \"Have you eaten?\" Clementine took that out, and she put the tea in. Same thing, my pebble.", "after_quest": "a_verse_of_our_own"},
    {"text": "I'm down your left arm and halfway along the right. It'll go round two, will that. Whoever it is, they'll have to bring a friend.", "after_scene": ["scene_granny", 0]},
    {"text": "Is it still yellow? Good. I've asked Pip, I've asked Twitch, and now I've asked you. You can't be too careful with a yellow.", "after_scene": ["scene_granny", 1]},
    {"text": "Mind out, I'm coming through. Six steps, then sit. There. I followed the smell of the tea. Who's thin? Come here.", "tea": ""},

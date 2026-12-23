@@ -1,16 +1,368 @@
 [
-  {
-    "id": "tale_coralie",
-    "teller": "coralie",
-    "name": "The Net That Caught Nothing",
-    "lines": [
-      "I'd a net once with a hole in it. About the size of a door.",
-      "I put it out every night for a month. Never caught a thing.",
-      "They were using it. In at the front, out at the back. There was a queue.",
-      "I got to know them. There was one who always stopped halfway and held up the rest.",
-      "So I mended it. Next night, that one went up and down the front of it till morning.",
-      "There's a hole in my net again. I don't know how it got there."
-    ],
-    "listener": ["pip", "What was on the other SIDE?"]
-  }
+ {
+  "id": "tale_ankie",
+  "teller": "ankie",
+  "name": "The One Who Sat on the Gate",
+  "lines": [
+   "There was a gate, and it was PERFECT! It swung! It clicked! I'd made it!",
+   "And a goose sat on it! Every DAY! You couldn't open it! I said excuse me! She HISSED!",
+   "So I built her a perch! Right next to it! It had a BACK! It had a little STEP!",
+   "She sat on the gate!",
+   "So I put another gate in! Beside the goose! It's not as good! It's a bit stiff!",
+   "And everybody goes through that one, and they all say good morning to her!"
+  ],
+  "listener": ["tilly", "She's not mine."]
+ },
+ {
+  "id": "tale_boulder",
+  "teller": "boulder",
+  "name": "Rock",
+  "lines": [
+   "There was a rock.",
+   "I leant on it. Forty years.",
+   "One day I thought, who's leaning on who?",
+   "So I moved over a bit.",
+   "That's it. That's the story."
+  ],
+  "listener": ["pip", "Is the rock all right?"]
+ },
+ {
+  "id": "tale_bristle",
+  "teller": "bristle",
+  "name": "A Boat With No Name On",
+  "lines": [
+   "A rowing boat came in, one May. Nobody in her. No name on.",
+   "I put her in the book. Boat, one. Crew, none. I tied her up, and I waited.",
+   "Two years, and nobody came. I'd kept her baled. You do, for folk.",
+   "Then my Marta went down there with the yellow paint. She'd not say what for.",
+   "I went and looked in the morning. She'd put \"Somebody's\".",
+   "So that's her name. I've rowed her ever since."
+  ],
+  "listener": ["saltwick", "She's a good little boat, that."]
+ },
+ {
+  "id": "tale_bronwyn",
+  "teller": "bronwyn",
+  "name": "The Day I Gave the Wrong Speech",
+  "lines": [
+   "I had two cards, dear. One was for a wedding, and one was for opening a drain.",
+   "I hadn't my glasses. So I told the drain that I hoped it would be very happy.",
+   "I told it to listen more than it spoke. Everybody clapped. It's a lovely drain.",
+   "And the next day I told the bride and groom that they had been badly needed.",
+   "I said I hoped that nothing would ever block them, and that I'd be by to check.",
+   "They had it put on the cake."
+  ],
+  "listener": ["rexford", "I ICED that cake!"]
+ },
+ {
+  "id": "tale_clementine",
+  "teller": "clementine",
+  "name": "The Moth Who Was Early",
+  "lines": [
+   "Um. There was a moth, and she came out at four in the afternoon. She'd got it wrong.",
+   "It was ever so bright. Everybody she knew was still asleep in the bark.",
+   "So she sat on a daisy, and pretended that she'd meant to.",
+   "And a bee sat down on the other side of it. They hadn't got anything to say.",
+   "They had a really nice time.",
+   "And now, some days, the bee stops up a bit late."
+  ],
+  "listener": ["parker", "Yeah. I know that bee."]
+ },
+ {
+  "id": "tale_coralie",
+  "teller": "coralie",
+  "name": "The Net That Caught Nothing",
+  "lines": [
+   "I'd a net once with a hole in it. About the size of a door.",
+   "I put it out every night for a month. Never caught a thing.",
+   "They were using it. In at the front, out at the back. There was a queue.",
+   "I got to know them. There was one who always stopped halfway and held up the rest.",
+   "So I mended it. Next night, that one went up and down the front of it till morning.",
+   "There's a hole in my net again. I don't know how it got there."
+  ],
+  "listener": ["pip", "What was on the other SIDE?"]
+ },
+ {
+  "id": "tale_dassington",
+  "teller": "dassington",
+  "name": "A Label for Something Unknown",
+  "lines": [
+   "There came to the museum a small object. Brown. Round. Perfectly smooth.",
+   "I consulted eleven books! I wrote, \"Object. Possibly ceremonial.\"",
+   "I gave it a plinth! I gave it a LAMP! Scholars came! Well. A scholar.",
+   "It lay there for six years. And then, one spring, it put out a leaf.",
+   "It lives out of doors now. One has had to write it another label.",
+   "It says, \"Mind your head.\""
+  ],
+  "listener": ["clementine", "Um. That's Albert."]
+ },
+ {
+  "id": "tale_dulse",
+  "teller": "dulse",
+  "name": "One Too Many",
+  "lines": [
+   "I'd nine go down, love, and I counted ten up.",
+   "So I counted again. Ten. All dripping. All looking at me.",
+   "I thought, well, I'm not sending one back.",
+   "I gave out ten toffees. In the morning, there were nine of them again.",
+   "And one wrapper, on the rail. Folded. Lovely manners."
+  ],
+  "listener": ["twitch", "WHO WAS IT?"],
+  "after_quest": "supper_on_the_sand"
+ },
+ {
+  "id": "tale_flop",
+  "teller": "flop",
+  "name": "Fourth Place",
+  "lines": [
+   "There were three of us in this race, folks! Me, a gull and a BARREL!",
+   "And I came FOURTH! I know! I KNOW! I went back and counted!",
+   "Gull! Barrel! LID! It came off at the top, and it just kept GOING!",
+   "Past the igloo! Past the dock! Right out to SEA! It was still UPRIGHT!",
+   "Never looked back! Never even WAVED!",
+   "I think about that lid a lot. I hope it's still in front."
+  ],
+  "listener": ["stig", "Wondered where that went."]
+ },
+ {
+  "id": "tale_granny",
+  "teller": "granny",
+  "name": "The Dropped Stitch",
+  "lines": [
+   "My mother was knitting a blanket the night I came. She said I was very sudden.",
+   "So there's a stitch dropped, and it left a hole. Just the size for a thumb.",
+   "I'd my thumb in that every night till I was nine. Then my sisters had it.",
+   "Then it went round the lane. Croup, measles, bad dreams. It's been in every house.",
+   "It came back to me last winter. There's hardly any blanket left on it.",
+   "Lovely hole, though. Good as new."
+  ],
+  "listener": ["dassington", "I always took it for a design feature."]
+ },
+ {
+  "id": "tale_marlow",
+  "teller": "marlow",
+  "name": "The Sponge Who Stayed",
+  "lines": [
+   "I had five sponges in a row. One spring there were four. One doesn't like to ask.",
+   "I kept its place for it. I raked round where it wasn't.",
+   "I told the others not to make a fuss, if it came back. Every morning, I told them.",
+   "Some years went by. And I saw that that was the only thing I'd ever said to them.",
+   "Four of them. They'd not gone anywhere. They'd sat and been told about the other one.",
+   "So now I start at that end. I say good morning, and I ask after their holes."
+  ],
+  "listener": ["clementine", "Um. What are their names?"],
+  "after_quest": "down_the_rope"
+ },
+ {
+  "id": "tale_moss",
+  "teller": "moss",
+  "name": "The Bath (Audited)",
+  "lines": [
+   "A man had a bath, and he wished to know how much bath he had.",
+   "He measured it. Then he got in, and there was more. He made a note.",
+   "He got out, and there was less. The difference was on the floor.",
+   "For nine years, he tried to agree the bath with the floor.",
+   "Then somebody came in and handed him a towel.",
+   "I still have the towel."
+  ],
+  "listener": ["nerida", "He ought to have allowed for the steam."],
+  "after_quest": "moss_2"
+ },
+ {
+  "id": "tale_nerida",
+  "teller": "nerida",
+  "name": "Anomaly Nine",
+  "lines": [
+   "Every night, at ten, the sea in my gauge went up by nine centimetres. Then down again.",
+   "One: I replaced the gauge. Two: I replaced the pencil.",
+   "Three: I sat out all evening under a blanket, to see what the sea was up to.",
+   "At ten o'clock Captain Saltwick came down the beach, and got in.",
+   "He floated about for a bit. He looked very happy. He got out, and it went down.",
+   "I've left it in the data. It's the only part that's ever on time."
+  ],
+  "listener": ["saltwick", "Nine whole CENTIMETRES?"]
+ },
+ {
+  "id": "tale_nibbles",
+  "teller": "nibbles",
+  "name": "A Fair Price for a Hole",
+  "lines": [
+   "Fella comes in! Wants a HOLE! For a fence post! I said, sir, you're in LUCK!",
+   "Two pebbles! SOLD! And he'd got it all the way home before I thought about it!",
+   "I'd sold him NOTHING! I couldn't SLEEP! So I went round at midnight with a SPADE!",
+   "Lovely hole! Straight sides! And out he comes in his nightshirt!",
+   "He says it's in the wrong PLACE! So I took it BACK! Full refund!",
+   "It's behind the shop! It's as good as NEW! Make me an OFFER!"
+  ],
+  "listener": ["boulder", "Fell in it."]
+ },
+ {
+  "id": "tale_parker",
+  "teller": "parker",
+  "name": "The Quiet Bit in the Middle",
+  "lines": [
+   "So there's this song, and it's got a quiet bit in the middle. About four bars.",
+   "First night, nobody knew it was coming. So we all just stood there, looking at our feet.",
+   "And this kid goes, \"Is it finished?\" Real loud.",
+   "Second night, everybody's waiting for it. And some other kid says it.",
+   "We did it once without a kid. Wasn't the same song. Folks went home early.",
+   "So it's in the music now. Bar forty. \"Somebody asks if it's finished.\""
+  ],
+  "listener": ["pip", "Is THAT finished?"]
+ },
+ {
+  "id": "tale_pip",
+  "teller": "pip",
+  "name": "How the Sea Got Its Edge",
+  "lines": [
+   "Once, the sea went EVERYWHERE! It didn't have an edge! It was in people's BEDS!",
+   "So a crab said, \"You've got to stop somewhere!\" And the sea said, \"Okay! Where?\"",
+   "And the crab didn't KNOW! So he started walking, and the sea kept going, \"Here? HERE?\"",
+   "And he walked round the whole WORLD, sideways, so he could keep an eye on it!",
+   "And that's the beach! It's where he walked! And it still comes up to check!",
+   "I made up the crab. I didn't make up the edge."
+  ],
+  "listener": ["nerida", "That's broadly correct."]
+ },
+ {
+  "id": "tale_pterry",
+  "teller": "pterry",
+  "name": "Undeliverable",
+  "lines": [
+   "I once had a parcel for a house that wasn't there. There was a gate. There was a step.",
+   "In such a case, one tries next door. Next door was a goat.",
+   "The goat signed for it. I'm not proud of that.",
+   "A year later I went by again, and there was a house. People waved to me out of it.",
+   "They said that it was the parcel that had got them started.",
+   "It was a doorknob."
+  ],
+  "listener": ["ankie", "That's the RIGHT way to build a house!"]
+ },
+ {
+  "id": "tale_rexford",
+  "teller": "rexford",
+  "name": "I, SOUP!",
+  "lines": [
+   "I was once SOUP! Not the villain! Not the KING! I was carried on in a POT!",
+   "I had one line! It was \"Blub\"! I studied it for a MONTH! What does the soup WANT?",
+   "Opening night! The lid is LIFTED! I rise! I look out over the rim! \"BLUB!\"",
+   "Not a sound. And then a small voice, right up in the cheap seats. \"Oh, poor SOUP.\"",
+   "They had hissed me as a duke. They had fled from me as a bear.",
+   "I went and stood in the kitchen, after. I looked at all the pans."
+  ],
+  "listener": ["granny", "Were you warm enough in there?"]
+ },
+ {
+  "id": "tale_saltwick",
+  "teller": "saltwick",
+  "name": "The True One",
+  "lines": [
+   "Here's a true one. When I was small, I was frightened of the water. Me! A SEAL!",
+   "My mother said, \"Put one flipper in, then, and tell me what it says.\"",
+   "I said, \"It says it's cold.\" She said, \"It'll say more than that, if you wait.\"",
+   "So I'd to think of something. I said there was a fish down there who knew my name.",
+   "By teatime I was in it up to the neck, finding out what he wanted.",
+   "That's all of it. There's no squid. He comes in later."
+  ],
+  "listener": ["bristle", "That one can go in ink."],
+  "after_quest": "saltwick_3"
+ },
+ {
+  "id": "tale_selkie",
+  "teller": "selkie",
+  "name": "Whoever Left the Coat",
+  "lines": [
+   "There was a coat on a rock. A good one. Buttoned to the neck, with nobody in it.",
+   "Everyone who came by had a guess. A king, said one. A fool, said another. It's January.",
+   "An old woman came, and she didn't guess. She put a stone on the hem, for the wind.",
+   "Then a child came, and put a biscuit in the pocket.",
+   "In the morning the coat was gone. There was one line of wet footprints on the sand.",
+   "They went up the beach, and not down. I've always thought it was the biscuit."
+  ],
+  "listener": ["rexford", "What KIND of biscuit?"]
+ },
+ {
+  "id": "tale_stig",
+  "teller": "stig",
+  "name": "The Chair Nobody Asked For",
+  "lines": [
+   "Made a chair once. Nobody'd asked. Had the wood.",
+   "Put it out by the road. Thought, somebody'll want that.",
+   "Nobody took it. They sat on it. Had a breather. Got up. Went home.",
+   "So I went to fetch it in. Old lad on it. He says, \"You're never taking the chair?\"",
+   "Said no. Said I was looking at the legs.",
+   "Have to look at them every week now. Eleven years. It's not even a good chair."
+  ],
+  "listener": ["bronwyn", "I've had some lovely sits on that, dear."]
+ },
+ {
+  "id": "tale_sunny",
+  "teller": "sunny",
+  "name": "The Hill That Won",
+  "lines": [
+   "There was this HILL! And I said, team, we're going right to the TOP!",
+   "And first we had a lie down! For our LEGS!",
+   "And round the first bend there was MOSS! You can't walk past MOSS! It's RUDE!",
+   "Then a flat bit! Then a warm bit! Then a bit with a really good BIT!",
+   "And then it was dark! And we'd got as far as the GATE!",
+   "So that's hill one, us nil! BEST hill I've ever not been up!"
+  ],
+  "listener": ["dassington", "I finished two chapters."]
+ },
+ {
+  "id": "tale_tilly",
+  "teller": "tilly",
+  "name": "What the Scarecrow Saw",
+  "lines": [
+   "We'd a scarecrow when I was small. Mum's old coat, and a turnip for a head.",
+   "Crows weren't bothered. They sat along his arms. One had a nest in his pocket.",
+   "Trent said he was useless. Mum said, \"He's not there for the crows.\"",
+   "Then I was out late, once. Fog came down. I couldn't see my own feet.",
+   "And there was Mum's coat, stood in the middle of it with its arms out.",
+   "Went and leant on him till it cleared. Gone nine, it was. Me and all the crows."
+  ],
+  "listener": ["ankie", "Have you still got the COAT?"]
+ },
+ {
+  "id": "tale_twitch",
+  "teller": "twitch",
+  "name": "EIGHT Socks",
+  "lines": [
+   "There was a spider and she had COLD FEET! So she went to Granny and asked for SOCKS!",
+   "And Granny said, \"How many?\" And she said EIGHT! And Granny said, \"Pull up a CHAIR!\"",
+   "And she put the first one on, and she could only go round in CIRCLES!",
+   "Then two! Then THREE! Then she could do STAIRS!",
+   "But the wool ran OUT! So she's got seven socks and one bare foot!",
+   "And that's the one she puts on the web, to feel if you're COMING!"
+  ],
+  "listener": ["granny", "I've still got the pattern."]
+ },
+ {
+  "id": "tale_veloria",
+  "teller": "veloria",
+  "name": "The Dress for Nobody",
+  "lines": [
+   "I made a dress once, darling, no customer, no measurements, just cut, never do that.",
+   "One long arm, a bit of a stoop, I thought, who ARE you, stand up straight, she wouldn't.",
+   "Two years in the window, everybody tried it, charming, no, not one of them.",
+   "Then a woman ran in out of the rain, only to ask the way to the ferry.",
+   "It fitted, of course it fitted, and she put her hand straight in the pocket.",
+   "I don't remember making a pocket, darling. I never do one on that side."
+  ],
+  "listener": ["selkie", "What was in it?"]
+ },
+ {
+  "id": "tale_yowl",
+  "teller": "yowl",
+  "name": "The Night I Whispered",
+  "lines": [
+   "I once lost my VOICE! Do not GASP! It was a MEDICAL matter! It was one NIGHT!",
+   "I went out for a bun, and I said, \"A bun, please.\" (Pianissimo.) And he LEANED IN!",
+   "They ALL leaned in! They came out of their HOUSES! They brought STOOLS!",
+   "I told them about my THROAT! I had them there for an HOUR! Nobody COUGHED!",
+   "In the morning it came back. I said GOOD MORNING! They went in, and shut the windows!",
+   "(Rest.) I've thought about it a great deal. I have decided AGAINST it!"
+  ],
+  "listener": ["clementine", "It was, um. It was a nice evening."]
+ }
 ]

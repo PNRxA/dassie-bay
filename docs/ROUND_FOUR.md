@@ -71,7 +71,8 @@ Stay, and you have heard it, and there is a page in the journal that has it word
 - Bubbles for talk are **not** written to the chat log (100 lines, meant for friends). See the contract: `ServerMsg::Say`.
 - What may be said: STORY.md applies in full. Never about something a player nearby has not reached: `until_quest`, `after_quest`, `after_project`, `season`, `weather`, `hours` exist on lines, and all players within 9 tiles must fit.
 
-**The 78**: 26 pairs, three each: one for any day, one tied to a season or weather, one after a quest or project. Id `talk_<a>_<b>_<1..3>`. Every neighbour is in one. "When" is what today's schedules give.
+**The 66**: 26 pairs, two or three each: `_1` for any day, `_2` tied to a season, weather or hours, `_3` after a quest or project. Id `talk_<a>_<b>_<1..3>`, a missing number is one that was not good enough to keep. Every neighbour is in three or more. "When" is what today's schedules give on a dry day.
+The last column holds the samples the round was planned with; what is said is in `content/voices/voices.json`.
 
 | Pair | Where, when | One of the three |
 |---|---|---|
@@ -80,7 +81,7 @@ Stay, and you have heard it, and there is a page in the journal that has it word
 | nerida, pip | `tidepools` 8-9 | P: "Do crabs know they're sideways?" N: "One: no. Two: good question. Three: I've cancelled my morning." |
 | granny, pterry | `baobab_roots` 9-10 | G: "You've a button loose, my pebble." P: "It's regulation." G: "It's hanging." P: "It's regulation hanging." |
 | clementine, twitch | `woods_pond` 11-12 | T: "It's got FORTY legs!" C: "Um. That's two of them. ... I think we should give them a minute." |
-| pterry, tilly | `farm_gate` 11-12 | P: "Sign here." T: "It's my own turnip." P: "It's been posted." T: "By who?" P: "I can't discuss that." |
+| pterry, tilly | `farm_gate` 11-12 | P: "Parcel for you. Sign here." T: "That's my own turnip." P: "It has a stamp on it." T: "So it has. Well. It's come up lovely. Where do I sign?" |
 | parker, yowl | `choir_rocks` 11; stage 18 | Y: "You came in LATE!" P: "Mm. You left the door open, though." Y: "... It WAS a nice door." |
 | bronwyn, granny | `plaza_bench` 13 | B: "I came out to tell you something, dear." G: "Sit down, then. It'll be along." |
 | coralie, pip | `dock` 13-14 | P: "What's that knot called?" C: "Gerald." P: "Is it really?" C: "It is now." |
@@ -88,7 +89,7 @@ Stay, and you have heard it, and there is a page in the journal that has it word
 | granny, pip | `baobab_roots` 16 | P: "Were you ever small?" G: "Once. I didn't care for it. Everything was on shelves." |
 | bronwyn, yowl | `fountain` 17-18 | Y: "I shall need the plaza at SIX!" B: "It's yours, dear. It was yours yesterday." Y: "I KNOW! It went WELL!" |
 | coralie, pterry | `dock` 17-18 | P: "Is this wet paper yours?" C: "It was dry when it was mine." |
-| bristle, coralie | `dock` 18 | B: "Wind's gone round." C: "Mm." B: "Good talk." C: "One of our longer ones." |
+| bristle, coralie | `dock` 18 | B: "Geese went over. Forty-one." C: "Forty-two. There was one late." B: "... Did it catch up?" C: "Watched till it did." |
 | ankie, twitch | `farm_barn` 18-19 | A: "She sneezed on me and it was the BEST bit of my DAY!" T: "What COLOUR?" |
 | dassington, stig | `plaza_bench` 19 | D: "This bench is of the early middle period." S: "Tuesday. Made it Tuesday." |
 | rexford, veloria | `plaza_stage` 19-20 | R: "Is the hat too MUCH?" V: "Darling, the hat is the only part that's enough." |
@@ -102,16 +103,19 @@ Stay, and you have heard it, and there is a page in the journal that has it word
 | boulder, moss | `ember_springs` 15 (*new*) | M: "What did the mountain say?" B: "Nothing." M: "Ah." B: "Good, isn't it." |
 | dulse, marlow | `bell_rope` 20 (*new*) | D: "That's everybody up, love." M: "One does like to hear it." D: "And you. And me." |
 
-- **Two small changes of schedule** make the last two possible: Moss stays at `ember_springs` until 16 instead of 15; Marlow is at `bell_rope` from 20 until bed. Nothing is sold or asked at those hours that would move.
-  The exact places of the 75 pairs come from the schedule on a dry day; the wet ones have their own (`rainy_schedule`), and a test finds at least one hour in which each of the 78 can be heard.
-- Engine: a new `social/voices.rs`, one pass a second over actors who have arrived, using `near` and `busy` of `npc.rs`. 78 short records in `content/voices/`.
+- **Two small changes of schedule** make the last two possible: Moss stays at `ember_springs` until 16 instead of 15; Marlow is at `bell_rope` from 20 until bed, wet or dry, and his line about standing by the bell ends at 20. Nothing is sold or asked at those hours that would move.
+- **Weather.** `rainy_schedule` is for rain, storm *and snow*, and most pairs never meet in it. These do: nerida and pip (bakery 13), parker and yowl (town hall 18, 20-21), bronwyn and yowl (bakery 13; town hall 15-17, 20-21), ankie and twitch (workshop 15-17),
+  nibbles and rexford (bakery 20), ankie and tilly (bakery 20). Only they may have a line for rain, storm or snow; the others have a season, or windy, starfall and the other dry sorts. A test finds at least one hour in which each exchange can be heard.
+- Engine: a new `social/voices.rs`, one pass a second over actors who have arrived, using `near` and `busy` of `npc.rs`. 66 short records in `content/voices/`.
 
 ### 1.2 A tale by the fire
 **Experience.** Of an evening the fire on Sunrise Beach has people round it. Sit down. After a bit, one of them says, "I'll tell you one," and tells it. When it is over nobody claps. Somebody puts a log on.
 
 **Rules**
 - One tale an evening, the same for the whole bay, begun when a player *sits* within 8 tiles of `beach_fire` between 19:30 and 22:00, 6 s after they sat down, so a friend can arrive. Sitting is a bench, a chair or the emote.
-- The teller comes to the fire from 19:00 (`Call::At`), so Boulder and Selkie tell too; Marlow and Dulse only after a player of the bay has finished `down_the_rope`. Up to eight others who are there by schedule sit and listen.
+- The teller **and the listener who has the last line** are called to the fire (`Call::At`), so Boulder and Selkie tell too. Of all 26 only Saltwick is there by schedule from 19:30 to 22:00, so nobody may be counted on to be there anyway. They are called in time to *arrive*, not all at 19:00:
+  who comes from the kopje or the lagoon sets out sooner than who comes from the dock. Marlow comes after his bell and his talk with Dulse at 20, and is up late that night; Dulse likewise. Up to eight others who are there by schedule sit and listen.
+- `after_quest` on a tale: Marlow's after `down_the_rope`, Dulse's after `supper_on_the_sand` (until then she does not leave the rope), Saltwick's after `saltwick_3`, Moss's after `moss_2`. A tale whose quest nobody in the bay has finished is passed over.
 - 5 or 6 lines as bubbles, then one line from a listener. Everybody who sat for the last line has heard it: Toasty for a while (the existing buff), 10 friendship with the teller the first time, the tale in the journal, to be read again.
 - The order is a shuffled deck of 26 by the bay's seed; when it is through, it is shuffled again. A player who has heard tonight's, while there is one they have not, still hears tonight's: it is an evening, not a list.
 - In rain, storm or snow and on festival nights there is none. Nobody is told that. If nobody sits down, the deck does not move on.
@@ -136,7 +140,7 @@ Samples. **Boulder, "Rock"**, the shortest: "There was a rock." / "I leant on it
 **Dulse, "One Too Many"**: "I'd nine go down, love, and I counted ten up." / "So I counted again. Ten. All dripping. All looking at me." / "I thought, well, I'm not sending one back." / "I gave out ten toffees, and in the morning there were nine." / "And a wrapper. Folded. Lovely manners." / Twitch: "WHO WAS IT?"
 
 **Tests and risks.** Every line fits its bubble; every pair can meet; no exchange names something its conditions do not cover; two players at the fire hear one tale. Risk: *chatter that nags*. Hence once a day per pair, 90 s of quiet,
-no sound but one soft blip a line, and a setting "Neighbours talk among themselves" (on). Risk: writing. 26 good pairs with two exchanges are worth more than 78 tired ones; drop the third of a pair before its voice slips.
+no sound but one soft blip a line, and a setting "Neighbours talk among themselves" (on). Risk: writing. 26 good pairs with two exchanges are worth more than 78 tired ones; the third of a pair was dropped before its voice slipped, which is why there are 66.
 
 ---
 
@@ -154,43 +158,39 @@ wanted to take you, she says the thing she had been meaning to say. Then she has
 - Afterwards, the walk may be asked for again; `again` is a different, shorter arrival. The page **Walks** in the journal keeps the names and the arrival words, and draws the way on the map.
 
 ### The 52
-Id `walk_<npc>_<1|2>`. Spots are those of `overworld.json`; Dulse's and Marlow's are in `sunken_garden`. The way begins wherever they are standing in those hours.
+Id `walk_<npc>_<1|2>`. Spots are those of `overworld.json`; Dulse's and Marlow's are in `sunken_garden`. The way begins wherever they are standing in those hours, and some of them keep shop then: they shut for two minutes, which is accepted.
+`after_quest` and `until_quest` on a walk work as on a line. Three second walks have a condition: `walk_bristle_2` after `bristle_2`, `walk_sunny_2` after `sunny_2`, `walk_selkie_2` after `the_tide_pearl`; two wait for a project, `walk_pip_2` for `fix_fountain` and `walk_stig_2` for `relight_lighthouse`. All five come in ordinary play before 7 hearts or soon after.
 
 | Who | First: hours; stops -> end; name | Second: hours; stops -> end; name |
 |---|---|---|
-| ankie | 7-9; beehives, farm_gate -> farm_barn; "The Morning Round" | 18-20; farm_field, farm_gate -> orchard; "Not a Sound, They're Asleep" |
+| ankie | 7-8; beehives, farm_gate -> farm_barn; "The Morning Round" | 18-20; farm_field, farm_gate -> orchard; "Not a Sound, They're Asleep" |
 | boulder | 17-19; home_boulder, kopje_sunrock2 -> kopje_top; "Up" | 19-22; kopje_top, kopje_sunrock2 -> home_boulder; "Down" |
 | bristle | 6-9; surf_rock, beach_towels -> beach_fire; "The Tide Line" | 18-20; beach_fire, home_bristle -> lighthouse_point; "Home by the Rail" |
-| bronwyn | 7-9; market, fountain -> baobab; "The Mayor's Round" | 19-21; fountain, dock -> dock_end; "To Meet the Boat" |
+| bronwyn | 7-8; market, fountain -> baobab; "The Mayor's Round" | 19-21; fountain, dock -> dock_end; "To Meet the Boat" |
 | clementine | 6-11; woods_hollow, woods_shrine -> woods_pond; "The Quiet Ones" | 17-20; orchard, baobab_roots -> home_clementine; "Telling the Bees" |
 | coralie | 13-19; home_coralie, home_saltwick -> dock_end; "The Harbour, Properly" | 19-21; beach_towels, surf_rock -> lighthouse_point; "Past the Last Net" |
-| dassington | 7-9; dig_kopje, kopje_sunrock2 -> kopje_mine; "A Field Trip of Some Importance" | 19-21; door_museum, baobab -> home_dassington; "Footnotes" |
-| dulse | 18-22; counter, coral_terraces -> garden_bell; "Off the Rope" | 6-9; garden_bell, marlow_garden -> wreck; "All Present" |
+| dassington | 7-8; dig_kopje, kopje_sunrock2 -> kopje_mine; "A Field Trip of Some Importance" | 19-21; door_museum, baobab -> home_dassington; "Footnotes" |
+| dulse | 18-22; counter, coral_terraces -> garden_bell; "Off the Rope" | 6-8; garden_bell, marlow_garden -> wreck; "All Present" |
 | flop | 13-15; skerries_igloo, skerries_ice -> skerries_floe; "The Lap of Honour" | 18-20; fountain, home_pip -> dock_end; "No Commentary" |
 | granny | 8-13; home_granny, home_veloria -> baobab_roots; "Round the Lane and Back" | 5-8; home_boulder, dig_kopje -> kopje_sunrock; "One More Rock" |
-| marlow | 11-18; kelp_wood, garden_bell -> marlow_garden; "Round the Beds" | 18-20; coral_terraces, kelp_wood -> wreck; "As Low as One Likes" |
+| marlow | 11-18; garden_bell, kelp_wood -> marlow_garden; "Round the Beds" | 18-20; coral_terraces, kelp_wood -> wreck; "As Low as One Likes" |
 | moss | 6-11; ember_foot, vale_nest -> vale_falls; "Water, Walking" | 16-18; woods_hollow, woods_glade -> woods_pond; "Nothing, With Pond" |
 | nerida | 7-10; home_nerida, dig_beach -> beach_towels; "Transect One" | 17-19; beach_towels, beach_fire -> dig_beach; "Transect Two, for Fun" |
 | nibbles | 20-23; door_general_store, home_nibbles -> choir_rocks; "After Closing" | 20-23; market, dock -> dock_end; "The Grand Tour, No Charge" |
 | parker | 15-18; woods_pond, home_clementine -> baobab; "Slower Than That" | 9-12; home_granny, home_sunny -> home_parker; "Follow the Low One" |
-| pip | 8-11; home_nerida, dig_beach -> beach_towels; "What Is That Called?" | 15-17; home_granny, home_yowl -> plaza; "As Far as I'm Allowed" |
+| pip | 8-11; home_nerida, beach_fire -> surf_rock; "What Is That Called?" | 15-17; home_granny, home_yowl -> plaza; "As Far as I'm Allowed" |
 | pterry | 9-11; home_veloria, home_dassington -> door_post_office; "The Second Delivery" | 19-21; door_sunken_garden, surf_rock -> beach_fire; "Off Duty, on Foot" |
 | rexford | 18-20; market, door_bakery -> home_rexford; "A STROLL!" | 20-22; door_general_store, home_stig -> beehives; "The Quiet Act" |
-| saltwick | 7-12; dock, home_saltwick -> door_post_office; "Dry Land and Other Rumours" | 19-23; beach_towels, surf_rock -> lighthouse_point; "Round the Horn, Nearly" |
+| saltwick | 7-12; dock, home_saltwick -> door_post_office; "Dry Land and Other Rumours" | 19-23; dig_beach, home_nerida -> tidepools; "Round the Horn, Nearly" |
 | selkie | 16-19; home_tilly, dig_meadow -> lagoon_shore; "Down to the Water" | 19-24; home_selkie, lagoon_isle -> lagoon_glow; "What the Lagoon Keeps" |
 | stig | 18-20; door_workshop, home_ankie -> dock; "Loose Boards" | 20-23; door_sunken_garden, door_lighthouse -> lighthouse_point; "Still Standing" |
-| sunny | 17-19; kopje_mine, home_granny -> home_sunny; "Cool-Down Lap" | 5-11; dig_kopje, kopje_sunrock2 -> kopje_top; "Sunrise Set" |
+| sunny | 17-19; kopje_mine, home_granny -> home_sunny; "Cool-Down Lap" | 5-10; dig_kopje, kopje_sunrock2 -> kopje_top; "Sunrise Set" |
 | tilly | 11-19; farm_field, home_tilly -> orchard; "Fence to Fence" | 19-20; dig_meadow, farm_gate -> farm_field; "Listen to It Grow" |
 | twitch | 7-10; orchard, plaza -> fountain; "SIX LEGS EACH" | 10-13; woods_glade, woods_hollow -> woods_shrine; "The Very Small Door" |
-| veloria | 7-9; home_parker, door_museum -> door_tailor; "The Long Runway" | 19-23; fountain, home_parker -> baobab; "Moonlight, Darling" |
+| veloria | 7-8; home_parker, door_museum -> door_tailor; "The Long Runway" | 19-23; door_bakery, home_parker -> baobab; "Moonlight, Darling" |
 | yowl | 19-21; home_granny, home_yowl -> plaza_stage; "Con Moto" | 11-13; home_tilly, beehives -> orchard; "Rests" |
 
-Arrivals, as a measure of tone:
-- **Boulder**, `walk_boulder_1`: "There. That's the view." / "I come up most days. It hasn't finished yet."
-- **Flop**, `walk_flop_2`: "I didn't do the voice. All the way here. Did you notice?" / "It's quite loud in there without it. But I liked it. Don't tell the fans."
-- **Pip**, `walk_pip_2`: "This is it! This is the line! Mum's rule is, as far as I can still hear the fountain!" / "Shh. Hear it? If you come with me, do you think it counts as nearer?"
-- **Dulse**, `walk_dulse_1`: "I've let go of the rope, love. Look. Both flippers." / "It's still there, isn't it? I keep looking. ... You look for me."
-- **Rexford**, `walk_rexford_2`: "I have said nothing since the workshop! Forty steps! It is a personal BEST!" / "One hears the bees. One would not have guessed. I have been standing in front of them."
+What is said is in `content/walks/walks.json`.
 
 **Fits today's engine.** Path-finding, waiting and "called" exist in `npc.rs`; a walk is one more `Call`, before the schedule and tea and after festivals and quests. New: `social/walks.rs`, a button in `ui/dialogue.rs`, `content/walks/`.
 **Tests and risks.** For all 52, `path` exists between every two spots, at the project state *before* any project that opens the way, or the walk has `after_project`; no walk is longer than 260 tiles; the neighbour is outdoors in that zone in every one of its hours; the
@@ -340,7 +340,7 @@ On the stage's list only after `verse_far_too_long` (`SongDef::after_quest`, new
 ### 6.1 And words for a third year
 - 26 lines `min_days: 80`, about something done together, never about the calendar (as in STORY.md). 26 lines `after_quest`, above.
 - The yearly letter of `letters.rs` gets a fourth version, about walks, for those who have been on one.
-- With the 104 lines at the walks' stops, their 52 + 52 arrivals, 78 exchanges and 26 tales, a late player has something new to hear every day for well over a year.
+- With the 104 lines at the walks' stops, their 52 + 52 arrivals, 66 exchanges and 26 tales, a late player has something new to hear every day for well over a year.
 
 ---
 
@@ -390,7 +390,7 @@ A bump costs nobody anything extra: the handshake already compares `content_fing
 ```rust
 VoiceDef { id, between: (Id, Id), lines: Vec<(u8, String)>, season, weather, hours, after_quest, until_quest, after_project }   // content/voices
 TaleDef  { id, teller: Id, name, lines: Vec<String>, listener: (Id, String), after_quest }                                       // content/tales
-WalkDef  { id, npc: Id, level: u32, name, zone, hours, stops: Vec<(Id, String)>, end: Id, arrive: Vec<String>, again: Vec<String>, after_project }   // content/walks
+WalkDef  { id, npc: Id, level: u32, name, zone, hours, stops: Vec<(Id, String)>, end: Id, arrive: Vec<String>, again: Vec<String>, after_project, after_quest, until_quest }   // content/walks
 BayTaskDef { id, npc: Id, text, goal: Goal, season, requires }                                                                  // content/bay_tasks
 FestivalDef { cast: Vec<CastDef>, party: PartyDef, turns: Vec<TurnDef> }                                                          // optional
 CompanionDef { treat: String, tricks: [TrickDef; 2], brings: Id, letter: (Id, String), bed: Id }                                // optional
@@ -470,16 +470,16 @@ Five agents. A file has one owner; whoever needs a change in somebody else's fil
 | **1. Contract, side by side** | Part 7 first and alone. Then 4.1, 4.2, 4.4, the journal's pages | `crates/shared/**` (tests too, see below); server `db.rs`, `systems/**`, `social/{mod,goals,quests,dailies,achievements,letters,projects,museum}.rs`, new `social/{baytask,book}.rs`, `playthrough.rs`, `crates/server/tests/**`; client `state.rs`, `ui/screens/{journal,quests,people,misc,mod}.rs`, `ui/{hud,gallery}.rs` |
 | **2. Neighbours** | Parts 1 and 2 (engine) | server `social/{npc,dialogue}.rs`, `social/coop/**`, new `social/{voices,tales,walks}.rs`; client `ui/dialogue.rs`, `ui/screens/map.rs`, `world/{mod,fx,interact,actor}.rs` |
 | **3. Festivals, flag, stage, nest** | Parts 3, 4.3 and 5 (engine) | server `social/{festivals,races,songs,companions}.rs`, new `social/party.rs`; client `world/{festival,stage,audio}.rs`, `ui/{choir,rhythm}.rs`, `ui/screens/home.rs` |
-| **4. Words: people** | 78 exchanges, 26 tales, 52 walks, 52 lines, two changes of schedule | `content/{voices,tales,walks,npcs}`, `docs/{STORY,STORY_PLAY}.md` |
+| **4. Words: people** | 66 exchanges, 26 tales, 52 walks, 52 lines, two changes of schedule | `content/{voices,tales,walks,npcs}`, `docs/{STORY,STORY_PLAY}.md` |
 | **5. Words: the rest, art, sound, numbers** | Festival tables and turns, 36 tasks, part 6, companions' words, achievements; part 9; part 8 | `content/{quests,festivals,bay_tasks,companions,courses,songs,song_scores,achievements,items,recipes,maps,objects}`, `tools/**`, `game/assets/**`, `docs/{IDS,BALANCE,DESIGN,FURNITURE_SIZES}.md`, `README.md` |
 
 - **The few places where two meet.** `crates/client/src/world/mod.rs`: agent 2 owns it; agent 3 gets a hook for companions at home and for pace-setters in the contract commit and works in `world/festival.rs`. `social/mod.rs`: finished in the contract commit. `ui/dialogue.rs`: the button for walks only. `content/quests/*`: agent 5 alone.
-- In `crates/shared/tests`, agent 1 makes the checks; agents 4 and 5 may change the numbers they were given here (78, 26, 52, 36), and nothing else.
+- In `crates/shared/tests`, agent 1 makes the checks; agents 4 and 5 may change the numbers they were given here (66, 26, 52, 36), and nothing else.
 - If it has to be four: 3's companions go to agent 2, 4.3 to agent 1, and the festivals stay with 5's words, engine and all. If agent 5 is late, art goes first: nothing else waits for words of festivals.
 
 ### Landing order
 1. **Contract** (1), alone, with the 0.2.0 fixture. Both sides compile, a player notices nothing.
-2. **Voices engine** (2) with *five* real exchanges and one tale (4). Play it, look at the pictures, and settle the bubble's size and timing before the other 73 are written.
+2. **Voices engine** (2) with *five* real exchanges and one tale (4). Play it, look at the pictures, and settle the bubble's size and timing before the rest are written.
 3. **Many paws, task for the bay** (1); **pace-setters, voices on stage** (3); art of part 9 (5). Independent of each other.
 4. **Walks** (2) with Tilly's and Dulse's first (4), then all; **party and turns** (3) with `blossom_picnic` (5), then the other eight.
 5. **Companions** (3); **Bay Book** (1); the rest of the words (4, 5).
