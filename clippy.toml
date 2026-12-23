@@ -1,0 +1,3 @@
+# Friends who join by code are carried to the server by a program on this computer: what the socket says about them is
+# "this computer". Ask `Caller` in crates/server/src/net.rs instead.
+disallowed-methods = [{ path = "tokio::net::TcpStream::peer_addr", reason = "a guest looks like the player at this computer; use net::Caller", allow-invalid = true }]

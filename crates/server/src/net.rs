@@ -4,13 +4,18 @@
 //! small, the hello must come quickly and be signed (`dassie_shared::handshake`),
 //! messages are rate limited, silence ends the connection, and the outgoing
 //! queue is bounded (`Outbox`).
+//!
+//! Friends who come with a code are carried to a door of their own (`Door`) by a program on this computer, so all of
+//! them seem to come from it. What `accept` says about them is exchanged for a stand-in at once (`Who`), and nothing
+//! after that can learn of the real one.
 use crate::game::Outbox;
 use crate::gate::{Gate, Origin, TrustedProxies, origin};
 use dassie_shared::*;
 use futures_util::{SinkExt, StreamExt, stream::SplitSink};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::{Arc, atomic::{AtomicU64, Ordering}};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::{AtomicBool, AtomicU64, Ordering}};
 use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Notify, mpsc};
@@ -43,6 +48,8 @@ pub enum Cmd {
         old: Option<String>,
         /// For limits; `None` for local addresses.
         from: Origin,
+        /// The door they came through, if it was not the bay's own.
+        door: Option<Arc<Door>>,
         name: String, appearance: Appearance, out: Outbox,
     },
     Msg { conn: u64, msg: ClientMsg },
@@ -58,25 +65,63 @@ pub struct Net {
     pub next: AtomicU64,
 }
 
+/// Turns the address a connection comes from into the one that counts, for limits and for trust.
+pub type Who = Arc<dyn Fn(SocketAddr) -> IpAddr + Send + Sync>;
+
+/// A second way into the bay, for guests somebody else carries here. Nobody who comes through it is at home.
+#[derive(Default)]
+pub struct Door {
+    pub closed: AtomicBool,
+    /// Players who came this way and are still here, by connection: whence, as `Who` has it, and their name.
+    inside: Mutex<HashMap<u64, (IpAddr, String)>>,
+}
+impl Door {
+    pub fn inside(&self) -> MutexGuard<'_, HashMap<u64, (IpAddr, String)>> { self.inside.lock().unwrap_or_else(PoisonError::into_inner) }
+}
+
+/// Who is at the other end of a connection. The address `accept` returned has been left behind.
+#[derive(Clone)]
+struct Caller { ip: IpAddr, door: Option<Arc<Door>> }
+impl Caller {
+    /// Guests can write anything into a header.
+    fn speaks_for_others(&self, net: &Net) -> bool { self.door.is_none() && net.proxies.trusts(self.ip) }
+    /// On this very computer, and nobody in between.
+    fn at_home(&self) -> bool { self.door.is_none() && self.ip.is_loopback() }
+}
+/// On the door's list for as long as it lives.
+struct Listed(Arc<Door>, u64);
+impl Listed { fn new(door: &Arc<Door>, conn: u64, ip: IpAddr) -> Listed { door.inside().insert(conn, (ip, String::new())); Listed(door.clone(), conn) } }
+impl Drop for Listed { fn drop(&mut self) { self.0.inside().remove(&self.1); } }
+
 /// What saves were filed under before players had keys.
 pub fn hash_token(token: &str) -> String { to_hex(&Sha256::digest(token.as_bytes())) }
 /// What a player's save is filed under.
 pub fn player_key(key: &PublicKey) -> String { format!("ed25519:{}", to_hex(key)) }
 
-pub async fn listen(net: Arc<Net>, listener: TcpListener) {
+/// The next one to connect. At the bay's own listener addresses are what they are; at a `door` only what its `Who` says
+/// counts, and the address itself goes no further than this.
+async fn next(listener: &TcpListener, door: Option<&(Arc<Door>, Who)>) -> std::io::Result<(TcpStream, Caller)> {
+    let (stream, addr) = listener.accept().await?;
+    Ok((stream, match door {
+        None => Caller { ip: addr.ip().to_canonical(), door: None },
+        Some((door, who)) => Caller { ip: who(addr).to_canonical(), door: Some(door.clone()) },
+    }))
+}
+
+pub async fn listen(net: Arc<Net>, listener: TcpListener, door: Option<(Arc<Door>, Who)>) {
     loop {
-        match listener.accept().await {
-            Ok((stream, addr)) => {
+        match next(&listener, door.as_ref()).await {
+            Ok((stream, caller)) => {
                 let net = net.clone();
                 let conn = net.next.fetch_add(1, Ordering::Relaxed);
                 // Before the task runs, so that a flood is met in the order it arrives.
-                let out = net.gate.knock(conn, origin(addr.ip()));
+                let out = net.gate.knock(conn, origin(caller.ip));
                 tokio::spawn(async move {
                     // Dropped on every way out, panics included.
                     struct Slot(Arc<Net>, u64);
                     impl Drop for Slot { fn drop(&mut self) { self.0.gate.gone(self.1); } }
                     let slot = Slot(net, conn);
-                    connection(&slot.0, conn, &out, stream, addr).await;
+                    connection(&slot.0, conn, &out, stream, caller).await;
                 });
             }
             Err(e) => {
@@ -114,16 +159,16 @@ fn forwarded(r: &Request) -> Option<String> {
 struct Visitor { ws: Ws, from: IpAddr, direct: bool, greeting: Greeting, hello: Bytes }
 
 /// WebSocket handshake, our greeting, their answer.
-async fn greet(net: &Net, conn: u64, stream: TcpStream, addr: SocketAddr) -> Option<Visitor> {
+async fn greet(net: &Net, conn: u64, stream: TcpStream, caller: &Caller) -> Option<Visitor> {
     let config = WebSocketConfig::default().max_message_size(Some(MAX_MESSAGE)).max_frame_size(Some(MAX_MESSAGE));
     let mut via = None;
     #[allow(clippy::result_large_err)] // the callback's signature is given
     let look = |r: &Request, a: Response| { via = forwarded(r); Ok(a) };
     let mut ws = accept_hdr_async_with_config(stream, look, Some(config)).await.ok()?;
-    let from = via.as_deref().map_or(addr.ip(), |v| net.proxies.client(addr.ip(), v));
-    if via.is_some() && !net.proxies.trusts(addr.ip()) && origin(addr.ip()).is_none() {
+    let from = via.as_deref().filter(|_| caller.speaks_for_others(net)).map_or(caller.ip, |v| net.proxies.client(caller.ip, v));
+    if via.is_some() && caller.door.is_none() && !net.proxies.trusts(caller.ip) && origin(caller.ip).is_none() {
         static ONCE: std::sync::Once = std::sync::Once::new();
-        ONCE.call_once(|| tracing::warn!("players seem to come through a reverse proxy at {0}; start with --trusted-proxy {0} so that limits can tell them apart", addr.ip().to_canonical()));
+        ONCE.call_once(|| tracing::warn!("players seem to come through a reverse proxy at {0}; start with --trusted-proxy {0} so that limits can tell them apart", caller.ip));
     }
     net.gate.known_as(conn, origin(from));
     let greeting = Greeting::new(net.bay);
@@ -132,11 +177,11 @@ async fn greet(net: &Net, conn: u64, stream: TcpStream, addr: SocketAddr) -> Opt
     None
 }
 
-async fn connection(net: &Arc<Net>, conn: u64, out: &Notify, stream: TcpStream, addr: SocketAddr) {
+async fn connection(net: &Arc<Net>, conn: u64, out: &Notify, stream: TcpStream, caller: Caller) {
     let _ = stream.set_nodelay(true);
     let visitor = tokio::select! {
         _ = out.notified() => return,
-        v = timeout(HELLO_TIMEOUT, greet(net, conn, stream, addr)) => v,
+        v = timeout(HELLO_TIMEOUT, greet(net, conn, stream, &caller)) => v,
     };
     let Ok(Some(Visitor { ws, from, direct, greeting, hello: bytes })) = visitor else { return };
     let (version, hello) = (hello_version(&bytes), decode::<ClientMsg>(&bytes));
@@ -160,10 +205,11 @@ async fn connection(net: &Arc<Net>, conn: u64, out: &Notify, stream: TcpStream, 
         return refuse(ws, if password.is_empty() { "This bay needs a password." } else { "That's not the password." }, false).await;
     }
     if let Err(why) = net.gate.sit(conn) { return refuse(ws, why, true).await; }
-    let old = old_token.filter(|t| direct && addr.ip().to_canonical().is_loopback() && (8..=256).contains(&t.len())).map(|t| hash_token(&t));
+    let old = old_token.filter(|t| direct && caller.at_home() && (8..=256).contains(&t.len())).map(|t| hash_token(&t));
 
     let (out, rx) = Outbox::new(OUTBOX);
-    let join = Cmd::Join { conn, key: player_key(&key), old, from: origin(from), name, appearance, out: out.clone() };
+    let _listed = caller.door.as_ref().map(|d| Listed::new(d, conn, caller.ip));
+    let join = Cmd::Join { conn, key: player_key(&key), old, from: origin(from), door: caller.door, name, appearance, out: out.clone() };
     if net.cmds.send(join).await.is_err() { return refuse(ws, "The bay is closing for now.", true).await; }
     tracing::debug!(conn, %from, "connected");
     let (sink, mut read) = ws.split();

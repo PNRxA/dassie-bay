@@ -3,12 +3,12 @@ use crate::db::{Batch, Db, Loaded, Writer};
 use crate::game::*;
 use crate::restore;
 use crate::gate::{AddressRange, Gate, Limits, Origin, TrustedProxies};
-use crate::net::{Cmd, Net, listen};
+use crate::net::{Cmd, Door, Net, Who, listen};
 use crate::systems::{self, session};
 use anyhow::{Context, Result, anyhow, bail};
 use dassie_shared::*;
 use std::collections::{BTreeMap, HashMap};
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
@@ -76,11 +76,25 @@ impl Default for ServerConfig {
 }
 
 /// A running bay. Dropping it saves and stops it.
-pub struct ServerHandle { addr: SocketAddr, stop: Arc<AtomicBool>, thread: Option<JoinHandle<Result<(), String>>> }
+pub struct ServerHandle { addr: SocketAddr, stop: Arc<AtomicBool>, thread: Option<JoinHandle<Result<(), String>>>, net: Arc<Net>, runtime: tokio::runtime::Handle }
 
 impl ServerHandle {
     /// Where it actually listens.
     pub fn addr(&self) -> SocketAddr { self.addr }
+    /// Opens a door of its own for guests who are carried here by a program on this computer, such as a tunnel, and so all
+    /// seem to be on it. `who` says whose connection it is, right after `accept`, and its answer takes the place of the
+    /// address for everything: they are limited one by one, and nobody among them counts as the player at this computer.
+    /// Give the tunnel this address, never `addr`.
+    pub fn open_door(&self, who: Who) -> Result<GuestDoor> {
+        if !self.is_running() { bail!("the bay is closed"); }
+        let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).context("opening a door for guests")?;
+        listener.set_nonblocking(true)?;
+        let addr = listener.local_addr()?;
+        let listener = { let _in = self.runtime.enter(); tokio::net::TcpListener::from_std(listener)? };
+        let door = Arc::new(Door::default());
+        let task = self.runtime.spawn(listen(self.net.clone(), listener, Some((door.clone(), who))));
+        Ok(GuestDoor { addr, door, task })
+    }
     pub fn is_running(&self) -> bool { self.thread.as_ref().is_some_and(|t| !t.is_finished()) }
     /// Says goodbye to everyone, saves everything and waits for it to be on disk. An error means that it isn't.
     pub fn shutdown(mut self) -> Result<()> { self.stop_and_join() }
@@ -93,6 +107,18 @@ impl ServerHandle {
         }
     }
 }
+/// See `ServerHandle::open_door`. Dropping it closes the door: whoever came through it is told, and leaves.
+pub struct GuestDoor { addr: SocketAddr, door: Arc<Door>, task: tokio::task::JoinHandle<()> }
+impl GuestDoor {
+    /// Where the tunnel should connect to. On this computer only.
+    pub fn addr(&self) -> SocketAddr { self.addr }
+    /// Names of the players inside who came this way, with the address `who` gave them.
+    pub fn players(&self) -> Vec<(IpAddr, String)> { let mut v: Vec<_> = self.door.inside().values().filter(|p| !p.1.is_empty()).cloned().collect(); v.sort(); v }
+}
+impl Drop for GuestDoor { fn drop(&mut self) { self.task.abort(); self.door.closed.store(true, Ordering::Relaxed); } }
+/// For guests whose door closes while the bay stays open.
+const DOOR_CLOSED: &str = "The host has closed the bay to visitors for now. Everything you did is saved there.";
+
 impl Drop for ServerHandle { fn drop(&mut self) { let _ = self.stop_and_join(); } }
 
 /// Everything the server cannot run without.
@@ -140,12 +166,13 @@ pub fn start_with(config: ServerConfig, c: &'static Content) -> Result<ServerHan
         proxies: TrustedProxies(config.trusted_proxies.clone()),
     });
     let stopping = stop.clone();
+    let (front, handle) = (net.clone(), runtime.handle().clone());
     let thread = std::thread::Builder::new().name("dassie-game".into()).spawn(move || {
         {
             let net = net.clone();
             runtime.spawn(async move {
                 match tokio::net::TcpListener::from_std(listener) {
-                    Ok(l) => listen(net, l).await,
+                    Ok(l) => listen(net, l, None).await,
                     Err(e) => tracing::error!("listener: {e}"),
                 }
             });
@@ -160,7 +187,7 @@ pub fn start_with(config: ServerConfig, c: &'static Content) -> Result<ServerHan
         saved
     })?;
     tracing::info!(%addr, bay = config.bay_name, "bay open");
-    Ok(ServerHandle { addr, stop, thread: Some(thread) })
+    Ok(ServerHandle { addr, stop, thread: Some(thread), net: front, runtime: handle })
 }
 
 struct Bay {
@@ -172,6 +199,8 @@ struct Bay {
     newcomers: HashMap<Origin, Allowance>,
     all_newcomers: Allowance,
     conns: HashMap<u64, PlayerId>,
+    /// Of those, the ones that came through a door for guests.
+    doors: HashMap<u64, Arc<Door>>,
     /// The connection currently speaking for each online player.
     current: HashMap<PlayerId, u64>,
     map_hashes: BTreeMap<Id, String>,
@@ -207,7 +236,7 @@ impl Bay {
         if fitting { restore::fit(&mut g, &loaded.refs, &map_hashes); }
         crate::social::coop::on_load(&mut g);
         systems::zones::ensure(&mut g, systems::zones::OVERWORLD);
-        Bay { g, map_hashes, keys, key_of, newcomers: HashMap::new(), all_newcomers: Allowance::default(), unsaved: None, conns: HashMap::new(), current: HashMap::new(), writer, max_players: config.max_players.max(1), on_join: config.on_join.clone(), on_tick: config.on_tick.clone(), farewell: config.farewell.clone(), saved: Instant::now() }
+        Bay { g, map_hashes, keys, key_of, newcomers: HashMap::new(), all_newcomers: Allowance::default(), unsaved: None, conns: HashMap::new(), doors: HashMap::new(), current: HashMap::new(), writer, max_players: config.max_players.max(1), on_join: config.on_join.clone(), on_tick: config.on_tick.clone(), farewell: config.farewell.clone(), saved: Instant::now() }
     }
 
     fn run(&mut self, mut rx: mpsc::Receiver<Cmd>, stop: &AtomicBool) {
@@ -219,6 +248,7 @@ impl Bay {
             while Instant::now() < until { match rx.try_recv() { Ok(c) => self.command(c), Err(_) => break } }
             if let Some(TickHook(f)) = self.on_tick.clone() { guard("tick hook", || f(&mut self.g)); }
             guard("tick", || systems::tick(&mut self.g));
+            self.close_doors();
             self.forget();
             self.check_saving();
             let since = self.saved.elapsed();
@@ -243,6 +273,20 @@ impl Bay {
     /// Those who left nothing behind are strangers again.
     fn forget(&mut self) { for p in std::mem::take(&mut self.g.forgotten) { if let Some(k) = self.key_of.remove(&p) { self.keys.remove(&k); } } }
 
+    /// A door that closes takes its guests with it. The bay goes on for everyone else.
+    fn close_doors(&mut self) {
+        let shut = |d: &Arc<Door>| d.closed.load(Ordering::Relaxed);
+        if !self.doors.values().any(shut) { return; }
+        let gone: Vec<u64> = self.doors.iter().filter(|(_, d)| shut(d)).map(|(c, _)| *c).collect();
+        for conn in gone {
+            self.doors.remove(&conn);
+            // Whoever has come back by another way since then stays.
+            let Some(p) = self.conns.get(&conn).copied().filter(|p| self.current.get(p) == Some(&conn)) else { continue };
+            self.g.send(p, ServerMsg::Refused { reason: DOOR_CLOSED.into(), retry: false });
+            guard("leave", || session::leave(&mut self.g, p));
+        }
+    }
+
     /// Players must know when what they do may be lost.
     fn check_saving(&mut self) {
         let failing = self.writer.as_ref().is_some_and(|w| w.trouble().is_some());
@@ -262,11 +306,19 @@ impl Bay {
 
     fn command(&mut self, c: Cmd) {
         match c {
-            Cmd::Join { conn, key, old, from, name, appearance, out } => {
+            Cmd::Join { conn, key, old, from, door, name, appearance, out } => {
                 let sent = out.clone();
+                if door.as_ref().is_some_and(|d| d.closed.load(Ordering::Relaxed)) {
+                    sent.send(ServerMsg::Refused { reason: DOOR_CLOSED.into(), retry: false });
+                    return sent.close();
+                }
                 if let Err(reason) = self.join(conn, key, old, from, &name, appearance, out) {
                     sent.send(ServerMsg::Refused { reason: reason.into(), retry: true });
                     sent.close();
+                } else if let Some(d) = door {
+                    let name = self.conns.get(&conn).and_then(|p| self.g.save(*p)).map_or(String::new(), |s| s.name.clone());
+                    if let Some(seat) = d.inside().get_mut(&conn) { seat.1 = name; }
+                    self.doors.insert(conn, d);
                 }
             }
             Cmd::Msg { conn, msg } => {
@@ -275,6 +327,7 @@ impl Bay {
                 guard("message", || systems::dispatch(&mut self.g, p, msg));
             }
             Cmd::Gone { conn } => {
+                self.doors.remove(&conn);
                 let Some(p) = self.conns.remove(&conn) else { return };
                 if self.current.get(&p) == Some(&conn) {
                     self.current.remove(&p);
