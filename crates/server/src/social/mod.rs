@@ -138,6 +138,7 @@ pub fn interact(g: &mut Game, p: PlayerId, i: &Interact, idx: ObjectIdx) {
         Interact::ChoirStage => songs::step_up(g, p, idx),
         Interact::RaceFlag { course } => races::ring(g, p, course),
         Interact::TravelPost => travel::touch(g, p, idx),
+        Interact::Ferry { project, spot } => travel::board(g, p, project, spot),
         Interact::Bed => sleep::lie_down(g, p),
         Interact::Pot | Interact::Seesaw | Interact::BigDig | Interact::Guestbook => coop::interact(g, p, i, idx),
         Interact::RanchShed | Interact::RanchNursery => ranch::interact(g, p, i),

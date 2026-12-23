@@ -34,6 +34,16 @@ pub fn touch(g: &mut Game, p: PlayerId, idx: ObjectIdx) {
     g.send(p, ServerMsg::OpenTravel);
 }
 
+/// Up the gangplank, and across.
+pub fn board(g: &mut Game, p: PlayerId, project: &str, spot: &str) {
+    if !g.project_done(project) { return g.notice(p, NoticeKind::Info, "She isn't sailing yet. The board on the dock says what she needs."); }
+    g.fx_on(p, Fx::Teleport);
+    if g.teleport_spot(p, OVERWORLD, spot) {
+        g.fx_on(p, Fx::Teleport);
+        g.notice(p, NoticeKind::Good, "Toot! All ashore. The travel post by the pier will take you home.");
+    }
+}
+
 /// The way out of anywhere: back to the plaza, whatever is in the way.
 fn pop_back(g: &mut Game, p: PlayerId) {
     let now = g.tick;
@@ -119,6 +129,22 @@ mod tests {
         put(&mut g, p, 10.5, 9.5);
         dispatch(&mut g, p, ClientMsg::Travel(10));
         assert_eq!(at(&g), (10.5, 9.5));
+    }
+
+    #[test]
+    fn the_ferry_sails_once_she_is_mended() {
+        let mut c = fixture();
+        c.objects.get_mut("signpost").unwrap().interact = Interact::Ferry { project: "repair_bridge".into(), spot: "baobab".into() };
+        let mut g = game_with(c);
+        let (p, _rx) = join(&mut g, "Ada");
+        put(&mut g, p, 4.5, 5.5);
+        let i = g.c.map("overworld").unwrap().objects.iter().position(|o| o.kind == "signpost").unwrap() as u32;
+        let at = |g: &Game| { let b = g.players[&p].body; (b.x, b.y) };
+        dispatch(&mut g, p, ClientMsg::Interact(Target::Object(i)));
+        assert_eq!(at(&g), (4.5, 5.5));
+        g.world.projects.entry("repair_bridge".into()).or_default().done = true;
+        dispatch(&mut g, p, ClientMsg::Interact(Target::Object(i)));
+        assert_eq!(Some(at(&g)), g.spot(OVERWORLD, "baobab"));
     }
 
     #[test]

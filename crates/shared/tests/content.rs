@@ -630,6 +630,7 @@ fn maps_fit_together() {
                 Interact::Door { zone, spot } if zone == "ranch" => for t in 1..=3 {
                     p.need(c.maps.get(&format!("ranch_{t}")).is_some_and(|h| h.spots.contains_key(spot)), || format!("ranch_{t} has no {spot}"));
                 },
+                Interact::Ferry { project, spot } => p.need(c.projects.contains_key(project) && c.place(spot).is_some(), || format!("{}: {} sails to {spot} for {project}", m.id, o.kind)),
                 Interact::Door { zone, spot } => p.need(c.maps.get(zone).is_some_and(|z| z.spots.contains_key(spot)), || format!("{}: door {} leads to {zone}/{spot}", m.id, o.kind)),
                 _ => {}
             }

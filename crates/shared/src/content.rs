@@ -659,6 +659,8 @@ pub enum Interact {
     RaceFlag { course: Id },
     /// Fast travel network; unlocked by touching it once.
     TravelPost,
+    /// A boat that takes you straight to an overworld spot, once its project is done.
+    Ferry { project: Id, spot: Id },
     Sign,
     HomeUpgrade,
     /// Bed: skip to morning when all online players in the bay are sleeping.

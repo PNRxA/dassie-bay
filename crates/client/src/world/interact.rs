@@ -323,6 +323,8 @@ impl World {
                                 Interact::ChoirStage => "Sing with the choir".into(),
                                 Interact::RaceFlag { course } => format!("Race: {}", c.courses.get(course).map_or("race", |q| &q.name)),
                                 Interact::TravelPost => "Travel".into(),
+                                Interact::Ferry { project, spot } => c.maps.get("overworld").filter(|_| s.project_done(project)).and_then(|m| { let at = m.spots.get(spot)?; m.region_at(at.x as i32, at.y as i32) })
+                                    .and_then(|r| c.regions.get(r)).map_or("Look at the ferry".into(), |r| format!("Take the ferry to {}", r.name)),
                                 Interact::Sign => "Read the sign".into(),
                                 Interact::HomeUpgrade => "Plan a bigger burrow".into(),
                                 Interact::Bed => "Go to bed".into(),

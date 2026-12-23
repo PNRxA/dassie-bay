@@ -18,6 +18,6 @@
   {"id": "cottage_hyrax", "name": "Hyrax Cottage", "solid": [5, 3], "interact": {"type": "none"}, "seasonal": true},
   {"id": "farm_barn", "name": "Tilly's Barn", "solid": [7, 3], "interact": {"type": "none"}, "seasonal": true},
   {"id": "igloo", "name": "Igloo", "solid": [4, 2], "interact": {"type": "none"}, "light": 1},
-  {"id": "ferry_boat", "name": "The Ferry", "solid": [8, 2], "interact": {"type": "none"}, "light": 2},
+  {"id": "ferry_boat", "name": "The Ferry", "solid": [8, 2], "interact": {"type": "ferry", "project": "mend_ferry", "spot": "skerries_dock"}, "light": 2},
   {"id": "windmill", "name": "Windmill", "solid": [3, 2], "interact": {"type": "none"}, "seasonal": true}
 ]

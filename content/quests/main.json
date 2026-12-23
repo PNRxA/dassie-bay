@@ -1187,7 +1187,7 @@
   "offer": [
    "The last one's Frost, is it? Then it's the Skerries. North and out. The old barge hasn't done it since... in a while. She's got a hole.",
    "It's a small hole. It was a big hole, but I put a barrel in it. She needs proper timber, proper bolts. There's a board at the end of the dock.",
-   "You CAN swim it, in those flippers. But I'd like... I'd like to be able to take people across again. That's all. Kraken's optional."
+   "You CAN swim it, in those flippers. The Doctor's instruments can't. And I'd like... I'd like to take people across again. Kraken's optional."
   ],
   "offer_if_done": [
    "The last one's Frost, is it? Then it's the Skerries. North and out. And the old barge can DO it! New hull! New bolts! Hardly a barrel in her!",
@@ -1207,7 +1207,7 @@
   ],
   "complete": [
    "That's got her smiling. Once she's patched, it's the proper pier at the Skerries for you, and over the water like royalty.",
-   "Dr. Nerida will want a word before you go. She's been measuring that ice for years. From here. With a telescope."
+   "And once she's afloat, Dr. Nerida will want a word. She's been measuring that ice for years. From here. With a telescope."
   ],
   "complete_if_done": [
    "Under the wheel, both bits. She's riding easier already! That's you in her now, the same as every nail. No fare, ever, for crew.",
@@ -1241,7 +1241,7 @@
   ],
   "steps": [
    {
-    "text": "Travel to Seal Skerries",
+    "text": "Take the ferry at the end of the dock to Seal Skerries",
     "goal": {"type": "visit", "region": "seal_skerries"}
    },
    {
