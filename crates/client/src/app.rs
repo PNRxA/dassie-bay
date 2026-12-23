@@ -82,6 +82,7 @@ impl INode for App {
 
     fn ready(&mut self) {
         crate::log::start();
+        if !crate::stay::loaded() { godot_warn!("the game may not close cleanly: its library cannot be kept in memory"); }
         self.settings = config::load_settings();
         self.known = Known::load();
         let (profile, news) = config::load_profile();

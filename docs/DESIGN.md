@@ -77,6 +77,7 @@ tools/          Python generators for art, audio and maps (outputs are committed
   proof, and `known.rs` asks. A new player has nothing to protect yet, and nothing proves the bay to the player.
 - Sending a guest away is a new code first and then the kick, or they would be back in between. The game never knocks again by itself.
 - `online.rs` holds all of Lilypad in the client.
+- Lilypad may still be busy when the game ends, so the library stays loaded until the process does (`stay.rs`); the smoke run checks it on Linux.
 - A friend whose game has crashed comes back before anybody notices that their old line is dead. So Lilypad lets in more than the bay has
   places (`lilypad_guests`), and the bay counts players and not lines (`Gate::sit`, `session::join`).
 

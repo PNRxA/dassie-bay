@@ -10,6 +10,7 @@ mod net;
 mod notices;
 mod online;
 mod state;
+mod stay;
 mod ui;
 mod world;
 
