@@ -2,7 +2,7 @@
 
 `dassie-server` is one program and one save file. Get it in one of these ways:
 - `scripts/server.sh --release` builds and runs it from a checkout. The program ends up at `target/release/dassie-server`.
-- Published releases carry it for Linux, Windows and macOS, once there are any.
+- Published releases carry it for Linux, Windows and macOS 11 or later, once there are any.
 - The `Dockerfile` makes an image (below).
 
 Hosting from inside the game needs none of this.
@@ -56,8 +56,8 @@ has a copy of that file can answer under your code, so keep it as private as the
   gives them none of the rights of someone who sits there, and `--trusted-proxy` does not count for them.
 - The two computers learn each other's internet addresses, those of their home networks included. Players can hide theirs with a switch
   beside the code, and then go by way of the Lilypad server.
-- Use the option, not Lilypad's own `lilypad host`, for this server: with that, everybody with a code looks like someone at the bay's own
-  computer.
+- Use the option, not Lilypad's own `lilypad host`, for this server: with that, everybody with a code would look like
+  someone at the bay's own computer, so the bay refuses them.
 - The code of a server can't be changed while it runs. To keep someone out, set a password. For another code, stop the server and move the
   key file away.
 - A password, if there is one, is asked for as well.
@@ -97,10 +97,9 @@ Players then join `wss://bay.example.org`. The scheme matters: a bare name means
 file holds only public halves, so nobody can use it, or a bay of their own, to play as somebody else elsewhere.
 
 **Bays have an id** in their save file, made on first start. Games remember which bay they met at which address and ask the player when
-another one answers there, or when a known bay turns up at a new address. A bay hosted from
-the game has another code each time, so its friends are asked each time. The question matters: it stops a stranger from passing
-your friend's bay on to you and going in there as you. If you move your bay, keep the save file and tell your friends
-that they will be asked once. Two servers from copies of one save file have the same id.
+another one answers there, or when a known bay turns up at a new address. The question matters: it stops a stranger from passing
+your friend's bay on to you and going in there as you. With a code it isn't needed, because what a player signs is good only at the
+computer they have reached. If you move your bay, keep the save file and tell your friends that they will be asked once. Two servers from copies of one save file have the same id.
 
 **Limits** keep one visitor from spoiling it for the others:
 - Connections that have not signed in share 64 places. When these run out, the address with the most of them loses its oldest.

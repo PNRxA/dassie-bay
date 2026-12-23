@@ -95,7 +95,8 @@ pub struct Gate { limits: Limits, started: Instant, inner: Mutex<Inner> }
 #[derive(Default)]
 struct Inner {
     waiting: BTreeMap<u64, (Origin, Arc<Notify>)>,
-    seated: HashMap<u64, Origin>,
+    /// With `net::player_key`.
+    seated: HashMap<u64, (Origin, String)>,
     visits: HashMap<Origin, Allowance>,
 }
 
@@ -135,13 +136,16 @@ impl Gate {
         let (burst, rate) = if from.is_some() { VISITS } else { LOCAL_VISITS };
         g.visits.entry(from).or_default().spend(tick, 1.0, burst, rate)
     }
-    /// Signed in: from the waiting room to a seat.
-    pub fn sit(&self, id: u64) -> Result<(), &'static str> {
+    /// Signed in: from the waiting room to a seat. Whoever has one already moves on to this: their last connection may be
+    /// long dead without our knowing, and the game lets go of it in a moment.
+    pub fn sit(&self, id: u64, who: &str) -> Result<(), &'static str> {
         let mut g = self.lock();
         let Some((from, _)) = g.waiting.remove(&id) else { return Err("The bay is very busy right now.") };
-        if g.seated.len() >= self.limits.seated { return Err("The bay is full right now."); }
-        if from.is_some() && g.seated.values().filter(|o| **o == from).count() >= self.limits.per_address { return Err("There are many players from your address here already."); }
-        g.seated.insert(id, from);
+        let others = || g.seated.values().filter(|s| s.1 != who);
+        if others().count() >= self.limits.seated { return Err("The bay is full right now."); }
+        if from.is_some() && others().filter(|s| s.0 == from).count() >= self.limits.per_address { return Err("There are many players from your address here already."); }
+        g.seated.retain(|_, s| s.1 != who);
+        g.seated.insert(id, (from, who.into()));
         Ok(())
     }
     pub fn gone(&self, id: u64) { let mut g = self.lock(); g.waiting.remove(&id); g.seated.remove(&id); }
@@ -163,14 +167,20 @@ mod tests {
         let silent: Vec<_> = (2..40).map(|i| g.knock(i, bad)).collect();
         assert!(!is_out(&friend));
         assert_eq!(silent.iter().filter(|n| is_out(n)).count(), 38 - 7);
-        assert!(g.visit(1) && g.sit(1).is_ok());
-        assert_eq!(g.sit(2), Err("The bay is very busy right now."), "already shown out");
+        assert!(g.visit(1) && g.sit(1, "friend").is_ok());
+        assert_eq!(g.sit(2, "2"), Err("The bay is very busy right now."), "already shown out");
         // Two seats for one address; local ones are not counted.
-        assert!(g.sit(38).is_ok() && g.sit(39).is_ok() && g.sit(37).is_err());
-        for i in 50..60 { g.knock(i, None); assert!(g.sit(i).is_ok()); }
+        assert!(g.sit(38, "a").is_ok() && g.sit(39, "b").is_ok() && g.sit(37, "c").is_err());
+        for i in 50..60 { g.knock(i, None); assert!(g.sit(i, &format!("local {i}")).is_ok()); }
+        // Back after a crash that nobody has noticed yet: one player, one seat. The late end of the old line changes nothing.
+        g.knock(69, bad);
+        assert!(g.sit(69, "a").is_ok());
         g.gone(38);
         g.knock(70, bad);
-        assert!(g.sit(70).is_ok());
+        assert!(g.sit(70, "c").is_err());
+        g.gone(69);
+        g.knock(71, bad);
+        assert!(g.sit(71, "c").is_ok());
     }
 
     #[test]

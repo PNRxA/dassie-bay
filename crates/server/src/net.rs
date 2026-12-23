@@ -15,7 +15,7 @@ use futures_util::{SinkExt, StreamExt, stream::SplitSink};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::{AtomicBool, AtomicU64, Ordering}};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, atomic::{AtomicBool, AtomicU64, Ordering}};
 use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Notify, mpsc};
@@ -68,10 +68,15 @@ pub struct Net {
 /// Turns the address a connection comes from into the one that counts, for limits and for trust.
 pub type Who = Arc<dyn Fn(SocketAddr) -> IpAddr + Send + Sync>;
 
+/// The host's own key as guests can see it, if there is one just now.
+pub type HostNow = Box<dyn Fn() -> Option<HostKey> + Send + Sync>;
+
 /// A second way into the bay, for guests somebody else carries here. Nobody who comes through it is at home.
 #[derive(Default)]
 pub struct Door {
     pub closed: AtomicBool,
+    /// Whom guests must have signed for. Until this is set nobody gets in.
+    pub host: OnceLock<HostNow>,
     /// Players who came this way and are still here, by connection: whence, as `Who` has it, and their name.
     inside: Mutex<HashMap<u64, (IpAddr, String)>>,
 }
@@ -198,18 +203,27 @@ async fn connection(net: &Arc<Net>, conn: u64, out: &Notify, stream: TcpStream, 
         return refuse(ws, &format!("Your game and this bay have different maps and items. Everyone needs the same version of the game; this bay runs {}.", greeting.game), false).await;
     }
     if !net.gate.visit(conn) { return refuse(ws, "Too many visits in a short time. Try again in a minute.", true).await; }
-    if !verify(&key, &signature, &greeting.challenge, &greeting.bay) { return refuse(ws, "Your game couldn't prove who you are.", false).await; }
+    // By which way they came is what we know, not what they say. Whoever signed for another host has reached that one, who
+    // is now trying to come in here as them.
+    let host = match &caller.door {
+        None => None,
+        Some(d) => match d.host.get().and_then(|now| now()) { Some(k) => Some(k), None => return refuse(ws, "The bay is just going online. Try again in a moment.", true).await },
+    };
+    if !verify(&key, &signature, &greeting.challenge, &greeting.bay, host.as_ref()) {
+        return refuse(ws, if host.is_some() { "Your game couldn't prove who you are. Ask your friend for their code: this one may be a stranger's." } else { "Your game couldn't prove who you are." }, false).await;
+    }
     if !net.password.is_empty() && !same_secret(&password, &net.password) {
         // Slow guessing down.
         tokio::time::sleep(Duration::from_millis(800)).await;
         return refuse(ws, if password.is_empty() { "This bay needs a password." } else { "That's not the password." }, false).await;
     }
-    if let Err(why) = net.gate.sit(conn) { return refuse(ws, why, true).await; }
+    let key = player_key(&key);
+    if let Err(why) = net.gate.sit(conn, &key) { return refuse(ws, why, true).await; }
     let old = old_token.filter(|t| direct && caller.at_home() && (8..=256).contains(&t.len())).map(|t| hash_token(&t));
 
     let (out, rx) = Outbox::new(OUTBOX);
     let _listed = caller.door.as_ref().map(|d| Listed::new(d, conn, caller.ip));
-    let join = Cmd::Join { conn, key: player_key(&key), old, from: origin(from), door: caller.door, name, appearance, out: out.clone() };
+    let join = Cmd::Join { conn, key, old, from: origin(from), door: caller.door, name, appearance, out: out.clone() };
     if net.cmds.send(join).await.is_err() { return refuse(ws, "The bay is closing for now.", true).await; }
     tracing::debug!(conn, %from, "connected");
     let (sink, mut read) = ws.split();

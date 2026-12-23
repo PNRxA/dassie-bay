@@ -2040,8 +2040,8 @@ dependencies = [
 
 [[package]]
 name = "lilypad"
-version = "0.1.1"
-source = "git+https://github.com/PNRxA/lilypad?tag=v0.1.1#831cf6ca8e18c393008f808d12a9dfecf332f221"
+version = "0.1.2"
+source = "git+https://github.com/PNRxA/lilypad?tag=v0.1.2#c54c97eb2f4d8631217654a51427ade7920b8751"
 dependencies = [
  "data-encoding",
  "iroh",
@@ -2057,8 +2057,8 @@ dependencies = [
 
 [[package]]
 name = "lilypad-server"
-version = "0.1.1"
-source = "git+https://github.com/PNRxA/lilypad?tag=v0.1.1#831cf6ca8e18c393008f808d12a9dfecf332f221"
+version = "0.1.2"
+source = "git+https://github.com/PNRxA/lilypad?tag=v0.1.2#c54c97eb2f4d8631217654a51427ade7920b8751"
 dependencies = [
  "anyhow",
  "blake3",

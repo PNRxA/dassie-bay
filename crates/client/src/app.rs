@@ -195,7 +195,7 @@ impl App {
                 NetEvent::Met(bay) => self.visit.bay = Some(bay),
                 NetEvent::Doubt(bay, d) => {
                     let words = d.words(matches!(self.visit.to, To::Code(_)));
-                    let then = UiAction::JoinAnyway { to: self.visit.to.clone(), password: self.visit.password.clone(), profile: self.profile.clone(), bay };
+                    let then = UiAction::JoinAnyway { to: self.visit.to.clone(), password: self.visit.password.clone(), profile: self.profile.clone(), place: self.visit.place.clone(), bay };
                     self.leave_and_tell();
                     self.set_phase(Phase::Title);
                     if self.script.on { self.script.failed = true; godot_error!("script: not in the bay: {words}"); }
@@ -210,13 +210,7 @@ impl App {
             UiAction::Send(m) => self.send(m),
             UiAction::StartLocal { bay, file, public, port, password, profile, online } => { self.start_local(bay, file, public, port, password, profile); self.go_online = online && self.local.is_some(); }
             UiAction::Join { to, password, profile } => self.join(to, password, profile),
-            UiAction::JoinAnyway { to, password, profile, bay } => {
-                match &to {
-                    To::Address(a) => if let Ok(url) = parse_address(a) { self.known.remember(&url, &bay, ""); },
-                    To::Code(c) => self.known.remember(&crate::known::by_code(c), &bay, ""),
-                }
-                self.join(to, password, profile);
-            }
+            UiAction::JoinAnyway { to, password, profile, place, bay } => { self.known.remember(&place, &bay, ""); self.join(to, password, profile); }
             UiAction::HostOnline => self.host_online(),
             UiAction::StopOnline => { self.online.stop_hosting(); self.glance = 0.0; }
             UiAction::SendAway { id, name } => { self.online.remove(&id, &name); self.glance = 0.0; }

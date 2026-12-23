@@ -4,8 +4,10 @@
 //! random challenge together with the bay's id, so what one bay hears is of no use at any other, and
 //! nothing can be used twice. Saves are filed under the public half.
 //!
-//! What a bay cannot prove is which address it should be found at, so the game remembers the id it met at each
-//! address and asks the player when something does not fit (`dassie-client`, `known.rs`).
+//! Anybody can claim a bay's id, visit that bay at the same time, and pass its challenge on. So the answer also names the
+//! computer at the other end where the game can be sure of it: a host whose bay is joined with a code has a key pair, and
+//! Lilypad has checked it on the way. The bay compares that with its own. For addresses there is no such proof (short of
+//! TLS), so the game remembers the id it met at each address and asks the player when something does not fit (`dassie-client`, `known.rs`).
 use crate::{PROTOCOL_VERSION, content_fingerprint};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
@@ -30,6 +32,8 @@ pub fn from_hex<const N: usize>(s: &str) -> Option<[u8; N]> {
 
 pub type BayId = [u8; 16];
 pub type PublicKey = [u8; 32];
+/// Lilypad's name for a host, which only that host can prove to be.
+pub type HostKey = [u8; 32];
 
 /// The bay's first words.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -66,8 +70,10 @@ impl Greeting {
     }
 }
 
-/// Everything an answer vouches for. All parts have a fixed length; another one goes at the end, with a new `PROTOCOL_VERSION`.
-fn signed_words(challenge: &[u8; 32], bay: &BayId) -> Vec<u8> { [DOMAIN, &PROTOCOL_VERSION.to_le_bytes(), challenge, bay].concat() }
+/// Everything an answer vouches for. All parts have a fixed length, so there is only one way to read them.
+fn signed_words(challenge: &[u8; 32], bay: &BayId, host: Option<&HostKey>) -> Vec<u8> {
+    [DOMAIN, &PROTOCOL_VERSION.to_le_bytes(), challenge, bay, &[host.is_some() as u8], host.unwrap_or(&[0; 32])].concat()
+}
 
 /// A player's key pair.
 #[derive(Clone)]
@@ -81,13 +87,15 @@ impl Identity {
     /// The secret half, for the player's own disk only.
     pub fn secret(&self) -> [u8; 32] { self.0.to_bytes() }
     pub fn public(&self) -> PublicKey { self.0.verifying_key().to_bytes() }
-    pub fn answer(&self, g: &Greeting) -> Vec<u8> { self.0.sign(&signed_words(&g.challenge, &g.bay)).to_bytes().to_vec() }
+    /// `host`: whose computer the player has reached with a code. `None` for those who came by address or are at home.
+    pub fn answer(&self, g: &Greeting, host: Option<&HostKey>) -> Vec<u8> { self.0.sign(&signed_words(&g.challenge, &g.bay, host)).to_bytes().to_vec() }
 }
 
-/// Did the owner of `key` answer this very greeting?
-pub fn verify(key: &PublicKey, signature: &[u8], challenge: &[u8; 32], bay: &BayId) -> bool {
+/// Did the owner of `key` answer this very greeting, and mean it for this `host`? Which one that is, or none, is for the bay
+/// to know and never for the visitor to say.
+pub fn verify(key: &PublicKey, signature: &[u8], challenge: &[u8; 32], bay: &BayId, host: Option<&HostKey>) -> bool {
     let (Ok(key), Ok(signature)) = (VerifyingKey::from_bytes(key), Signature::from_slice(signature)) else { return false };
-    key.verify_strict(&signed_words(challenge, bay), &signature).is_ok()
+    key.verify_strict(&signed_words(challenge, bay, host), &signature).is_ok()
 }
 
 #[cfg(test)]
@@ -98,12 +106,18 @@ mod tests {
     fn an_answer_is_good_for_one_question_at_one_bay() {
         let me = Identity::from_secret([7; 32]);
         let g = Greeting::new([1; 16]);
-        let s = me.answer(&g);
-        assert!(verify(&me.public(), &s, &g.challenge, &g.bay));
-        assert!(!verify(&me.public(), &s, &Greeting::new(g.bay).challenge, &g.bay), "another challenge");
-        assert!(!verify(&me.public(), &s, &g.challenge, &[2; 16]), "passed on to another bay");
-        assert!(!verify(&Identity::generate().public(), &s, &g.challenge, &g.bay), "somebody else's key");
-        assert!(!verify(&me.public(), &s[..63], &g.challenge, &g.bay) && !verify(&[0; 32], &[0; 64], &g.challenge, &g.bay));
+        let s = me.answer(&g, None);
+        assert!(verify(&me.public(), &s, &g.challenge, &g.bay, None));
+        assert!(!verify(&me.public(), &s, &Greeting::new(g.bay).challenge, &g.bay, None), "another challenge");
+        assert!(!verify(&me.public(), &s, &g.challenge, &[2; 16], None), "passed on to another bay");
+        assert!(!verify(&Identity::generate().public(), &s, &g.challenge, &g.bay, None), "somebody else's key");
+        assert!(!verify(&me.public(), &s[..63], &g.challenge, &g.bay, None) && !verify(&[0; 32], &[0; 64], &g.challenge, &g.bay, None));
+        // With a code, for one host.
+        let (ann, eve) = ([3; 32], [4; 32]);
+        let by_code = me.answer(&g, Some(&ann));
+        let good = |s: &[u8], host| verify(&me.public(), s, &g.challenge, &g.bay, host);
+        assert!(good(&by_code, Some(&ann)) && !good(&by_code, Some(&eve)) && !good(&by_code, None));
+        assert!(!good(&s, Some(&ann)) && !good(&s, Some(&[0; 32])), "no host is not a host called zero");
         assert!(!s.windows(8).any(|w| me.secret().windows(8).any(|v| v == w)));
         assert_eq!(from_hex::<32>(&to_hex(&me.secret())), Some([7; 32]));
         assert_eq!((from_hex::<2>("zz00"), from_hex::<2>("00"), from_hex::<1>("é")), (None, None, None));

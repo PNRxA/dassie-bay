@@ -1,8 +1,11 @@
 //! Which bay answered at which address. A bay cannot prove where it belongs (see `dassie_shared::handshake`),
 //! so when an address and a bay do not fit what we remember, the player is asked before anything is signed.
+//!
+//! With a code there is less to ask. Our answer is good at the computer we have reached and nowhere else, so a stranger who
+//! passes a friend's bay on gets nothing by it, and friends who host now and then are at another place each time.
 use crate::config::real;
 use crate::disk::{self, Read};
-use dassie_shared::{BayId, to_hex};
+use dassie_shared::{BayId, HostKey, to_hex};
 use godot::global::godot_warn;
 use serde::{Deserialize, Serialize};
 
@@ -32,26 +35,24 @@ pub enum Doubt {
     Moved { name: String, from: String },
 }
 
-/// What a bay joined with this code is filed under. No address looks like it, and the one on this computer that such a bay
-/// seems to have is another one every time.
-pub fn by_code(code: &str) -> String { format!("{CODE}{code}") }
+/// What a bay joined with a code is filed under: the key of its host. The code changes, and the address on this computer
+/// that such a bay seems to have may be another bay's tomorrow.
+pub fn by_code(host: &HostKey) -> String { format!("{CODE}{}", to_hex(host)) }
 const CODE: &str = "lilypad:";
-/// An address or a code, as one says it.
-fn spoken(place: &str) -> String { place.strip_prefix(CODE).map_or(place.to_string(), |c| format!("the code {c}")) }
 
 impl Doubt {
     /// The question for the player; `code` if they came with one.
     pub fn words(&self, code: bool) -> String {
+        let from = |place: &str| if place.starts_with(CODE) { "a visit with a code".to_string() } else { place.to_string() };
         match self {
-            Doubt::Changed { was } if code => format!("The last time you used this code, it led to \"{was}\". Now another bay answers. That's fine if your friend started a new one. If not, ask them first."),
-            Doubt::Moved { name, from } if code => format!("You know this bay: it says it's \"{name}\", which you know from {}. A new code is nothing unusual, but is this the one your friend gave you? If it came from a stranger, stay out: they could go to \"{name}\" as you.", spoken(from)),
+            Doubt::Changed { was } if code => format!("The last time you visited this host, it was at \"{was}\". Now another bay answers. That's fine if your friend started a new one. If not, ask them first."),
             Doubt::Changed { was } => format!("The last time you came here, this was \"{was}\". Now another bay answers. That's fine if your friend started a new one. If not, ask them first."),
-            Doubt::Moved { name, from } => format!("This says it's \"{name}\", which you know from {}. That's fine if the bay moved or has two addresses. If a stranger sent you here, stay out: they could go to \"{name}\" as you.", spoken(from)),
+            Doubt::Moved { name, from: at } => format!("This says it's \"{name}\", which you know from {}. That's fine if the bay moved or has two addresses. If a stranger sent you here, stay out: they could go to \"{name}\" as you.", from(at)),
         }
     }
 }
 
-/// `ws://Host:7345/` -> `host:7345`. Codes stay as they are.
+/// `ws://Host:7345/` -> `host:7345`. Hosts stay as they are.
 fn label(url: &str) -> String { if url.starts_with(CODE) { return url.into(); } url.split_once("://").map_or(url, |u| u.1).trim_end_matches('/').to_lowercase() }
 
 impl Known {
@@ -73,8 +74,8 @@ impl Known {
         let (at, bay) = (label(url), to_hex(bay));
         let here = self.visits.iter().find(|v| v.address == at);
         if here.is_some_and(|v| v.bay == bay) { return None; }
-        // The more serious one first.
-        if let Some(v) = self.visits.iter().rev().find(|v| v.bay == bay) { return Some(Doubt::Moved { name: v.name.clone(), from: v.address.clone() }); }
+        // The more serious one first. It is about our signature, which protects itself for hosts.
+        if !at.starts_with(CODE) && let Some(v) = self.visits.iter().rev().find(|v| v.bay == bay) { return Some(Doubt::Moved { name: v.name.clone(), from: v.address.clone() }); }
         here.map(|v| Doubt::Changed { was: v.name.clone() })
     }
 
@@ -84,7 +85,7 @@ impl Known {
         let same = |v: &Visit| v.address == address && v.bay == bay;
         if self.visits.iter().any(|v| same(v) && (name.is_empty() || v.name == name)) { return false; }
         let name = if name.is_empty() { self.visits.iter().find(|v| v.bay == bay).map_or("a new bay".into(), |v| v.name.clone()) } else { name.to_string() };
-        // Hosts have a new code every time, and an old one leads nowhere: one for each bay is enough, or they would crowd out the rest.
+        // Whoever hosts from the game has a new key every time, and the old one never comes back: one for each bay is enough, or they would crowd out the rest.
         let code = address.starts_with(CODE);
         self.visits.retain(|v| v.address != address && !(code && v.bay == bay && v.address.starts_with(CODE)));
         self.visits.push(Visit { address, bay, name });
@@ -118,16 +119,18 @@ mod tests {
         k.note("ws://a.example:7345/", &b, "Bob's");
         assert_eq!((k.doubt("ws://a.example:7345/", &b), k.doubt("ws://b.example/", &a)), (None, None));
         assert!(!k.note("ws://a.example:7345/", &b, "Bob's"), "nothing new, nothing written");
-        // Codes: a new one each time, and only the last is kept.
-        k.note(&by_code("7K3M-QX9D"), &a, "Ann's");
-        assert_eq!((k.doubt(&by_code("7K3M-QX9D"), &a), k.visits.len()), (None, 4));
-        assert_eq!(k.doubt(&by_code("AAAA-BBBB"), &a), Some(Doubt::Moved { name: "Ann's".into(), from: "lilypad:7K3M-QX9D".into() }));
-        k.note(&by_code("AAAA-BBBB"), &a, "");
-        assert_eq!((k.doubt(&by_code("AAAA-BBBB"), &a), k.visits.len()), (None, 4));
-        assert_eq!(k.doubt(&by_code("AAAA-BBBB"), &b), Some(Doubt::Moved { name: "Bob's".into(), from: "a.example:7345".into() }));
-        assert_eq!(k.doubt(&by_code("AAAA-BBBB"), &[9; 16]), Some(Doubt::Changed { was: "Ann's".into() }));
-        let words = k.doubt(&by_code("CCCC-DDDD"), &a).unwrap().words(true);
-        assert!(words.contains("the code AAAA-BBBB") && !words.contains(CODE), "{words}");
+        // Hosts: friends are somewhere else each time, which is no news, and only the last place is kept.
+        let (one, two) = (by_code(&[7; 32]), by_code(&[8; 32]));
+        assert_eq!(k.doubt(&one, &a), None);
+        k.note(&one, &a, "Ann's");
+        assert_eq!((k.doubt(&one, &a), k.doubt(&two, &a), k.visits.len()), (None, None, 4));
+        k.note(&two, &a, "");
+        assert_eq!((k.doubt(&two, &a), k.visits.len()), (None, 4));
+        for other in [&b, &[9; 16]] { assert_eq!(k.doubt(&two, other), Some(Doubt::Changed { was: "Ann's".into() })); }
+        // By address it still is, also for a bay we have only been to with a code.
+        k.note(&one, &[5; 16], "Eve's");
+        let d = k.doubt("ws://c.example/", &[5; 16]).unwrap();
+        assert!(matches!(&d, Doubt::Moved { name, .. } if name == "Eve's") && d.words(false).contains("from a visit with a code"), "{d:?}");
         let back: Known = serde_json::from_str(&serde_json::to_string(&k).unwrap()).unwrap();
         assert_eq!(back, k);
     }

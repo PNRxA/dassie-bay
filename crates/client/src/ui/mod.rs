@@ -36,8 +36,8 @@ pub enum UiAction {
     /// Start the embedded server. `public` listens on the LAN/internet as well.
     StartLocal { bay: String, /** Name of its save file. */ file: String, public: bool, port: u16, password: String, profile: Profile, /** And give friends a code. */ online: bool },
     Join { to: To, password: String, profile: Profile },
-    /// `Join`, although this bay at this address does not fit what we remember.
-    JoinAnyway { to: To, password: String, profile: Profile, bay: BayId },
+    /// `Join`, although the bay does not fit what we remember of this `Way::place`.
+    JoinAnyway { to: To, password: String, profile: Profile, place: String, bay: BayId },
     /// Give friends a code for the bay we are in, which is ours; and take it back.
     HostOnline,
     StopOnline,

@@ -28,13 +28,16 @@ pub enum Way {
     Own(String),
     /// The URL of an address the player gave.
     Address(String),
-    /// Through Lilypad. The URL is where it listens on this computer just now, and nobody's business.
-    Code { code: String, url: String },
+    /// Through Lilypad, to the computer that has proven to own the key `host`. The URL is where Lilypad listens on this
+    /// computer just now, and nobody's business.
+    Code { host: HostKey, url: String },
 }
 impl Way {
     fn url(&self) -> &str { match self { Way::Own(u) | Way::Address(u) | Way::Code { url: u, .. } => u } }
     /// Under what we remember which bay it was.
-    pub fn place(&self) -> String { match self { Way::Own(u) | Way::Address(u) => u.clone(), Way::Code { code, .. } => crate::known::by_code(code) } }
+    pub fn place(&self) -> String { match self { Way::Own(u) | Way::Address(u) => u.clone(), Way::Code { host, .. } => crate::known::by_code(host) } }
+    /// Whom we sign for. Without a code there is nothing to go by.
+    fn host(&self) -> Option<&HostKey> { if let Way::Code { host, .. } = self { Some(host) } else { None } }
     /// Nobody can stand between us and this computer, and people keep more than one bay on it.
     fn at_home(&self, ws: &mut Socket) -> bool {
         match self {
@@ -236,7 +239,7 @@ fn session(mut ws: Socket, way: &Way, hello: &mut Hello, out: &Receiver<ClientMs
         return End::Doubt(greeting.bay, d);
     }
     let h = ClientMsg::Hello {
-        version: PROTOCOL_VERSION, content: greeting.content, key: hello.identity.public(), signature: hello.identity.answer(&greeting),
+        version: PROTOCOL_VERSION, content: greeting.content, key: hello.identity.public(), signature: hello.identity.answer(&greeting, way.host()),
         name: hello.name.clone(), appearance: hello.appearance.clone(), password: hello.password.clone(),
         old_token: Some(hello.old_token.clone()).filter(|t| home && !t.is_empty()),
     };
@@ -371,7 +374,7 @@ pub mod tests {
                 ws.send(Message::Binary(g.encode().into())).unwrap();
                 let hello = ws.read().unwrap().into_data();
                 let Ok(ClientMsg::Hello { key, signature, old_token, .. }) = decode(&hello) else { panic!("no hello") };
-                assert!(verify(&key, &signature, &g.challenge, &g.bay) && key == Identity::from_secret([1; 32]).public());
+                assert!(verify(&key, &signature, &g.challenge, &g.bay, None) && key == Identity::from_secret([1; 32]).public());
                 assert_eq!(old_token.as_deref(), Some("t"), "this computer may know us by it");
                 match round {
                     // Drop the line after the welcome: the client must come back by itself.

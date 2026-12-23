@@ -30,10 +30,12 @@ pub fn identity(who: &str) -> Identity {
     Identity::from_secret(b)
 }
 
-pub fn hello(g: &Greeting, who: &str, name: &str) -> ClientMsg {
+pub fn hello(g: &Greeting, who: &str, name: &str) -> ClientMsg { hello_by(g, None, who, name) }
+/// Having come to this host with a code.
+pub fn hello_by(g: &Greeting, host: Option<&HostKey>, who: &str, name: &str) -> ClientMsg {
     let me = identity(who);
     ClientMsg::Hello {
-        version: PROTOCOL_VERSION, content: content_fingerprint(), key: me.public(), signature: me.answer(g),
+        version: PROTOCOL_VERSION, content: content_fingerprint(), key: me.public(), signature: me.answer(g, host),
         name: name.into(), appearance: Appearance::default(), password: String::new(), old_token: None,
     }
 }
@@ -61,9 +63,10 @@ pub async fn next(ws: &mut WebSocketStream<MaybeTlsStream<TcpStream>>) -> Option
 }
 
 impl Bot {
-    pub async fn join(addr: SocketAddr, who: &str, name: &str) -> Bot {
+    pub async fn join(addr: SocketAddr, who: &str, name: &str) -> Bot { Bot::join_by(None, addr, who, name).await }
+    pub async fn join_by(host: Option<&HostKey>, addr: SocketAddr, who: &str, name: &str) -> Bot {
         let (mut ws, g) = knock(addr).await;
-        ws.send(Message::Binary(encode(&hello(&g, who, name)).into())).await.unwrap();
+        ws.send(Message::Binary(encode(&hello_by(&g, host, who, name)).into())).await.unwrap();
         let m = next(&mut ws).await;
         let Some(ServerMsg::Welcome { you, entity, save, world, .. }) = m else { panic!("expected welcome, got {m:?}") };
         let mut b = Bot {

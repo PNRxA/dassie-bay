@@ -69,11 +69,16 @@ tools/          Python generators for art, audio and maps (outputs are committed
   `Who` that comes with the door says at once who it is, and `net::next` lets nothing else out. Behind a door nobody is at home, nobody
   speaks for others with `X-Forwarded-For`, and every guest has limits of their own. Never give Lilypad the bay's own listener.
 - The game likewise decides by how it connected (`net::Way`) and not by the address: a bay joined with a code seems to be on this computer
-  but isn't. It gets no `old_token`, and is checked against the bays we know under `lilypad:CODE`. Its local address is never shown or saved.
-- A known bay under another code always raises the question of `known.rs`, before anything is signed or sent. Without it a host could pass a
-  friend's bay on and go in there as you: what is signed covers the challenge and the bay's id, but not whose computer we talk to.
+  but isn't. It gets no `old_token`, and what we know about it is filed under `lilypad:` and the host's key. Its local address is never shown or saved.
+- What a player signs to come in ends with the public key of the host they have reached with a code, or says that there is none
+  (`handshake.rs`). Lilypad has checked that key (`Joining::host_id`), and the door compares it with its own (`GuestDoor::host_from`), read
+  anew each time. So a host, or a Lilypad server, that passes a friend's bay on cannot go in there as you, and a known bay at another host
+  raises no question. The code would not do: the Lilypad server knows it, and it changes while guests are in. By address there is no such
+  proof, and `known.rs` asks. A new player has nothing to protect yet, and nothing proves the bay to the player.
 - Sending a guest away is a new code first and then the kick, or they would be back in between. The game never knocks again by itself.
 - `online.rs` holds all of Lilypad in the client.
+- A friend whose game has crashed comes back before anybody notices that their old line is dead. So Lilypad lets in more than the bay has
+  places (`lilypad_guests`), and the bay counts players and not lines (`Gate::sit`, `session::join`).
 
 ### Kinds of map
 Every map in `content/maps` is a template for a zone. The overworld and the caves exist once. `home_1..4` and `ranch_1..3` exist once per player, as `home:<player>` and

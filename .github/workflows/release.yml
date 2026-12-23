@@ -164,6 +164,8 @@ jobs:
       - name: Build
         env:
           LILYPAD_SERVER: ${{ vars.LILYPAD_SERVER || 'lilypad.mutablegames.com:5459/jg42sclivfgl5kh2spnekuntmyk4nuqwhruy72ift5ld3fvzrmzq' }}
+          # The oldest that Lilypad is known to run on. The same is in game/export_presets.cfg.
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
         run: cargo build --locked --release -p dassie-client -p dassie-server --target aarch64-apple-darwin --target x86_64-apple-darwin
       - name: Join both architectures and pack the server
         run: |

@@ -44,6 +44,8 @@ build_macos() {
     [ "$OS" = macos ] || die "the macOS library can only be built on a Mac; elsewhere use --no-build with a ready libdassie_client.dylib"
     if [ "$profile" = release ]; then flag=--release; fi
     mkdir -p "$ROOT/build"
+    # As in export_presets.cfg and the release workflow.
+    export MACOSX_DEPLOYMENT_TARGET=11.0
     for t in aarch64-apple-darwin x86_64-apple-darwin; do
         (cd "$ROOT" && rustup target add "$t")
         say "Building the macOS library ($t, $profile)"
