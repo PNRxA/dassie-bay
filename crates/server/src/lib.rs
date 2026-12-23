@@ -25,6 +25,6 @@ pub use server::{GuestDoor, JoinHook, ServerConfig, ServerHandle, TickHook, chec
 
 /// What the game is called among those that use Lilypad. Codes of one name do not work under another, so it never changes.
 pub const LILYPAD_GAME: &str = "dassie-bay";
-/// Guests at a time for a bay with `players` places. More than fit: who may stay when it gets crowded is for the bay to
-/// say, which knows old friends from strangers.
-pub fn lilypad_guests(players: usize) -> usize { players * 2 + 8 }
+/// Guests at a time where the bay has `seats` for them. Two more, because the bay counts players itself: a friend whose game
+/// has crashed is back before Lilypad has noticed that their old line is dead.
+pub fn lilypad_guests(seats: usize) -> usize { seats + 2 }

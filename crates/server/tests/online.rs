@@ -45,7 +45,7 @@ impl Online {
         let host = lily(&pond);
         let peers = host.peers();
         let door = b.server.open_door(Arc::new(move |a| peers.guest_ip(a))).unwrap();
-        let hosting = Arc::new(host.host(door.addr(), HostOptions { max_guests: lilypad_guests(b.players), ..Default::default() }));
+        let hosting = Arc::new(host.host(door.addr(), HostOptions { max_guests: lilypad_guests(b.players - 1), ..Default::default() }));
         let own = Arc::downgrade(&hosting);
         door.host_from(move || Some(*own.upgrade()?.host_id()?.as_bytes()));
         timeout(SOON, hosting.online()).await.unwrap().unwrap();

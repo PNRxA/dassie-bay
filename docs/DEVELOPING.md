@@ -64,14 +64,14 @@ To play with yourself, run `scripts/server.sh` and two games. Give the second it
 
 ### With a code
 The game needs the address of a [Lilypad](https://github.com/PNRxA/lilypad) server: `LILYPAD_SERVER` when it starts, or else when it is
-built. Without either, the online choices are greyed out. For tests, run one from a checkout of Lilypad; the tests of ours start their own.
+built. Without either, the online choices are greyed out. This one is for trying things out; tests start their own.
 ```sh
-cargo run -p lilypad-server -- --data /tmp/pond --public-host 127.0.0.1             # its log says the address
+cargo run -p dassie-server --example pond             # says the address
 LILYPAD_SERVER='<that address>' scripts/play.sh --host-online --save test
 ```
 Only the build steps of the release workflow set an address, which the repository variable `LILYPAD_SERVER` replaces. Everything else,
 CI included, does without or uses a server of its own. The address is for the game: `dassie-server` takes one from its operator only.
-For a newer Lilypad change the tag in `Cargo.toml`, for both crates.
+For a newer Lilypad change the tag in `Cargo.toml`, for both crates, and run `scripts/quit.sh`: it quits while the Lilypad server is silent.
 
 ## Content and assets
 `content/*.json` is compiled into both programs, so a change needs a rebuild. `cargo test -p dassie-shared` checks references, story order

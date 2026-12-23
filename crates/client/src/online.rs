@@ -83,7 +83,7 @@ impl Online {
         self.host = Some(self.lily().and_then(|lily| {
             let peers = lily.peers();
             let door = open(Arc::new(move |addr| peers.guest_ip(addr)))?;
-            let hosting = Arc::new(lily.host(door.addr(), HostOptions { max_guests: lilypad_guests(ServerConfig::default().max_players), relay_only, ..Default::default() }));
+            let hosting = Arc::new(lily.host(door.addr(), HostOptions { max_guests: lilypad_guests(ServerConfig::default().max_players - 1), relay_only, ..Default::default() }));
             let own = Arc::downgrade(&hosting);
             door.host_from(move || Some(*own.upgrade()?.host_id()?.as_bytes()));
             Ok(Hosted { hosting, door, note: String::new() })

@@ -22,9 +22,6 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
-[target.'cfg(unix)'.dependencies]
-libc = "0.2"
-
 [dev-dependencies]
 lilypad-server.workspace = true
 iroh-base = { version = "1.7", default-features = false, features = ["key"] }
