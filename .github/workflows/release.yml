@@ -138,7 +138,8 @@ jobs:
   macos:
     name: macOS library and server
     needs: version
-    runs-on: macos-latest
+    # Builds for both kinds of Mac. The machines with Apple silicon (macos-latest) are often all taken.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       VERSION: ${{ needs.version.outputs.version }}
