@@ -208,8 +208,7 @@ impl Title {
             let ips = if cx.book.fake { vec!["192.168.1.24".to_string()] } else { book::local_addresses() };
             let shown = ips.first().cloned().unwrap_or_else(|| "this computer".into());
             rows.extend([
-                label_row("Password", entry(&pw, "None: anyone with the address may visit", 32, |s: &mut Title, v| s.password = Some(v))),
-                label_row("Port", row_of(6, vec![entry(&port, &DEFAULT_PORT.to_string(), 5, |s: &mut Title, v| s.port = Some(v)), space()])),
+                label_row("Password", row_of(6, vec![entry(&pw, "None: anyone may visit", 32, |s: &mut Title, v| s.password = Some(v)).grow(), t("Port").mid(), entry(&port, &DEFAULT_PORT.to_string(), 5, |s: &mut Title, v| s.port = Some(v))]).grow()),
                 card(col_of(3, vec![
                     row_of(5, vec![dim("At home, friends join"), tc(&format!("{shown}:{port}"), col::ORANGE), space()]),
                     para("From further away, open this port on your router and share your public address. The bay is open while you are playing.", wide(270.0), col::SOFT),
@@ -251,7 +250,7 @@ impl Title {
             };
             // There is no typing on a gamepad, and codes come by message anyway.
             let paste = button("Paste", |s: &mut Title, cx| { s.code = clean_text(&godot::classes::DisplayServer::singleton().clipboard_get().to_string(), 40); s.error.clear(); cx.sfx("ui_click"); });
-            body.push(label_row("Code", row_of(3, vec![entry_with(&self.code, "7K3M-QX9D", 40, false, |s: &mut Title, _, v| s.code = v, go).key("code").first().grow(), paste])));
+            body.push(label_row("Code", row_of(3, vec![entry_with(&self.code, "7K3M-QX9D", 40, false, |s: &mut Title, _, v| s.code = v, go).key("code").first().grow(), paste]).grow()));
             password = entry_with(&self.join_password.clone().unwrap_or_default(), "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go);
             visit = primary("Visit", go);
         } else {
@@ -278,7 +277,7 @@ impl Title {
             scroll("servers", col_of(2, rows)),
             row_of(4, vec![visit.grow(), button("Back", |s: &mut Title, _| s.go(Mode::Main)).grow()]),
         ]);
-        centred(window::<Title>(300.0, 200.0, "icon_travel", "Join friends", vec![], col_of(5, body)))
+        centred(window::<Title>(300.0, 226.0, "icon_travel", "Join friends", vec![], col_of(5, body)))
     }
 
     fn creator(&mut self, cx: &mut Cx) -> Gd<Control> {

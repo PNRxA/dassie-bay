@@ -54,7 +54,7 @@ impl Screen for OnlineScreen {
                 rows_line(name, how, c)
             }).collect();
             rows.push(scroll("guests", col_of(1, list)));
-            if h.guests.iter().any(|g| !g.line.direct) { rows.push(para("Relayed: by way of the online server, because the two networks don't connect directly.", w, col::SOFT)); }
+            if h.state == State::Online && h.guests.iter().any(|g| !g.line.direct) { rows.push(para("Relayed: by way of the online server, because the two networks don't connect directly.", w, col::SOFT)); }
         }
         let stop = |cx: &mut Cx, guests: bool| {
             if !guests { return cx.act(UiAction::StopOnline); }
@@ -68,7 +68,7 @@ impl Screen for OnlineScreen {
         b.push(close());
         rows.push(row_of(4, b));
         // As tall as the list needs, up to what fits.
-        let tall = if h.guests.len() > 3 { 226.0 } else if some { 150.0 + 18.0 * h.guests.len() as f32 } else { 0.0 };
+        let tall = if some { (158.0 + 18.0 * h.guests.len() as f32).min(236.0) } else { 0.0 };
         centred(window::<OnlineScreen>(300.0, tall, "icon_friends", "Playing online", vec![], col_of(6, rows)))
     }
     fn msg(&mut self, _: &ServerMsg, _: &mut Cx) -> bool { false }

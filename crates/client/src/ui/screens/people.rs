@@ -112,8 +112,9 @@ impl Screen for Players {
         match &cx.hosting {
             Some((port, pw)) => {
                 let ip = if cx.book.fake { "192.168.1.24".into() } else { crate::ui::book::local_addresses().first().cloned().unwrap_or_default() };
-                side.push(card(col_of(4, vec![t("Friends can join at"), tc(&format!("{ip}:{port}"), col::ORANGE), dim(&if pw.is_empty() { "No password".to_string() } else { format!("Password: {pw}") })])));
-                if code.is_none() { side.push(para("Copy it, send it, put the kettle on.", wide(130.0), col::SOFT)); }
+                let at = if online.host.is_some() { "At home, friends join at" } else { "Friends can join at" };
+                side.push(card(col_of(4, vec![t(at), tc(&format!("{ip}:{port}"), col::ORANGE), dim(&if pw.is_empty() { "No password".to_string() } else { format!("Password: {pw}") })])));
+                if online.host.is_none() { side.push(para("Copy it, send it, put the kettle on.", wide(130.0), col::SOFT)); }
                 let full = format!("{ip}:{port}");
                 side.push(button("Copy address", move |_: &mut Players, cx| { godot::classes::DisplayServer::singleton().clipboard_set(&full); cx.sfx("coin"); cx.keep(); }));
             }
@@ -129,7 +130,9 @@ impl Screen for Players {
             if let Some(code) = &h.code { c.push(hc(code, col::ORANGE)); }
             if h.state != State::Online { let (w, col_) = state_word(&h.state); c.push(tc(w, col_)); }
             side.push(card(col_of(4, c)));
-            if let Some(code) = code { side.push(copy_code::<Players>(code)); }
+            // With an address there as well it gets tight, and the next window has the button too.
+            if let (Some(code), None) = (code, &cx.hosting) { side.push(copy_code::<Players>(code)); }
+            if cx.hosting.is_some() { side.remove(1); } // How many are here is plain to see, and large lettering needs the room.
             side.push(button("Playing online…", |_: &mut Players, cx| cx.over(OnlineScreen)));
         } else if online.own {
             side.push(button("Host online", |_: &mut Players, cx| cx.over(OnlineScreen)).off(online.off.is_some()));
