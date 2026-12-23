@@ -321,7 +321,7 @@ impl Resident {
             match &q.steps[0].goal {
                 Goal::Deliver { npc, what, count } if !what.starts_with("tag:") => { to = npc.clone(); self.ask(&format!("give NAME {what} {count}")).await; }
                 Goal::Talk { npc } => { let npc = npc.clone(); self.talk(&npc).await; }
-                Goal::Emote { near_npc } => { let npc = near_npc.clone(); self.talk(&npc).await; self.say(ClientMsg::Emote(Emote::Wave)).await; }
+                Goal::Emote { near_npc, .. } => { let npc = near_npc.clone(); self.talk(&npc).await; self.say(ClientMsg::Emote(Emote::Wave)).await; }
                 _ => { self.say(ClientMsg::DropFavour(id.clone())).await; if !self.b.me.quests.active.contains_key(&id) { self.did("favour put down"); } continue; }
             }
             self.talk(&to).await;
