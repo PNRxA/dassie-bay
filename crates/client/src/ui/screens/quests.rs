@@ -224,13 +224,26 @@ pub fn building(s: &ClientState) -> Option<&'static ProjectDef> {
     let mut open = None;
     for d in content().quests.values().filter(|d| d.kind == QuestKind::Main && !q.done.contains(&d.id)) {
         let mut unmet = d.requires.iter().filter(|r| !met(r, s)).peekable();
-        if q.active.contains_key(&d.id) || unmet.peek().is_none() { return None; }
+        if unmet.peek().is_none() && !q.active.contains_key(&d.id) { return None; }
+        if q.active.contains_key(&d.id) { if d.steps.iter().any(|t_| matches!(t_.goal, Goal::Hatch { .. })) { continue; } return None; }
         if let (Some(Requirement::Project { project }), None) = (unmet.next(), unmet.next()) { open = open.or(content().projects.get(project)); }
     }
     open
 }
+/// The quest being followed. One that only mornings can move on, with its egg already in the nest, makes room for the rest of the story.
+pub fn followed(s: &ClientState) -> Option<&'static QuestDef> {
+    let q = &s.me.quests;
+    let d = q.tracked.as_ref().filter(|t_| q.active.contains_key(*t_)).and_then(|t_| content().quests.get(t_))?;
+    let p = &q.active[&d.id];
+    let sleeping = !p.ready && s.me.nest.egg.is_some() && matches!(d.steps.get(p.step).map(|t_| &t_.goal), Some(Goal::Hatch { .. }));
+    // Another page of the story that is open already comes before one that nobody has turned yet.
+    let other = || q.active.keys().filter(|id| **id != d.id).filter_map(|id| content().quests.get(id)).find(|o| o.kind == QuestKind::Main);
+    if !sleeping { return Some(d); }
+    if let Some(o) = other() { return Some(o); }
+    (waiting(s).first().is_none_or(|w| w.kind != QuestKind::Main) && building(s).is_none()).then_some(d)
+}
 /// The one to suggest when nothing else is being followed. A smaller matter does not take the place of the story.
-pub fn next_up(s: &ClientState) -> Option<&'static QuestDef> { if s.me.quests.tracked.is_some() { None } else { waiting(s).first().copied().filter(|d| d.kind == QuestKind::Main || building(s).is_none()) } }
+pub fn next_up(s: &ClientState) -> Option<&'static QuestDef> { if followed(s).is_some() { None } else { waiting(s).first().copied().filter(|d| d.kind == QuestKind::Main || building(s).is_none()) } }
 /// What it still takes and where its board is, in the words of the quest that sent you there.
 pub fn building_words(d: &ProjectDef, s: &ClientState) -> String {
     let given = s.world.projects.get(&d.id).cloned().unwrap_or_default();

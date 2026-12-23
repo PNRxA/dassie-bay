@@ -329,14 +329,14 @@ pub(super) type Tracked = (String, String, Option<(u32, u32)>, bool);
 /// The quest being followed.
 pub(super) fn tracked(s: &ClientState) -> Option<Tracked> {
     let q = &s.me.quests;
-    let Some(id) = q.tracked.as_ref().filter(|t| q.active.contains_key(*t)) else {
-        if q.tracked.is_none() && let Some(d) = super::screens::building(s) { return Some((d.name.clone(), super::screens::building_words(d, s), None, false)); }
+    let Some(d) = super::screens::followed(s) else {
+        if let Some(d) = super::screens::building(s) { return Some((d.name.clone(), super::screens::building_words(d, s), None, false)); }
         return super::screens::next_up(s).map(|d| ("Somebody's waiting".into(), about(format!("{} would like a word", text::npc_name(&d.giver)), &d.giver, s), None, false));
     };
-    let d = content().quests.get(id)?;
-    let p = q.active.get(id)?;
+    let p = q.active.get(&d.id)?;
     let (mut step, n) = text::quest_step(d, p, &s.world.big_dig);
-    let talk = d.steps.get(p.step).is_some_and(|q| matches!(q.goal, Goal::Talk { .. }));
+    // Somebody to talk to, or to bring what is in the bag already.
+    let talk = d.steps.get(p.step).is_some_and(|q| match &q.goal { Goal::Talk { .. } => true, Goal::Deliver { count, .. } => p.count >= *count, _ => false });
     if (p.ready || talk) && let Some(who) = text::quest_npc(d, p) { step = about(step, &who, s); }
     Some((d.name.clone(), step, n, p.ready))
 }
@@ -716,9 +716,9 @@ mod tests {
         let c = content();
         let mut said = 0;
         for q in c.quests.values() {
-            for (step, d) in q.steps.iter().enumerate().filter(|(_, d)| matches!(d.goal, Goal::Talk { .. })) {
+            for (step, d) in q.steps.iter().enumerate().filter(|(_, d)| text::goal_npc(&d.goal).is_some_and(|n| !n.is_empty()) && matches!(d.goal, Goal::Talk { .. } | Goal::Deliver { .. })) {
                 let mut s = ClientState::default();
-                s.me.quests.active.insert(q.id.clone(), QuestProgress { step, ..Default::default() });
+                s.me.quests.active.insert(q.id.clone(), QuestProgress { step, count: text::goal_count(&d.goal), ..Default::default() });
                 s.me.quests.tracked = Some(q.id.clone());
                 for hour in 0..24 {
                     for weather in [Weather::Sunny, Weather::Rain] {
@@ -774,5 +774,26 @@ mod tests {
             said += 1;
         }
         assert!(said >= 8, "{said}");
+    }
+
+    /// An egg takes days. Whoever follows it is told who else is waiting, and what else is open, in the meantime.
+    #[test]
+    fn an_egg_in_the_nest_does_not_hold_up_the_story() {
+        let mut s = ClientState::default();
+        for (id, q) in &content().quests { if q.requires.iter().any(|r| matches!(r, Requirement::Quest { quest } if quest == "the_sun_pearl")) && q.kind == QuestKind::Main { let mut todo = vec![id.as_str()]; while let Some(x) = todo.pop() { for r in &content().quests[x].requires { match r {
+            Requirement::Quest { quest } => { s.me.quests.done.insert(quest.clone()); todo.push(quest); }
+            Requirement::Project { project } => { s.world.projects.entry(project.clone()).or_default().done = true; }
+            _ => {}
+        } } } } }
+        s.me.quests.active.insert("a_warm_place".into(), QuestProgress::default());
+        s.me.quests.tracked = Some("a_warm_place".into());
+        assert_eq!(tracked(&s).unwrap().0, "A Warm Place", "there is something to do about it");
+        s.me.nest.egg = Some("mossy_egg".into());
+        let shown = tracked(&s).unwrap();
+        assert!(shown.0 == "Somebody's waiting" && shown.1.contains("Saltwick"), "{shown:?}");
+        s.me.quests.active.insert("the_dark_lighthouse".into(), QuestProgress::default());
+        assert_eq!(tracked(&s).unwrap().0, "The Dark Lighthouse");
+        s.me.quests.active.get_mut("a_warm_place").unwrap().ready = true;
+        assert_eq!(tracked(&s).unwrap().0, "A Warm Place");
     }
 }
