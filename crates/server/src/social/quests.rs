@@ -102,6 +102,13 @@ pub fn offers(g: &Game, p: PlayerId, npc: &str) -> Vec<Id> {
 /// Is a neighbour waiting with the next page of the bay's own story? Then nothing smaller takes its place on the screen by itself.
 fn story_waits(g: &Game, p: PlayerId) -> bool { g.c.quests.values().any(|q| q.kind == QuestKind::Main && offerable(g, p, q)) }
 
+/// Or does it wait for something that the bay has yet to finish building? The tracker says so when it is left free.
+fn story_builds(g: &Game, p: PlayerId) -> bool {
+    let Some(s) = g.save(p) else { return false };
+    g.c.quests.values().any(|q| q.kind == QuestKind::Main && !s.quests.done.contains(&q.id) && !s.quests.active.contains_key(&q.id)
+        && q.requires.iter().filter(|r| !g.meets(p, r)).all(|r| matches!(r, Requirement::Project { .. })))
+}
+
 fn begin(g: &mut Game, p: PlayerId, id: &str) {
     let main = g.c.quests.get(id).is_some_and(|q| q.kind == QuestKind::Main);
     let waits = story_waits(g, p);
@@ -276,7 +283,7 @@ fn finish(g: &mut Game, p: PlayerId, q: &'static QuestDef, npc: &str) -> Option<
 /// `id` is over: what to follow instead, if it was that.
 fn follow_on(g: &mut Game, p: PlayerId, id: &str) {
     let c = g.c;
-    let waits = story_waits(g, p);
+    let waits = story_waits(g, p) || story_builds(g, p);
     let Some(s) = g.save_mut(p) else { return };
     if s.quests.tracked.as_deref() != Some(id) { return; }
     let main = |id: &&Id| c.quests.get(*id).is_some_and(|q| q.kind == QuestKind::Main);
@@ -497,6 +504,29 @@ mod tests {
         begin(&mut g, p, "two");
         let two = &g.c.quests["two"];
         complete(&mut g, p, two);
+        assert_eq!(tracked(&g).as_deref(), Some("rug"));
+    }
+
+    /// Between putting the first pebble in and the last there is no quest, and the screen must not hide that behind an errand.
+    #[test]
+    fn an_errand_never_hides_what_the_story_is_building() {
+        let (mut g, p, _rx) = setup(json!([
+            quest("one", json!({"kind": "main", "steps": [{"text": "", "goal": {"type": "chop", "count": 1}}]})),
+            quest("two", json!({"kind": "main", "requires": [{"type": "quest", "quest": "one"}, {"type": "project", "project": "fix_fountain"}]})),
+            quest("rug", json!({"kind": "side"})),
+        ]));
+        let tracked = |g: &Game| g.save(p).unwrap().quests.tracked.clone();
+        begin(&mut g, p, "rug");
+        begin(&mut g, p, "one");
+        let (one, rug) = (&g.c.quests["one"], &g.c.quests["rug"]);
+        complete(&mut g, p, one);
+        assert_eq!(tracked(&g), None, "the fountain comes next");
+        g.save_mut(p).unwrap().quests.tracked = Some("rug".into());
+        complete(&mut g, p, rug);
+        assert_eq!(tracked(&g), None);
+        // Whoever takes something on by themselves gets to see it.
+        g.save_mut(p).unwrap().quests.done.remove("rug");
+        begin(&mut g, p, "rug");
         assert_eq!(tracked(&g).as_deref(), Some("rug"));
     }
 

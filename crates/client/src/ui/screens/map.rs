@@ -84,6 +84,8 @@ fn diary(n: &'static NpcDef, s: &ClientState) -> Option<(&'static ScheduleDef, u
     let e = day.iter().rfind(|e| e.hour <= h).or(day.last())?;
     Some((e, day.iter().find(|e| e.hour > h).or(day.first())?.hour))
 }
+#[cfg(debug_assertions)]
+pub fn pinned(npc: &str, s: &ClientState) -> Option<((f32, f32), String)> { npc_spot(npc, s).map(|p| (p, npc_place(npc, s).unwrap_or_default())) }
 fn npc_spot(npc: &str, s: &ClientState) -> Option<(f32, f32)> { whereabouts(npc, s).map(|w| w.1) }
 /// Corners of the bay that people know by name, closer than a region.
 const CORNERS: [(&str, &str); 10] = [("dock", "The dock"), ("dock_end", "The end of the dock"), ("plaza_bench", "The plaza"), ("plaza", "The plaza"), ("plaza_stage", "The plaza"),
@@ -197,6 +199,13 @@ fn my_place(s: &ClientState) -> Option<(f32, f32)> {
     m.spots.get(&spot).map(|p| (p.x, p.y))
 }
 
+/// Where the board of something to build together stands.
+pub fn map_board(project: &str) -> Option<(f32, f32)> {
+    let c = content();
+    let of = |k: &Id| matches!(c.objects.get(k).map(|o| &o.interact), Some(Interact::ProjectBoard { project: p }) if p == project);
+    c.maps.get("overworld")?.objects.iter().find(|o| of(&o.kind)).map(|o| (o.x as f32 + 0.5, o.y as f32))
+}
+
 #[derive(Default)]
 pub struct MapScreen { zoom: bool, look: Option<(f32, f32)> }
 impl MapScreen { pub fn close_up() -> MapScreen { MapScreen { zoom: true, look: None } } }
@@ -224,6 +233,10 @@ impl Screen for MapScreen {
             let n = text::npc_name(&d.giver);
             note = format!("{n} would like a word.");
             if let Some((x, y)) = npc_spot(&d.giver, s) { pins.push(Pin { x, y, what: What::Quest(n) }); }
+        }
+        if q.tracked.is_none() && let Some(d) = super::quests::building(s) {
+            note = format!("{}. {}.", d.name, super::quests::building_words(d, s));
+            if let Some((x, y)) = map_board(&d.id) { pins.push(Pin { x, y, what: What::Quest(d.name.clone()) }); }
         }
         let me = my_place(s);
         if let Some((x, y)) = me { pins.push(Pin { x, y, what: What::Me(s.me.appearance.clone()) }); }

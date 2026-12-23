@@ -325,11 +325,12 @@ fn about(words: String, npc: &str, s: &ClientState) -> String {
 }
 
 /// Name, step, count, ready.
-type Tracked = (String, String, Option<(u32, u32)>, bool);
+pub(super) type Tracked = (String, String, Option<(u32, u32)>, bool);
 /// The quest being followed.
-fn tracked(s: &ClientState) -> Option<Tracked> {
+pub(super) fn tracked(s: &ClientState) -> Option<Tracked> {
     let q = &s.me.quests;
     let Some(id) = q.tracked.as_ref().filter(|t| q.active.contains_key(*t)) else {
+        if q.tracked.is_none() && let Some(d) = super::screens::building(s) { return Some((d.name.clone(), super::screens::building_words(d, s), None, false)); }
         return super::screens::next_up(s).map(|d| ("Somebody's waiting".into(), about(format!("{} would like a word", text::npc_name(&d.giver)), &d.giver, s), None, false));
     };
     let d = content().quests.get(id)?;
@@ -739,5 +740,39 @@ mod tests {
         s.me.quests.tracked = Some("welcome_to_the_bay".into());
         s.world.time = 21.0 * 60.0 + 40.0;
         assert_eq!(tracked(&s).unwrap().1, "Say hello to Nibbles, just west of the plaza (now at the plaza)");
+    }
+
+    /// Every stretch between two quests in which the bay has something to finish building: the screen says what, how much and where.
+    #[test]
+    fn the_tracker_says_what_the_story_is_building() {
+        let c = content();
+        let mut said = 0;
+        for q in c.quests.values().filter(|q| q.kind == QuestKind::Main) {
+            let Some(project) = q.requires.iter().find_map(|r| match r { Requirement::Project { project } => Some(project), _ => None }) else { continue };
+            let mut s = ClientState::default();
+            // Everything up to here, and whatever else could be done by now.
+            let mut todo: Vec<&str> = q.requires.iter().filter_map(|r| match r { Requirement::Quest { quest } => Some(quest.as_str()), _ => None }).collect();
+            while let Some(id) = todo.pop() {
+                if !s.me.quests.done.insert(id.into()) { continue; }
+                for r in &c.quests[id].requires { match r {
+                    Requirement::Quest { quest } => todo.push(quest),
+                    Requirement::Project { project } => { s.world.projects.entry(project.clone()).or_default().done = true; }
+                    _ => {}
+                } }
+            }
+            while let Some(d) = super::super::screens::waiting(&s).into_iter().find(|d| d.kind == QuestKind::Main) { s.me.quests.done.insert(d.id.clone()); }
+            let d = &c.projects[project];
+            let shown = tracked(&s).unwrap_or_else(|| panic!("nothing before {}", q.id));
+            assert_eq!(shown.0, d.name, "{}", q.id);
+            assert!(shown.1.starts_with("Still needs ") && shown.1.contains(", at ") && quest_lines(&shown, 150.0, &|s| s.chars().count() as f32 * 6.0).len() <= 6, "{}", shown.1);
+            assert!(super::super::screens::map_board(project).is_some(), "{project} has no board");
+            // What was given is no longer asked for, and once it stands a neighbour has the next page.
+            s.world.projects.insert(project.clone(), ProjectState { pebbles: d.pebbles, ..Default::default() });
+            assert!(!tracked(&s).unwrap().1.contains("pebbles"));
+            s.world.projects.get_mut(project).unwrap().done = true;
+            assert_eq!(tracked(&s).unwrap().0, "Somebody's waiting", "{}", q.id);
+            said += 1;
+        }
+        assert!(said >= 8, "{said}");
     }
 }

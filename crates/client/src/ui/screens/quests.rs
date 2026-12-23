@@ -64,7 +64,11 @@ impl Screen for QuestLog {
             chip(&format!("Doing ({})", q.active.len()), !self.finished, |s: &mut QuestLog, _| s.finished = false).key("doing"),
             chip(&format!("Done ({})", q.done.len() + favours.len()), self.finished, |s: &mut QuestLog, _| s.finished = true).key("done"),
         ]);
-        let list = if rows.is_empty() { nothing(&if self.finished { "Nothing finished yet. No hurry at all.".to_string() } else { waiting(cx.s).first().map_or("No quests just now. Look for a neighbour with a ! above them.".into(), |d| format!("{} would like a word. Look for the ! above them.", text::npc_name(&d.giver))) }, 150.0) } else { scroll("quests", col_of(1, rows)) };
+        let list = if rows.is_empty() { nothing(&if self.finished { "Nothing finished yet. No hurry at all.".to_string() } else { match (building(cx.s), waiting(cx.s).first()) {
+            (Some(d), _) => format!("{}. {}.", d.name, building_words(d, cx.s)),
+            (_, Some(d)) => format!("{} would like a word. Look for the ! above them.", text::npc_name(&d.giver)),
+            _ => "No quests just now. Look for a neighbour with a ! above them.".into(),
+        } }, 150.0) } else { scroll("quests", col_of(1, rows)) };
         let mut side: Kids = vec![];
         if let Some(d) = self.sel.get().and_then(|s| c.quests.get(s)) {
             side.push(row_of(6, vec![portrait(&d.giver, 0, 1.0), col_of(3, vec![
@@ -214,8 +218,28 @@ pub fn asking(s: &ClientState) -> Vec<&'static QuestDef> {
     let busy = waiting(s);
     favours::open(content(), &s.me, s.time(), &|r| met(r, s), &|npc| busy.iter().any(|b| b.giver == npc)).iter().filter_map(|id| content().quests.get(id)).collect()
 }
-/// The one to suggest when nothing else is being followed.
-pub fn next_up(s: &ClientState) -> Option<&'static QuestDef> { if s.me.quests.tracked.is_some() { None } else { waiting(s).first().copied() } }
+/// What the bay's own story waits for when no neighbour can take it any further: something that everybody builds together.
+pub fn building(s: &ClientState) -> Option<&'static ProjectDef> {
+    let q = &s.me.quests;
+    let mut open = None;
+    for d in content().quests.values().filter(|d| d.kind == QuestKind::Main && !q.done.contains(&d.id)) {
+        let mut unmet = d.requires.iter().filter(|r| !met(r, s)).peekable();
+        if q.active.contains_key(&d.id) || unmet.peek().is_none() { return None; }
+        if let (Some(Requirement::Project { project }), None) = (unmet.next(), unmet.next()) { open = open.or(content().projects.get(project)); }
+    }
+    open
+}
+/// The one to suggest when nothing else is being followed. A smaller matter does not take the place of the story.
+pub fn next_up(s: &ClientState) -> Option<&'static QuestDef> { if s.me.quests.tracked.is_some() { None } else { waiting(s).first().copied().filter(|d| d.kind == QuestKind::Main || building(s).is_none()) } }
+/// What it still takes and where its board is, in the words of the quest that sent you there.
+pub fn building_words(d: &ProjectDef, s: &ClientState) -> String {
+    let given = s.world.projects.get(&d.id).cloned().unwrap_or_default();
+    let mut left: Vec<String> = Some(d.pebbles.saturating_sub(given.pebbles)).filter(|n| *n > 0).map(|n| format!("{} pebbles", text::commas(n))).into_iter().collect();
+    left.extend(d.items.iter().filter_map(|(i, n)| Some((i, n.saturating_sub(given.items.get(i).copied().unwrap_or(0)))).filter(|x| x.1 > 0)).map(|(i, n)| format!("{n} {}", text::item_name(i))));
+    if left.len() > 4 { left.truncate(3); left.push("more".into()); }
+    let at = content().quests.values().flat_map(|q| &q.steps).find(|t_| matches!(&t_.goal, Goal::Contribute { project, .. } if *project == d.id)).and_then(|t_| t_.text.split_once(", ")).map_or("at its board", |t_| t_.1);
+    format!("Still needs {}, {at}", text::list(&left, "and"))
+}
 
 /// A tight `- n +` that moves `by` at a time (ten times that with Shift).
 fn stepper_by<S: Screen>(n: u32, max: u32, by: u32, f: impl Fn(&mut S, u32) + 'static, key: &str) -> Gd<Control> {

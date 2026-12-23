@@ -33,7 +33,9 @@ impl Drive {
     pub fn heard(&mut self, m: &ServerMsg) {
         if !self.log || matches!(m, ServerMsg::Snapshot(_) | ServerMsg::Clock { .. } | ServerMsg::Pong(_)) { return; }
         let mut s = format!("{m:?}");
-        if s.len() > 700 { s = s.chars().take(700).collect(); }
+        // What is said is there to be read, all of it.
+        let most = if matches!(m, ServerMsg::Dialogue(_)) { 4000 } else { 700 };
+        if s.len() > most { s = s.chars().take(most).collect(); }
         godot_print!("< {s}");
     }
 }
@@ -119,6 +121,13 @@ impl App {
                 let Some(w) = &mut self.world else { return true };
                 match w.find(&self.state, what) { Some(p) => { let ok = w.go(&self.state, p, d); godot_print!("near {arg}: {ok} at {:.1},{:.1}", p.x, p.y); } None => godot_print!("near {arg}: nowhere") }
             }
+            // Only a look: where the nearest one is.
+            "find" => { let p = self.world.as_ref().and_then(|w| w.find(&self.state, arg)); godot_print!("find {arg} {}", p.map_or("nowhere".into(), |p| format!("{:.1}@{:.1}", p.x, p.y))); }
+            // The hotbar key of whatever slot holds it.
+            "inhand" => match self.state.me.inventory.slots.iter().position(|q| q.as_ref().is_some_and(|q| q.item == arg)) {
+                Some(i) if i < 10 => { self.script.steps.push_front(format!("hotbar_{}", i + 1)); godot_print!("inhand {arg}: {i}"); }
+                i => godot_print!("inhand {arg}: not in the hotbar {i:?}"),
+            },
             "do" => if let Some(w) = &mut self.world { let r = w.act_on(&self.state, arg); godot_print!("do {arg}: {r:?}"); self.script.wait = 0.35; },
             "msg" => match serde_json::from_str::<ClientMsg>(arg) { Ok(m) => self.send(m), Err(e) => godot_print!("msg: {e}") },
             // Any scene, as if a neighbour had just shared it.
@@ -140,6 +149,9 @@ impl App {
                     godot_print!("focus {name} #{}", if f.has_meta("k") { f.get_meta("k").to_string() } else { String::new() });
                 }
                 if self.ui().captures_input() && self.ui().words().is_empty() { godot_print!("ui 0,0 (talking)"); } godot_print!("ui end"); }
+            // The tracker's own words, and `who:granny`: the pin on the map.
+            "hud" => { let w = self.ui.as_ref().map(|u| u.tracker(&self.state)).unwrap_or_default(); godot_print!("hud {w}"); }
+            "who" => { let w = self.ui.as_ref().map(|u| u.pinned(arg, &self.state)).unwrap_or_default(); godot_print!("who {arg} {w}"); }
             "prompt" => godot_print!("prompt {:?}", self.state.prompt),
             "dump" => {
                 let s = &self.state;

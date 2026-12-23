@@ -437,8 +437,9 @@ impl Ui {
         let mut chosen_row = None;
         if let Some(mut c) = wanted.or(by_key).or(by_index).or(first).or(chosen).or(any).or(stop) {
             c.grab_focus();
+            // A name that is only a suggestion makes way for the first letter typed.
             chosen_row = Some(c.clone());
-            if !matches!(at, Some((_, _, Some(_)))) && let Ok(mut e) = c.clone().try_cast::<LineEdit>() { let n = e.get_text().len() as i32; e.edit(); e.set_caret_column(n); }
+            if !matches!(at, Some((_, _, Some(_)))) && let Ok(mut e) = c.clone().try_cast::<LineEdit>() { let n = e.get_text().len() as i32; e.edit(); e.set_caret_column(n); e.select_all(); }
             if let Some((_, _, Some((col, line)))) = at {
                 if let Ok(mut e) = c.clone().try_cast::<LineEdit>() { e.set_caret_column(col); e.edit(); }
                 if let Ok(mut e) = c.try_cast::<TextEdit>() { e.set_caret_line(line); e.set_caret_column(col); }
@@ -559,6 +560,15 @@ impl Ui {
         });
         out
     }
+
+    /// For scripted tests: what the tracker says now.
+    #[cfg(debug_assertions)]
+    pub fn tracker(&self, s: &ClientState) -> String {
+        match hud::tracked(s) { Some((name, step, n, ready)) => format!("{name} | {step} | {} | {}", n.map_or("-".into(), |n| format!("{} of {}", n.0, n.1)), if ready { "ready" } else { "-" }), None => "nothing".into() }
+    }
+    /// For scripted tests: where the map pins a neighbour, and the words for it.
+    #[cfg(debug_assertions)]
+    pub fn pinned(&self, npc: &str, s: &ClientState) -> String { screens::pinned(npc, s).map_or("nowhere".into(), |((x, y), w)| format!("{x:.1}@{y:.1} {w}")) }
 
     /// While true the world ignores movement and tools.
     pub fn captures_input(&self) -> bool { !self.stack.is_empty() || self.deaf > 0.0 || self.hud.captures() || self.phase != Phase::Playing }
