@@ -9,6 +9,7 @@
   "loves": ["pearl_oyster", "bluebell", "seaweed_wrap", "founders_cup", "sunflower"],
   "likes": ["tag:plant", "kelp", "tag:shell", "mosaic_tile", "clay_pot"],
   "dislikes": ["tag:silly", "coal"],
+  "festival_after": "down_the_rope",
   "schedule": [
    {"hour": 6, "spot": "marlow_garden", "zone": "sunken_garden", "activity": "work"},
    {"hour": 11, "spot": "coral_terraces", "zone": "sunken_garden", "activity": "wander"},

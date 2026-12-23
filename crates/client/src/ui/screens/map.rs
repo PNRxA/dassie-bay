@@ -68,6 +68,11 @@ fn region_centres(m: &WorldMap) -> Vec<(Id, f32, f32)> {
 fn waits(npc: &str, s: &ClientState) -> Option<&'static Id> {
     s.me.quests.active.iter().filter_map(|(id, p)| content().quests.get(id)?.meeting(p)).find(|(_, host, _)| *host == npc).map(|m| m.0)
 }
+/// Is this neighbour at the festival that is on?
+fn celebrates(npc: &str, s: &ClientState) -> bool {
+    let q = &s.me.quests;
+    s.world.festival.is_some() && content().npcs.get(npc).and_then(|n| n.festival_after.as_ref()).is_none_or(|id| q.done.contains(id) && !q.active.contains_key(id))
+}
 /// Where a neighbour is right now by their diary: the place's id, and the spot in the overworld to walk to.
 fn whereabouts(npc: &str, s: &ClientState) -> Option<(&'static str, (f32, f32))> {
     let (n, m) = (content().npcs.get(npc)?, content().maps.get("overworld")?);
@@ -76,7 +81,7 @@ fn whereabouts(npc: &str, s: &ClientState) -> Option<(&'static str, (f32, f32))>
     // At somebody's table: all burrows are in the one tree.
     if s.visiting.contains_key(npc) { return m.spots.get("baobab").map(|p| ("overworld", (p.x, p.y))); }
     // On the day of a festival everybody is there.
-    if let Some(p) = s.world.festival.as_ref().and_then(|f| m.spots.get(&content().festivals.get(f)?.spot)) { return Some(("overworld", (p.x, p.y))); }
+    if celebrates(npc, s) && let Some(p) = s.world.festival.as_ref().and_then(|f| m.spots.get(&content().festivals.get(f)?.spot)) { return Some(("overworld", (p.x, p.y))); }
     let (e, _) = diary(n, s)?;
     let p = if e.zone == "overworld" { m.spots.get(&e.spot) } else { m.spots.get(&format!("door_{}", e.zone)) }?;
     Some((&e.zone, (p.x, p.y)))
@@ -102,7 +107,7 @@ pub fn npc_place(npc: &str, s: &ClientState) -> Option<String> {
     if let Some(host) = s.visiting.get(npc) && s.sees(npc).is_none() && waits(npc, s).is_none() {
         return Some(if *host == s.my_id { "now at yours, for tea".into() } else { match s.world.players.iter().find(|p| p.id == *host) { Some(p) => format!("now at {}'s, for tea", p.name), None => "now out to tea".into() } });
     }
-    if let Some((e, until)) = content().npcs.get(npc).and_then(|n| diary(n, s)) && e.activity == NpcActivity::Sleep && s.world.festival.is_none() && waits(npc, s).is_none() { return Some(format!("asleep until {until}:00")); }
+    if let Some((e, until)) = content().npcs.get(npc).and_then(|n| diary(n, s)) && e.activity == NpcActivity::Sleep && !celebrates(npc, s) && waits(npc, s).is_none() { return Some(format!("asleep until {until}:00")); }
     let (zone, (x, y)) = whereabouts(npc, s)?;
     // "The" only has a capital at the start.
     let now = |at: &str, name: &str| format!("now {at} {}", name.strip_prefix("The ").map_or(name.to_string(), |n| format!("the {n}")));

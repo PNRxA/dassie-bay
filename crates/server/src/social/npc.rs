@@ -208,7 +208,8 @@ fn plan(g: &Game, id: &str) -> Option<Plan> {
         let at = crowd(g, x, y).filter(|at| at.1 > y - 1.0).nth(*k).unwrap_or((x, y));
         return Some(Plan { zone: OVERWORLD.into(), spot: format!("meet:{spot}"), x: at.0, y: at.1, activity: NpcActivity::Idle, look: Some((x, y)) });
     }
-    if let Some(f) = festivals::current(g).and_then(|f| g.c.festivals.get(&f)) && let Some((x, y)) = g.spot(OVERWORLD, &f.spot) {
+    let been = |q: &Id| g.players.values().any(|p| p.save.quests.done.contains(q)) && !g.players.values().any(|p| p.save.quests.active.contains_key(q));
+    if n.festival_after.as_ref().is_none_or(been) && let Some(f) = festivals::current(g).and_then(|f| g.c.festivals.get(&f)) && let Some((x, y)) = g.spot(OVERWORLD, &f.spot) {
         let i = g.c.npcs.keys().position(|k| k == id)?;
         let at = crowd(g, x, y).nth(i).unwrap_or((x, y));
         return Some(Plan {
@@ -1004,14 +1005,17 @@ pub mod tests {
         let (id, zone) = ("marlow", "sunken_garden");
         // The first day of a festival, at noon.
         let f = g.c.festivals["blossom_picnic"].clone();
-        for (day, done) in [(0, false), (f.day - 1, false), (f.day - 1, true)] {
+        let (p, _rx) = join(&mut g, "Ada");
+        for (day, done, met) in [(0, false, false), (f.day - 1, false, false), (f.day - 1, true, false), (f.day - 1, true, true)] {
             g.world.time = day as f64 * MINUTES_PER_DAY as f64 + 12.0 * 60.0;
             if done { g.world.projects.entry("diving_bell".into()).or_default().done = true; }
+            if met { g.save_mut(p).unwrap().quests.done.insert("down_the_rope".into()); }
             for _ in 0..HALF_SECOND * 2 { g.tick += 1; tick(&mut g); }
             let a = &g.social.npc.actors[id];
             assert_eq!(is_about(&g, id), done);
             assert!(is_about(&g, "sunny"), "a keeper whose shop is not built minds the site");
-            if done { assert!(!a.hidden() && a.plan.spot.starts_with("festival:"), "{:?}", a.plan.spot); } else { assert!(a.hidden() && a.zone == zone, "{} {:?}", a.zone, a.plan.spot); }
+            if done && !met { assert_eq!((a.plan.zone.as_str(), a.plan.spot.starts_with("festival:")), (zone, false), "met at home first"); }
+            else if done { assert!(!a.hidden() && a.plan.spot.starts_with("festival:"), "{:?}", a.plan.spot); } else { assert!(a.hidden() && a.zone == zone, "{} {:?}", a.zone, a.plan.spot); }
         }
     }
 }

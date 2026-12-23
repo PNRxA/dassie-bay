@@ -751,6 +751,16 @@ mod tests {
     }
 
     #[test]
+    fn those_below_are_met_below_first() {
+        let mut s = ClientState::default();
+        s.me.quests.active.insert("down_the_rope".into(), QuestProgress { step: 1, ..Default::default() });
+        s.me.quests.tracked = Some("down_the_rope".into());
+        (s.world.time, s.world.festival) = (10.0 * 60.0, Some("egg_hunt".into()));
+        assert!(content().festivals.contains_key("egg_hunt"));
+        assert!(tracked(&s).unwrap().1.ends_with("(now in the Sunken Garden)"), "{}", tracked(&s).unwrap().1);
+    }
+
+    #[test]
     fn the_tracker_knows_where_everybody_meets() {
         let mut s = ClientState::default();
         s.me.quests.active.insert("wake_the_baobab".into(), QuestProgress { step: 2, ..Default::default() });

@@ -102,6 +102,7 @@ fn neighbours() {
         }
         // One such piece is enough for the line, and these kinds are too mixed to say anything about: a globe is a `book`, a wreath a `plant`, a candle `cozy`.
         for l in n.lines.iter().filter_map(|l| l.tea.as_deref()) { k.that(!l.split('|').any(|w| ["tag:book", "tag:plant", "tag:cozy"].contains(&w)), at, &format!("{l} is too wide for a line at tea")); }
+        k.that(n.festival_after.as_ref().is_none_or(|q| c.quests.contains_key(q)), at, &format!("festival_after {:?}", n.festival_after));
         k.that(n.tea_after.as_ref().is_none_or(|q| c.quests.contains_key(q)), at, &format!("tea_after {:?}", n.tea_after));
         // At tea: something about whatever is there, and about things only they would notice.
         let tea: Vec<&str> = n.lines.iter().filter_map(|l| l.tea.as_deref()).collect();

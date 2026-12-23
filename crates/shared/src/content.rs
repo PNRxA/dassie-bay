@@ -234,6 +234,8 @@ pub struct NpcDef {
     #[serde(default)] pub rainy_schedule: Vec<ScheduleDef>,
     /// Does not come to tea before this quest is done.
     #[serde(default)] pub tea_after: Option<Id>,
+    /// Nor to a festival, before somebody here has done this one, nor while somebody is at it: they are met at home first.
+    #[serde(default)] pub festival_after: Option<Id>,
     pub lines: Vec<LineDef>,
     pub gift_love: Vec<String>,
     pub gift_like: Vec<String>,
