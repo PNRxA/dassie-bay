@@ -219,10 +219,10 @@
   "id": "talk_coralie_pip_2",
   "between": ["coralie", "pip"],
   "lines": [
-   [1, "I can't feel my nose! Is it still there?"],
-   [0, "It's there."],
-   [1, "How do you KNOW?"],
-   [0, "It's running."]
+   [1, "My breath's coming out! Where does it all GO?"],
+   [0, "The Skerries, mostly."],
+   [1, "So is that what FOG is?"],
+   [0, "No. That's Saltwick."]
   ],
   "season": "winter"
  },
@@ -271,9 +271,10 @@
   "id": "talk_coralie_saltwick_2",
   "between": ["coralie", "saltwick"],
   "lines": [
-   [1, "AHOY there! What a morning! I've known mornings that..."],
-   [0, "Saltwick. It's six."],
-   [1, "(I've known mornings that...)"]
+   [1, "AHOY there! Are they biting?"],
+   [0, "They were, till you said ahoy."],
+   [1, "I'll say it quieter! (Ahoy.)"],
+   [0, "One's come back."]
   ],
   "hours": [6, 7]
  },
@@ -302,8 +303,8 @@
   "lines": [
    [1, "I shall perform for you ONLY the death scene!"],
    [0, "Which of the nineteen?"],
-   [1, "Whichever you have TIME for!"],
-   [0, "I've brought a cushion."]
+   [1, "YOU shall choose!"],
+   [0, "The one where you come back for your hat."]
   ],
   "after_quest": "rexford_3"
  },
@@ -593,8 +594,8 @@
   "between": ["parker", "yowl"],
   "lines": [
    [1, "You are GARGLING!"],
-   [0, "Rain got in the crest. Sorry, man."],
-   [1, "Don't be SORRY! Do it again at bar NINE!"]
+   [0, "Rain got in the crest. I kinda like it."],
+   [1, "So do I! It's DREADFUL! Do it again at bar NINE!"]
   ],
   "weather": "rain"
  },
