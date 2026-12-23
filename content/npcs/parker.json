@@ -71,6 +71,7 @@
    {"text": "I know where you are most evenings, just listening. There's a gap in the quiet, about your size. Then there isn't.", "min_days": 40, "min_level": 7},
    {"text": "Your tune's got five notes now. Last one's a bit flat. Don't you dare come up here and fix it.", "after_scene": ["scene_parker", 0]},
    {"text": "Crickets are still doing the end of your tune. They've started adding bits. I had to have a word. They took it pretty well.", "after_scene": ["scene_parker", 1]},
+   {"text": "The baobab creaks less now. It used to be a kind of an E. Now it's more of a sigh, and it comes out in tune.", "after_project": "grand_baobab@3", "until_project": "grand_baobab"},
    {"text": "Mmm. This room's a nice low D. It's the roots. I might not say much. I'm sort of in it.", "tea": ""},
    {"text": "Oh, man, you can make noise INDOORS here. No, I'm good. I'll just sit by it, and we'll both think about it.", "tea": "tag:music"},
    {"text": "You know what I like about one of those? The bit before. Kkkhhh. All that crackle, and anything could be coming.", "tea": "gramophone"},

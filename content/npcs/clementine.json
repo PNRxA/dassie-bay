@@ -74,6 +74,8 @@
    {"text": "You've come this way so often that the path's got wider. The moss has gone round you. It doesn't do that for, um, just anyone.", "min_days": 40, "min_level": 7},
    {"text": "I've been counting, since you said. I did four whole days without a sorry. Then I leaned on a, um. A hedgehog. He was very nice about it.", "after_scene": ["scene_clementine", 0]},
    {"text": "The stump's got a green bit, on the north side. It's about as big as your thumb. I haven't told anybody else. I thought you'd want to be first.", "after_scene": ["scene_clementine", 1]},
+   {"text": "I went by that old gate, and your footprint was in the step. Next to the, um. The other ones. They looked as if they knew each other.", "after_scene": ["scene_gate_ivy", 0]},
+   {"text": "I told the ivy that I'd stood in the small one. It's, um. It's put out a new leaf about it.", "after_scene": ["scene_gate_ivy", 1]},
    {"text": "I, um, I knocked. Then I hid. Then I thought, no, that's not how you do tea. So I knocked again.", "tea": ""},
    {"text": "Oh, hello, you. Who's been turning you round for the light? Somebody has. You're not leaning at all.", "tea": "tag:potted"},
    {"text": "A whole tree, and it's holding its elbows in. It isn't small, you know. It's just being careful of the furniture.", "tea": "bonsai"},

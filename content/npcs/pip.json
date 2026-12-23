@@ -73,6 +73,7 @@
    {"text": "When I draw the bay, I do you without looking now. Is that because you're easy, or because I'm good? You can say both!", "min_days": 40, "min_level": 7},
    {"text": "If you had to come and find me, would the snack have icing on? I'm not GOING anywhere! I just want to know what I'd be missing!", "after_scene": ["scene_pip", 0]},
    {"text": "I've told the crabs all about you, in case you come asking! One of them waved! Or he was eating! Can you do both?", "after_scene": ["scene_pip", 1]},
+   {"text": "If a boat's got nearly all new bits in it, is it still the same boat? Saltwick says yes! Then he went and asked the boat!", "after_project": "mend_ferry@3", "until_project": "mend_ferry"},
    {"text": "I'm having TEA! Like a VISITOR! Do I get to go when I want, or does somebody say? Can I be told I've been no trouble?", "tea": ""},
    {"text": "Who's on the TOP? Is it nobody? Does anybody go up and TELL it that it's nobody? Can I?", "tea": "bunk_bed"},
    {"text": "Has that one got a name? If it hasn't got a name, how does it know when it's dinner?", "tea": "tag:cute"},

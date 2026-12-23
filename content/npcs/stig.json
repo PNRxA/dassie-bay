@@ -69,6 +69,7 @@
    {"text": "Had a quiet day yesterday. Didn't like it. Used to like it. That's you, that is.", "min_days": 40, "min_level": 7},
    {"text": "Fitted a lock. So that your key does something. It doesn't lock it. It just goes \"click\". Good click.", "after_scene": ["scene_stig", 0]},
    {"text": "Been past your drawer. Didn't open it. Gave it a bit of a rattle. Key's in. Didn't open it.", "after_scene": ["scene_stig", 1]},
+   {"text": "Props are in, under the baobab. Put my shoulder to one. Didn't budge. Told it so.", "after_project": "grand_baobab@1", "until_project": "grand_baobab"},
    {"text": "Good door. Doesn't stick. Opened it twice. Checking.", "tea": ""},
    {"text": "Hm. Decent bit of metalwork. ... It was wobbling. It isn't now. I was only sat next to it.", "tea": "tag:metal"},
    {"text": "Lid closes soft. That's right. That's how you do that. Small fingers.", "tea": "toy_box"},

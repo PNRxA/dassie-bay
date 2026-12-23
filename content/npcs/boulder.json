@@ -73,6 +73,7 @@
    {"text": "Don't hear you coming any more. You sound like part of here.", "min_days": 40, "min_level": 7},
    {"text": "Say it to myself, going down the mine. Slow. The way you asked for it.", "after_scene": ["scene_boulder", 0]},
    {"text": "Rock's got room for two. Always did have. Took me a while to notice.", "after_scene": ["scene_boulder", 1]},
+   {"text": "Springs are nearly there. Bought a towel.", "after_project": "restore_springs@3", "until_project": "restore_springs"},
    {"text": "Tea. Chair. Quiet. That's three out of three.", "tea": ""},
    {"text": "Somebody brought a rock indoors. ... Good.", "tea": "tag:stone"},
    {"text": "Good hearth. Drawing well. I could look at that till Thursday.", "tea": "fireplace"},

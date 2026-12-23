@@ -72,6 +72,7 @@
    {"text": "Best thing about an old crew: you can leave the end off the story and they laugh regardless. You laughed yesterday before I'd begun.", "min_days": 40, "min_level": 7},
    {"text": "That squid's been round again about your page. I've offered him the whole of next Tuesday. He says that it's not the same.", "after_scene": ["scene_saltwick", 0]},
    {"text": "I've had your page out to show folk. It's never smudged. I hold it up, and I don't add one word. It's near enough killing me.", "after_scene": ["scene_saltwick", 1]},
+   {"text": "That first barrel's out of her! Well, it came out. Well, it floated off. But there's a PLANK there now!", "after_project": "mend_ferry@1", "until_project": "mend_ferry"},
    {"text": "A FLOOR that stays where it is! I've been leaning against the swell since I came in! There's none! I'll have a stiff neck by supper!", "tea": ""},
    {"text": "Good thinking, that. You'd not want the house to drift. I knew a fella went to bed in a cottage, and woke up in Portugal.", "tea": "anchor_decor"},
    {"text": "That's never him! He owes me a pair of boots! ... No, my one had a moustache. Handsome brute, though. Pass the milk.", "tea": "trophy_fish"},

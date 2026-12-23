@@ -171,7 +171,7 @@ fn every_door_goes_both_ways() {
     let mut b = Bot::new();
     // As it will be once everything is restored.
     let projects: Vec<Id> = content().maps["overworld"].objects.iter().filter_map(|o| o.if_project.clone().or(o.unless_project.clone())).collect();
-    for p in projects { b.g.world.projects.entry(p).or_default().done = true; }
+    for p in projects.iter().map(|p| project_of(p).to_string()) { b.g.world.projects.entry(p).or_default().done = true; }
     b.g.projects_changed();
     let map = b.g.zones["overworld"].template;
     let mut doors = 0;

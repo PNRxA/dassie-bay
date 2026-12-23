@@ -83,6 +83,43 @@ async fn a_bay_of_layout_3_looks_as_before() {
     assert_eq!((version("bay.db.v3.bak"), version("bay.db")), (3, SAVE_VERSION));
 }
 
+/// Somebody saved up in 0.1.0, before the neighbours put anything in. Nothing that was given is lost, what would have
+/// come by now comes once, and the felled trees are the same trees although the map has more on it.
+#[tokio::test]
+async fn a_bay_of_0_1_0_keeps_what_was_given() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("bay.db");
+    Connection::open(&path).unwrap().execute_batch(include_str!("fixtures/bay_v0_1_0.sql")).unwrap();
+    let world = || -> WorldSave { serde_json::from_str(&Connection::open(&path).unwrap().query_row("SELECT save FROM world", [], |r| r.get::<_, String>(0)).unwrap()).unwrap() };
+    let refs = || -> Vec<(String, i32, i32)> {
+        let db = Connection::open(&path).unwrap();
+        let mut q = db.prepare("SELECT kind, x, y FROM object_refs WHERE kind != 'travel_post' ORDER BY y, x").unwrap();
+        q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().map(Result::unwrap).collect()
+    };
+    let (before, felled) = (world(), refs());
+    // On the first morning she also earns "Old Hand" for forty days in the bay, which has nothing to do with this.
+    for purse in [7001, 8001] {
+        let server = start(ServerConfig { db_path: Some(path.clone()), ..Default::default() }).unwrap();
+        let (mut ws, ann) = sign_in(&server, "ann", None).await;
+        assert_eq!((ann.id, ann.pebbles, ann.scenes["scene_clementine"]), (1, purse, 1));
+        assert!(ann.contributed.contains("moon_gate") && ann.quests.done.contains("welcome_to_the_bay"));
+        // Gave to the gate before she was asked to, which used to count for nothing.
+        if !ann.quests.active["the_moon_gate"].ready {
+            loop { if let Some(ServerMsg::Me(SelfUpdate::Quests(q))) = next(&mut ws).await && q.active["the_moon_gate"].ready { break; } }
+        }
+        server.shutdown().unwrap();
+        let now = world();
+        for (id, old) in before.projects.iter().filter(|p| p.1.done) { assert_eq!(&now.projects[id], old, "{id} stays as it was finished"); }
+        // Two live here, and two quarters of the gate had been passed.
+        let gift = content().projects["moon_gate"].gift(2);
+        let (gate, springs) = (&now.projects["moon_gate"], &now.projects["restore_springs"]);
+        assert_eq!((gate.pebbles, gate.household(), gate.items["quartz"], gate.done), (12_000 + 2 * gift, Some(2), 3, false));
+        assert_eq!(gate.helped().collect::<Vec<_>>(), [1, 2]);
+        assert_eq!((springs.pebbles, springs.household()), (2000, Some(2)), "no quarter yet");
+        assert_eq!(refs(), felled, "the same trees");
+    }
+}
+
 /// Take away any one field anywhere in a save: what is left must still load, or adding that field would
 /// have made every older save unreadable.
 fn any_field_may_be_new<T: Serialize + DeserializeOwned>(json: &str) {

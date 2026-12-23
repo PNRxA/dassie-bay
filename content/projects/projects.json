@@ -101,6 +101,7 @@
    ["fabric", 6]
   ],
   "effect": "The choir hall opens its doors on Burrow Lane, with two pianos and an echo that lasts until Thursday.",
+  "hint": "Hardwood comes from the acacias on the kopje. Ankie sells it too.",
   "reward": {
    "pebbles": 700,
    "sunstones": 4,
@@ -192,6 +193,11 @@
    ["bamboo", 20]
   ],
   "effect": "The springs run hot, the pools steam again, and the spa opens its doors on the slopes of Emberpeak.",
+  "helpers": [
+   {"npc": "sunny", "said": "That's my nap fund! It was for a bigger pillow! THIS is the bigger pillow!"},
+   {"npc": "boulder", "said": "Thursdays. Been cold."},
+   {"npc": "moss", "said": "I had put this by for a rainy day. I have let go of the day."}
+  ],
   "reward": {
    "title": "Well Soaked",
    "pebbles": 1200,
@@ -224,6 +230,12 @@
    ["sticky_sap", 12]
   ],
   "effect": "The ferry sails again, and the Skerries have a proper pier and a travel post.",
+  "hint": "Hardwood comes from the acacias on the kopje, and most of all from young baobabs, with a better axe. Ankie sells it too.",
+  "helpers": [
+   {"npc": "coralie", "said": "It's out of the bait tin. Don't tell Saltwick. He'll only say it was treasure."},
+   {"npc": "bristle", "said": "Folk ought to be able to get across. Put it down as from the lamp."},
+   {"npc": "flop", "said": "And it's a GIFT! From the CHAMPION! He's got no pocket money left, folks, and the crowd goes WILD!"}
+  ],
   "reward": {
    "pebbles": 1800,
    "sunstones": 6,
@@ -255,6 +267,12 @@
    ["gold_bar", 3]
   ],
   "effect": "The gate stands open on the lagoon, and beyond it the Crystal Grotto is glowing.",
+  "hint": "Moonflowers open from six in the evening to six in the morning, by the lagoon. In summer and autumn a few open in Whisper Woods too.",
+  "helpers": [
+   {"npc": "nibbles", "said": "Everything must go! Including this! It's never gone anywhere so NICE!"},
+   {"npc": "rexford", "said": "The takings from the buns! Let it be told that a BUN opened the Moon Gate!"},
+   {"npc": "selkie", "said": "These fell out of a great many pockets, over the years. I think they were saving up."}
+  ],
   "reward": {
    "title": "Gatekeeper",
    "pebbles": 2500,
@@ -288,6 +306,12 @@
    ["stardust", 8]
   ],
   "effect": "The Great Baobab is braced and mended and hung with lights, all the way up. She looks very well looked after.",
+  "hint": "There is hardwood in the acacias on the kopje, and more in a young baobab, for a better axe. Ankie has it in the shop as well.",
+  "helpers": [
+   {"npc": "pterry", "said": "Unclaimed postage. Technically it belongs to everybody. I have checked the form. I wrote the form."},
+   {"npc": "tilly", "said": "Right. That's the turnips. She can have the carrots as well."},
+   {"npc": "granny", "said": "It's been in the teapot, my pebble. It's been in there so long that it tastes of tea."}
+  ],
   "reward": {
    "title": "Bay Builder",
    "pebbles": 5000,

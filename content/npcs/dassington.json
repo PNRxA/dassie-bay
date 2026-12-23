@@ -75,6 +75,8 @@
    {"text": "I find I'm writing labels for you. \"{name} will like this one.\" It's quite unscientific. I'm told they're my best.", "min_days": 40, "min_level": 7},
    {"text": "The mark stands, half an inch and all! I have added a footnote. It merely says \"Ha!\"", "after_scene": ["scene_dassington", 0]},
    {"text": "It's in the diary! \"Measure {name}.\" And the year after, and the year after that. I'm afraid I got carried away and bought a second diary.", "after_scene": ["scene_dassington", 1]},
+   {"text": "I have given my forty minutes on doors. I cut it down to a sentence. \"Bring three friends.\" They applauded for longer than that.", "after_scene": ["scene_gate_hands", 0]},
+   {"text": "I've put it in the catalogue. \"Door. Pressed back.\" The Institute wants a second opinion. I've told them they'll need four.", "after_scene": ["scene_gate_hands", 1]},
    {"text": "I have wiped my feet, the mat, and the step beneath the mat! One doesn't bring LOOSE sediment into a settled layer!", "tea": ""},
    {"text": "A PORTRAIT! And note the brow! Strictly speaking, there's a good deal of elephant in that brow!", "tea": "painting_hyrax"},
    {"text": "You'll forgive me, I've been reading the shelf sideways since I came in. One gets a crick. It's a scholar's crick. I'm rather proud of it.", "tea": "tag:bookshelf"},

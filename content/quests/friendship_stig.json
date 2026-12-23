@@ -102,7 +102,7 @@
     "say": ["It's a CART! For STIG! Nobody ever leaves HIM one! We've done the wheels, but they're sort of square! Can you get wood? Can you get REALLY GOOD wood?"]
    },
    {
-    "text": "Bring Pip two pieces of hardwood for the cart",
+    "text": "Bring Pip two hardwood for the cart. The acacias on the kopje have it",
     "goal": {"type": "deliver", "npc": "pip", "what": "hardwood", "count": 2},
     "say": ["It's got a seat! And a little Stig! His plates are bottle tops! Do you think he'll guess it's us? We're going to walk backwards!"]
    },

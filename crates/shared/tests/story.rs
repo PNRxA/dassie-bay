@@ -64,6 +64,12 @@ impl Check<'_> {
         self.that(ok, at, &format!("goal {g:?}"));
     }
 
+    /// A project, or a quarter of the way there.
+    fn mark(&mut self, at: &str, x: &str) {
+        let ok = self.c.projects.contains_key(project_of(x)) && x.split_once('@').is_none_or(|x| ["1", "2", "3"].contains(&x.1));
+        self.that(ok, at, &format!("no such project `{x}`"));
+    }
+
     fn done(self) { assert!(self.bad.is_empty(), "{} problems:\n{}", self.bad.len(), self.bad.join("\n")); }
 }
 
@@ -94,7 +100,9 @@ fn neighbours() {
             k.page(at, &l.text);
             k.that(l.after_quest.as_ref().is_none_or(|q| c.quests.contains_key(q)), at, &format!("after_quest {:?}", l.after_quest));
             k.that(l.until_quest.as_ref().is_none_or(|q| c.quests.contains_key(q)), at, &format!("until_quest {:?}", l.until_quest));
-            k.that(l.after_project.as_ref().is_none_or(|x| c.projects.contains_key(x)), at, &format!("after_project {:?}", l.after_project));
+            for x in l.after_project.iter().chain(&l.until_project) { k.mark(at, x); }
+            // Said while the work goes on, so it must stop: a later mark, or the end of it.
+            k.that(l.after_project.as_ref().is_none_or(|x| !x.contains('@') || l.until_project.as_ref().is_some_and(|u| project_of(u) == project_of(x) && u != x)), at, &format!("goes on about {:?} for ever", l.after_project));
             k.that(l.after_scene.as_ref().is_none_or(|(x, n)| c.scenes.get(x).is_some_and(|s| s.npc == *at && options(s) > *n as usize)), at, &format!("after_scene {:?}", l.after_scene));
             k.that(l.zone.as_ref().is_none_or(|z| c.maps.contains_key(z)), at, &format!("zone {:?}", l.zone));
             k.that(l.tea.as_ref().is_none_or(|w| !l.intro && c.items.values().any(|d| matches!(d.kind, ItemKind::Furniture { .. }) && c.matches(w, &d.id))), at, &format!("tea {:?}", l.tea));
@@ -288,6 +296,10 @@ fn projects_and_festivals() {
         for r in &p.requires { k.requirement(&p.id, r); }
         for (i, n) in &p.items { k.that(*n > 0 && c.items.contains_key(i), &p.id, &format!("material `{i}`")); }
         k.reward(&p.id, &p.reward);
+        // Three neighbours or none, and words that fit in a notice.
+        k.that(matches!(p.helpers.len(), 0 | 3) && p.helpers.iter().map(|h| &h.npc).collect::<HashSet<_>>().len() == p.helpers.len(), &p.id, "helpers");
+        for h in &p.helpers { k.that(c.npcs.contains_key(&h.npc) && h.said.len() <= 110, &p.id, &format!("helper {h:?}")); k.page(&p.id, &h.said); }
+        if !p.hint.is_empty() { k.page(&p.id, &p.hint); }
     }
     let (mut days, mut keepsakes) = (HashSet::new(), HashSet::new());
     for f in c.festivals.values() {
@@ -333,14 +345,18 @@ fn scenes() {
     let mut hosts = HashSet::new();
     for s in c.scenes.values() {
         let at = s.id.as_str();
-        k.that(c.npcs.contains_key(&s.npc) && hosts.insert(&s.npc), at, "no such neighbour, or a second scene for one");
-        k.that((1..=10).contains(&s.level) && s.hour < 24, at, "level or hour");
+        k.that(c.npcs.contains_key(&s.npc) && hosts.insert((&s.npc, s.project.is_some())), at, "no such neighbour, or a second scene for one");
+        k.that(if s.project.is_some() { s.level == 0 } else { (1..=10).contains(&s.level) } && s.hour < 24, at, "level or hour");
+        if let Some(x) = &s.project { k.mark(at, x); k.that(x.contains('@'), at, "about a project on its way"); }
         k.that(!s.name.is_empty() && s.name.is_ascii() && s.name.len() <= 40, at, "name");
         for r in &s.requires { k.requirement(at, r); }
         k.reward(at, &s.reward);
-        k.that(s.reward.items.len() == 1 && s.reward.sunstones > 0, at, "one thing to keep, and sunstones");
+        if s.project.is_some() { k.that(s.reward == Reward { friendship: vec![(s.npc.clone(), 40)], ..Default::default() }, at, "a kindness, and no more: the pebbles go into the project"); }
+        else { k.that(s.reward.items.len() == 1 && s.reward.sunstones > 0, at, "one thing to keep, and sunstones"); }
         let Some((m, spot)) = c.map(&s.map).and_then(|m| Some((m, m.spots.get(&s.spot)?))) else { k.that(false, at, "place"); continue };
-        let bare = Blocked::build(c, m, &|_| true, &|_| false, []);
+        // Whatever stands by then, or may stand: only the project it is about is still on its way.
+        let built = |p: &str| s.project.as_ref().is_none_or(|x| project_of(x) != project_of(p) || p.contains('@') && p <= x.as_str());
+        let bare = Blocked::build(c, m, &built, &|_| false, []);
         let props = s.placed((spot.x, spot.y));
         // What it stands on: floor that nothing else has, or a table of the scene's own.
         let mut taken: HashMap<(i32, i32), (bool, bool)> = HashMap::new();
@@ -356,7 +372,7 @@ fn scenes() {
             }
         }
         // Nobody of the cast is ever in one: they count as walls here.
-        let blocked = Blocked::build(c, m, &|_| true, &|_| false, &props);
+        let blocked = Blocked::build(c, m, &built, &|_| false, &props);
         let free = |x: f32, y: f32| passable(m, &blocked, &MoveCaps::default(), (spot.x + x).floor() as i32, (spot.y + y).floor() as i32);
         let mut places: HashMap<&str, (f32, f32)> = HashMap::new();
         for who in &s.cast {
@@ -399,6 +415,89 @@ fn scenes() {
         k.that(lines >= options(s), at, "nobody remembers what was said");
     }
     k.done();
+}
+
+/// Whoever stays up for a player has a place to do it, and is one the player is sent to.
+#[test]
+fn those_who_stay_up_have_somewhere_to_be() {
+    let c = content();
+    let mut up = vec![];
+    for q in c.quests.values() {
+        for s in q.steps.iter().filter(|s| !s.late.is_empty()) {
+            let Goal::Talk { npc } = &s.goal else { panic!("{}: only somebody to talk to can stay up", q.id) };
+            assert!(c.maps["overworld"].spots.contains_key(&s.late), "{}: no spot {}", q.id, s.late);
+            up.push(npc.as_str());
+        }
+    }
+    assert_eq!(up, ["bronwyn", "nibbles", "granny"], "a newcomer at night");
+}
+
+/// The long savings of the last act have something to see at every quarter, and something to look at for whoever walks by.
+#[test]
+fn long_savings_are_not_silent() {
+    let c = content();
+    let story = |id: &str| matches!(id, "restore_springs" | "mend_ferry" | "moon_gate" | "grand_baobab");
+    for (id, d) in &c.projects {
+        assert_eq!(!d.helpers.is_empty(), story(id), "{id}");
+        if !story(id) { continue; }
+        for k in 1..=3 {
+            let mark = format!("{id}@{k}");
+            assert!(c.npcs.values().any(|n| n.lines.iter().any(|l| l.after_project.as_ref() == Some(&mark))), "nobody talks about {mark}");
+            if !matches!(id.as_str(), "moon_gate" | "grand_baobab") { continue; }
+            assert_eq!(c.scenes.values().filter(|s| s.project.as_ref() == Some(&mark)).count(), 1, "{mark}");
+            assert!(c.maps["overworld"].objects.iter().any(|o| o.if_project.as_ref() == Some(&mark)), "nothing to see at {mark}");
+        }
+    }
+}
+
+/// What the neighbours bring makes a project cheaper for the few, never dearer for anybody, and it always adds up.
+#[test]
+fn a_small_bay_pays_less_and_nobody_pays_more() {
+    let c = content();
+    for d in c.projects.values() {
+        let new = ProjectState::default();
+        assert_eq!((d.quarters(&new), d.asked(&new)), (0, d.pebbles), "{}: the board says the whole price", d.id);
+        let mut last = 0;
+        for n in 1..=40 {
+            let mut s = ProjectState::default();
+            s.settle_household(n);
+            s.settle_household(n + 1);
+            assert_eq!(s.household(), Some(n), "settled once");
+            assert_eq!(s.helped().count(), 0);
+            let pay = d.asked(&s);
+            assert!(pay <= d.pebbles && pay >= last, "{} for {n}: {pay}", d.id);
+            assert!(d.helpers.is_empty() || pay * 8 >= d.pebbles * 5 && (n > 1 || pay * 100 <= d.pebbles * 63), "{} for {n}: {pay}", d.id);
+            last = pay;
+            // In whatever steps it is paid, the marks come one after the other and the price is met.
+            for step in [pay, d.pebbles / 3, 990, 10] {
+                let (mut s, mut had, mut paid) = (s.clone(), 0, 0);
+                while s.pebbles < d.pebbles {
+                    let give = step.min(d.asked(&s));
+                    assert!(give > 0, "{} for {n}: stuck at {}", d.id, s.pebbles);
+                    s.pebbles += give;
+                    paid += give;
+                    while had < d.quarters(&s) && (had as usize) < d.helpers.len() { s.pebbles += d.gift(n); had += 1; }
+                }
+                assert_eq!((s.pebbles, paid), (d.pebbles, pay), "{} for {n} by {step}", d.id);
+            }
+        }
+    }
+}
+
+#[test]
+fn quarters_can_be_asked_for() {
+    let c = content();
+    let mut all = std::collections::BTreeMap::new();
+    let has = |all: &std::collections::BTreeMap<Id, ProjectState>, x: &str| project_reached(c, all, x);
+    assert!(!has(&all, "moon_gate") && !has(&all, "moon_gate@1"), "not begun");
+    all.insert("moon_gate".to_string(), ProjectState { pebbles: 10_999, ..Default::default() });
+    assert!(has(&all, "moon_gate@1") && !has(&all, "moon_gate@2") && !has(&all, "moon_gate"));
+    all.get_mut("moon_gate").unwrap().pebbles = 22_000;
+    assert!(has(&all, "moon_gate@3") && !has(&all, "moon_gate"), "all the pebbles, and no quartz");
+    // Finished counts for everything, even if a later version asks for more than was given.
+    all.insert("moon_gate".to_string(), ProjectState { pebbles: 5, done: true, ..Default::default() });
+    assert!(has(&all, "moon_gate@3") && has(&all, "moon_gate"));
+    assert!(!has(&all, "moon_gate@x") && !has(&all, "nothing@1") && !has(&all, "nothing"));
 }
 
 /// Everybody has something to say to those who stayed, and nobody says it to a newcomer.

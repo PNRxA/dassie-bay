@@ -13,6 +13,7 @@
    {
     "text": "Say hello to Mayor Bronwyn, the tall purple one, around the plaza",
     "goal": {"type": "talk", "npc": "bronwyn"},
+    "late": "plaza",
     "say": [
      "You got my letter! I send one every week, dear. \"To Whoever Needs A Place.\" I had begun to think the ink was invisible.",
      "We're a bit crooked in places, I'm afraid, and so am I. But you ARE welcome. I've underlined it.",
@@ -22,6 +23,7 @@
    {
     "text": "Say hello to Nibbles, just west of the plaza",
     "goal": {"type": "talk", "npc": "nibbles"},
+    "late": "fountain",
     "say": [
      "Bronwyn sent you? A NEW CUSTOMER! I mean a new neighbour! I mean both! I had a welcome bun for you! It was a long morning! It was a VERY welcome bun!",
      "Pat the travel post on the plaza! Pat another one later and you can hop between them! Now go on up to Granny! She'll want to look at your face!"
@@ -30,6 +32,7 @@
    {
     "text": "Meet Granny Kopje, north of here. Your map shows her",
     "goal": {"type": "talk", "npc": "granny"},
+    "late": "baobab_roots",
     "say": [
      "So you're the one Bronwyn wrote to. Hm. Cold hands, good ears. You'll stay, I think.",
      "That big tree's the Great Baobab. She's asleep. We all live in her roots, more or less. Go and tell Bronwyn I approve."
@@ -1379,7 +1382,7 @@
   ],
   "steps": [
    {
-    "text": "Pick a moonflower by the Moonlit Lagoon, at night",
+    "text": "Pick a moonflower by the Moonlit Lagoon, between 18:00 and 6:00",
     "goal": {"type": "have", "what": "moonflower", "count": 1}
    },
    {

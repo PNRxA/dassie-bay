@@ -74,6 +74,7 @@
    {"text": "Set three mugs out this morning. Nobody'd said you were coming. ... You came, though. So I wasn't wrong. I was early.", "min_days": 40, "min_level": 7},
    {"text": "Sent that clerk a fish. No note. ... I stuck the stamp on the fish. Pterry had a lot to say about it.", "after_scene": ["scene_coralie", 0]},
    {"text": "Got that old form out again. Read it. Put it back. Then Pip came in, so now it's behind the squid.", "after_scene": ["scene_coralie", 1]},
+   {"text": "He's painted the name on the ferry again. Both words. You can tell which one he did after lunch.", "after_project": "mend_ferry@2", "until_project": "mend_ferry"},
    {"text": "I don't do visits. I've brought a fish. If anyone asks, I was delivering a fish.", "tea": ""},
    {"text": "Bit bright. ... No, leave it. I can see the biscuits.", "tea": "tag:light"},
    {"text": "I know that fish. He was that long when he came out of the water, and he's been growing on that board ever since.", "tea": "trophy_fish"},

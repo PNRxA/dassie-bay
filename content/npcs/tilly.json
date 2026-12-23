@@ -73,6 +73,8 @@
    {"text": "Caught myself saying \"we\" to a marrow. As in, \"we'll want you in before the frost\". You're in that \"we\".", "min_days": 40, "min_level": 7},
    {"text": "Found a chair, for you to have by the tree. It's a bad one. You'll have to sit in it till you've brought a better.", "after_scene": ["scene_tilly", 0]},
    {"text": "Doris has put on another leaf. ... You're to blame for that. I'd never have said the name out loud.", "after_scene": ["scene_tilly", 1]},
+   {"text": "Tucked the marrows in last night. Corners under. Don't tell anyone. They're only marrows.", "after_scene": ["scene_tree_blanket", 0]},
+   {"text": "Took her one off my own bed, after you did. Slept worse. Felt better.", "after_scene": ["scene_tree_blanket", 1]},
    {"text": "Wiped my boots. Then I took them off. Then I saw my socks. So I've put the boots back on. Any tea going?", "tea": ""},
    {"text": "That's meant for outdoors, is that. ... Suppose I am and all. Budge it up. We can both be in the warm.", "tea": "tag:garden"},
    {"text": "Fruit out in a bowl where folk can get at it. Good. I've no time for a bowl you're only meant to look at.", "tea": "fruit_bowl"},

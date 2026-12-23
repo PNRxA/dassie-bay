@@ -21,7 +21,7 @@
     "goal": {"type": "catch", "what": "", "count": 1}
    },
    {
-    "text": "Bring Selkie a moonflower, picked at night on the lagoon",
+    "text": "Bring Selkie a moonflower. They open on the lagoon, from 18:00 to 6:00",
     "goal": {"type": "deliver", "npc": "selkie", "what": "moonflower", "count": 1},
     "say": ["It opened for you. They don't do that for everyone. For most people they pretend to be asleep."]
    }

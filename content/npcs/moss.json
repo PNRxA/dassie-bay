@@ -75,6 +75,7 @@
    {"text": "I tried to work out what you owe the spring, and what the spring owes you. The columns would not stay apart. I closed the book.", "min_days": 40, "min_level": 7},
    {"text": "The word for that morning has not come out from behind its rock. I go past the page now and then. It is in perfect order.", "after_scene": ["scene_moss", 0]},
    {"text": "You gave me the pencil back, that morning. I have not sharpened it since. This is either wisdom or a very hard pencil.", "after_scene": ["scene_moss", 1]},
+   {"text": "There is a new pipe. It does not go anywhere yet. I have been sitting with it. We have a lot in common.", "after_project": "restore_springs@1", "until_project": "restore_springs"},
    {"text": "I came without a purpose. Then somebody gave me a biscuit. Now I have a biscuit, which is better.", "tea": ""},
    {"text": "The clock counts. I hear it. I do not join in. ... Sixty. I did not join in very much.", "tea": "wall_clock"},
    {"text": "A small spring, with edges. You may let the water go whenever you like. That is more than most of us manage.", "tea": "bathtub"},
