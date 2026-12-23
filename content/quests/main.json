@@ -1324,12 +1324,12 @@
    {
     "text": "Hand Bronwyn the Tide Pearl",
     "goal": {"type": "deliver", "npc": "bronwyn", "what": "tide_pearl", "count": 1},
-    "say": ["It smells of low tide and Sunday. Into the hollow it goes. Next!"]
+    "say": ["It smells of low tide and Sunday. I've brought the good cushion. There. Next!"]
    },
    {
     "text": "Hand Bronwyn the Sun Pearl",
     "goal": {"type": "deliver", "npc": "bronwyn", "what": "sun_pearl", "count": 1},
-    "say": ["Oh, that's lovely on the old joints. In you go. Next, dear!"]
+    "say": ["Oh, that's lovely on the old joints. On the cushion with you. Next, dear!"]
    },
    {
     "text": "Hand Bronwyn the Ember Pearl",
@@ -1339,7 +1339,7 @@
    {
     "text": "Hand Bronwyn the Frost Pearl",
     "goal": {"type": "deliver", "npc": "bronwyn", "what": "frost_pearl", "count": 1},
-    "say": ["That's all four in the hollow. Now, everybody hush. Any moment. Any moment now..."]
+    "say": ["That's all four! Up the lane, everybody, mind the roots, and into the hollow with them. Now hush. Any moment. Any moment now..."]
    }
   ],
   "complete": [
@@ -1427,8 +1427,8 @@
     "goal": {"type": "visit", "region": "crystal_grotto"}
    },
    {
-    "text": "Gather two pinches of stardust there, to read by",
-    "goal": {"type": "gather", "what": "stardust", "count": 2}
+    "text": "Find two pinches of stardust to read by. It lies about in the grotto",
+    "goal": {"type": "have", "what": "stardust", "count": 2}
    },
    {
     "text": "Read the founders' song, on the walls in the middle of the grotto",

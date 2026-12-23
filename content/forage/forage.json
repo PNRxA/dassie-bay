@@ -63,7 +63,7 @@
   {"item": "ember_dust", "regions": ["emberpeak", "ember_caves"], "weight": 45},
   {"item": "basalt_chunk", "regions": ["emberpeak"], "weight": 45},
   {"item": "stardust", "regions": ["pebble_village", "burrow_lane", "sunrise_beach", "clover_meadow", "kopje_highlands", "fern_vale", "whisper_woods", "seal_skerries", "emberpeak", "moonlit_lagoon"], "hours": [19, 7], "weather": ["starfall"], "weight": 30},
-  {"item": "stardust", "regions": ["crystal_grotto"], "weight": 12},
+  {"item": "stardust", "regions": ["crystal_grotto"], "weight": 45},
   {"item": "quartz", "regions": ["crystal_grotto", "kopje_highlands"], "weight": 18},
   {"item": "scallop", "regions": ["sunrise_beach", "seal_skerries"], "weight": 60},
   {"item": "cowrie", "regions": ["sunrise_beach"], "weight": 45},

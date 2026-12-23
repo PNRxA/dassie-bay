@@ -18,7 +18,7 @@ the rest on neighbours, quests, decorating and lying on rocks.
 <!-- simulated -->
 | Pebbles per day | Week 1: arrival | Weeks 2-3: finding your feet | Weeks 4-7: settled in | Week 8 on: thriving |
 |---|---:|---:|---:|---:|
-| Forage and shells | 137 | 122 | 130 | 134 |
+| Forage and shells | 137 | 122 | 130 | 144 |
 | Fishing | 123 | 163 | 295 | 476 |
 | Bugs | 48 | 80 | 85 | 121 |
 | Digging | 73 | 124 | 108 | 134 |
@@ -28,15 +28,15 @@ the rest on neighbours, quests, decorating and lying on rocks.
 | Cooking | 0 | 27 | 93 | 192 |
 | Daily tasks | 148 | 148 | 148 | 148 |
 | A race and a song | 106 | 106 | 106 | 106 |
-| **Total** | **846** | **1226** | **2070** | **3529** |
-| Without crops or dailies | 599 | 815 | 1310 | 2335 |
+| **Total** | **846** | **1226** | **2070** | **3539** |
+| Without crops or dailies | 599 | 815 | 1310 | 2346 |
 
 Racing and singing in full, gold and top scores every time: at most 528 a day, then 5 a go.
 
 | Days of income for | Week 1 | Weeks 2-3 | Weeks 4-7 | Week 8 on |
 |---|---:|---:|---:|---:|
 | a tier 2 tool (2,000) | 2.4 | 1.6 | 1.0 | 0.6 |
-| home tier 2 (3,000) | 3.5 | 2.4 | 1.4 | 0.9 |
+| home tier 2 (3,000) | 3.5 | 2.4 | 1.4 | 0.8 |
 | a tier 3 tool (8,000) | 9.5 | 6.5 | 3.9 | 2.3 |
 | home tier 3 (12,000) | 14.2 | 9.8 | 5.8 | 3.4 |
 | home tier 4 (40,000) | 47.3 | 32.6 | 19.3 | 11.3 |
@@ -79,7 +79,7 @@ Racing and singing in full, gold and top scores every time: at most 528 a day, t
 
 | Small paws, pebbles per day | Week 1 | Weeks 2-3 | Weeks 4-7 | Week 8 on |
 |---|---:|---:|---:|---:|
-| One more, one time in four | 45 | 36 | 29 | 27 |
+| One more, one time in four | 45 | 36 | 29 | 29 |
 
 | After the Great Baobab | Pebbles | Materials would sell for | Days for one player | For three |
 |---|---:|---:|---:|---:|
