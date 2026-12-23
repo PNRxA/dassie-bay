@@ -62,6 +62,16 @@ game/           Godot 4.7 project: scenes, generated assets, export presets
 tools/          Python generators for art, audio and maps (outputs are committed)
 ```
 
+### Ways into a bay
+- **By address**: the bay's own listener. For a solo bay it is on 127.0.0.1 and only the game itself uses it.
+- **With a code**: Lilypad carries friends to the host's computer, so to the server they would all look like the player at it. They get a
+  listener of their own (`ServerHandle::open_door`, on 127.0.0.1 with any port), where the address of a connection is never used: the
+  `Who` that comes with the door says at once who it is, and `net::next` lets nothing else out. Behind a door nobody is at home, nobody
+  speaks for others with `X-Forwarded-For`, and every guest has limits of their own. Never give Lilypad the bay's own listener.
+- The game likewise decides by how it connected (`net::Way`) and not by the address: a bay joined with a code seems to be on this computer
+  but isn't. It gets no `old_token`, and is checked against the bays we know under `lilypad:CODE`. Its local address is never shown or saved.
+- `online.rs` holds all of Lilypad in the client. The code is on the wire nowhere else: the protocol knows nothing of it.
+
 ### Kinds of map
 Every map in `content/maps` is a template for a zone. The overworld and the caves exist once. `home_1..4` and `ranch_1..3` exist once per player, as `home:<player>` and
 `ranch:<player>`; the owner's tier picks the template, and one open door (`home.open`) governs both. Three optional fields in the JSON:

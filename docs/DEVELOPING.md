@@ -43,6 +43,8 @@ For tests and pictures. World options work only in a solo bay, or in debug build
 |---|---|
 | `--solo` | Straight into a solo bay |
 | `--join <address>`, `--password <word>` | Straight into someone's bay |
+| `--host-online` | Into a solo bay, and open it to friends with a code |
+| `--join-code <code>`, `--password <word>` | Straight into a bay with this code |
 | `--view` | Look at a map without a server |
 | `--save <name>` | Which solo bay. Use this to keep tests out of your own |
 | `--name`, `--species dinosaur\|seal\|hyrax`, `--palette 0..7` | Who you are. **This is remembered** as your profile |
@@ -59,6 +61,16 @@ On a computer without a screen, put `xvfb-run -a` in front.
 
 To play with yourself, run `scripts/server.sh` and two games. Give the second its own player key by starting it with another
 `XDG_DATA_HOME` (Linux); two games with the same key are the same player.
+
+### With a code
+The game needs the address of a [Lilypad](https://github.com/PNRxA/lilypad) server: `LILYPAD_SERVER` when it starts, or else when it is
+built. Without either, the online choices are greyed out. For tests, run one from a checkout of Lilypad; the tests of ours start their own.
+```sh
+cargo run -p lilypad-server -- --data /tmp/pond --public-host 127.0.0.1             # its log says the address
+LILYPAD_SERVER='<that address>' scripts/play.sh --host-online --save test
+```
+The release workflow builds with the repository variable `LILYPAD_SERVER`, if there is one. Don't write a real address into the repository.
+For a newer Lilypad change the tag in `Cargo.toml`, for both crates.
 
 ## Content and assets
 `content/*.json` is compiled into both programs, so a change needs a rebuild. `cargo test -p dassie-shared` checks references, story order

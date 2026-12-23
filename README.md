@@ -81,11 +81,15 @@ Somewhere you can't get out of? Pause, then "Stuck? Pop back to the plaza".
 Weather, time, the museum, crops and building projects belong to everyone in a bay. Your quests, friendships, bag and home are your own.
 Only you can harvest or pick up what is yours. If the connection drops, the game keeps trying to bring you back to where you were.
 
-**Host from the game.** Choose *Host with friends*, pick a port and, if you like, a password. The screen shows the address for friends on
+**With a code.** Choose *Host with friends* and *With a code*, and tell your friends the code you get, such as `7K3M-QX9D`. They choose
+*Join friends* and type it in. You can also open the bay while you play, and see the code again, under *Visitors*. This needs a game that
+was built with the address of a [Lilypad](https://github.com/PNRxA/lilypad) server; in others it is greyed out, and the ways below work.
+
+**Host by address.** Choose *Host with friends* and *By address*, pick a port and, if you like, a password. The screen shows the address for friends on
 your home network. For friends further away, forward that TCP port on your router and give them your public address. The bay is open while
 you are playing.
 
-**Join.** Choose *Join friends* and type the address exactly as you were given it, port included, such as `192.168.1.24:7345`.
+**Join by address.** Choose *Join friends* and *By address*, and type the address exactly as you were given it, port included, such as `192.168.1.24:7345`.
 `wss://bay.example.org` works too.
 
 **Run a server** that stays up when you leave:

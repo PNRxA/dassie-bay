@@ -19,6 +19,8 @@ Hosting from inside the game needs none of this.
 | `--never-pause` | `DASSIE_NEVER_PAUSE=true` | off | Let time pass while nobody is online |
 | `--max-per-address` | `DASSIE_MAX_PER_ADDRESS` | `8` | Players from one internet address at a time |
 | `--trusted-proxy` | `DASSIE_TRUSTED_PROXY` | none | Addresses of your reverse proxy, see [below](#who-may-come-in) |
+| `--lilypad-server` | `LILYPAD_SERVER` | none | Lets friends join with a code, see [below](#joining-with-a-code) |
+| `--lilypad-identity` | `LILYPAD_IDENTITY` | `<save file>.lilypad.key` | The key file that keeps the code the same, made if missing |
 | `--list-players` | | | Show who has a save here, and exit |
 | `--remove-player <name>` | | | Delete someone's save for good, and exit |
 
@@ -34,6 +36,25 @@ The save lives in the `/data` volume. The server runs as user 10001 without priv
 make it writable for that user (`chown 10001 folder`). The health check connects to the port every 30 seconds.
 
 A tagged release also publishes an image for amd64 and arm64, as `ghcr.io/<owner>/<repository>-server`.
+
+## Joining with a code
+With a [Lilypad](https://github.com/PNRxA/lilypad) server, friends join with a short code such as `7K3M-QX9D`. It needs no forwarded
+port and no certificate, and the way between the two computers is encrypted. Somebody has to run that server; its operator gives you an
+address, which you pass on to the bay:
+```sh
+LILYPAD_SERVER='<the address you were given>' dassie-server --name "Our Bay"
+```
+The log then says the code. It stays the same for as long as you keep the key file, `dassie-bay.db.lilypad.key` beside the save. Whoever
+has a copy of that file can answer under your code, so keep it as private as the save, and never use one file for two running servers.
+
+- This comes on top of the normal port, which works as always, also while the Lilypad server cannot be reached: the bay doesn't wait for
+  it, keeps trying, and says in the log how it goes. To take in friends by code only, add `--host 127.0.0.1`.
+- Friends need a game that was built with the address of the same Lilypad server, or `LILYPAD_SERVER` in the environment when they start
+  it. Without one the game says that playing online with a code is not set up.
+- Lilypad connects the two computers directly if it can and passes everything through its server if not. The game shows which.
+- Guests with a code are told apart, and [limited](#who-may-come-in), one by one. The bay does not learn their internet addresses. Being
+  carried in by a program on the bay's own computer gives them none of the rights of someone who sits there.
+- A password, if there is one, is asked for as well.
 
 ## On the internet: wss:// through a reverse proxy
 Plain `ws://` sends the bay password and everything players write unencrypted, and somebody on the way could take over a connection, so use
@@ -72,6 +93,8 @@ file holds only public halves, so nobody can use it, or a bay of their own, to p
 **Bays have an id** in their save file, made on first start. Games remember which bay they met at which address and ask the player when
 another one answers there, or when a known bay turns up at a new address. If you move your bay, keep the save file and tell your friends
 that they will be asked once. Two servers from copies of one save file have the same id.
+
+Someone who hosts from the game has another code each time, so there the question about a known bay comes more often: with every new code.
 
 **Limits** keep one visitor from spoiling it for the others:
 - Connections that have not signed in share 64 places. When these run out, the address with the most of them loses its oldest.
