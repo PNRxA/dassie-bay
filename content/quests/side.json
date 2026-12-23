@@ -1824,7 +1824,7 @@
   ],
   "steps": [
    {
-    "text": "Cook in the big pot by the beach fire, on Sunrise Beach",
+    "text": "Put four different foods in the big pot on Sunrise Beach, and serve it",
     "meet": "beach_fire", "guests": ["rexford", "marlow", "nerida", "bristle", "selkie", "yowl", "bronwyn", "granny", "parker", "saltwick", "coralie", "flop", "pip", "tilly", "ankie", "stig", "boulder", "nibbles", "pterry", "clementine", "twitch", "moss", "sunny", "veloria", "dassington"], "goal": {"type": "together", "what": "pot", "count": 1}
    },
    {

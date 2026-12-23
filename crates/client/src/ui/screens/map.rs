@@ -109,6 +109,10 @@ pub fn npc_place(npc: &str, s: &ClientState) -> Option<String> {
     }
     if let Some((e, until)) = content().npcs.get(npc).and_then(|n| diary(n, s)) && e.activity == NpcActivity::Sleep && !celebrates(npc, s) && waits(npc, s).is_none() { return Some(format!("asleep until {until}:00")); }
     let (zone, (x, y)) = whereabouts(npc, s)?;
+    // The map only shows the bay: in the garden below, say which way.
+    if zone != "overworld" && zone == s.zone.zone && let Some((e, _)) = content().npcs.get(npc).and_then(|n| diary(n, s)) && let Some(p) = content().maps.get(zone).and_then(|m| m.spots.get(&e.spot)) {
+        return Some(format!("now {}", text::way((p.x - s.pos.0, p.y - s.pos.1))));
+    }
     // "The" only has a capital at the start.
     let now = |at: &str, name: &str| format!("now {at} {}", name.strip_prefix("The ").map_or(name.to_string(), |n| format!("the {n}")));
     let inside = |id: &str| if ["burrow_lane", "sunrise_beach", "seal_skerries", "emberpeak", "moonlit_lagoon"].contains(&id) { "at" } else { "in" };

@@ -758,6 +758,9 @@ mod tests {
         (s.world.time, s.world.festival) = (10.0 * 60.0, Some("egg_hunt".into()));
         assert!(content().festivals.contains_key("egg_hunt"));
         assert!(tracked(&s).unwrap().1.ends_with("(now in the Sunken Garden)"), "{}", tracked(&s).unwrap().1);
+        (s.zone.zone, s.pos) = ("sunken_garden".into(), (44.5, 57.5));
+        s.me.quests.active.get_mut("down_the_rope").unwrap().step = 2;
+        assert!(tracked(&s).unwrap().1.contains("(now about ") && tracked(&s).unwrap().1.ends_with("north-east)"), "{}", tracked(&s).unwrap().1);
     }
 
     #[test]
