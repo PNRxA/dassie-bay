@@ -21,9 +21,9 @@ unicode-normalization = "0.1"
 sha2 = "0.10"
 ed25519-dalek = "2"
 getrandom = "0.3"
-# Joining by code. `lilypad-server` is for tests only.
-lilypad = { git = "https://github.com/PNRxA/lilypad", rev = "ad128bf35341c7d87514c2a94b4781ec16abda48" }
-lilypad-server = { git = "https://github.com/PNRxA/lilypad", rev = "ad128bf35341c7d87514c2a94b4781ec16abda48" }
+# Joining by code. `lilypad-server` is for tests only, and always of the same version.
+lilypad = { git = "https://github.com/PNRxA/lilypad", tag = "v0.1.0" }
+lilypad-server = { git = "https://github.com/PNRxA/lilypad", tag = "v0.1.0" }
 
 [profile.dev]
 opt-level = 1

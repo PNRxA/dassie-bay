@@ -51,7 +51,8 @@ impl Screen for OnlineScreen {
         if !h.guests.is_empty() {
             let list = h.guests.iter().map(|g| {
                 let (name, (how, c)) = (if g.name.is_empty() { "Somebody at the door…".to_string() } else { g.name.clone() }, line_word(&g.line));
-                rows_line(name, how, c)
+                // Beside the line there is room for what one might do about a guest.
+                row_of(4, vec![guest_line(name, how, c)]).key(&format!("guest {}", g.id))
             }).collect();
             rows.push(scroll("guests", col_of(1, list)));
             if h.state == State::Online && h.guests.iter().any(|g| !g.line.direct) { rows.push(para("Relayed: by way of the online server, because the two networks don't connect directly.", w, col::SOFT)); }
@@ -73,7 +74,7 @@ impl Screen for OnlineScreen {
     }
     fn msg(&mut self, _: &ServerMsg, _: &mut Cx) -> bool { false }
 }
-fn rows_line(name: String, how: String, c: Color) -> Gd<Control> {
+fn guest_line(name: String, how: String, c: Color) -> Gd<Control> {
     paint(0.0, 16.0, move |p| {
         let w = p.size.x;
         p.text_fit(4.0, 4.0, w - 14.0 - width(&how), &name, col::INK);

@@ -29,7 +29,7 @@ pub struct Host { pub code: Option<String>, pub state: State, pub guests: Vec<Gu
 pub enum State { Starting, Online, Retrying(String), Failed(String) }
 /// The name is empty until the bay has let them in.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Guest { pub name: String, pub line: Line }
+pub struct Guest { /** `Peer::id` */ pub id: String, pub name: String, pub line: Line }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Line { pub direct: bool, pub ping: u32 }
 impl Line { fn new(route: Route, ping: Duration) -> Line { Line { direct: route == Route::Direct, ping: ping.as_millis() as u32 } } }
@@ -119,7 +119,7 @@ impl Online {
                 let names = door.players();
                 let mut guests: Vec<Guest> = hosting.peers().into_iter().map(|p| {
                     let name = names.iter().find(|n| n.0 == p.stand_in_ip()).map_or(String::new(), |n| n.1.clone());
-                    Guest { name, line: Line::new(p.route, p.ping) }
+                    Guest { id: p.id.to_string(), name, line: Line::new(p.route, p.ping) }
                 }).collect();
                 guests.sort_by(|a, b| (a.name.is_empty(), &a.name).cmp(&(b.name.is_empty(), &b.name)));
                 let state = match hosting.status() { HostStatus::Starting => State::Starting, HostStatus::Online => State::Online, HostStatus::Retrying(e) => State::Retrying(e.to_string()), HostStatus::Failed(e) => State::Failed(e.to_string()) };

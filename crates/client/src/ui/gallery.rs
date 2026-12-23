@@ -298,7 +298,7 @@ fn online(state: Option<State>, guests: Vec<Guest>) -> View {
     View { off: None, own: state.is_some(), host: state.map(|state| Host { code: code.then(|| "7K3M-QX9D".into()), state, guests }), joined: None }
 }
 fn offline(u: &mut Ui) { u.core.online = View { off: Some("Playing online with a code is not set up in this build.".into()), ..Default::default() }; }
-fn sample_guests(n: u32) -> Vec<Guest> { (0..n).map(|i| Guest { name: ["Maximilian", "Nia", ""][i as usize % 3].into(), line: Line { direct: i % 3 != 1, ping: 23 + i * 61 } }).collect() }
+fn sample_guests(n: u32) -> Vec<Guest> { (0..n).map(|i| Guest { id: i.to_string(), name: ["Maximilian", "Nia", ""][i as usize % 3].into(), line: Line { direct: i % 3 != 1, ping: 23 + i * 61 } }).collect() }
 fn ask(name: &str, from: PlayerId) -> super::kit::Ask { super::kit::Ask { from, name: name.into(), until: super::kit::now() + 20.0 } }
 fn st(i: &str, n: u32) -> Stack { Stack { item: i.into(), count: n } }
 fn home(id: u32, name: &str, online: bool, open: bool) -> HomeEntry { HomeEntry { id, name: name.into(), online, open } }
