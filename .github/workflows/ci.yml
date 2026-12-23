@@ -6,14 +6,13 @@ on:
   workflow_call: # release.yml, which does not wait for a Mac and so asks for the two parts apart
     inputs:
       part:
-        description: "'mac' for the tests on macOS alone, 'rest' for everything else. Empty, as for a push: all of it"
+        description: "'mac' for the tests on macOS alone. Otherwise, as for a push, everything but those: Macs are for releases only"
         type: string
 
 permissions:
   contents: read
 
-# A newer push to a pull request replaces the run in progress. On main every commit gets its own run, so one
-# that waits long for a macOS machine holds up nobody.
+# A newer push to a pull request replaces the run in progress. On main every commit gets its own run.
 concurrency:
   group: ci${{ inputs.part }}-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -42,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.part == 'mac' && '["macos-latest"]' || inputs.part == 'rest' && '["windows-latest"]' || '["windows-latest", "macos-latest"]') }}
+        os: ${{ fromJSON(inputs.part == 'mac' && '["macos-latest"]' || '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:

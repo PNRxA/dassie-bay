@@ -87,15 +87,16 @@ optimised build. Every archive carries `THIRD_PARTY.txt`, the notices of Godot a
 stops when a crate comes under a licence it doesn't know yet. The macOS app is signed ad hoc and not notarised, and the Windows program is unsigned, so both systems warn on first start.
 
 ## Continuous integration and releases
-`ci.yml` runs on every push to `main` and every pull request: lints, tests on Linux, Windows and macOS, the picture and map generators
+`ci.yml` runs on every push to `main` and every pull request: lints, tests on Linux and Windows, the picture and map generators
 (their output must be what is committed), every screen of the interface, an exported Linux game played for a few seconds (the pictures of
 both are attached to the run), and the server image.
 
 `release.yml` does all of that again first, and checks the version numbers. To release:
 1. Set the version in `Cargo.toml`, `game/project.godot` and the macOS entries of `game/export_presets.cfg`. If network messages changed,
    raise `PROTOCOL_VERSION`.
-2. Write the release notes in `docs/releases/<version>.md`. Landing them on `main` starts a rehearsal, as does starting *Release* by hand
-   from the Actions page. It builds everything and publishes nothing.
+2. Write the release notes in `docs/releases/<version>.md`. Landing them on `main` starts a rehearsal without the Mac; starting
+   *Release* by hand from the Actions page starts a full one. Both publish nothing. macOS is built and tested for releases and full
+   rehearsals only, because GitHub is short of Macs: before a release with much new code, a full rehearsal tells early.
 3. Start *Release* on `main` from the Actions page with *publish* ticked. If everything succeeds it makes the tag and the release, with
    clients and servers for the three systems, and pushes the server image. Pushing the tag, such as `v0.2.0`, or publishing a release with
    that tag on GitHub's page does the same. Windows and Linux do not wait for a Mac: its files are added when they are ready, and *Re-run

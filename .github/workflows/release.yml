@@ -5,8 +5,8 @@
 # - Pushing such a tag: the same, and the release is made as well.
 # Windows and Linux do not wait for a Mac, which GitHub is often short of: the files for the Mac are added to the same release once
 # they are built and the tests on macOS have passed. If something fails on the way, use "Re-run failed jobs".
-# "Run workflow" without "publish", or a change to the release notes or this file on main, is a rehearsal: it builds everything, publishes
-# nothing, and leaves the files on the run's page.
+# "Run workflow" without "publish" is a rehearsal: it builds everything, publishes nothing, and leaves the files on the run's page.
+# So is a change to the release notes or this file on main, but without the Mac.
 name: Release
 on:
   push:
@@ -85,6 +85,7 @@ jobs:
 
   checks-mac:
     name: Checks for the Mac
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' # Macs are scarce: not for every rehearsal
     needs: version
     uses: ./.github/workflows/ci.yml
     with: { part: mac }
@@ -141,6 +142,7 @@ jobs:
 
   macos:
     name: macOS library and server
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' # Macs are scarce: not for every rehearsal
     needs: version
     # Builds for both kinds of Mac. The machines with Apple silicon (macos-latest) are often all taken.
     runs-on: macos-15-intel
