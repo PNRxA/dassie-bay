@@ -207,6 +207,7 @@ fn conditions(g: &Game, s: &PlayerSave, npc: &str, l: &LineDef) -> Option<u32> {
         l.until_quest.as_ref().map(|q| !s.quests.done.contains(q)),
         l.after_scene.as_ref().map(|(x, choice)| s.scenes.get(x) == Some(choice)),
         l.after_project.as_ref().map(|x| g.project_done(x)),
+        l.until_project.as_ref().map(|x| !g.project_done(x)),
         l.zone.as_ref().map(|z| npc::whereabouts(g, npc).is_some_and(|w| w.0 == *z)),
         l.festival.as_ref().map(|f| festivals::current(g).as_ref() == Some(f)),
     ];

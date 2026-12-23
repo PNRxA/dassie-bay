@@ -22,8 +22,12 @@ pub struct State {
 pub fn offered(g: &Game, p: PlayerId, npc: &str) -> Option<Id> {
     let s = g.save(p)?;
     let level = s.friends.get(npc).map_or(0, |f| f.level());
-    g.c.scenes.values().find(|d| d.npc == npc && level >= d.level && !s.scenes.contains_key(&d.id) && d.requires.iter().all(|r| g.meets(p, r))).map(|d| d.id.clone())
+    // What the bay is busy with comes first: that moment passes, the others wait.
+    g.c.scenes.values().filter(|d| d.npc == npc && level >= d.level && !s.scenes.contains_key(&d.id) && d.timely(|x| g.project_done(x)) && d.requires.iter().all(|r| g.meets(p, r)))
+        .min_by_key(|d| d.project.is_none()).map(|d| d.id.clone())
 }
+/// Has this neighbour something to show about what the bay is building?
+pub fn shows(g: &Game, p: PlayerId, npc: &str) -> bool { offered(g, p, npc).is_some_and(|id| g.c.scenes[&id].project.is_some()) }
 
 /// PlayScene, SceneDone.
 pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
@@ -89,8 +93,8 @@ mod tests {
     use serde_json::json;
     use tokio::sync::mpsc::Receiver;
 
-    /// A bay with one scene, and a player standing before the neighbour it is about.
-    fn bay() -> (Game, PlayerId, Id, Receiver<ServerMsg>) {
+    /// One neighbour with one scene.
+    fn stage() -> (Content, Id) {
         let mut c = npc::tests::bay();
         let id = c.npcs.keys().next().unwrap().clone();
         c.scenes = list::<SceneDef>(json!([{
@@ -99,6 +103,11 @@ mod tests {
             "beats": [{"type": "say", "who": id, "text": "Hm."}, {"type": "choice", "options": ["Yes", "No"], "replies": [["Good."], ["Fine."]]}],
             "reward": {"pebbles": 500, "sunstones": 3},
         }])).into_iter().map(|d| (d.id.clone(), d)).collect();
+        (c, id)
+    }
+    /// A bay with that, and a player standing before the neighbour it is about.
+    fn bay() -> (Game, PlayerId, Id, Receiver<ServerMsg>) {
+        let (c, id) = stage();
         let mut g = game_with(c);
         let (p, rx) = join(&mut g, "Ada");
         run(&mut g, 40);
@@ -240,5 +249,41 @@ mod tests {
         assert_eq!(hearts(&mut other, me), 0);
         dispatch(&mut g, p, end(1));
         assert_eq!(g.save(p).unwrap().scenes["quiet"], 1);
+    }
+
+    /// A moment about a project is there while the work goes on, for whoever has not had it, and at no other time.
+    #[test]
+    fn work_on_its_way_is_shown_while_it_is_on_its_way() {
+        let (mut c, id) = stage();
+        let mut d = c.scenes["quiet"].clone();
+        (d.id, d.level, d.project, d.requires) = ("aa".into(), 0, Some("repair_bridge@2".into()), vec![]);
+        c.scenes.insert(d.id.clone(), d);
+        let mut g = game_with(c);
+        let (p, mut rx) = join(&mut g, "Ada");
+        let (q, _away) = join(&mut g, "Bo");
+        run(&mut g, 40);
+        crate::systems::session::leave(&mut g, q);
+        let paid = |g: &mut Game, pebbles, done| { g.world.projects.insert("repair_bridge".into(), ProjectState { pebbles, done, ..Default::default() }); };
+        assert_eq!(talk(&mut g, p, &id, &mut rx), None, "not begun");
+        paid(&mut g, 49, false);
+        assert_eq!(talk(&mut g, p, &id, &mut rx), None);
+        paid(&mut g, 80, false);
+        assert_eq!(npc::marker(&g, p, &id), Marker::QuestOffer);
+        assert_eq!(talk(&mut g, p, &id, &mut rx).as_deref(), Some("aa"), "from half way on");
+        dispatch(&mut g, p, ClientMsg::PlayScene("aa".into()));
+        run(&mut g, 5 * TICK_HZ + 1);
+        // Somebody else finishes the bridge meanwhile. It was begun, so it counts.
+        paid(&mut g, 100, true);
+        dispatch(&mut g, p, ClientMsg::SceneDone { scene: "aa".into(), choice: 0 });
+        assert!(g.save(p).unwrap().scenes.contains_key("aa"));
+        paid(&mut g, 80, false);
+        assert_eq!(talk(&mut g, p, &id, &mut rx), None, "once");
+        // Bo was away. While it is on, it waits; when it is over, nobody pretends.
+        let (out, _rq) = Outbox::new(1000);
+        assert!(crate::systems::session::join(&mut g, q, out));
+        assert_eq!(offered(&g, q, &id).as_deref(), Some("aa"));
+        paid(&mut g, 100, true);
+        assert_eq!(offered(&g, q, &id), None);
+        assert_eq!(npc::marker(&g, q, &id), Marker::None);
     }
 }

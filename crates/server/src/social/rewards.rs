@@ -33,7 +33,13 @@ pub fn on_leave(_g: &mut Game, _p: PlayerId) {}
 pub fn on_new_day(_g: &mut Game) {}
 
 pub fn grant(g: &mut Game, p: PlayerId, r: &Reward) {
-    for (item, n) in &r.items { g.give_or_mail(p, item, *n); }
+    let mut posted = vec![];
+    for (item, n) in &r.items {
+        let left = g.give_or_mail(p, item, *n);
+        if left > 0 { posted.push(super::bag::words(g.c, item, left)); }
+    }
+    // A letter among letters is easy to miss, and this may be a Pearl.
+    if !posted.is_empty() { g.notice(p, NoticeKind::Warn, format!("Your bag is full, so this went to your letterbox: {}.", posted.join(", "))); }
     if r.pebbles > 0 || r.sunstones > 0 { g.earn(p, r.pebbles, r.sunstones); }
     for id in &r.recipes { g.learn(p, id); }
     for (npc, points) in &r.friendship { dialogue::befriend(g, p, npc, *points); }
@@ -103,5 +109,21 @@ mod tests {
         assert_eq!(s.collection.titles, ["Helper"]);
         let l = s.mail.last().unwrap();
         assert_eq!(l.attached.iter().map(|s| s.count).collect::<Vec<_>>(), [99, 99, 52]);
+    }
+
+    /// A treasure that goes to the letterbox because the bag is full is not to be missed.
+    #[test]
+    fn what_does_not_fit_is_announced() {
+        let mut g = game();
+        let (a, mut ra) = join(&mut g, "Ada");
+        let r = Reward { items: vec![("quartz".into(), 3)], ..Default::default() };
+        let told = |rx: &mut tokio::sync::mpsc::Receiver<ServerMsg>| drain(rx).into_iter().filter_map(|m| match m { ServerMsg::Notice { kind: NoticeKind::Warn, text, .. } => Some(text), _ => None }).collect::<Vec<_>>();
+        grant(&mut g, a, &r);
+        assert!(told(&mut ra).is_empty() && g.count_item(a, "quartz") == 3);
+        for s in g.save_mut(a).unwrap().inventory.slots.iter_mut() { *s = Some(Stack { item: "wood".into(), count: 99 }); }
+        grant(&mut g, a, &r);
+        let words = told(&mut ra);
+        assert!(words.len() == 1 && words[0].contains("letterbox") && words[0].contains('3'), "{words:?}");
+        assert_eq!(g.save(a).unwrap().mail.last().unwrap().attached, [Stack { item: "quartz".into(), count: 3 }]);
     }
 }

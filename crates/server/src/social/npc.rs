@@ -42,7 +42,7 @@ pub struct State {
 
 /// Keep this neighbour company, or take the nth place round this spot in the overworld.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Call { Beside(Id), At(Id, usize) }
+pub enum Call { Beside(Id), At(Id, usize), /** Not to bed yet: here instead */ Up(Id) }
 /// From how far away a gathering is seen to: out of sight, so that everybody is there already.
 pub const GATHER: f32 = SIGHT + 20.0;
 /// Seconds a gathering lasts once it has done what it came for: the last words are still being read.
@@ -123,6 +123,7 @@ pub fn release(g: &mut Game, npc: &str, p: PlayerId) {
 
 pub fn marker(g: &Game, p: PlayerId, npc: &str) -> Marker {
     let m = quests::marker(g, p, npc);
+    if m == Marker::None && super::scenes::shows(g, p, npc) { return Marker::QuestOffer; }
     if m == Marker::None && g.c.npcs.get(npc).is_some_and(|n| dialogue::is_birthday(g, n)) && !dialogue::gifted_today(g, p, npc) { return Marker::Birthday; }
     m
 }
@@ -229,6 +230,9 @@ fn plan(g: &Game, id: &str) -> Option<Plan> {
     let wet = matches!(g.world.weather, Weather::Rain | Weather::Storm | Weather::Snow);
     let s = if wet && !n.rainy_schedule.is_empty() { &n.rainy_schedule } else { &n.schedule };
     let e = entry(s, g.time().hour())?;
+    if e.activity == NpcActivity::Sleep && let Some((Call::Up(spot), _)) = g.social.npc.called.get(id) && let Some((x, y)) = g.spot(OVERWORLD, spot) {
+        return Some(Plan { zone: OVERWORLD.into(), spot: format!("up:{spot}"), x, y, activity: NpcActivity::Idle, look: None });
+    }
     if e.zone != OVERWORLD && !g.social.npc.open.as_ref().is_some_and(|(_, open)| open.contains(&e.zone)) {
         // Not built yet: keep an eye on the site instead.
         let (x, y) = g.spot(OVERWORLD, &format!("door_{}", e.zone)).or_else(|| g.spot(OVERWORLD, "plaza"))?;
@@ -239,9 +243,9 @@ fn plan(g: &Game, id: &str) -> Option<Plan> {
     Some(Plan { zone: e.zone.clone(), spot: e.spot.clone(), x, y, activity: e.activity, look: None })
 }
 
-/// Notices finished projects: doors open, ways clear, and everybody thinks again about where to go.
+/// Notices finished projects, and those a quarter further on: doors open, ways clear, and everybody thinks again about where to go.
 fn look_around(g: &mut Game) {
-    let done = g.world.projects.values().filter(|p| p.done).count();
+    let done = g.world.projects.iter().map(|(id, p)| g.c.projects.get(id).map_or(0, |d| d.quarters(p)) as usize + p.done as usize).sum();
     if g.social.npc.open.as_ref().is_some_and(|o| o.0 == done) { return; }
     let c = g.c;
     let open = c.map(OVERWORLD).map_or(HashSet::new(), |m| m.objects.iter().filter(|o| object_present(o, &|id| g.project_done(id)))
@@ -702,6 +706,27 @@ pub mod tests {
         }
         // On its first step a pet still stands, and the step on which she arrives already shows her at rest.
         assert!(swum > 1.0 && pets > 100 && still <= 1 && dry <= 1, "{swum} tiles, {pets}, {dry}, {still}");
+    }
+
+    /// Whoever arrives at night finds those they are sent to awake, and nobody else.
+    #[test]
+    fn stays_up_for_a_newcomer() {
+        let mut c = bay();
+        c.quests = list::<QuestDef>(json!([{"id": "q", "name": "Q", "kind": "side", "summary": "", "offer": [""], "complete": [""], "reward": {}, "giver": "tilly", "steps": [
+            {"text": "", "goal": {"type": "talk", "npc": "tilly"}, "late": "plaza"}, {"text": "", "goal": {"type": "talk", "npc": "stig"}}]}])).into_iter().map(|q: QuestDef| (q.id.clone(), q)).collect();
+        let mut g = game_with(c);
+        at(&mut g, 23.0);
+        let (p, _rx) = join(&mut g, "Ada");
+        let near = |g: &Game, spot: &str| { let (x, y) = g.spot("overworld", spot).unwrap(); whereabouts(g, "tilly").is_some_and(|w| w.0 == "overworld" && (w.2 - x).hypot(w.3 - y) < 3.0) };
+        g.save_mut(p).unwrap().quests = Default::default();
+        run(&mut g, 40);
+        assert_eq!(place(&g, "tilly"), None, "asleep: nobody asked for her");
+        g.save_mut(p).unwrap().quests.active.insert("q".into(), QuestProgress::default());
+        run(&mut g, 60 * TICK_HZ);
+        assert!(near(&g, "plaza"), "up, {:?}", whereabouts(&g, "tilly"));
+        g.save_mut(p).unwrap().quests.active.get_mut("q").unwrap().step = 1;
+        run(&mut g, 60 * TICK_HZ);
+        assert_eq!(place(&g, "tilly"), None, "and to bed");
     }
 
     #[test]

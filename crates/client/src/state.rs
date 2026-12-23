@@ -60,7 +60,8 @@ impl ClientState {
     }
     pub fn held(&self) -> Option<&Stack> { self.me.inventory.slots.get(self.held_slot as usize)?.as_ref() }
     pub fn skill_level(&self, s: Skill) -> u32 { level_for_xp(self.me.skills.get(&s).copied().unwrap_or(0)) }
-    pub fn project_done(&self, id: &str) -> bool { self.world.projects.get(id).is_some_and(|p| p.done) }
+    /// Finished, or as far as `"<project>@<quarters>"` says.
+    pub fn project_done(&self, id: &str) -> bool { project_reached(content(), &self.world.projects, id) }
 
     /// Fold a message into the mirror. Called for every message, before world and UI see it.
     pub fn apply(&mut self, m: &ServerMsg) {

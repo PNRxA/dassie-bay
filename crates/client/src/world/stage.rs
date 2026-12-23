@@ -53,6 +53,15 @@ pub type OnStage = Rc<RefCell<Stage>>;
 /// Setting up, from the state of the real bay.
 pub fn set(id: &str, s: &ClientState) -> Option<OnStage> { content().scenes.get(id).and_then(|d| Stage::new(d, s)).map(|q| Rc::new(RefCell::new(q))) }
 
+/// A scene about work on its way plays while it is on its way: a memory of it, too, and a rehearsal before anything was given.
+fn rewind(projects: &mut std::collections::BTreeMap<Id, ProjectState>, mark: &str) {
+    let id = project_of(mark);
+    let Some(d) = content().projects.get(id) else { return };
+    let at = |quarters: u32| ProjectState { pebbles: (d.pebbles * quarters).div_ceil(4), ..Default::default() };
+    if project_reached(content(), projects, id) { projects.insert(id.into(), at(3)); }
+    else if !project_reached(content(), projects, mark) { projects.insert(id.into(), at(mark.split('@').nth(1).and_then(|k| k.parse().ok()).unwrap_or(0))); }
+}
+
 impl Stage {
     fn new(def: &'static SceneDef, s: &ClientState) -> Option<Stage> {
         let map = content().map(&def.map)?;
@@ -65,7 +74,9 @@ impl Stage {
         }).collect();
         // The same day, at the scene's own hour.
         let today = (s.world.time / MINUTES_PER_DAY as f64).floor();
-        let world = WorldInfo { time: (today * 24.0 + def.hour as f64) * 60.0, weather: def.weather, projects: s.world.projects.clone(), ..Default::default() };
+        let mut projects = s.world.projects.clone();
+        if let Some(p) = &def.project { rewind(&mut projects, p); }
+        let world = WorldInfo { time: (today * 24.0 + def.hour as f64) * 60.0, weather: def.weather, projects, ..Default::default() };
         let set = ClientState {
             my_entity: NOBODY, bay: s.bay.clone(), world, me: PlayerSave { name: s.me.name.clone(), appearance: s.me.appearance.clone(), ..Default::default() },
             entities: entities.iter().map(|e| (e.id, e.clone())).collect(),
@@ -345,6 +356,24 @@ mod tests {
         assert_eq!((q.act, q.choice), (Act::Closing, Some(1)));
     }
 
+    /// A scene about the gate on its way shows it on its way, also as a memory from after it was opened.
+    #[test]
+    fn work_on_its_way_looks_that_way_afterwards() {
+        let d = &content().projects["moon_gate"];
+        for def in content().scenes.values().filter(|x| x.project.is_some()) {
+            let id = project_of(def.project.as_ref().unwrap());
+            for (pebbles, done) in [(0, false), (content().projects[id].pebbles, true)] {
+                let mut s = state();
+                s.world.projects.insert(id.into(), ProjectState { pebbles, done, ..Default::default() });
+                let q = Stage::new(def, &s).unwrap();
+                assert!(q.set.project_done(def.project.as_ref().unwrap()) && !q.set.project_done(id), "{} after {pebbles}", def.id);
+            }
+        }
+        let mut s = state();
+        s.world.projects.insert(d.id.clone(), ProjectState { pebbles: d.pebbles / 2, ..Default::default() });
+        assert_eq!(Stage::new(&content().scenes["scene_gate_ivy"], &s).unwrap().set.world.projects[&d.id].pebbles, d.pebbles / 2, "as it is while it is under way");
+    }
+
     #[test]
     fn skipping_still_asks_the_first_time() {
         let beats = serde_json::json!([
@@ -390,7 +419,8 @@ mod tests {
             for pick in 0..2u8 {
                 let mut q = Stage::new(d, &state()).unwrap_or_else(|| panic!("{}: no such map or spot", d.id));
                 let map = c.map(&d.map).unwrap();
-                let blocked = Blocked::build(c, map, &|_| true, &|_| false, &q.set.zone.placed);
+                // Whatever the bay has built by then, and what the scene is about still on its way.
+                let blocked = Blocked::build(c, map, &|p| d.project.as_ref().is_none_or(|x| project_of(x) != project_of(p)) || q.set.project_done(p), &|_| false, &q.set.zone.placed);
                 let everywhere = MoveCaps { deep: true, climb: true, ..Default::default() };
                 q.act = Act::Playing;
                 let (mut t, mut waited) = (0.0f32, 0.0f32);

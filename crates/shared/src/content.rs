@@ -276,6 +276,8 @@ pub struct LineDef {
     #[serde(default)] pub after_scene: Option<(Id, u8)>,
     /// Only said once this project is complete.
     #[serde(default)] pub after_project: Option<Id>,
+    /// No longer said once this project is complete.
+    #[serde(default)] pub until_project: Option<Id>,
     #[serde(default)] pub festival: Option<Id>,
     /// Only while the neighbour is in this zone: for words about what is around them.
     #[serde(default)] pub zone: Option<Id>,
@@ -346,6 +348,8 @@ pub struct QuestStep {
     /// Or everybody meets at this spot in the overworld, whatever the hour: the one of the goal (among the `guests`, too)
     /// waits there, and the others come as soon as the player is on the way. After the last step they stay until it is handed in.
     #[serde(default)] pub meet: Id,
+    /// The one of a `Talk` goal stays up for it: at an hour when they would be asleep they are at this spot in the overworld.
+    #[serde(default)] pub late: Id,
 }
 
 impl QuestDef {
@@ -360,6 +364,13 @@ impl QuestDef {
             _ => "",
         };
         Some((&step.meet, host, &step.guests))
+    }
+    /// Who stays up for whoever is at this step, and where: also once everything is done, if the quest had them up before.
+    pub fn up_late(&self, at: &crate::QuestProgress) -> Option<(&Id, &Id)> {
+        fn talk(s: &QuestStep) -> Option<&Id> { match &s.goal { Goal::Talk { npc } if !s.late.is_empty() => Some(npc), _ => None } }
+        if !at.ready { return self.steps.get(at.step).and_then(|s| Some((&s.late, talk(s)?))); }
+        let end = self.turn_in.as_ref().unwrap_or(&self.giver);
+        self.steps.iter().find(|s| talk(s) == Some(end)).map(|s| (&s.late, end))
     }
     /// The bay project this quest asks to give to.
     pub fn project(&self) -> Option<&Id> {
@@ -461,7 +472,55 @@ pub struct ProjectDef {
     pub effect: String,
     /// Paid to everyone who contributed.
     pub reward: Reward,
+    /// Where to find what is hard to come by.
+    #[serde(default)] pub hint: String,
+    /// Who puts something in when a quarter, a half and three quarters of the pebbles are there. Three neighbours, or none.
+    #[serde(default)] pub helpers: Vec<HelperDef>,
 }
+
+/// A neighbour who chips in, and what they say as they do.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HelperDef { pub npc: Id, pub said: String }
+
+/// The biggest bay a project is sized for.
+const FULL_HOUSE: u32 = 1000;
+
+impl ProjectDef {
+    /// How many quarters of the pebbles are there: 0 to 3, and 4 once it is finished. Whoever wrote `"moon_gate@2"` as
+    /// the project of a map object, a line or a scene means that two quarters of the Moon Gate are paid for, or more.
+    pub fn quarters(&self, s: &crate::ProjectState) -> u8 {
+        if s.done { 4 } else if self.pebbles == 0 { 0 } else { (s.pebbles as u64 * 4 / self.pebbles as u64).min(3) as u8 }
+    }
+    /// What one neighbour puts in, in a bay of so many. All three together bring three eighths of the price for somebody
+    /// who lives there alone, half of that for two, and so on.
+    pub fn gift(&self, household: u32) -> u32 { if self.helpers.is_empty() { 0 } else { self.pebbles / (8 * household.max(1)) / 10 * 10 } }
+    /// What the neighbours will still bring, in a bay of so many.
+    pub fn to_come(&self, s: &crate::ProjectState, household: u32) -> u32 { self.gift(household) * self.helpers.len().saturating_sub(self.quarters(s) as usize) as u32 }
+    /// Pebbles still asked of the players. Before anything was given nobody knows how many will help, so that is all of it.
+    pub fn asked(&self, s: &crate::ProjectState) -> u32 {
+        self.pebbles.saturating_sub(s.pebbles).saturating_sub(s.household().map_or(0, |n| self.to_come(s, n)))
+    }
+}
+
+impl crate::ProjectState {
+    /// How many lived in the bay when the work was begun, which settles what the neighbours bring. It is kept among the
+    /// contributors, as an id from the far end that no player ever gets: a field of its own would be a new layout for
+    /// every save and every message. Use `helped` for the players.
+    pub fn household(&self) -> Option<u32> { self.contributors.last().and_then(|p| u32::MAX.checked_sub(*p)).filter(|n| (1..=FULL_HOUSE).contains(n)) }
+    /// Only the first one counts.
+    pub fn settle_household(&mut self, n: u32) { if self.household().is_none() { self.contributors.insert(u32::MAX - n.clamp(1, FULL_HOUSE)); } }
+    /// The players who gave something.
+    pub fn helped(&self) -> impl Iterator<Item = crate::PlayerId> + '_ { self.contributors.iter().copied().filter(|p| *p < u32::MAX - FULL_HOUSE) }
+}
+
+/// Is a project done, or this far: `"moon_gate"`, or `"moon_gate@1"` to `"moon_gate@3"` for the quarters on the way.
+pub fn project_reached(c: &Content, projects: &std::collections::BTreeMap<Id, crate::ProjectState>, what: &str) -> bool {
+    let Some((id, mark)) = what.split_once('@') else { return projects.get(what).is_some_and(|p| p.done) };
+    let (Some(d), Some(s), Ok(mark)) = (c.projects.get(id), projects.get(id), mark.parse::<u8>()) else { return false };
+    s.done || d.quarters(s) >= mark
+}
+/// The project that `"moon_gate@1"` is a part of.
+pub fn project_of(what: &str) -> &str { what.split_once('@').map_or(what, |x| x.0) }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AchievementDef {
@@ -563,6 +622,8 @@ pub struct SceneDef {
     /// Hearts needed.
     pub level: u32,
     #[serde(default)] pub requires: Vec<Requirement>,
+    /// About a project on its way, like `"moon_gate@1"`: offered from then until it is finished, to anybody who has not seen it.
+    #[serde(default)] pub project: Option<Id>,
     pub map: Id,
     pub spot: Id,
     pub hour: u32,
@@ -583,6 +644,8 @@ pub struct CastDef { pub who: Id, pub at: (f32, f32), #[serde(default)] pub faci
 pub struct PropDef { pub item: Id, pub at: (i32, i32), #[serde(default)] pub rot: u8 }
 
 impl SceneDef {
+    /// Is it the time for it, as far as the bay is concerned?
+    pub fn timely(&self, reached: impl Fn(&str) -> bool) -> bool { self.project.as_deref().is_none_or(|p| reached(p) && !reached(project_of(p))) }
     /// The props as furniture of the stage's own map. No real zone ever has them.
     pub fn placed(&self, spot: (f32, f32)) -> Vec<crate::Placed> {
         let tile = (spot.0.floor() as i32, spot.1.floor() as i32);

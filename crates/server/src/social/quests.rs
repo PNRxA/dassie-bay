@@ -219,6 +219,7 @@ pub fn called(g: &Game) -> HashMap<Id, npc::Call> {
             } else if let Some(s) = q.steps.get(pr.step).filter(|_| !pr.ready) && let Goal::Talk { npc } | Goal::Deliver { npc, .. } = &s.goal {
                 called.extend(s.guests.iter().map(|x| (x.clone(), Call::Beside(npc.clone()))));
             }
+            if let Some((spot, npc)) = q.up_late(pr) { called.entry(npc.clone()).or_insert_with(|| Call::Up(spot.clone())); }
         }
     }
     called

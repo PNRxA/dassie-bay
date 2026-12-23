@@ -76,6 +76,8 @@ fn drops() -> Vec<(&'static str, &'static DropDef)> {
     }).collect()
 }
 
+/// A project, or a quarter of the way there: `moon_gate@1` to `moon_gate@3`.
+fn part_of_project(id: &str) -> bool { c().projects.contains_key(project_of(id)) && id.split_once('@').is_none_or(|x| ["1", "2", "3"].contains(&x.1)) }
 fn check_requirement(p: &mut Problems, at: &str, r: &Requirement) {
     let c = c();
     match r {
@@ -613,7 +615,7 @@ fn maps_fit_together() {
     let c = c();
     if c.maps.is_empty() { return; }
     let mut p = Problems::default();
-    let project = |id: &str| c.projects.is_empty() || c.projects.contains_key(id);
+    let project = |id: &str| c.projects.is_empty() || part_of_project(id);
     for m in c.maps.values() {
         let free = walkable(m, true);
         for (s, at) in &m.spots { p.need(free(at.x, at.y), || format!("{}: spot {s} is blocked", m.id)); }
@@ -714,11 +716,12 @@ fn neighbours_are_well() {
             for s in sch { p.need(spot(&s.zone, &s.spot), || format!("{at}: {name} {} {}/{}", s.hour, s.zone, s.spot)); }
         }
         p.need(n.lines.iter().any(|l| l.intro), || format!("{at}: never says hello"));
-        p.need(n.lines.iter().any(|l| !l.intro && l.min_level == 0 && l.season.is_none() && l.weather.is_none() && l.hours.is_none() && l.player_species.is_none() && l.after_quest.is_none() && l.until_quest.is_none() && l.after_project.is_none() && l.festival.is_none() && l.tea.is_none()),
+        p.need(n.lines.iter().any(|l| !l.intro && l.min_level == 0 && l.season.is_none() && l.weather.is_none() && l.hours.is_none() && l.player_species.is_none() && l.after_quest.is_none() && l.until_quest.is_none() && l.after_project.is_none() && l.until_project.is_none() && l.festival.is_none() && l.tea.is_none()),
             || format!("{at}: nothing to say on an ordinary day"));
         for l in &n.lines {
             prose(&mut p, at, &l.text, 2, 400);
             if let Some(q) = &l.after_quest { p.need(c.quests.is_empty() || c.quests.contains_key(q), || format!("{at}: line after quest {q}")); }
+            for x in l.after_project.iter().chain(&l.until_project) { p.need(c.projects.is_empty() || part_of_project(x), || format!("{at}: line about project {x}")); }
             if let Some(f) = &l.festival { p.need(c.festivals.is_empty() || c.festivals.contains_key(f), || format!("{at}: line at festival {f}")); }
             p.need(l.min_level <= 10, || format!("{at}: line at level {}", l.min_level));
         }

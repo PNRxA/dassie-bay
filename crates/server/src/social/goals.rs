@@ -99,7 +99,8 @@ pub fn standing(g: &Game, p: PlayerId, goal: &Goal) -> u32 {
         }
         G::Contribute { project, count } => {
             let over = if project.is_empty() { g.c.projects.keys().all(|id| g.project_done(id)) } else { g.project_done(project) };
-            if over { *count } else { 0 }
+            // Whoever gave before anybody asked has given.
+            if over { *count } else { (!project.is_empty() && *count == 1 && pl.save.contributed.contains(project)) as u32 }
         }
         G::Donate { count } => {
             let left = g.c.items.keys().any(|i| g.c.wing(i).is_some() && !pl.save.donated.contains(i));

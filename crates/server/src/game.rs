@@ -335,10 +335,10 @@ impl Game {
         }
         left
     }
-    /// Never loses anything: overflow arrives by post, in one envelope for as long as things fit in there.
-    pub fn give_or_mail(&mut self, p: PlayerId, item: &str, count: u32) {
+    /// Never loses anything: overflow arrives by post, in one envelope for as long as things fit in there. Returns how much that was.
+    pub fn give_or_mail(&mut self, p: PlayerId, item: &str, count: u32) -> u32 {
         let left = self.give(p, item, count);
-        if left == 0 { return; }
+        if left == 0 { return 0; }
         let max = self.c.item(item).map_or(99, |d| d.stack.max(1));
         let mut rest = left;
         let id = self.save_mut(p).and_then(|s| s.mail.iter_mut().rev().find(|l| is_overflow(l) && !l.attached.is_empty())).map(|l| {
@@ -353,6 +353,7 @@ impl Game {
             while rest > 0 && attached.len() < ENVELOPE { let n = rest.min(max); attached.push(Stack { item: item.into(), count: n }); rest -= n; }
             self.mail(p, OVERFLOW.0, OVERFLOW.1, "Dropped this on the way out. Tucked it under my wing for you.", attached);
         }
+        left
     }
     /// Post a letter to anyone, online or not.
     pub fn mail(&mut self, to: PlayerId, from: &str, subject: &str, body: &str, attached: Vec<Stack>) -> bool {
@@ -432,7 +433,8 @@ impl Game {
     }
 
     pub fn next_id(&mut self) -> u32 { self.world.next_id += 1; self.world.next_id }
-    pub fn project_done(&self, id: &str) -> bool { self.world.projects.get(id).is_some_and(|p| p.done) }
+    /// Finished, or as far as `"<project>@<quarters>"` says.
+    pub fn project_done(&self, id: &str) -> bool { project_reached(self.c, &self.world.projects, id) }
     /// Strongest active power of a buff, 0 for none. A following companion's perk counts as 1.
     pub fn has_buff(&self, p: PlayerId, k: BuffKind) -> u32 {
         self.save(p).map_or(0, |s| {
