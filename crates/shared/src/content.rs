@@ -361,6 +361,7 @@ pub enum Goal {
     /// Hand over to an NPC by talking to them; items are consumed.
     Deliver { npc: Id, what: String, count: u32 },
     Talk { npc: Id },
+    /// A region, a zone, or a place to come within `NEAR_SPOT` tiles of: a spot outdoors, or `map:spot` (see `Content::place`).
     Visit { region: Id },
     Catch { what: String, count: u32 },
     Gather { what: String, count: u32 },
@@ -403,6 +404,8 @@ pub enum Goal {
     /// Favours done, every time counted.
     Favours { count: u32 },
 }
+/// How close counts as having found a place.
+pub const NEAR_SPOT: f32 = 7.0;
 /// Different things that make a stew in the big pot, and a rich one, and as many as fit.
 pub const STEW: usize = 4;
 pub const RICH_STEW: usize = 5;
@@ -831,6 +834,11 @@ impl Content {
         region().map_or("somewhere in the bay", |r| &r.name)
     }
 
+    /// The place a `Goal::Visit` may name: its map and where on it.
+    pub fn place<'a>(&'a self, name: &'a str) -> Option<(&'a str, &'a crate::Spot)> {
+        let (map, spot) = name.split_once(':').unwrap_or(("overworld", name));
+        Some((map, self.map(map)?.spots.get(spot)?))
+    }
     /// Map template behind a zone id ("home:12" uses the owner's tier, resolved by the caller).
     pub fn map(&self, template: &str) -> Option<&WorldMap> { self.maps.get(template) }
 }

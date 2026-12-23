@@ -208,7 +208,10 @@ impl Run {
                 let slot = slot_of(&mut self.g, p, "daisy");
                 dispatch(&mut self.g, p, ClientMsg::Gift { npc: npc.clone(), slot });
             },
-            Goal::Visit { region } => { need(self.reach.regions.contains(region), &format!("cannot get to {region}"))?; many(1, E::Visited { region: region.clone() }) }
+            Goal::Visit { region } => { 
+                let on_foot = |(map, s): (&str, &Spot)| self.reach.tiles.get(map).is_some_and(|t| t.contains(&(s.x as i32, s.y as i32)));
+                need(self.reach.regions.contains(region) || c.place(region).is_some_and(on_foot), &format!("cannot get to {region}"))?;
+                many(1, E::Visited { region: region.clone() }) }
             Goal::Catch { what, count } => {
                 let item = wild(self, &c.fish, what).or(wild(self, &c.bugs, what)).or(wild(self, &c.dives, what)).ok_or(format!("cannot catch {what}"))?;
                 many(*count, E::Caught { item, size: 10.0 });

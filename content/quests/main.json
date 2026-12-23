@@ -283,7 +283,7 @@
   ],
   "complete": [
    "You put something in! Do you know, that's the first new name on a project board since the storm. I've drawn you next to the duck.",
-   "Once there's water in the plaza again, go and see Granny. She's got a story, and it's time somebody new had it."
+   "When there's water in the plaza, go and see Granny. She's got a story, and it's time somebody new had it."
   ],
   "complete_if_done": [
    "There! That's you, by the duck. Everyone on this board gave what they had to hand, and you've brought the thing we were short of. Somebody new.",
@@ -375,8 +375,8 @@
    }
   ],
   "complete": [
-   "Look at it! Look at the LOG you brought, it's got such a nice grain! I'm putting that one in the middle, where people will stop to look at the river.",
-   "When it's up, it's UP! Clementine wants to be first across, but she only told me by looking at it. Once the bridge is done, go and talk to her!"
+   "Look at it! Look at the LOG you brought, it's got such a nice grain! That one goes in the middle, where people will stop to look at the river.",
+   "Clementine wants to be first across, but she only told me by looking at it. The minute there's a way over, go and talk to her!"
   ],
   "complete_if_done": [
    "Oh, that's LOVELY grain! I've already swapped it in! Third board from the middle, where you stop to look at the river! That one's yours now!",
@@ -416,14 +416,14 @@
     "goal": {"type": "visit", "region": "fern_vale"}
    },
    {
-    "text": "Gather five fern fronds",
+    "text": "Gather five fern fronds in the Vale. Its tall fern trees give the most",
     "goal": {"type": "gather", "what": "fern_frond", "count": 5}
    }
   ],
   "complete": [
    "You've been in the VALE? You've got it all over your knees, I love it, is that a frond, give me the frond. Oh! This green! Feel that green!",
    "Up the vines? No, no, darling, not in those paws. You'll slide off like soup.",
-   "Come back when you've caught your breath. I've had an idea. I've had six."
+   "Catch your breath, darling. I've had an idea. I've had six."
   ],
   "reward": {
    "pebbles": 300,
@@ -456,7 +456,7 @@
   ],
   "steps": [
    {
-    "text": "Bring Veloria three vine ropes. Fern fronds twist into rope",
+    "text": "Bring Veloria three vine ropes. Twist them by hand, out of fern fronds",
     "goal": {"type": "deliver", "npc": "veloria", "what": "vine_rope", "count": 3},
     "say": ["Strong! Springy! Smells of adventure and possibly frog. Perfect. Wool next. Look round the lane and the kopje, it snags on things."]
    },
@@ -496,8 +496,9 @@
   ],
   "steps": [
    {
-    "text": "Return to Fern Vale",
-    "goal": {"type": "visit", "region": "fern_vale"}
+    "text": "Find the old ruins, at the far east end of Fern Vale",
+    "goal": {"type": "visit", "region": "vale_ruins"},
+    "say": ["Under the moss on the oldest wall: three figures, and a tree. You draw it as well as you can."]
    },
    {
     "text": "Dig up three things from sparkling spots",
@@ -543,16 +544,20 @@
   ],
   "steps": [
    {
-    "text": "Lie on a sun rock on the kopje until you glow",
+    "text": "Lie on a sun rock on the kopje, far north-west, until you glow",
     "goal": {"type": "sunbathe", "seconds": 30}
    },
    {
-    "text": "Gather four handfuls of moss for a warm bed",
+    "text": "Gather four handfuls of moss, for a warm bed. It grows all over the Vale",
     "goal": {"type": "gather", "what": "moss", "count": 4}
    },
    {
-    "text": "Take them to the nest in Fern Vale",
-    "goal": {"type": "visit", "region": "fern_vale"}
+    "text": "Take the moss to the old nest, on the north side of Fern Vale",
+    "goal": {"type": "visit", "region": "vale_nest"},
+    "say": [
+     "There's an egg in the nest, and something golden curled round it, keeping it warm.",
+     "You tuck the moss in. The golden thing lets go, all by itself."
+    ]
    }
   ],
   "complete": [
@@ -588,7 +593,7 @@
   ],
   "offer": [
    "An egg! In your POCKET! Give me strength. That goes in the nest in your burrow, my pebble, and it wants a few mornings. Company helps.",
-   "I'll mind the Sun Pearl's story till you're done. One thing at a time. The littlest one goes first. That's always the rule."
+   "I'll mind the Sun Pearl's story till you're done. Now, no egg ever hatched for being looked at. Go and see who else wants you."
   ],
   "steps": [
    {
@@ -727,14 +732,14 @@
     "say": ["I've got it. I've got hold of it. You can let go. ... I'll not drop it. I'd sooner drop me."]
    },
    {
-    "text": "Give something to the lighthouse, at its board",
+    "text": "Give something to the lighthouse, at its board, at the foot of the tower",
     "goal": {"type": "contribute", "project": "relight_lighthouse", "count": 1}
    }
   ],
   "complete": [
-   "They're putting things in, you know. All of them. Nibbles sent up nails.",
+   "They've been putting things in, you know. All of them. Nibbles sent up nails.",
    "Somebody left a pie. I'd thought they... well. It doesn't matter what I thought.",
-   "When she's ready to turn, I'll ring the bell. Then you come and tell me if it reaches the water. My eyes aren't what they were. They're mostly wet."
+   "When she's turning, stand on the rocks for me, and see if it reaches the water. My eyes aren't what they were. They're mostly wet."
   ],
   "complete_if_done": [
    "There. No limp. You can see it touch the far side of the water, and come back.",
@@ -764,7 +769,7 @@
   "offer": [
    "Good light, that. Stood in the road looking at it, like a fool. ... Anyway.",
    "There's a cave showing, over by the rocks. You'll want to go in it. You're the type.",
-   "Can't carry a lighthouse. Can carry a lantern. Bring me coal and a bit of beeswax. The hives by the farm have it."
+   "Can't carry a lighthouse. Can carry a lantern. Bring me coal and a bit of beeswax. The hives out west of the village have it."
   ],
   "steps": [
    {
@@ -773,7 +778,7 @@
     "say": ["That's the stuff. Burns quiet. Now the wax. Mind the bees. Say hello first, they like that. Don't tell anyone I said so."]
    },
    {
-    "text": "Bring Stig two pieces of beeswax",
+    "text": "Bring Stig two pieces of beeswax, from the hives west of the village",
     "goal": {"type": "deliver", "npc": "stig", "what": "beeswax", "count": 2},
     "say": ["Right. Hold this. No, the other end. There."]
    }
@@ -806,7 +811,7 @@
    {"type": "project", "project": "relight_lighthouse"}
   ],
   "offer": [
-   "(Allegro!) YOU! The lamp is LIT! I conduct it every night from a ROCK! Now: the sea is lit, but is it AWAKE? No! It wants a SONG!",
+   "(Allegro!) YOU! The lamp is LIT! I conduct it! From a ROCK! Now: the sea is lit, but is it AWAKE? No! It wants a SONG!",
    "The choir hall is a RUIN! The music's all over the bay! And page forty-one is GONE! It has the good bit! It has the best bit OF the good bit!",
    "Clementine may know where it blew to. She's my... she is a botanist. Ask her QUIETLY. I would, but I haven't got one."
   ],
@@ -875,7 +880,7 @@
   "complete": [
    "That was you, singing. I was on the rocks. I felt it come through the water like a hand under a blanket.",
    "The sea heard. It drew back from the caves, just to be polite. You'll be wanting what's inside, I suppose. Yes. I thought you might.",
-   "Come and find me again when you've your lantern. There's something I should... Come and find me."
+   "And you've a lantern now. Good. There's something I should... No. The caves first."
   ],
   "reward": {
    "pebbles": 550,
@@ -909,8 +914,13 @@
   ],
   "steps": [
    {
-    "text": "Take your lantern into the Tide Caves",
+    "text": "Take your lantern into the Tide Caves, by the tidepools on the far east shore",
     "goal": {"type": "visit", "region": "tide_caves"}
+   },
+   {
+    "text": "Find the pool at the very back of the caves, to the north",
+    "goal": {"type": "visit", "region": "tide_caves:heart"},
+    "say": ["Green water, so still that it might be listening. In the stone beside it is a round hollow, just big enough for a pearl. It's empty."]
    },
    {
     "text": "Bring Selkie a glow mushroom from the caves",
@@ -999,7 +1009,7 @@
     "goal": {"type": "contribute", "project": "clear_mine", "count": 1}
    }
   ],
-  "complete": ["Good. Steady hands. The rock didn't mind you.", "We'll open it. Together. If it sighs again, we'll ask it what's wrong, this time. Should've done that first."],
+  "complete": ["Good. Steady hands. The rock didn't mind you.", "When it's clear, we go in. Together. If it sighs again, we'll ask it what's wrong, this time. Should've done that first."],
   "complete_if_done": [
    "Good. You one side, me the other. That's how a prop works.",
    "I've been going in on my own since it opened. Counting every step. Won't count tomorrow. If it sighs again, we'll ask it what's wrong."
@@ -1036,6 +1046,11 @@
    {
     "text": "Go down into the Ember Caves",
     "goal": {"type": "visit", "region": "ember_caves"}
+   },
+   {
+    "text": "Follow the warm, to the far north-east of the Ember Caves",
+    "goal": {"type": "visit", "region": "ember_caves:heart"},
+    "say": ["The rock is as warm as a loaf. Far below, something gives a long, slow sigh. It doesn't sound cross. It sounds stuck."]
    },
    {
     "text": "Gather three pinches of ember dust. Basalt has it, too",
@@ -1189,7 +1204,7 @@
    }
   ],
   "complete": [
-   "That's got her smiling. When she's patched, there'll be a proper pier out at the Skerries, and I'll take you over like royalty.",
+   "That's got her smiling. Once she's patched, it's the proper pier at the Skerries for you, and over the water like royalty.",
    "Dr. Nerida will want a word before you go. She's been measuring that ice for years. From here. With a telescope."
   ],
   "complete_if_done": [
@@ -1412,6 +1427,11 @@
    {
     "text": "Gather two pinches of stardust there, to read by",
     "goal": {"type": "gather", "what": "stardust", "count": 2}
+   },
+   {
+    "text": "Read the founders' song, on the walls in the middle of the grotto",
+    "goal": {"type": "visit", "region": "crystal_grotto:heart"},
+    "say": ["Three verses, cut into the crystal, one under the other. You hold up the stardust, and copy out the third."]
    }
   ],
   "complete": [

@@ -88,7 +88,10 @@ pub fn standing(g: &Game, p: PlayerId, goal: &Goal) -> u32 {
         G::Have { what, .. } => held(g, p, what),
         G::Friendship { npc, .. } if npc.is_empty() => pl.save.friends.values().map(|f| f.level()).max().unwrap_or(0),
         G::Friendship { npc, .. } => pl.save.friends.get(npc).map_or(0, |f| f.level()),
-        G::Visit { region } => (pl.region.as_ref() == Some(region) || pl.save.zone == *region) as u32,
+        G::Visit { region } => {
+            let there = |(map, s): (&str, &Spot)| pl.save.zone == map && (pl.body.x - s.x).hypot(pl.body.y - s.y) < NEAR_SPOT;
+            (pl.region.as_ref() == Some(region) || pl.save.zone == *region || g.c.place(region).is_some_and(there)) as u32
+        }
         G::Contribute { project, count } => {
             let over = if project.is_empty() { g.c.projects.keys().all(|id| g.project_done(id)) } else { g.project_done(project) };
             if over { *count } else { 0 }

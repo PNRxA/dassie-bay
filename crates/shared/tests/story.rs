@@ -54,7 +54,7 @@ impl Check<'_> {
             | Goal::Plant { what, .. } | Goal::Craft { what, .. } => { self.what(at, what); true }
             Goal::Deliver { npc: n, what, .. } => { self.what(at, what); npc(n) }
             Goal::Talk { npc: n } | Goal::Gift { npc: n, .. } | Goal::Friendship { npc: n, .. } | Goal::Emote { near_npc: n } => npc(n),
-            Goal::Visit { region } => c.regions.contains_key(region) || c.maps.contains_key(region),
+            Goal::Visit { region } => c.regions.contains_key(region) || c.maps.contains_key(region) || c.place(region).is_some(),
             Goal::Contribute { project, .. } => c.projects.contains_key(project),
             Goal::Race { course, .. } => course.is_empty() || c.courses.contains_key(course),
             Goal::Sing { song, min_score } => *min_score <= 70 && (song.is_empty() || c.songs.contains_key(song)),
@@ -150,7 +150,8 @@ fn quests() {
         for s in &q.steps {
             k.goal(at, &s.goal);
             for t in s.say.iter().chain(&s.say_if_done).chain(&s.say_again) { k.page(at, t); }
-            let speaks = matches!(s.goal, Goal::Talk { .. } | Goal::Deliver { .. } | Goal::Gift { .. });
+            // At a place it is what there is to see, on the screen.
+            let speaks = matches!(s.goal, Goal::Talk { .. } | Goal::Deliver { .. } | Goal::Gift { .. } | Goal::Visit { .. });
             k.that(speaks || (s.say.is_empty() && s.say_if_done.is_empty() && s.say_again.is_empty()), at, "nobody is there to say this step's pages");
         }
         k.reward(at, &q.reward);
@@ -160,11 +161,11 @@ fn quests() {
         for s in &q.steps {
             let (region, course) = match &s.goal { Goal::Visit { region } => (region.as_str(), ""), Goal::Race { course, .. } => ("", course.as_str()), _ => ("", "") };
             let gate = match (region, course) {
-                ("fern_vale" | "emberpeak", _) | (_, "vale_run") => "repair_bridge",
+                ("fern_vale" | "emberpeak" | "vale_nest" | "vale_ruins", _) | (_, "vale_run") => "repair_bridge",
                 ("seal_skerries" | "open_sea", _) | (_, "belly_slide" | "bay_swim") => "something_fishy",
-                ("tide_caves", _) => "a_lamp_for_small_places",
-                ("ember_caves", _) => "clear_mine",
-                ("crystal_grotto", _) => "moon_gate",
+                ("tide_caves" | "tide_caves:heart", _) => "a_lamp_for_small_places",
+                ("ember_caves" | "ember_caves:heart", _) => "clear_mine",
+                ("crystal_grotto" | "crystal_grotto:heart", _) => "moon_gate",
                 ("sunken_garden", _) => "diving_bell",
                 _ => continue,
             };

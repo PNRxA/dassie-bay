@@ -111,7 +111,7 @@ fn story_builds(g: &Game, p: PlayerId) -> bool {
 
 fn begin(g: &mut Game, p: PlayerId, id: &str) {
     let main = g.c.quests.get(id).is_some_and(|q| q.kind == QuestKind::Main);
-    let waits = story_waits(g, p);
+    let waits = story_waits(g, p) || story_builds(g, p);
     let Some(s) = g.save_mut(p) else { return };
     s.quests.active.insert(id.into(), QuestProgress::default());
     if main || s.quests.tracked.is_none() && !waits { s.quests.tracked = Some(id.into()); }
@@ -160,7 +160,13 @@ fn settle_beside(g: &mut Game, p: PlayerId, id: &str, beside: &str) -> bool {
             Goal::Visit { .. } if c.quests.get(id).is_some_and(|q| q.kind == QuestKind::Favour && !out_of_sight(g, p, &q.giver)) => pr.count,
             _ => { let n = pr.count.max(goals::standing(g, p, goal)); met |= n >= want; n }
         };
-        if met { next_step(g, p, id); changed = true; continue; }
+        if met {
+            next_step(g, p, id);
+            // What there is to see, at a place where nobody is there to say it.
+            if matches!(goal, Goal::Visit { .. }) { for t in &step.say { g.notice(p, NoticeKind::Good, t.clone()); } }
+            changed = true;
+            continue;
+        }
         if now != pr.count { set_count(g, p, id, now); changed = true; }
         return changed;
     }
@@ -213,25 +219,28 @@ pub fn on_talk(g: &mut Game, p: PlayerId, npc: &str) -> Vec<String> {
         let mut again = false;
         for id in active(g, p) {
             let Some(q) = c.quests.get(&id) else { continue };
-            if let Some(words) = finish(g, p, q, npc) { pages.extend(words); again = true; continue; }
-            let Some((step, _)) = current(c, g, p, &id) else { continue };
-            match &step.goal {
-                // One conversation is one conversation, even if a quest asks for two in a row.
-                Goal::Talk { npc: n } if (n.is_empty() || n == npc) && talked.insert(id.clone()) => {}
-                Goal::Deliver { npc: n, what, count } if n.is_empty() || n == npc => {
-                    let Some(s) = g.save_mut(p) else { continue };
-                    let Some(from) = bag::pick(c, &s.inventory, what, (*count).max(1)) else { continue };
-                    let gone = bag::list(c, &s.inventory, &from);
-                    for (slot, k) in from { bag::take(&mut s.inventory, slot, k); }
-                    g.sync_inventory(p);
-                    g.notice(p, NoticeKind::Info, format!("You handed over {gone}."));
+            // One matter to its end before the next, or the pages of two of them are shuffled into each other.
+            loop {
+                if let Some(words) = finish(g, p, q, npc) { pages.extend(words); again = true; break; }
+                let Some((step, _)) = current(c, g, p, &id) else { break };
+                match &step.goal {
+                    // One conversation is one conversation, even if a quest asks for two in a row.
+                    Goal::Talk { npc: n } if (n.is_empty() || n == npc) && talked.insert(id.clone()) => {}
+                    Goal::Deliver { npc: n, what, count } if n.is_empty() || n == npc => {
+                        let Some(s) = g.save_mut(p) else { break };
+                        let Some(from) = bag::pick(c, &s.inventory, what, (*count).max(1)) else { break };
+                        let gone = bag::list(c, &s.inventory, &from);
+                        for (slot, k) in from { bag::take(&mut s.inventory, slot, k); }
+                        g.sync_inventory(p);
+                        g.notice(p, NoticeKind::Info, format!("You handed over {gone}."));
+                    }
+                    _ => break,
                 }
-                _ => continue,
+                pages.extend(say(g, p, q, step).iter().cloned());
+                next_step(g, p, &id);
+                settle_beside(g, p, &id, npc);
+                again = true;
             }
-            pages.extend(say(g, p, q, step).iter().cloned());
-            next_step(g, p, &id);
-            settle_beside(g, p, &id, npc);
-            again = true;
         }
         changed |= again;
         if !again { break; }
@@ -524,10 +533,41 @@ mod tests {
         g.save_mut(p).unwrap().quests.tracked = Some("rug".into());
         complete(&mut g, p, rug);
         assert_eq!(tracked(&g), None);
-        // Whoever takes something on by themselves gets to see it.
         g.save_mut(p).unwrap().quests.done.remove("rug");
         begin(&mut g, p, "rug");
-        assert_eq!(tracked(&g).as_deref(), Some("rug"));
+        assert_eq!(tracked(&g), None, "taken on in the same breath");
+    }
+
+    #[test]
+    fn two_quests_with_one_neighbour_are_told_one_after_the_other() {
+        let steps = |a: &str| json!([{"text": "", "goal": {"type": "talk", "npc": "tilly"}, "say": [format!("{a} asked")]}]);
+        let (mut g, p, mut rx) = setup(json!([
+            quest("a", json!({"steps": steps("a"), "complete": ["a thanked"]})),
+            quest("b", json!({"steps": steps("b"), "complete": ["b thanked"]})),
+        ]));
+        begin(&mut g, p, "a");
+        begin(&mut g, p, "b");
+        assert_eq!(talk(&mut g, p, &mut rx, "tilly").pages[1..], ["a asked", "a thanked", "b asked", "b thanked"]);
+    }
+
+    /// A step that sends you to a place is not done by standing somewhere in the same region, and says what there is to see.
+    #[test]
+    fn a_place_has_to_be_found() {
+        let (mut g, p, mut rx) = setup(json!([
+            quest("nest", json!({"steps": [{"text": "", "goal": {"type": "visit", "region": "plaza"}, "say": ["An egg!"]}]})),
+        ]));
+        let (x, y) = g.spot(zones::OVERWORLD, "plaza").unwrap();
+        put(&mut g, p, x, y + NEAR_SPOT + 1.0);
+        begin(&mut g, p, "nest");
+        let mut at = |g: &mut Game, x, y| {
+            let b = &mut g.players.get_mut(&p).unwrap().body;
+            (b.x, b.y) = (x, y);
+            settle_all(g, p);
+            (g.save(p).unwrap().quests.active["nest"].ready, drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text == "An egg!")))
+        };
+        assert_eq!(at(&mut g, x, y + NEAR_SPOT + 1.0), (false, false));
+        assert_eq!(at(&mut g, x + 2.0, y), (true, true));
+        assert_eq!(at(&mut g, x, y), (true, false), "said once");
     }
 
     #[test]

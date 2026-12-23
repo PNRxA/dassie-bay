@@ -221,11 +221,13 @@ impl Screen for MapScreen {
         }
         for e in s.entities.values() { if let EntityKind::Player { id, name, appearance, .. } = &e.kind && *id != s.my_id && s.zone.zone == "overworld" { pins.push(Pin { x: e.x, y: e.y, what: What::Friend(appearance.clone(), name.clone()) }); } }
         let q = &s.me.quests;
-        let quest = q.tracked.as_ref().and_then(|t_| Some((content().quests.get(t_)?, q.active.get(t_)?)));
+        let quest = super::quests::followed(s).and_then(|d| Some((d, q.active.get(&d.id)?)));
         let mut note = "Follow a quest and its neighbour shows up here.".to_string();
         if let Some((d, p)) = quest {
             note = text::quest_step(d, p, &s.world.big_dig).0;
             if let Some(n) = text::quest_npc(d, p) && let Some((x, y)) = npc_spot(&n, s) { pins.push(Pin { x, y, what: What::Quest(text::npc_name(&n)) }); }
+            let place = d.steps.get(p.step).filter(|_| !p.ready).and_then(|t_| if let Goal::Visit { region } = &t_.goal { content().place(region).filter(|(map, _)| *map == "overworld").map(|(_, at)| at) } else { None });
+            if let Some(at) = place { pins.push(Pin { x: at.x, y: at.y, what: What::Quest("somewhere round here".into()) }); }
             let digs = !p.ready && matches!(d.steps.get(p.step).map(|t_| &t_.goal), Some(Goal::Together { what, .. }) if what == "dig");
             if digs && let Some(at) = content().maps.get("overworld").and_then(|m| m.spots.get(&s.world.big_dig.site)) { pins.push(Pin { x: at.x, y: at.y, what: What::Quest("the roped-off dig".into()) }); }
         }
@@ -234,7 +236,7 @@ impl Screen for MapScreen {
             note = format!("{n} would like a word.");
             if let Some((x, y)) = npc_spot(&d.giver, s) { pins.push(Pin { x, y, what: What::Quest(n) }); }
         }
-        if q.tracked.is_none() && let Some(d) = super::quests::building(s) {
+        if quest.is_none() && let Some(d) = super::quests::building(s) {
             note = format!("{}. {}.", d.name, super::quests::building_words(d, s));
             if let Some((x, y)) = map_board(&d.id) { pins.push(Pin { x, y, what: What::Quest(d.name.clone()) }); }
         }
