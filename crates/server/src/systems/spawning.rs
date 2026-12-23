@@ -757,12 +757,13 @@ mod tests {
     /// The Grotto Verse asks for two pinches, and the first pickaxe that breaks a star crystal is made of them.
     #[test]
     fn the_grotto_glitters_most_days() {
-        let mut g = Game::new(WorldSave::default());
+        // Ten bays of our choosing: in a bay of its own luck, 200 days are few enough to miss the mark now and then.
+        let mut g = Game::new(WorldSave { seed: 1, ..Default::default() });
         crate::systems::zones::ensure(&mut g, "crystal_grotto");
-        let enough = (0..200).filter(|d| {
-            g.world.time = *d as f64 * 1440.0 + 720.0;
+        let enough = (0..2000).filter(|d| {
+            (g.world.seed, g.world.time) = (1 + d / 200, (d % 200) as f64 * 1440.0 + 720.0);
             plan(&mut g, "crystal_grotto").iter().filter(|p| p.what.as_deref() == Some("stardust")).count() >= 2
         }).count();
-        assert!(enough >= 170, "two pinches on {enough} days of 200");
+        assert!(enough >= 1700, "two pinches on {enough} days of 2000");
     }
 }

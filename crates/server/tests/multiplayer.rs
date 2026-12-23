@@ -107,7 +107,10 @@ async fn everything_survives_a_restart() {
     let mut a = Bot::join(server.addr(), "ann", "Ann").await;
     // Till a patch of meadow and sow it.
     a.walk(0, 127, 25).await;
-    let (x, y) = (a.body.x.floor() as i32, a.body.y.floor() as i32 + 1);
+    // Every new bay has its own finds, and ground where one lies can't be tilled.
+    let (x, y) = (a.body.x.floor() as i32, a.body.y.floor() as i32);
+    let (x, y) = [(x, y + 1), (x + 1, y + 1), (x - 1, y + 1)].into_iter()
+        .find(|t| !a.entities.values().any(|e| matches!(e.kind, EntityKind::Pickup { .. } | EntityKind::DigSpot) && (e.x.floor() as i32, e.y.floor() as i32) == *t)).expect("clear ground");
     let slot = a.slot("hoe_1").unwrap();
     a.send(ClientMsg::UseTool { slot, x, y }).await;
     let slot = a.slot("turnip_seeds").unwrap();

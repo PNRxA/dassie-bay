@@ -122,7 +122,16 @@ impl Bot {
     }
 
     /// Read until something matches; panics after 15 s.
-    pub async fn wait(&mut self, f: impl Fn(&ServerMsg) -> bool) -> ServerMsg { self.wait_for(15, f).await.expect("expected message in time") }
+    pub async fn wait(&mut self, f: impl Fn(&ServerMsg) -> bool) -> ServerMsg {
+        let mut heard = vec![];
+        let until = Instant::now() + Duration::from_secs(15);
+        while Instant::now() < until {
+            let m = self.recv().await.expect("still connected");
+            if f(&m) { return m; }
+            if !matches!(m, ServerMsg::Snapshot(_)) { heard.push(format!("{m:?}").chars().take(300).collect::<String>()); }
+        }
+        panic!("expected message in time, at {:?} (ack {} of {}) with only {heard:#?}", (self.body.x, self.body.y), self.ack, self.seq)
+    }
     pub async fn wait_for(&mut self, secs: u64, f: impl Fn(&ServerMsg) -> bool) -> Option<ServerMsg> {
         let until = Instant::now() + Duration::from_secs(secs);
         while Instant::now() < until {
