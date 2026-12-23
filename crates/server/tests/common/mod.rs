@@ -103,6 +103,12 @@ impl Bot {
             ServerMsg::Placed(p) => { self.zone.placed.retain(|o| o.id != p.id); self.zone.placed.push(p.clone()); }
             ServerMsg::PlacedGone(id) => self.zone.placed.retain(|o| o.id != *id),
             ServerMsg::Me(SelfUpdate::Inventory(i)) => self.me.inventory = i.clone(),
+            ServerMsg::Me(SelfUpdate::Storage(i)) => self.me.home.storage = i.clone(),
+            ServerMsg::Me(SelfUpdate::Mail(m)) => self.me.mail = m.clone(),
+            ServerMsg::Me(SelfUpdate::Letter(l)) => { self.me.mail.retain(|o| o.id != l.id); self.me.mail.push(l.clone()); }
+            ServerMsg::Me(SelfUpdate::LetterGone(id)) => self.me.mail.retain(|l| l.id != *id),
+            ServerMsg::Me(SelfUpdate::Quests(q)) => self.me.quests = q.clone(),
+            ServerMsg::Me(SelfUpdate::Favour(id, f)) => { self.me.favours.insert(id.clone(), *f); }
             ServerMsg::Me(SelfUpdate::Found { item, times, best }) => { self.me.collection.found.insert(item.clone(), (*times, *best)); }
             ServerMsg::Me(SelfUpdate::Money { pebbles, sunstones }) => (self.me.pebbles, self.me.sunstones) = (*pebbles, *sunstones),
             _ => {}

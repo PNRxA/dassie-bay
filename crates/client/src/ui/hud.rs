@@ -446,13 +446,18 @@ fn clock(p: &mut Painter, st: &Shown) {
     }
 }
 
-fn quest(p: &mut Painter, w: f32, (name, step, n, ready): &Tracked) {
-    let (bw, lh) = (if big() { 180.0 } else { 150.0 }, read_line());
+fn quest_width() -> f32 { if big() { 180.0 } else { 150.0 } }
+/// All of the words: where somebody is now comes last, and is what one wants to know.
+fn quest_lines((_, step, ..): &Tracked, w: f32, wide: &dyn Fn(&str) -> f32) -> Vec<String> { text::wrap(step, w - 14.0, wide) }
+fn quest_height(lines: usize, count: bool) -> f32 { 20.0 + (lines + count as usize) as f32 * read_line() }
+
+fn quest(p: &mut Painter, w: f32, q: &Tracked) {
+    let (name, _, n, ready) = q;
+    let (bw, lh) = (quest_width(), read_line());
     let x = w - bw - 5.0;
     let count = n.map(|(a, b)| format!("{}/{}", text::commas(a), text::commas(b)));
-    let lines = text::wrap(step, bw - 14.0, &read_width);
-    let lines = &lines[..lines.len().min(3)];
-    let bh = 20.0 + lines.len() as f32 * lh + if count.is_some() { lh } else { 0.0 };
+    let lines = quest_lines(q, bw, &read_width);
+    let bh = quest_height(lines.len(), count.is_some());
     glass(p, r(x, 5.0, bw, bh), 1.0);
     if !p.ui(if *ready { "marker_done" } else { "marker_quest" }, x + 6.0, 6.0) { p.text(x + 6.0, 10.0, "!", col::GOLD); }
     p.text_fit(x + 21.0, 10.0, bw - 28.0, name, col::GOLD);
@@ -519,7 +524,11 @@ fn key_row(p: &mut Painter, w: f32, y: f32, keys: &[(String, &str)]) {
 fn toast_lines(t: &Toast) -> Vec<String> { text::wrap(&t.text, if big() { 178.0 } else { 150.0 } - if t.icon.is_some() { 20.0 } else { 0.0 }, &read_width) }
 
 fn toasts(p: &mut Painter, st: &Shown, w: f32) {
-    let mut y: f32 = if st.race.is_some() || st.s.quest.is_some() { if big() { 91.0 } else { 72.0 } } else { 8.0 };
+    let mut y: f32 = match &st.s.quest {
+        Some(q) if st.race.is_none() => 8.0 + quest_height(quest_lines(q, quest_width(), &read_width).len().max(3), true),
+        None if st.race.is_none() => 8.0,
+        _ => 8.0 + quest_height(3, true),
+    };
     // Under a fanfare, not behind it, as far down as they still all fit.
     if !st.fanfares.is_empty() {
         let tall: f32 = st.toasts.iter().map(|t| toast_lines(t).len() as f32 * read_line() + 12.0).sum::<f32>() + if st.s.ask.is_some() { 60.0 } else { 0.0 };
@@ -713,7 +722,10 @@ mod tests {
                 for hour in 0..24 {
                     for weather in [Weather::Sunny, Weather::Rain] {
                         (s.world.time, s.world.weather) = ((hour * 60 + 40) as f64, weather);
-                        let words = tracked(&s).expect("followed").1;
+                        let shown = tracked(&s).expect("followed");
+                        let lines = quest_lines(&shown, 150.0, &|s| s.chars().count() as f32 * 6.0);
+                        let words = shown.1;
+                        assert!(lines.join(" ") == words && lines.len() <= 6, "{}: {lines:?}", q.id);
                         let place = words.strip_prefix(&text::step_words(d, &s.world.big_dig)).unwrap_or_else(|| panic!("{}: {words}", q.id));
                         assert!([" (now at ", " (now in ", " (asleep until "].iter().any(|p| place.starts_with(p)) && !place.contains(" The "), "{}, {hour}:40: {words}", q.id);
                         said += 1;

@@ -12,14 +12,14 @@ use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Instant;
 
-struct Lab { rx: mpsc::Receiver<(String, mpsc::Sender<String>)>, speed: u32, ticks: Vec<f32>, spare: f32 }
+struct Lab { rx: mpsc::Receiver<(String, mpsc::Sender<String>)>, speed: u32, ticks: Vec<f32> }
 
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into())).init();
     let a: Vec<String> = std::env::args().skip(1).collect();
     let port = |i: usize, d: u16| a.get(i).and_then(|p| p.parse().ok()).unwrap_or(d);
     let (tx, rx) = mpsc::channel();
-    let lab = Mutex::new(Lab { rx, speed: 1, ticks: vec![], spare: 0.0 });
+    let lab = Mutex::new(Lab { rx, speed: 1, ticks: vec![] });
     let server = start(ServerConfig {
         bay_name: "Lab Bay".into(), bind: Some(SocketAddr::from((Ipv4Addr::LOCALHOST, port(0, 7401)))), db_path: a.get(2).map(Into::into), max_players: 40,
         on_tick: Some(TickHook(Arc::new(move |g| if let Ok(mut l) = lab.lock() { l.tick(g); }))), ..Default::default()
@@ -44,11 +44,12 @@ impl Lab {
             let _ = back.send(self.run(g, &w).unwrap_or_else(|| format!("? {line}")));
         }
         // Extra ticks make time fly; the usual one follows.
-        let from = Instant::now();
-        for _ in 0..self.speed.max(1) - 1 { systems::tick(g); }
-        self.spare = from.elapsed().as_secs_f32();
-        if self.speed > 1 { self.ticks.push(self.spare * 1e6 / (self.speed - 1) as f32); }
-        if self.ticks.len() > 4096 { self.ticks.drain(..2048); }
+        for _ in 0..self.speed.max(1) - 1 {
+            let from = Instant::now();
+            systems::tick(g);
+            self.ticks.push(from.elapsed().as_secs_f32() * 1e6);
+        }
+        if self.ticks.len() > 65536 { self.ticks.drain(..32768); }
     }
 
     fn run(&mut self, g: &mut Game, w: &[&str]) -> Option<String> {
@@ -71,6 +72,18 @@ impl Lab {
             "dawn" => { g.skip_to_dawn(); g.world.time.to_string() }
             "speed" => { self.speed = num(1)? as u32; self.ticks.clear(); "ok".into() }
             "give" => { let p = who(g)?; g.c.item(w.get(2)?)?; g.give_or_mail(p, w[2], num(3).unwrap_or(1.0) as u32); "ok".into() }
+            // As if gathered in the wild, one each.
+            "find" => { let p = who(g)?; for i in w.get(2..)? { g.c.item(i)?; systems::gathering::collect(g, p, i, 1, 1.0, true); } "ok".into() }
+            // Nothing left in the bag but tools, and no post.
+            "empty" => {
+                let (p, c) = (who(g)?, g.c);
+                let s = g.save_mut(p)?;
+                for i in s.inventory.slots.iter_mut() { if i.as_ref().is_some_and(|s| !matches!(c.items[&s.item].kind, ItemKind::Tool { .. })) { *i = None; } }
+                s.mail.clear();
+                g.sync_inventory(p);
+                g.sync_mail(p);
+                "ok".into()
+            }
             "earn" => { let p = who(g)?; g.earn(p, num(2)? as u32, num(3).unwrap_or(0.0) as u32); "ok".into() }
             "gear" => {
                 let p = who(g)?;

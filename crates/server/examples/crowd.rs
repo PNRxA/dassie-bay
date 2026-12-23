@@ -3,7 +3,8 @@
 //! `cargo run -p dassie-server --example crowd -- [address] [how many] [seconds] [control port of the lab]`
 //!
 //! With a control port they also live there: each has a field, a burrow and a ranch, cooks at the big pot, fishes from
-//! the plank, digs, joins torn maps, nets fish in the Sunken Garden and calls on the others. The lab takes them from place to place.
+//! the plank, digs, joins torn maps, nets fish in the Sunken Garden and calls on the others; does favours, has neighbours to
+//! tea, paints and papers the rooms, fills albums and gives to the three places. The lab takes them from place to place.
 #[path = "../tests/common/mod.rs"]
 mod common;
 use common::Bot;
@@ -65,10 +66,15 @@ async fn live(addr: SocketAddr, control: u16, i: u32, all: u32, secs: u64, tally
     let mut r = Resident { b, control, name, i, all, tally };
     for c in ["quest NAME small_thunder half_a_beetle", "earn NAME 90000", "burrow NAME 4", "gear NAME flippers climbing_claws lantern",
         "give NAME fishing_rod_1 1", "give NAME shovel_1 1", "give NAME net_1 1", "give NAME hoe_1 1", "give NAME watering_can_1 1", "give NAME tuftback_egg 1"] { r.ask(c).await; }
+    // An old friend of everybody, with the story behind them.
+    let told: Vec<&str> = content().quests.values().filter(|q| q.kind != QuestKind::Favour).map(|q| q.id.as_str()).collect();
+    for some in told.chunks(40) { r.ask(&format!("quest NAME {}", some.join(" "))).await; }
+    for n in content().npcs.keys() { r.ask(&format!("hearts NAME {n} 650")).await; }
     let end = Instant::now() + Duration::from_secs(secs);
     let mut turn = i;
     while Instant::now() < end {
-        match turn % 9 {
+        r.tidy().await;
+        match turn % 14 {
             0 => r.farm().await,
             1 => r.ranch().await,
             2 => r.pot().await,
@@ -77,6 +83,11 @@ async fn live(addr: SocketAddr, control: u16, i: u32, all: u32, secs: u64, tally
             5 => r.maps().await,
             6 => r.garden().await,
             7 => r.burrow().await,
+            8 | 9 => r.favour().await,
+            10 => r.tea().await,
+            11 => r.rooms().await,
+            12 => r.places().await,
+            13 => r.album().await,
             _ => for _ in 0..4 { fidget(&mut r.b, i).await; },
         }
         turn += 1;
@@ -88,6 +99,14 @@ fn any(n: u32) -> u32 { rand::rng().random_range(0..n.max(1)) }
 fn object(zone: &ZoneState, kind: &str) -> Option<(ObjectIdx, f32, f32)> {
     content().map(&zone.template)?.objects.iter().enumerate().find(|(_, o)| o.kind == kind).map(|(i, o)| (i as ObjectIdx, o.x as f32 + 0.5, o.y as f32 + 0.5))
 }
+
+/// One of a kind that stands there now, whichever: its index and its tile.
+fn one_of(kind: &str, done: impl Fn(&str) -> bool) -> Option<(ObjectIdx, f32, f32)> {
+    let all: Vec<_> = content().map("overworld")?.objects.iter().enumerate()
+        .filter(|(_, o)| o.kind == kind && o.if_project.as_ref().is_none_or(|r| done(r))).map(|(i, o)| (i as ObjectIdx, o.x as f32, o.y as f32)).collect();
+    all.choose(&mut rand::rng()).copied()
+}
+const PLACES: [&str; 3] = ["kopje_terrace", "lantern_walk", "lagoon_stage"];
 
 impl Resident {
     /// One line to the lab, with NAME filled in; what it answers.
@@ -172,7 +191,9 @@ impl Resident {
 
     async fn pot(&mut self) {
         let a = any(100) as f32 / 100.0 * std::f32::consts::TAU;
-        if !self.to("overworld", 171.0 + a.cos() * 1.6, 111.6 + a.sin().abs() * 0.8).await { return; }
+        let done = self.built().await;
+        let Some((_, x, y)) = one_of("big_pot", |r| done.iter().any(|d| d == r)) else { return };
+        if !self.to("overworld", x + 1.0 + a.cos() * 1.6, y + 1.6 + a.sin().abs() * 0.8).await { return; }
         for item in ["carrot", "turnip", "apple", "wild_honey", "red_mushroom", "sardine"] {
             if any(3) == 0 { continue; }
             if let Some(slot) = self.hold(item).await { self.say(ClientMsg::Coop(CoopMsg::PotAdd { slot })).await; }
@@ -182,10 +203,10 @@ impl Resident {
     }
 
     async fn plank(&mut self) {
-        let x = if self.i.is_multiple_of(2) { 161.0 } else { 163.0 };
-        if !self.to("overworld", x, 152.6).await { return; }
-        let Some(idx) = content().map("overworld").and_then(|m| m.objects.iter().position(|o| o.kind == "seesaw")) else { return };
-        self.say(ClientMsg::Interact(Target::Object(idx as u32))).await;
+        let done = self.built().await;
+        let Some((idx, x, y)) = one_of("seesaw", |r| done.iter().any(|d| d == r)) else { return };
+        if !self.to("overworld", x + 1.0 + if self.i.is_multiple_of(2) { 0.0 } else { 2.0 }, y - 1.4).await { return; }
+        self.say(ClientMsg::Interact(Target::Object(idx))).await;
         for _ in 0..3 {
             if self.b.wait_for(10, |m| matches!(m, ServerMsg::Bite { .. })).await.is_none() { break; }
             self.say(ClientMsg::FishResult { score: 40 + any(60) as u8 }).await;
@@ -241,10 +262,10 @@ impl Resident {
         if owner == self.b.id {
             // Rearranging: something out, something in.
             if self.b.zone.placed.len() > 6 && let Some(id) = self.b.zone.placed.first().map(|p| p.id) { self.say(ClientMsg::PickUp(id)).await; }
-            let (x, y) = (3 + any(8) as i32, 5 + any(5) as i32);
+            let (x, y) = (10 + any(16) as i32, 17 + any(8) as i32);
             if !self.to(&zone, x as f32 + 0.5, y as f32 + 1.5).await { return; }
             if let Some(slot) = self.hold("wooden_chair").await { self.say(ClientMsg::Place { from: SlotRef::Bag(slot), x, y, rot: any(4) as u8 }).await; }
-            self.did("furnish");
+            if self.b.zone.placed.iter().any(|p| (p.x, p.y) == (x, y)) { self.did("furnish"); }
         } else {
             let Some((_, x, y)) = object(&self.b.zone, "guestbook_obj") else { return };
             if !self.to(&zone, x, y).await { return; }
@@ -252,5 +273,154 @@ impl Resident {
             if let Some(id) = self.b.zone.placed.first().map(|p| p.id) { self.say(ClientMsg::Coop(CoopMsg::AskPattern(id))).await; }
             self.did("visit a burrow");
         }
+    }
+
+    /// Room in the bag again, and an empty letter box.
+    async fn tidy(&mut self) {
+        if self.b.me.inventory.slots.iter().flatten().count() > 24 { self.ask("empty NAME").await; }
+        if self.i.is_multiple_of(2) { return; }
+        for id in self.b.me.mail.iter().map(|m| m.id).collect::<Vec<_>>() {
+            for m in [ClientMsg::ReadMail(id), ClientMsg::TakeMail(id), ClientMsg::DeleteMail(id)] { self.say(m).await; }
+        }
+    }
+
+    /// Where a neighbour is, and what they say.
+    async fn talk(&mut self, npc: &str) -> Option<Dialogue> {
+        let at = self.ask(&format!("npc {npc}")).await;
+        let mut w = at.split(' ');
+        let (zone, x, y) = (w.next()?.to_string(), w.next()?.parse::<f32>().ok()?, w.next()?.parse::<f32>().ok()?);
+        if !self.to(&zone, x, y + 1.0).await { return None; }
+        let id = self.b.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id, .. } if id == npc))?.id;
+        self.b.send(ClientMsg::Interact(Target::Entity(id))).await;
+        let Some(ServerMsg::Dialogue(d)) = self.b.wait_for(2, |m| matches!(m, ServerMsg::Dialogue(d) if d.npc == npc)).await else { return None };
+        if let Some(scene) = d.scene.clone() {
+            self.say(ClientMsg::PlayScene(scene.clone())).await;
+            self.say(ClientMsg::SceneDone { scene, choice: any(2) as u8 }).await;
+            self.did("scene");
+        }
+        Some(d)
+    }
+    fn neighbour(&self) -> Id { content().npcs.keys().cloned().collect::<Vec<_>>().choose(&mut rand::rng()).unwrap().clone() }
+
+    async fn favour(&mut self) {
+        let c = content();
+        // Asked round until somebody wants something.
+        for _ in 0..6 {
+            let npc = self.neighbour();
+            let Some(d) = self.talk(&npc).await else { continue };
+            let Some(id) = d.offers.iter().find(|q| c.quests[*q].kind == QuestKind::Favour).cloned() else { continue };
+            self.say(ClientMsg::AcceptQuest(id.clone())).await;
+            if self.b.me.quests.active.contains_key(&id) { self.did("favour taken"); }
+            break;
+        }
+        for id in self.b.me.quests.active.keys().filter(|q| c.quests[*q].kind == QuestKind::Favour).cloned().collect::<Vec<_>>() {
+            let (q, times) = (&c.quests[&id], self.b.me.favours.get(&id).map_or(0, |f| f.times));
+            let mut to = q.giver.clone();
+            match &q.steps[0].goal {
+                Goal::Deliver { npc, what, count } if !what.starts_with("tag:") => { to = npc.clone(); self.ask(&format!("give NAME {what} {count}")).await; }
+                Goal::Talk { npc } => { let npc = npc.clone(); self.talk(&npc).await; }
+                Goal::Emote { near_npc } => { let npc = near_npc.clone(); self.talk(&npc).await; self.say(ClientMsg::Emote(Emote::Wave)).await; }
+                _ => { self.say(ClientMsg::DropFavour(id.clone())).await; if !self.b.me.quests.active.contains_key(&id) { self.did("favour put down"); } continue; }
+            }
+            self.talk(&to).await;
+            if self.b.me.favours.get(&id).map_or(0, |f| f.times) > times { self.did("favour done"); }
+        }
+    }
+
+    /// Home by the front door.
+    async fn home(&mut self) -> bool {
+        if !self.to("overworld", 160.5, 58.5).await { return false; }
+        self.say(ClientMsg::EnterHome(self.b.id)).await;
+        self.b.idle(400).await;
+        self.b.zone.zone == format!("home:{}", self.b.id)
+    }
+
+    async fn tea(&mut self) {
+        for _ in 0..5 {
+            let npc = self.neighbour();
+            if !self.talk(&npc).await.is_some_and(|d| d.tea) { continue; }
+            self.b.send(ClientMsg::Home(HomeMsg::Invite(npc.clone()))).await;
+            if self.b.wait_for(2, |m| matches!(m, ServerMsg::Me(SelfUpdate::Tea(Some(_))))).await.is_none() { continue; }
+            self.did("asked to tea");
+            if !self.home().await { return; }
+            // Something to do while they are on their way.
+            self.redo().await;
+            for _ in 0..20 {
+                self.b.idle(1500).await;
+                if self.b.entities.values().any(|e| matches!(&e.kind, EntityKind::Npc { id, .. } if *id == npc)) { self.did("tea"); break; }
+            }
+            for _ in 0..any(5) { self.talk(&npc).await; self.b.idle(1500).await; }
+            return;
+        }
+    }
+
+    async fn rooms(&mut self) { if self.home().await { self.redo().await; } }
+    /// Furniture out of the chest, paint, paper on the wall of a room, or the same again as in the main one.
+    async fn redo(&mut self) {
+        let free = self.b.me.home.storage.slots.iter().position(|s| s.is_none());
+        if let (Some(slot), Some(i)) = (self.hold("wooden_chair").await, free) { self.say(ClientMsg::MoveStack { from: SlotRef::Bag(slot), to: SlotRef::Storage(i as u8), count: 0 }).await; }
+        self.say(ClientMsg::Home(HomeMsg::Stow)).await;
+        self.say(ClientMsg::Home(HomeMsg::SortStorage)).await;
+        if let Some(i) = self.b.me.home.storage.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item == "wooden_chair")) {
+            let had = self.b.zone.placed.len();
+            self.say(ClientMsg::Place { from: SlotRef::Storage(i as u8), x: 10 + any(16) as i32, y: 17 + any(8) as i32, rot: any(4) as u8 }).await;
+            if self.b.zone.placed.len() > had { self.did("furnish from the chest"); }
+        }
+        for f in self.b.zone.placed.clone().iter().take(3) {
+            let tint = any(TINTS as u32 + 1) as u8;
+            self.say(ClientMsg::Home(HomeMsg::Tint { id: f.id, tint })).await;
+            if self.b.zone.placed.iter().any(|p| p.id == f.id && p.tint == tint && tint != f.tint) { self.did("paint"); }
+        }
+        let (room, x, y) = *[(1, 33.5, 20.5), (2, 3.5, 20.5), (3, 18.5, 5.5), (0, 18.5, 20.5)].choose(&mut rand::rng()).unwrap();
+        let zone = self.b.zone.zone.clone();
+        if !self.to(&zone, x, y).await { return; }
+        if any(3) == 0 { self.say(ClientMsg::Home(HomeMsg::Strip(room))).await; self.did("strip a room"); return; }
+        let item = *["wall_night", "wall_map", "wall_fern", "wall_reef", "floor_moss", "floor_plank"].choose(&mut rand::rng()).unwrap();
+        let Some(slot) = self.hold(item).await else { return };
+        let had = self.b.count(item);
+        self.say(ClientMsg::UseItem { slot, x: x as i32, y: y as i32 }).await;
+        if self.b.count(item) < had { self.did("style a room"); }
+    }
+
+    async fn built(&mut self) -> Vec<String> {
+        let w = self.ask("world").await;
+        let Ok(w) = serde_json::from_str::<serde_json::Value>(&w) else { return vec![] };
+        PLACES.iter().filter(|p| w["projects"][**p]["done"] == true).map(|p| p.to_string()).collect()
+    }
+    async fn places(&mut self) {
+        let done = self.built().await;
+        let open: Vec<&str> = PLACES.into_iter().filter(|p| !done.iter().any(|d| d == p)).collect();
+        let next = open.choose(&mut rand::rng()).copied();
+        if let Some(project) = next {
+            let Some((_, x, y)) = one_of(&format!("project_{project}"), |_| true) else { return };
+            if !self.to("overworld", x + 0.5, y + 1.6).await { return; }
+            let items = content().projects[project].items.iter().map(|(i, n)| (i.clone(), (n / 6).max(1))).collect::<Vec<_>>();
+            for (i, n) in &items { self.ask(&format!("give NAME {i} {n}")).await; }
+            let had = self.b.me.pebbles;
+            self.say(ClientMsg::Contribute { project: project.to_string(), pebbles: 1500, items }).await;
+            if self.b.me.pebbles < had { self.did("give to a place"); }
+            return;
+        }
+        // All there: a lie-down on the terrace, a song at the lagoon.
+        let (kind, what) = *[("sun_rock", "sun rock"), ("choir_stage", "sing")].choose(&mut rand::rng()).unwrap();
+        let Some((idx, x, y)) = one_of(kind, |r| PLACES.contains(&r)) else { return };
+        if !self.to("overworld", x + 0.5, y + 1.4).await { return; }
+        self.say(ClientMsg::Interact(Target::Object(idx))).await;
+        if kind == "sun_rock" { self.b.idle(4000).await; self.b.walk(0, 1, 10).await; self.did(what); return; }
+        self.say(ClientMsg::StartSong("kelp_lullaby".into())).await;
+        if self.b.wait_for(3, |m| matches!(m, ServerMsg::SongStart { .. })).await.is_some() {
+            self.b.idle(5000).await;
+            self.say(ClientMsg::SongResult { song: "kelp_lullaby".into(), score: 60 }).await;
+            self.did(what);
+        }
+    }
+
+    async fn album(&mut self) {
+        let albums: Vec<&Vec<Id>> = content().achievements.values().filter_map(|a| match &a.goal { Goal::Album { items } => Some(items), _ => None }).collect();
+        let full = |b: &Bot| albums.iter().filter(|a| a.iter().all(|i| b.me.collection.found.contains_key(i))).count();
+        let before = full(&self.b);
+        let Some(items) = albums.choose(&mut rand::rng()) else { return };
+        for i in items.iter() { self.ask(&format!("find NAME {i}")).await; }
+        if full(&self.b) > before { self.did("album"); }
     }
 }
