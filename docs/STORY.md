@@ -43,7 +43,7 @@ down there. **Marlow** rang the garden's own bell at dusk every evening for seve
 **Bristle** heard it every time and wrote it in the log as "my ears". When it stopped he missed it, and thought that a daft thing to miss. **Dulse** keeps the rope,
 and her book has been one out since the storm: one down, never up. It is herself. Told on the side, from `the_tide_pearl` on: the_green_room, down_the_rope,
 the_one_who_rang, seven_years_of_evenings, an_answer, supper_on_the_sand; then `a_round_for_two_shores` (Yowl, after wake_the_baobab).
-Nobody up here has heard of the two until the bell hangs: they keep out of sight, birthdays included. From then on they come up for festivals. Dulse does so
+Nobody up here has heard of the two until the bell hangs: they keep out of sight, birthdays included. They come up for festivals once you have been down to meet them. Dulse does so
 because everybody is up then, so nobody can come down and not be counted; she never *stays* up before `supper_on_the_sand`.
 The bell may have hung for a year before a player hears any of this, and they may have met both. So those quests never say that anybody is new: Nerida sends you to ask
 how they have been, and that is always the first time anybody asked.
@@ -102,10 +102,17 @@ Moss does Nibbles' books. Pip and Twitch are best friends. Rexford and Stig swap
 - **Latecomers.** The bay may be ahead of the player. A quest with a `contribute` step has `offer_if_done`, `complete_if_done` and, on
   talk and deliver steps, `say_if_done`. They never say "too late" and never claim the player built it: the bay remembers, and here is your part.
 - Lines about what is around a neighbour get `zone`. Marlow and Dulse are met on land too, at festivals, and have an intro and small talk for each.
-- A quest ends where its neighbour really stands: a schedule does not change for a story. What happened elsewhere is told afterwards, by somebody who was there.
+- A quest ends where its neighbour really stands. What happened elsewhere is told afterwards, by somebody who was there.
 - A step text names the place and the direction from the plaza, and fits in the tracker (about 76 characters).
-- The first hour has its own script: `docs/FIRST_HOUR.md`. Check it when changing Act 1.
-- Any `talk` step has `say` pages: that is where the middle of a quest happens.
+- The first hour has its own script: `docs/FIRST_HOUR.md`. Check it when changing Act 1. The whole story was played once from start to end: `docs/STORY_PLAY.md`.
+- Any `talk` step has `say` pages: that is where the middle of a quest happens. A `visit` step may have them too, for what is found there.
+- **Where a step happens.** `visit` names a map, a spot or `map:spot`; an `emote` step may name a place with `at`. `guests` on a step are neighbours who come and
+  stand by the one it is about; `meet` is a spot in the open where they, or with no `guests` the whole bay, gather while the player is near. Use them when the words say
+  that somebody is there. A schedule still does not change for a story: they come when the player comes, and go again.
+- A step that needs several things says how many, and where they are, if the place is not plain from the thing.
+- A `complete` line is read at any hour, wherever its neighbour is, with the project standing or not: no "tonight", no "over there", unless a `meet` makes it so.
+- **Chapters** (`"chapter": true`) are side stories as long as an act. The tracker offers them after the main story and before errands.
+- `festival_after` on a neighbour is the quest that has to be finished before they come up for festivals: nobody is met there before their own introduction.
 - **Scenes** (`content/scenes`): one for a neighbour, at ten hearts and after their third quest. The player never speaks except through one choice,
   whose reply is the neighbour's own. Both options are kind; neither is better. Every option has a line with `after_scene`, so that the neighbour remembers.
   A scene is about one small thing (a second chair, a second hook, half an inch on a wall), and it stops before anybody explains it.
