@@ -3,7 +3,11 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_call: # release.yml
+  workflow_call: # release.yml, which does not wait for a Mac and so asks for the two parts apart
+    inputs:
+      part:
+        description: "'mac' for the tests on macOS alone, 'rest' for everything else. Empty, as for a push: all of it"
+        type: string
 
 permissions:
   contents: read
@@ -11,7 +15,7 @@ permissions:
 # A newer push to a pull request replaces the run in progress. On main every commit gets its own run, so one
 # that waits long for a macOS machine holds up nobody.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: ci${{ inputs.part }}-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -22,6 +26,7 @@ env:
 jobs:
   rust:
     name: Clippy and tests
+    if: inputs.part != 'mac'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -37,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.part == 'mac' && '["macos-latest"]' || inputs.part == 'rest' && '["windows-latest"]' || '["windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -60,6 +65,7 @@ jobs:
 
   generators:
     name: Asset and map generators
+    if: inputs.part != 'mac'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -89,6 +95,7 @@ jobs:
 
   game:
     name: Export and play in Godot
+    if: inputs.part != 'mac'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -124,6 +131,7 @@ jobs:
 
   image:
     name: Server image
+    if: inputs.part != 'mac'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:

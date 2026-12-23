@@ -98,4 +98,5 @@ both are attached to the run), and the server image.
    from the Actions page. It builds everything and publishes nothing.
 3. Start *Release* on `main` from the Actions page with *publish* ticked. If everything succeeds it makes the tag and the release, with
    clients and servers for the three systems, and pushes the server image. Pushing the tag, such as `v0.2.0`, or publishing a release with
-   that tag on GitHub's page does the same.
+   that tag on GitHub's page does the same. Windows and Linux do not wait for a Mac: its files are added when they are ready, and *Re-run
+   failed jobs* tries again if no Mac was free.

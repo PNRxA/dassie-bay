@@ -3,7 +3,8 @@
 #   All in one run, because GitHub starts no workflow for a tag or a release that a workflow made.
 # - Publishing a release on GitHub's page, with a tag such as v0.2.0: its tag starts this, and the files are attached to it.
 # - Pushing such a tag: the same, and the release is made as well.
-# If something fails on the way, use "Re-run failed jobs".
+# Windows and Linux do not wait for a Mac, which GitHub is often short of: the files for the Mac are added to the same release once
+# they are built and the tests on macOS have passed. If something fails on the way, use "Re-run failed jobs".
 # "Run workflow" without "publish", or a change to the release notes or this file on main, is a rehearsal: it builds everything, publishes
 # nothing, and leaves the files on the run's page.
 name: Release
@@ -21,10 +22,6 @@ on:
 
 permissions:
   contents: read
-
-# One publishing run at a time. Rehearsals have a group of their own and never take the place of one that waits.
-concurrency:
-  group: release-${{ (github.ref_type == 'tag' || inputs.publish) && 'publish' || github.ref }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -84,6 +81,13 @@ jobs:
     name: Checks
     needs: version
     uses: ./.github/workflows/ci.yml
+    with: { part: rest }
+
+  checks-mac:
+    name: Checks for the Mac
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with: { part: mac }
 
   linux:
     name: Linux library and server
@@ -160,11 +164,11 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: lib-macos, path: out/libdassie_client.dylib, if-no-files-found: error }
       - uses: actions/upload-artifact@v7
-        with: { name: dist-server-macos, path: out/*.tar.gz, if-no-files-found: error }
+        with: { name: mac-server, path: out/*.tar.gz, if-no-files-found: error }
 
   clients:
-    name: Export the clients
-    needs: [linux, windows, macos]
+    name: Export the Windows and Linux clients
+    needs: [linux, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -174,15 +178,32 @@ jobs:
         with: { name: lib-linux, path: game/bin/linux }
       - uses: actions/download-artifact@v8
         with: { name: lib-windows, path: game/bin/windows }
-      - uses: actions/download-artifact@v8
-        with: { name: lib-macos, path: game/bin/macos }
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libgl1 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 libfontconfig1 libasound2t64
       - run: scripts/fetch-godot.sh
-      - run: scripts/export.sh --no-build linux windows macos
+      - run: scripts/export.sh --no-build linux windows
       - name: Play the exported Linux game
         run: xvfb-run -a scripts/smoke.sh build/smoke/exported.png build/linux/*/dassie-bay.x86_64
       - uses: actions/upload-artifact@v7
         with: { name: dist-clients, path: build/dist/*, if-no-files-found: error }
+
+  client-mac:
+    name: Export the Mac client
+    needs: [linux, macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      # For the editor, which runs on this computer.
+      - uses: actions/download-artifact@v8
+        with: { name: lib-linux, path: game/bin/linux }
+      - uses: actions/download-artifact@v8
+        with: { name: lib-macos, path: game/bin/macos }
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libfontconfig1 libgl1 libegl1 libxkbcommon0
+      - run: scripts/fetch-godot.sh
+      - run: scripts/export.sh --no-build macos
+      - uses: actions/upload-artifact@v7
+        with: { name: mac-client, path: build/dist/*, if-no-files-found: error }
 
   image:
     name: Server image (${{ matrix.arch }})
@@ -212,7 +233,8 @@ jobs:
           docker push "$image"
 
   publish:
-    name: Publish
+    name: Publish for Windows and Linux
+    concurrency: { group: "release-v${{ needs.version.outputs.version }}" }
     if: needs.version.outputs.publish == 'true'
     needs: [version, checks, clients, image]
     runs-on: ubuntu-24.04
@@ -257,3 +279,30 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY,,}-server"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx imagetools create -t "$image:$VERSION" -t "$image:latest" "$image:$VERSION-amd64" "$image:$VERSION-arm64"
+
+  publish-mac:
+    name: Add the files for the Mac
+    concurrency: { group: "release-v${{ needs.version.outputs.version }}" }
+    if: needs.version.outputs.publish == 'true'
+    needs: [version, publish, checks-mac, macos, client-mac]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: v${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { pattern: mac-*, path: mac, merge-multiple: true }
+      - name: Add them to the release
+        run: |
+          at=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+          [ "$at" = "$GITHUB_SHA" ] || { echo "::error::The release $TAG is at another commit than this run."; exit 1; }
+          gh release download "$TAG" --pattern SHA256SUMS
+          # Without the lines of an earlier attempt. The sums go up first, so that no file is ever there without its own.
+          (cd mac && sha256sum -- *) > new
+          { grep -vFf <(awk '{ print "  " $2 }' new) SHA256SUMS || true; cat new; } > sums && mv sums SHA256SUMS
+          gh release upload "$TAG" --clobber SHA256SUMS
+          gh release upload "$TAG" --clobber mac/*
