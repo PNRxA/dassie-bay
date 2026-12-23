@@ -68,6 +68,10 @@ fn region_centres(m: &WorldMap) -> Vec<(Id, f32, f32)> {
 fn waits(npc: &str, s: &ClientState) -> Option<&'static Id> {
     s.me.quests.active.iter().filter_map(|(id, p)| content().quests.get(id)?.meeting(p)).find(|(_, host, _)| *host == npc).map(|m| m.0)
 }
+/// The spot where a neighbour sits up for this player, when others would find them asleep.
+fn up_late(npc: &str, s: &ClientState) -> Option<&'static Id> {
+    s.me.quests.active.iter().filter_map(|(id, p)| content().quests.get(id)?.up_late(p)).find(|(_, who)| *who == npc).map(|u| u.0)
+}
 /// Is this neighbour at the festival that is on?
 fn celebrates(npc: &str, s: &ClientState) -> bool {
     let q = &s.me.quests;
@@ -83,6 +87,7 @@ fn whereabouts(npc: &str, s: &ClientState) -> Option<(&'static str, (f32, f32))>
     // On the day of a festival everybody is there.
     if celebrates(npc, s) && let Some(p) = s.world.festival.as_ref().and_then(|f| m.spots.get(&content().festivals.get(f)?.spot)) { return Some(("overworld", (p.x, p.y))); }
     let (e, _) = diary(n, s)?;
+    if e.activity == NpcActivity::Sleep && let Some(p) = up_late(npc, s).and_then(|spot| m.spots.get(spot)) { return Some(("overworld", (p.x, p.y))); }
     let p = if e.zone == "overworld" { m.spots.get(&e.spot) } else { m.spots.get(&format!("door_{}", e.zone)) }?;
     Some((&e.zone, (p.x, p.y)))
 }
@@ -107,7 +112,7 @@ pub fn npc_place(npc: &str, s: &ClientState) -> Option<String> {
     if let Some(host) = s.visiting.get(npc) && s.sees(npc).is_none() && waits(npc, s).is_none() {
         return Some(if *host == s.my_id { "now at yours, for tea".into() } else { match s.world.players.iter().find(|p| p.id == *host) { Some(p) => format!("now at {}'s, for tea", p.name), None => "now out to tea".into() } });
     }
-    if let Some((e, until)) = content().npcs.get(npc).and_then(|n| diary(n, s)) && e.activity == NpcActivity::Sleep && !celebrates(npc, s) && waits(npc, s).is_none() { return Some(format!("asleep until {until}:00")); }
+    if let Some((e, until)) = content().npcs.get(npc).and_then(|n| diary(n, s)) && e.activity == NpcActivity::Sleep && !celebrates(npc, s) && waits(npc, s).is_none() && up_late(npc, s).is_none() { return Some(format!("asleep until {until}:00")); }
     let (zone, (x, y)) = whereabouts(npc, s)?;
     // The map only shows the bay: in the garden below, say which way.
     if zone != "overworld" && zone == s.zone.zone && let Some((e, _)) = content().npcs.get(npc).and_then(|n| diary(n, s)) && let Some(p) = content().maps.get(zone).and_then(|m| m.spots.get(&e.spot)) {
@@ -254,6 +259,10 @@ impl Screen for MapScreen {
         }
         if quest.is_none() && let Some(d) = super::quests::building(s) {
             note = format!("{}. {}.", d.name, super::quests::building_words(d, s));
+            if let Some(x) = super::quests::showing(s) {
+                note = format!("{} has something to show you. {note}", text::npc_name(&x.npc));
+                if let Some((px, py)) = npc_spot(&x.npc, s) { pins.push(Pin { x: px, y: py, what: What::Quest(text::npc_name(&x.npc)) }); }
+            }
             if let Some((x, y)) = map_board(&d.id) { pins.push(Pin { x, y, what: What::Quest(d.name.clone()) }); }
         }
         let me = my_place(s);

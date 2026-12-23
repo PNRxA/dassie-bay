@@ -339,6 +339,7 @@ fn left_behind(s: &ClientState, what: &str, missing: u32) -> Option<&'static str
 pub(super) fn tracked(s: &ClientState) -> Option<Tracked> {
     let q = &s.me.quests;
     let Some(d) = super::screens::followed(s) else {
+        if let Some(d) = super::screens::building(s) && let Some(x) = super::screens::showing(s) { return Some((d.name.clone(), about(format!("{} has something to show you", text::npc_name(&x.npc)), &x.npc, s), None, false)); }
         if let Some(d) = super::screens::building(s) { return Some((d.name.clone(), super::screens::building_words(d, s), None, false)); }
         return super::screens::next_up(s).map(|d| ("Somebody's waiting".into(), about(format!("{} would like a word", text::npc_name(&d.giver)), &d.giver, s), None, false));
     };

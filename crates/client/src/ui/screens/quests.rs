@@ -27,11 +27,11 @@ pub fn rewards(r_: &Reward, w: f32) -> Gd<Control> {
 }
 
 #[derive(Default)]
-pub struct QuestLog { sel: Pick<Id>, finished: bool }
+pub struct QuestLog { sel: Pick<Id>, finished: bool, /** The errands are unfolded. */ errands: bool }
 impl QuestLog {
     /// The other tab, with a favour that has been taken on again.
     #[cfg(debug_assertions)]
-    pub fn done() -> QuestLog { QuestLog { sel: Pick::default(), finished: true } }
+    pub fn done() -> QuestLog { QuestLog { finished: true, ..Default::default() } }
 }
 impl Screen for QuestLog {
     fn window(&self) -> Window { Window::Quests }
@@ -43,9 +43,13 @@ impl Screen for QuestLog {
         let mut ids: Vec<&QuestDef> = if self.finished { q.done.iter().chain(favours.keys()).filter_map(|i| c.quests.get(i)).collect() } else { q.active.keys().filter_map(|i| c.quests.get(i)).collect() };
         // A favour that is on again stands under both headings, and under Done as what was done.
         let doing = |id: &str| if self.finished { None } else { q.active.get(id) };
-        ids.sort_by_key(|d| (!doing(&d.id).is_some_and(|p| p.ready), rank(d), d.name.clone()));
+        // Late in the game there are dozens of small things to do. They stay out of the way of the story, except what is followed or can be handed in.
+        let small = |d: &QuestDef| rank(d) > 2 && doing(&d.id).is_some_and(|p| !p.ready) && q.tracked.as_ref() != Some(&d.id);
+        ids.sort_by_key(|d| (small(d), !doing(&d.id).is_some_and(|p| p.ready), rank(d), d.name.clone()));
+        let folded = foldable(ids.len(), ids.iter().filter(|d| small(d)).count());
         self.sel.always(|s| ids.iter().any(|d| d.id == *s), q.tracked.clone().filter(|t| ids.iter().any(|d| d.id == *t)).or_else(|| ids.first().map(|d| d.id.clone())));
-        let rows: Kids = ids.iter().map(|d| {
+        let shown = ids.len() - if self.errands { 0 } else { folded };
+        let mut rows: Kids = ids.iter().take(shown).map(|d| {
             let (id, id2, name, giver) = (d.id.clone(), d.id.clone(), d.name.clone(), d.giver.clone());
             let ready = doing(&d.id).is_some_and(|p| p.ready);
             let tracked = !self.finished && q.tracked.as_ref() == Some(&d.id);
@@ -60,6 +64,17 @@ impl Screen for QuestLog {
             }, Some(looks(|s: &mut QuestLog| &mut s.sel, id)),
                move |s: &mut QuestLog, cx| { s.sel.press(id2.clone()); if !s.finished && !mouse_mode() { track(&id2, cx); } }).key(&format!("q {}", d.id))
         }).collect();
+        if folded > 0 {
+            let open = self.errands;
+            rows.insert(ids.len() - folded, line(18.0, false, move |p| {
+                p.text(6.0, 5.0, if open { "-" } else { "+" }, col::WOOD);
+                p.text_brief(16.0, 5.0, p.size.x - 20.0, &format!("{folded} errands and favours"), col::WOOD);
+            }, None, |s: &mut QuestLog, _| {
+                s.errands = !s.errands;
+                // Whatever was open in there goes with it.
+                if !s.errands { s.sel = Pick::default(); }
+            }).key("errands"));
+        }
         let tabs = row_of(2, vec![
             chip(&format!("Doing ({})", q.active.len()), !self.finished, |s: &mut QuestLog, _| s.finished = false).key("doing"),
             chip(&format!("Done ({})", q.done.len() + favours.len()), self.finished, |s: &mut QuestLog, _| s.finished = true).key("done"),
@@ -111,6 +126,8 @@ impl Screen for QuestLog {
     }
     fn page(&self) -> Option<Page> { Some(Page::Quests) }
 }
+/// How many small things to fold away, out of all that is on: none as long as the list is short.
+fn foldable(all: usize, small: usize) -> usize { if all > 8 && small > 3 { small } else { 0 } }
 fn track(id: &Id, cx: &mut Cx) { let on = cx.s.me.quests.tracked.as_ref() == Some(id); cx.send(ClientMsg::TrackQuest((!on).then(|| id.clone()))); }
 
 pub struct Dailies;
@@ -133,7 +150,33 @@ impl Screen for Dailies {
 }
 
 pub struct ProjectBoard { id: Id, give: BTreeMap<Id, u32>, pebbles: u32 }
-impl ProjectBoard { pub fn new(id: Id) -> ProjectBoard { ProjectBoard { id, give: BTreeMap::new(), pebbles: 0 } } }
+impl ProjectBoard {
+    pub fn new(id: Id) -> ProjectBoard { ProjectBoard { id, give: BTreeMap::new(), pebbles: 0 } }
+    fn pitch_in(&mut self, cx: &mut Cx) {
+        cx.send(ClientMsg::Contribute { project: self.id.clone(), pebbles: self.pebbles, items: self.give.iter().filter(|g| *g.1 > 0).map(|(a, b)| (a.clone(), *b)).collect() });
+        cx.sfx("coin");
+        (self.pebbles, self.give) = (0, BTreeMap::new());
+    }
+}
+/// Would giving this much leave next to nothing? A purse with little in it is nobody's savings.
+fn empties(purse: u32, give: u32) -> bool { purse >= 300 && give > 0 && purse.saturating_sub(give) * 10 < purse }
+/// Is this hint about where to find that?
+fn speaks_of(hint: &str, item: &Id) -> bool { hint.to_lowercase().contains(&text::item_name(item).to_lowercase()) }
+/// What the neighbours have put in, and what is still to come from them.
+fn neighbours(d: &ProjectDef, st: &ProjectState) -> Option<String> {
+    if d.helpers.is_empty() { return None; }
+    let came: Vec<String> = d.helpers.iter().take(if st.household().is_some() { d.quarters(st) as usize } else { 0 }).map(|h| text::npc_name(&h.npc)).collect();
+    let gift = st.household().map(|n| text::commas(d.gift(n)));
+    let next = match (&gift, d.helpers.len() - came.len()) {
+        _ if st.done => None,
+        (_, 0) => None,
+        (None, _) => Some("At every quarter a neighbour puts something in as well, and more in a small bay.".to_string()),
+        (Some(n), 1) => Some(format!("One more neighbour brings {n} at three quarters.")),
+        (Some(n), _) => Some(format!("A neighbour brings {n} at every quarter still to come.")),
+    };
+    let had = (!came.is_empty()).then(|| format!("{} put something in as well.", text::list(&came, "and")));
+    Some(had.into_iter().chain(next).collect::<Vec<_>>().join(" ")).filter(|w| !w.is_empty())
+}
 impl Screen for ProjectBoard {
     fn window(&self) -> Window { Window::Project }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
@@ -153,13 +196,14 @@ impl Screen for ProjectBoard {
             v.push(step.unwrap_or_else(|| gap(56.0, 0.0)));
             row_of(5, v).min(0.0, 19.0)
         };
-        let left = d.pebbles.saturating_sub(st.pebbles);
-        let max = left.min(cx.s.me.pebbles);
+        let max = d.asked(&st).min(cx.s.me.pebbles);
         if d.pebbles > 0 {
             self.pebbles = self.pebbles.min(max);
             let step = (open && max > 0).then(|| stepper_by(self.pebbles, max, 100, |s: &mut ProjectBoard, n| s.pebbles = n, "peb"));
             rows.push(row(ui_icon("icon_pebble"), "Pebbles", st.pebbles.min(d.pebbles), d.pebbles, step));
         }
+        if let Some(words) = neighbours(d, &st) { rows.push(para(&words, wide(356.0), col::SOFT)); }
+        let mut hint = Some(&d.hint).filter(|h| !h.is_empty() && !st.done && open);
         for (i, n) in &d.items {
             let have = st.items.get(i).copied().unwrap_or(0).min(*n);
             let max = (n - have).min(cx.s.count(i));
@@ -168,11 +212,14 @@ impl Screen for ProjectBoard {
             let id = i.clone();
             let step = (open && max > 0).then(|| stepper_by(mine, max, 1, move |s: &mut ProjectBoard, n| { s.give.insert(id.clone(), n); }, i));
             rows.push(row(item_icon(i), &text::item_name(i), have, *n, step));
+            // Where to look for it, right below what is hard to find.
+            if let Some(h) = hint.take_if(|h| have < *n && speaks_of(h, i)) { rows.push(para(h, wide(356.0), col::SOFT)); }
         }
         let any = self.pebbles > 0 || self.give.values().any(|n| *n > 0);
         let who: Vec<String> = cx.s.world.players.iter().filter(|p| st.contributors.contains(&p.id)).map(|p| p.name.clone()).collect();
-        let others = st.contributors.len().saturating_sub(who.len());
+        let others = st.helped().count().saturating_sub(who.len());
         let thanks = match (who.len(), others) { (0, 0) => if st.done { "Built by the whole bay." } else { "Be the first to pitch in!" }.into(), (0, n) => if st.done { format!("Helped by {n}") } else { format!("{n} helping so far") }, (_, 0) => format!("Helped by {}", text::list(&who, "and")), (_, n) => format!("Helped by {} and {n} more", who.join(", ")) };
+        rows.push(dim(&fitted(&thanks, wide(366.0), &width)));
         let foot = if st.done { row_of(4, vec![ui_icon("check_on"), tc("Finished, together. Go and look!", col::GREEN)]).center() }
             else if !open { row_of(4, vec![ui_icon("icon_lock"), para(&format!("First: {}", text::list(&locked, "and")), wide(330.0), col::RED)]).center() }
             else { row_of(4, vec![
@@ -181,16 +228,21 @@ impl Screen for ProjectBoard {
                     for (i, n) in &content().projects[&s.id].items { let have = cx.s.world.projects.get(&s.id).and_then(|p| p.items.get(i)).copied().unwrap_or(0); s.give.insert(i.clone(), n.saturating_sub(have).min(cx.s.count(i))); }
                 }).key("all"),
                 primary("Pitch in", |s: &mut ProjectBoard, cx| {
-                    cx.send(ClientMsg::Contribute { project: s.id.clone(), pebbles: s.pebbles, items: s.give.iter().filter(|g| *g.1 > 0).map(|(a, b)| (a.clone(), *b)).collect() });
-                    cx.sfx("coin");
-                    (s.pebbles, s.give) = (0, BTreeMap::new());
+                    let purse = cx.s.me.pebbles;
+                    if !empties(purse, s.pebbles) { return s.pitch_in(cx); }
+                    let left = match purse.saturating_sub(s.pebbles) { 0 => "nothing".to_string(), n => format!("only {}", text::commas(n)) };
+                    let much = text::commas(s.pebbles);
+                    // Before the first gift nobody knows how much the neighbours are going to spare the giver.
+                    let unsure = content().projects.get(&s.id).is_some_and(|d| !d.helpers.is_empty()) && cx.s.world.projects.get(&s.id).and_then(|p| p.household()).is_none();
+                    let words = if unsure { format!("That may take as much as {much} pebbles, and leave {left} in your own purse.") } else { format!("That takes {much} pebbles, and leaves {left} in your own purse.") };
+                    let words = format!("{words} The bay is in no hurry, and seeds cost money.");
+                    cx.over(Confirm::new("Give nearly everything?", &words, "Give it", call(|s: &mut ProjectBoard, cx| s.pitch_in(cx))).or("Not yet"));
                 }).key("give").off(!any).grow(),
             ]) };
         let body = col_of(5, vec![
             para(&d.desc, wide(366.0), col::INK),
             row_of(6, vec![progress(part, wide(300.0), 10.0, col::LEAF), tc(&format!("{}%", (part * 100.0).floor() as u32), col::GREEN)]),
             scroll("needs", col_of(2, rows)),
-            dim(&fitted(&thanks, wide(366.0), &width)),
             row_of(4, vec![ui_icon("star"), para(&d.effect, wide(340.0), col::PURPLE)]),
             foot,
         ]);
@@ -250,10 +302,15 @@ pub fn followed(s: &ClientState) -> Option<&'static QuestDef> {
 }
 /// The one to suggest when nothing else is being followed. A smaller matter does not take the place of the story.
 pub fn next_up(s: &ClientState) -> Option<&'static QuestDef> { if followed(s).is_some() { None } else { waiting(s).first().copied().filter(|d| d.kind == QuestKind::Main || building(s).is_none()) } }
+/// A moment about what is being built that a neighbour would like to share now.
+pub fn showing(s: &ClientState) -> Option<&'static SceneDef> {
+    let level = |npc: &Id| s.me.friends.get(npc).map_or(0, |f| f.level());
+    content().scenes.values().find(|d| d.project.is_some() && !s.me.scenes.contains_key(&d.id) && level(&d.npc) >= d.level && d.timely(|p| s.project_done(p)) && d.requires.iter().all(|r| met(r, s)))
+}
 /// What it still takes and where its board is, in the words of the quest that sent you there.
 pub fn building_words(d: &ProjectDef, s: &ClientState) -> String {
     let given = s.world.projects.get(&d.id).cloned().unwrap_or_default();
-    let mut left: Vec<String> = Some(d.pebbles.saturating_sub(given.pebbles)).filter(|n| *n > 0).map(|n| format!("{} pebbles", text::commas(n))).into_iter().collect();
+    let mut left: Vec<String> = Some(d.asked(&given)).filter(|n| *n > 0).map(|n| format!("{} pebbles", text::commas(n))).into_iter().collect();
     left.extend(d.items.iter().filter_map(|(i, n)| Some((i, n.saturating_sub(given.items.get(i).copied().unwrap_or(0)))).filter(|x| x.1 > 0)).map(|(i, n)| format!("{n} {}", text::item_name(i))));
     if left.len() > 4 { left.truncate(3); left.push("more".into()); }
     let at = content().quests.values().flat_map(|q| &q.steps).find(|t_| matches!(&t_.goal, Goal::Contribute { project, .. } if *project == d.id)).and_then(|t_| t_.text.split_once(", ")).map_or("at its board", |t_| t_.1);
@@ -268,4 +325,61 @@ fn stepper_by<S: Screen>(n: u32, max: u32, by: u32, f: impl Fn(&mut S, u32) + 's
     let small = |c: Gd<Control>| { let mut c = c.min(15.0, 15.0); for st in ["normal", "hover", "pressed", "disabled"] { c.add_theme_stylebox_override(st, &flat(if st == "disabled" { hex(0xeadbb4) } else { hex(0xecce9b) }, hex(0xc98f62), [1; 4], 3, (0.0, 0.0))); } c.mid() };
     let label = paint(26.0, 12.0, move |p| p.text_c(13.0, 3.0, &n.to_string(), if n > 0 { col::GREEN } else { col::FAINT }));
     row_of(0, vec![small(button("-", move |s: &mut S, _| f(s, n.saturating_sub(jump())))).key(&format!("{key}-")).off(n == 0), label.mid(), small(button("+", move |s: &mut S, _| g(s, (n + jump()).min(max)))).key(&format!("{key}+")).off(n >= max)])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asks_before_a_purse_is_emptied() {
+        assert!(empties(5000, 5000) && empties(5000, 4501));
+        assert!(!empties(5000, 4500) && !empties(5000, 0) && !empties(200, 200), "enough left, nothing given, or pocket money");
+    }
+
+    #[test]
+    fn every_hint_stands_below_what_it_is_about() {
+        for d in content().projects.values().filter(|d| !d.hint.is_empty()) { assert_eq!(d.items.iter().filter(|(i, _)| speaks_of(&d.hint, i)).count(), 1, "{}", d.id); }
+    }
+
+    #[test]
+    fn a_long_book_folds_its_errands() {
+        assert_eq!([foldable(8, 7), foldable(9, 3), foldable(9, 4), foldable(30, 25)], [0, 0, 4, 25]);
+    }
+
+    /// The board, the tracker and the map say when a neighbour has something to show, to whoever has not seen it.
+    #[test]
+    fn somebody_has_something_to_show() {
+        let d = &content().projects["moon_gate"];
+        let mut s = ClientState::default();
+        let pay = |s: &mut ClientState, pebbles, done| { let mut p = ProjectState { pebbles, done, ..Default::default() }; p.settle_household(1); s.world.projects.insert(d.id.clone(), p); };
+        pay(&mut s, d.pebbles / 4, false);
+        assert!(showing(&s).is_none(), "the story is not there yet");
+        s.me.quests.done.insert("the_moon_gate".into());
+        assert_eq!(showing(&s).map(|x| x.id.as_str()), Some("scene_gate_ivy"));
+        s.me.scenes.insert("scene_gate_ivy".into(), 0);
+        assert!(showing(&s).is_none(), "seen");
+        pay(&mut s, d.pebbles * 3 / 4, false);
+        assert!(showing(&s).is_some());
+        pay(&mut s, d.pebbles, true);
+        assert!(showing(&s).is_none(), "it stands: nothing is on its way");
+    }
+
+    #[test]
+    fn the_board_says_who_helps() {
+        let d = &content().projects["moon_gate"];
+        let mut p = ProjectState::default();
+        let words = |p: &ProjectState| neighbours(d, p).unwrap_or_default();
+        assert!(words(&p).starts_with("At every quarter"));
+        p.settle_household(1);
+        p.pebbles = d.pebbles / 4;
+        let first = text::npc_name(&d.helpers[0].npc);
+        assert!(words(&p).starts_with(&format!("{first} put something in as well.")) && words(&p).contains(&text::commas(d.gift(1))), "{}", words(&p));
+        p.done = true;
+        assert!(!words(&p).contains("every quarter") && words(&p).contains(" and "), "{}", words(&p));
+        let mut old = ProjectState { pebbles: d.pebbles, done: true, ..Default::default() };
+        assert_eq!(words(&old), "", "finished before they began to help");
+        old.done = false;
+        assert!(neighbours(&content().projects["fix_fountain"], &old).is_none());
+    }
 }

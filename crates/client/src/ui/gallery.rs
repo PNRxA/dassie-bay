@@ -142,6 +142,24 @@ fn someday(s: &mut ClientState) {
         s.me.quests.active.insert(id, QuestProgress::default());
     }
 }
+/// The Moon Gate, more than half paid by two who live here, and Dassington at the door of it.
+fn saving(s: &mut ClientState) {
+    let c = content();
+    let p = &c.projects["moon_gate"];
+    let mut st = ProjectState { pebbles: p.pebbles / 8 * 5, items: p.items.iter().map(|(i, n)| (i.clone(), n / 2)).collect(), contributors: [1, 2].into(), done: false };
+    st.settle_household(2);
+    s.world.projects = c.projects.values().filter(|d| d.requires.is_empty() || ["repair_bridge", "relight_lighthouse", "rebuild_choir_hall", "diving_bell", "clear_mine", "restore_springs", "mend_ferry"].contains(&d.id.as_str()))
+        .map(|d| (d.id.clone(), ProjectState { pebbles: d.pebbles, done: true, ..Default::default() })).chain([("moon_gate".to_string(), st)]).collect();
+    // The story as far as the gate, and everything beside it.
+    s.me.quests.done = c.quests.values().filter(|q| q.kind != QuestKind::Favour && !["the_grotto_verse", "everyones_fault", "the_night_in_the_logbook", "roof_over_root", "wake_the_baobab", "where_letters_go"].contains(&q.id.as_str())).map(|q| q.id.clone()).collect();
+}
+/// Late in the game, with a page of the story and a great many small things to do.
+fn errands(s: &mut ClientState) {
+    s.me.quests.active = content().quests.values().filter(|q| q.kind == QuestKind::Side).take(14).map(|q| (q.id.clone(), QuestProgress::default())).collect();
+    s.me.quests.active.insert("the_moon_gate".into(), QuestProgress::default());
+    s.me.quests.tracked = Some("the_moon_gate".into());
+    if let Some(p) = s.me.quests.active.values_mut().next() { p.ready = true; }
+}
 fn open(ui: &mut Ui, s: impl Screen) { ui.core.nav.push(Nav::Open(Box::new(s))); }
 fn msg(ui: &mut Ui, s: &mut ClientState, m: ServerMsg) { s.apply(&m); ui.on_msg(&m, s); }
 fn at_title(ui: &mut Ui, m: title::Mode) { ui.phase = super::Phase::Title; open(ui, title::Title::at(m)); }
@@ -201,9 +219,12 @@ const SHOTS: &[(&str, Setup)] = &[
     ("quests", |u, _| open(u, QuestLog::default())),
     ("quests_dig", |u, s| { digging(s); open(u, QuestLog::default()); }),
     ("quests_favour", |u, s| { someday(s); open(u, QuestLog::default()); }),
+    ("quests_folded", |u, s| { errands(s); open(u, QuestLog::default()); }),
     ("quests_done", |u, s| { someday(s); open(u, QuestLog::done()); }),
     ("dailies", |u, _| open(u, Dailies)),
     ("project", |u, s| { let id = content().projects.keys().next().cloned().unwrap_or("bridge".into()); if let Some(p) = content().projects.get(&id) { let st = ProjectState { pebbles: p.pebbles / 3, items: p.items.iter().map(|(i, n)| (i.clone(), n / 2)).collect(), contributors: [1, 2].into(), done: false }; s.world.projects.insert(id.clone(), st); } open(u, ProjectBoard::new(id)); }),
+    ("project_helped", |u, s| { saving(s); open(u, ProjectBoard::new("moon_gate".into())); }),
+    ("hud_showing", |_, s| { saving(s); s.me.quests.active.clear(); s.me.quests.tracked = None; }),
     ("neighbours", |u, _| open(u, Neighbours::on("tilly"))),
     ("neighbours_unmet", |u, _| open(u, Neighbours::on("rexford"))),
     ("players", |u, _| open(u, Players)),
