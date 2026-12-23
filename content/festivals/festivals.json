@@ -38,7 +38,18 @@
     {"item": "butterfly_wings", "price": 1300},
     {"item": "leaf_hat", "price": 190}
    ]
-  }
+  },
+  "cast": [
+   {"npc": "rexford", "does": "brings a strawberry cake, and an entrance", "brings": "strawberry_cake", "says": ["Make WAY! It has LAYERS!", "I baked it at four! It's still NERVOUS!"]},
+   {"npc": "tilly", "does": "brings a garden salad, picked on the way", "brings": "garden_salad", "says": ["Salad. Somebody has to.", "It's got a flower in. By accident."]},
+   {"npc": "granny", "does": "brings blueberry muffins under a cloth", "brings": "blueberry_muffin", "says": ["Two each, my pebbles. I've counted. Three each.", "Budge up. That's my rock."]},
+   {"npc": "clementine", "does": "brings berry jam, and hides it behind a bigger dish", "brings": "berry_jam", "says": ["Um. The jam's mine. The little one.", "Somebody ate it all! On PURPOSE!"]}
+  ],
+  "party": {"how": "Bring a dish, or sit down beside somebody. Everyone you sit with counts, once each.", "filling": "The cloth is filling up.", "full": "The cloth is full, corner to corner. Look up: it's the whole orchard coming down."},
+  "turns": [
+   {"name": "Somebody Else's Blanket", "desc": "Clementine has put the blankets out, and nobody has got their own. It's not a mistake. She was up early doing it. There's a note on each one that says who to ask for the jam. She'd love something sweet, if anybody has it. She only told the birch.", "host": "clementine", "says": ["Um. That's Boulder's blanket. He's on yours.", "I swapped them all. I'm sorry. I'm not very sorry."], "what": "tag:sweet"},
+   {"name": "The Windy One", "desc": "The petals began early this year and have not stopped to ask. Pterry is in charge, because he knows about wind. Hold on to your hat, your plate, and whoever is sitting next to you. Sandwiches may arrive from other picnics. Finders are to share.", "host": "pterry", "says": ["Technically this is a breeze! Hold the PIE!", "A sandwich went by! It had right of way!"]}
+  ]
  },
  {
   "id": "egg_hunt",
@@ -77,7 +88,16 @@
     {"item": "explorer_pack", "price": 560},
     {"item": "fern_pot", "price": 120}
    ]
-  }
+  },
+  "cast": [
+   {"npc": "pip", "does": "finds eggs, and asks them things", "says": ["Is this one? Is THIS one? Is that a hen?", "If I find it, is it still hidden?"]},
+   {"npc": "twitch", "does": "finds eggs by looking where beetles would", "says": ["FOUND ONE! It has NO LEGS! I'll take it ANYWAY!", "There's a beetle on mine! TWO PRIZES!"]}
+  ],
+  "party": {"how": "Find eggs, or hide one for a friend: put a biscuit egg down in the field. Whoever picks it up, it counts for you both.", "filling": "Granny's basket is filling up.", "full": "Granny has opened the basket. There are painted eggs all the way round the field."},
+  "turns": [
+   {"name": "Granny Looks for Them Too", "desc": "Granny Kopje hid every last one of them, and then she had a nap, and that was that. They're in the orchard. She's fairly sure that they're in the orchard. She's going to look as well this year. She says it's much more fun from this side.", "host": "granny", "says": ["I'd have put one there. Look there. No? Clever me.", "Don't tell me if I'm warm. I'm always warm."], "spot": "orchard"},
+   {"name": "Pip Hid Them", "desc": "Granny Kopje has handed the basket to Pip, who has thought about it for a year. Six of the eggs are in plain sight, because what if somebody little is looking? The other two are very, very hard. Pip has told nobody. Pip has nearly told everybody.", "host": "pip", "says": ["Do you want a clue? Can I give you one? PLEASE?", "What if nobody EVER finds the hard one? Is it lonely?"]}
+  ]
  },
  {
   "id": "belly_slide_cup",
@@ -117,7 +137,17 @@
     {"item": "crown_of_shells", "price": 1700},
     {"item": "sandcastle", "price": 130}
    ]
-  }
+  },
+  "cast": [
+   {"npc": "flop", "does": "slides in every heat, and says so as he goes", "says": ["And he's OFF! It's ME! I'm off!", "A clean start! A TERRIBLE finish!"]},
+   {"npc": "selkie", "does": "slides once an hour, in her coat, very straight", "says": ["I'm told that one says \"wheee\". Whee.", "I didn't scream. That was a story."]},
+   {"npc": "saltwick", "does": "slides like a barrel, and calls it seamanship", "says": ["Forty knots! Fifty! Somebody STOP me!", "I meant to go under the fence!"]}
+  ],
+  "party": {"how": "Slide, or run a heat against whoever is at the flag, at the pace you choose.", "filling": "The snowbank is filling up.", "full": "Not a gap on the snowbank! Flop is doing the lap of honour, and he's cheering for you, and you, and YOU."},
+  "turns": [
+   {"name": "The Slow Cup", "desc": "Moss is judging this year. The Cup goes to whoever is steady. Speed, he says, is what happens to people who have forgotten what they came for. Flop has been practising going slowly all winter. It's the hardest thing he has ever done, and he can only do it asleep.", "host": "moss", "says": ["Nobody is behind. Some are merely later.", "Flop. Slower. ... Flop. That is still falling."]},
+   {"name": "Four Podiums", "desc": "Sunny is running the Cup, and there are four podiums, so that nobody has to stand about. Everybody has pointed out that it is the same podium, and that she keeps moving it. She says that's called a warm-up. There's a towel on every step, and you may stay as long as you like.", "host": "sunny", "says": ["You came DOWN! That's the whole SPORT! Podium!", "Who's been fourth? Nobody? Quick, somebody be fourth!"]}
+  ]
  },
  {
   "id": "lantern_night",
@@ -157,7 +187,24 @@
     {"item": "wall_star", "price": 620},
     {"item": "telescope", "price": 1450}
    ]
-  }
+  },
+  "cast": [
+   {"npc": "bristle", "does": "lights the first one, always", "says": ["For Marta. ... There she goes."]},
+   {"npc": "tilly", "does": "lights one for a tree", "says": ["For a tree. Don't laugh."]},
+   {"npc": "pip", "does": "lights one for somebody small", "says": ["For somebody small. It's me! Is that allowed?"]},
+   {"npc": "saltwick", "does": "lights one for the ones who missed the boat", "says": ["For whoever missed the boat. There's another."]},
+   {"npc": "stig", "does": "lights one that he made himself", "says": ["Made it myself. It floats. Checked it in a bucket."]},
+   {"npc": "twitch", "does": "lights the brightest one", "says": ["For Mum and Dad! So they can read the MAP!"]},
+   {"npc": "clementine", "does": "lights one, and tells it something", "says": ["Um. It's for listening. Just that."]},
+   {"npc": "bronwyn", "does": "lights one for whoever is next", "says": ["For the one who hasn't set off yet."]},
+   {"npc": "marlow", "does": "sends one up from below", "says": ["For whoever heard it. ... Well. You did."], "after_quest": "an_answer"},
+   {"npc": "dulse", "does": "counts them out, and lights her own", "says": ["That's all of you. And one for me, love."], "after_quest": "supper_on_the_sand"}
+  ],
+  "party": {"how": "Light a lantern, and then another one, and write whom it is for. Whoever stands here tonight can read it.", "filling": "The lights are going out, one by one.", "full": "They're all out. It's one long line now, from the dock to the far edge of the sea."},
+  "turns": [
+   {"name": "The Year of the Small Ones", "desc": "Pip and Twitch have been allowed to light the first one. They asked Bristle, and Bristle took a long time to answer, and then he went and got the matches. The two of them have made it together. It leans. It's for everybody who had to go to bed before this bit.", "host": "pip", "says": ["Is it straight? Does it have to be? Is it LIT?", "Bristle held my flipper. Did you see? I wasn't scared!"]},
+   {"name": "For the Ones on Boats", "desc": "Coralie has asked that this year's be for the ones on boats. She didn't say which ones. She has checked the knots on every mooring twice, and she has left the space at the end of the dock clear. If you know somebody who's still out there, put it low, where they'd look.", "host": "coralie", "says": ["Low on the water. That's where you look, from a boat.", "Somebody's always out there. Go on. Light it."]}
+  ]
  },
  {
   "id": "harvest_potluck",
@@ -198,7 +245,22 @@
     {"item": "amber_pendant", "price": 860},
     {"item": "fleece_rug", "price": 760}
    ]
-  }
+  },
+  "cast": [
+   {"npc": "rexford", "does": "brings pumpkin pie, under a silver lid", "brings": "pumpkin_pie", "says": ["The LID! Watch the LID! ... Ta-DAAA!"]},
+   {"npc": "tilly", "does": "brings a veggie stew, with everything in it", "brings": "veggie_stew", "says": ["It's the whole west field. In a pot."]},
+   {"npc": "ankie", "does": "brings corn bread, a bit flat on one side", "brings": "corn_bread", "says": ["I sat on it! Only a LITTLE!"]},
+   {"npc": "clementine", "does": "brings mushroom risotto, and thanks the mushrooms", "brings": "mushroom_risotto", "says": ["They said yes. I did ask them."]},
+   {"npc": "moss", "does": "brings baked yams, one for each plate", "brings": "baked_yam", "says": ["One each. It came out even. I'm quite well."]},
+   {"npc": "saltwick", "does": "brings a chowder with a story in it", "brings": "clam_chowder", "says": ["The clam was THIS big! I let it chair the meeting!"]},
+   {"npc": "granny", "does": "brings roasted chestnuts in a sock", "brings": "roasted_chestnuts", "says": ["It's a clean sock, my pebble. It's a pocket."]},
+   {"npc": "veloria", "does": "brings a fruit salad, arranged", "brings": "fruit_salad", "says": ["I can't tell you the colours, darling, but TASTE it."]}
+  ],
+  "party": {"how": "Bring a dish, or eat from the table: three different ones. Whoever made it will want to know.", "filling": "The table is getting longer.", "full": "The table goes all the way round the fountain, and meets itself. Rexford is standing up. It's only one page. He promised."},
+  "turns": [
+   {"name": "Soup Year", "desc": "Rexford has declared it a Soup Year. Nobody else was asked. There's one spoon the size of a paddle, and it goes round. If you bring soup, he'll weep. If you don't, he'll weep too, but not so near your plate. Stig says that it's always been a Soup Year. He just never said.", "host": "rexford", "says": ["SOUP! Is that SOUP? Oh, my dear, dear friend!", "Pass the SPOON! Not you, Flop. Not again."], "what": "tag:soup"},
+   {"name": "The Table Has Legs", "desc": "Stig has been at the table. It's got legs now, all sorts, one of them off a piano, and it doesn't rock. The trouble is that he built it at the forge. So everybody carries it down together, laid, with the plates on. Stig's in charge. He has said \"left a bit\" more than he said all summer.", "host": "stig", "says": ["Left a bit. ... Your other left.", "Doesn't rock. Lean on it. Go on."]}
+  ]
  },
  {
   "id": "spooky_kopje",
@@ -239,7 +301,17 @@
     {"item": "bone_table", "price": 570},
     {"item": "quill_mobile", "price": 520}
    ]
-  }
+  },
+  "cast": [
+   {"npc": "stig", "does": "is a ghost, and possibly another ghost", "says": ["Boo. ... That's all it says here.", "There's two of me. Don't count."]},
+   {"npc": "rexford", "does": "is frightened, beautifully", "says": ["I'm not scared! I'm in CHARACTER!", "Something WAVED at me! I waved BACK!"]},
+   {"npc": "pip", "does": "carries a candle, and asks the dark things", "says": ["Are you a real one? Do you want to hold my candle?", "How many ghosts is it meant to be?"]}
+  ],
+  "party": {"how": "Find candles, or creep up behind a ghost and use any emote. They like it. It's what they're for.", "filling": "The path up the kopje is lighting up.", "full": "Every candle is in its place among the stones. There's a lit path, all the way up to the top."},
+  "turns": [
+   {"name": "The Third Ghost Is Host", "desc": "Nobody knows who is hosting this year. There was a note on the board, with nothing on it. The candles are out, though, and they're in very good places. There's a cushion on every cold rock. Stig has been asked, and he said, \"Not me.\" He had both sheets on at the time.", "host": "stig", "says": ["Not my cushions. I don't do cushions.", "Third one's hosting. Seems nice. Doesn't say much."]},
+   {"name": "Politely Haunted", "desc": "Professor Dassington is in charge, with a lantern and a list. There will be no running, no shrieking before eight, and one ghost at a time. Strictly speaking there are two ghosts, or, according to the list, three. He has added a line for remarks. Somebody has drawn a little face in it.", "host": "dassington", "says": ["The spectre is requested to form an orderly queue.", "... It has. Good heavens."]}
+  ]
  },
  {
   "id": "fish_derby",
@@ -278,7 +350,19 @@
     {"item": "seal_statue", "price": 1000},
     {"item": "sandcastle", "price": 130}
    ]
-  }
+  },
+  "cast": [
+   {"npc": "coralie", "does": "fishes from the end of the dock, and judges herself last", "brings": "mackerel", "says": ["Mine doesn't count. It was already coming this way."]},
+   {"npc": "saltwick", "does": "fishes, with commentary on the size", "brings": "flounder", "says": ["It was TWICE that! It breathed IN!"]},
+   {"npc": "pip", "does": "fishes, and apologises to each one", "brings": "anchovy", "says": ["Sorry! Are you all right? What's your name?"]},
+   {"npc": "marlow", "does": "fishes without a hook, and asks them nicely", "brings": "garden_eel", "says": ["One simply mentioned that there was a party."], "after_quest": "an_answer"},
+   {"npc": "nerida", "does": "reads out the board", "says": ["One: fish. Two: more fish. Three: look at THAT one."]}
+  ],
+  "party": {"how": "Catch fish off the dock, and weigh in your best. There's a line for the longest, the smallest and the silliest.", "filling": "The scales are coming level.", "full": "The scales balance! Everybody home, all at once. Look at the water off the dock."},
+  "turns": [
+   {"name": "The Off Year", "desc": "Nerida is weighing the smallest first. The big ones, she says, have had two years of it, and it's gone to their heads. There is a thimble for the very little ones to sit in. The board has been turned upside down, so that last is at the top. The fish have taken it well.", "host": "nerida", "says": ["One: it's tiny. Two: it's perfect. Three: next.", "Four grams! Write that down! In BIG letters!"]},
+   {"name": "Below and Above", "desc": "This time somebody is counting from the other side. Dulse is under the dock with her book, ticking them off as they go up, and again as they come home. She'd like it known that the numbers have to match. If you drop a toffee through the planks, it isn't lost. It's a bribe.", "host": "dulse", "says": ["One up. ... One down. Mind his fin, love.", "That's the same one again. He likes the ride."]}
+  ]
  },
  {
   "id": "long_night_choir",
@@ -318,7 +402,18 @@
     {"item": "gramophone", "price": 1200},
     {"item": "fleece_poncho", "price": 920}
    ]
-  }
+  },
+  "cast": [
+   {"npc": "yowl", "does": "sings the top line, and some of the others", "says": ["(Fortissimo!) AGAIN! From the TOP!", "I left a gap there! Did you hear? For YOU!"]},
+   {"npc": "parker", "does": "sings the bottom line, a little after", "says": ["No rush. It's a long night.", "Mmm. Feel that in the boards?"]},
+   {"npc": "clementine", "does": "sings the middle, where it's needed", "says": ["Um. I'll start, if you come in with me."]},
+   {"npc": "granny", "does": "sings what she remembers, and hums the rest", "says": ["La la, something, snow. You know the bit."]}
+  ],
+  "party": {"how": "Sing, and then sing again. Take somebody else's line this time.", "filling": "More and more people know how it goes.", "full": "That's everybody. The whole plaza has the last verse, and nobody is going home yet."},
+  "turns": [
+   {"name": "In the Round", "desc": "Parker begins this year. He'll start when it feels right, and then somebody comes in after him, and somebody after them, and it goes round until everyone has had the front of it and everyone has had the back. If you lose your place, that's fine. Wait a bit. It'll come past again.", "host": "parker", "says": ["... Okay. Now. ... Or now. Now's good too.", "You're not late, friend. You're next."]},
+   {"name": "Everybody Knows the Second Line", "desc": "Clementine is conducting. She's doing it very small, with one paw, so you will all have to look. Nobody ever remembers the first line of the carol, and nobody has ever forgotten the second. So she's starting there. Yowl is in the back row. He asked to be. He is being extremely good.", "host": "clementine", "says": ["Um. When I do this... yes. Oh! You all LOOKED!", "Softer. No, that's lovely. That's just snow."]}
+  ]
  },
  {
   "id": "new_tide",
@@ -358,6 +453,17 @@
     {"item": "floor_cloud", "price": 900},
     {"item": "star_rug", "price": 670}
    ]
-  }
+  },
+  "cast": [
+   {"npc": "saltwick", "does": "lights them, at arm's length, with his eyes shut", "says": ["Stand BACK! It's perfectly LEGAL!", "That one was meant to be blue! It's a SURPRISE!"]},
+   {"npc": "pip", "does": "counts down, wrong", "says": ["Ten! Nine! Seven! What's after seven?", "Three! Two! Two again! Is it now?"]},
+   {"npc": "tilly", "does": "stands next to Ankie", "says": ["Cold, is it? ... Come here, then."], "after_quest": "ankie_3"},
+   {"npc": "ankie", "does": "stands next to Tilly", "says": ["Oh! That was LOUD! I'm not letting go!"], "after_quest": "ankie_3"}
+  ],
+  "party": {"how": "Watch the fireworks, or say thank you: stand beside somebody, and use the Heart emote. They'll say one back.", "filling": "The old tide is nearly out.", "full": "There it goes, the big one, the one that Saltwick swore he hadn't bought."},
+  "turns": [
+   {"name": "Quiet Fireworks", "desc": "Clementine asked. She asked in front of everybody, at the shop, in quite a big voice. So this year's are the quiet ones: they go up with a sort of sigh, and they open like something in a garden. Saltwick has never been so nervous. He says that anybody can do LOUD.", "host": "clementine", "says": ["Listen. ... You can hear the colours land.", "I asked, and he said yes! He went and swapped them ALL!"]},
+   {"name": "The Same Boat Again", "desc": "Bronwyn has found last year's speech. It was in the teapot. She read it through to see what needed changing, and it's all still true, so she's going to read it again. It says that we're all in the same boat. Saltwick would like it known that he is not taking all of you at once.", "host": "bronwyn", "says": ["\"Dear all.\" That's you, dear. That's still you.", "I'd put \"see over\" at the bottom. It's blank. Good."]}
+  ]
  }
 ]
