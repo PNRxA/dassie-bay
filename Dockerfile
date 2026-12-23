@@ -9,7 +9,7 @@ COPY crates crates
 COPY content content
 COPY scripts/notices.py scripts/
 COPY scripts/licences scripts/licences
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target \
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git --mount=type=cache,target=/src/target \
     CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --locked --release -p dassie-server \
     && cp target/release/dassie-server /dassie-server \
     && python3 scripts/notices.py /THIRD_PARTY.txt dassie-server

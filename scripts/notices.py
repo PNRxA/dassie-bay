@@ -15,6 +15,9 @@ TARGETS = ["x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl", "aarch64-unk
 # Licences that allow what we do with them as long as this file comes along.
 FINE = {"MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "0BSD", "Unlicense", "CC0-1.0", "BSL-1.0",
         "Unicode-3.0", "CDLA-Permissive-2.0", "MPL-2.0", "MIT-0"}
+# By the owner of Dassie Bay themselves, who declares no licence for them: used by their leave, and nobody else's until they
+# say so. Only from exactly there, so that nothing else of the same name slips through.
+OWN = {"lilypad": "git+https://github.com/PNRxA/lilypad?"}
 RULE = "=" * 100
 
 
@@ -53,6 +56,10 @@ def acceptable(expression):
     return eval(code)  # only the words above
 
 
+def own(p):
+    return p["name"] in OWN and p["source"].startswith(OWN[p["name"]]) and not p["license"]
+
+
 def texts(p):
     home = Path(p["manifest_path"]).parent
     names = [f for f in sorted(home.iterdir()) if f.is_file() and re.match(r"(?i)(un)?licen[cs]e|copying|copyright|notice", f.name) and f.suffix not in (".rs", ".html")]
@@ -72,6 +79,8 @@ def main():
         sys.exit(__doc__)
     out, programs = Path(args[0]), args[1:]
     used = crates(programs)
+    ours = [p for p in used if own(p)]
+    used = [p for p in used if not own(p)]
     bad = [f"{p['name']} {p['version']}: {p['license']}" for p in used if not acceptable(p["license"] or "?")]
     if bad:
         sys.exit("look at these licences, then add them to FINE in scripts/notices.py or drop the crate:\n  " + "\n  ".join(bad))
@@ -98,6 +107,9 @@ def main():
           "had there under the terms of that licence.", ""]
     for p in used:
         o.append(f"{p['name']} {p['version']}  ({p['license']})\n    https://crates.io/crates/{p['name']}/{p['version']}" + (f"  {p['repository']}" if p["repository"] else ""))
+    for p in ours:
+        at, rev = p["source"].removeprefix("git+").split("?")[0], p["source"].rsplit("#", 1)[1]
+        o += ["", f"{p['name']} {p['version']}  (by the owner of Dassie Bay, who has declared no licence for it)\n    {at}/tree/{rev}"]
     o += ["", "The Rust standard library  (MIT OR Apache-2.0)\n    https://github.com/rust-lang/rust",
           "SQLite  (public domain)\n    https://sqlite.org/copyright.html"]
     if "dassie-server" in programs and "dassie-client" not in programs:
