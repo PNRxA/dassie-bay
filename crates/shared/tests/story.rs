@@ -432,6 +432,24 @@ fn those_who_stay_up_have_somewhere_to_be() {
     assert_eq!(up, ["bronwyn", "nibbles", "granny"], "a newcomer at night");
 }
 
+/// Small things the savings say about where and when they are.
+#[test]
+fn words_fit_the_place_and_the_hour() {
+    let c = content();
+    // "Just west of the plaza", by day and by night.
+    let step = c.quests["welcome_to_the_bay"].steps.iter().find(|s| s.text.contains("west of the plaza")).expect("the way to Nibbles");
+    let spots = &c.maps["overworld"].spots;
+    assert!(spots[&step.late].x < spots["plaza"].x - 8.0, "{} is not west of the plaza", step.late);
+    // "Bed was an hour ago."
+    let d = &c.scenes["scene_gate_hands"];
+    assert!(d.beats.iter().any(|b| matches!(b, Beat::Say { text, .. } if text.contains("Bed was an hour ago"))));
+    let bed = c.npcs["pip"].schedule.iter().find(|e| e.activity == NpcActivity::Sleep).expect("Pip sleeps").hour;
+    assert_eq!(d.hour, bed + 1);
+    // One small moon is lit at the first quarter, two at the second.
+    let l = c.npcs["nerida"].lines.iter().find(|l| l.text.contains("there's a small moon on it")).expect("Nerida's report");
+    assert_eq!((l.after_project.as_deref(), l.until_project.as_deref()), (Some("moon_gate@1"), Some("moon_gate@2")));
+}
+
 /// The long savings of the last act have something to see at every quarter, and something to look at for whoever walks by.
 #[test]
 fn long_savings_are_not_silent() {

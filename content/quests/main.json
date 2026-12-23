@@ -23,7 +23,7 @@
    {
     "text": "Say hello to Nibbles, just west of the plaza",
     "goal": {"type": "talk", "npc": "nibbles"},
-    "late": "fountain",
+    "late": "door_general_store",
     "say": [
      "Bronwyn sent you? A NEW CUSTOMER! I mean a new neighbour! I mean both! I had a welcome bun for you! It was a long morning! It was a VERY welcome bun!",
      "Pat the travel post on the plaza! Pat another one later and you can hop between them! Now go on up to Granny! She'll want to look at your face!"

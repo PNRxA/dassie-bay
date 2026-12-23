@@ -32,6 +32,8 @@ impl QuestLog {
     /// The other tab, with a favour that has been taken on again.
     #[cfg(debug_assertions)]
     pub fn done() -> QuestLog { QuestLog { finished: true, ..Default::default() } }
+    /// Whoever stops following an errand is still looking at it: it must not go away under their paws.
+    fn keep_open(&mut self, folding: bool, small: impl Fn(&Id) -> bool) { if folding && self.sel.get().is_some_and(small) { self.errands = true; } }
 }
 impl Screen for QuestLog {
     fn window(&self) -> Window { Window::Quests }
@@ -42,11 +44,13 @@ impl Screen for QuestLog {
         let favours = &cx.s.me.favours;
         let mut ids: Vec<&QuestDef> = if self.finished { q.done.iter().chain(favours.keys()).filter_map(|i| c.quests.get(i)).collect() } else { q.active.keys().filter_map(|i| c.quests.get(i)).collect() };
         // A favour that is on again stands under both headings, and under Done as what was done.
-        let doing = |id: &str| if self.finished { None } else { q.active.get(id) };
+        let finished = self.finished;
+        let doing = |id: &str| if finished { None } else { q.active.get(id) };
         // Late in the game there are dozens of small things to do. They stay out of the way of the story, except what is followed or can be handed in.
         let small = |d: &QuestDef| rank(d) > 2 && doing(&d.id).is_some_and(|p| !p.ready) && q.tracked.as_ref() != Some(&d.id);
         ids.sort_by_key(|d| (small(d), !doing(&d.id).is_some_and(|p| p.ready), rank(d), d.name.clone()));
         let folded = foldable(ids.len(), ids.iter().filter(|d| small(d)).count());
+        self.keep_open(folded > 0, |id| ids.iter().any(|d| d.id == *id && small(d)));
         self.sel.always(|s| ids.iter().any(|d| d.id == *s), q.tracked.clone().filter(|t| ids.iter().any(|d| d.id == *t)).or_else(|| ids.first().map(|d| d.id.clone())));
         let shown = ids.len() - if self.errands { 0 } else { folded };
         let mut rows: Kids = ids.iter().take(shown).map(|d| {
@@ -126,8 +130,8 @@ impl Screen for QuestLog {
     }
     fn page(&self) -> Option<Page> { Some(Page::Quests) }
 }
-/// How many small things to fold away, out of all that is on: none as long as the list is short.
-fn foldable(all: usize, small: usize) -> usize { if all > 8 && small > 3 { small } else { 0 } }
+/// How many small things to fold away, out of all that is on: none as long as the list is short, or if there is nothing else.
+fn foldable(all: usize, small: usize) -> usize { if all > 8 && small > 3 && small < all { small } else { 0 } }
 fn track(id: &Id, cx: &mut Cx) { let on = cx.s.me.quests.tracked.as_ref() == Some(id); cx.send(ClientMsg::TrackQuest((!on).then(|| id.clone()))); }
 
 pub struct Dailies;
@@ -344,7 +348,21 @@ mod tests {
 
     #[test]
     fn a_long_book_folds_its_errands() {
-        assert_eq!([foldable(8, 7), foldable(9, 3), foldable(9, 4), foldable(30, 25)], [0, 0, 4, 25]);
+        assert_eq!([foldable(8, 7), foldable(9, 3), foldable(9, 4), foldable(30, 25), foldable(30, 30)], [0, 0, 4, 25, 0]);
+    }
+
+    #[test]
+    fn what_is_being_read_is_not_folded_away() {
+        let mut q = QuestLog::default();
+        q.keep_open(true, |_| true);
+        assert!(!q.errands, "nothing chosen");
+        q.sel.press("a_favour".into());
+        q.keep_open(true, |id| id == "another");
+        assert!(!q.errands, "still followed, so it stands with the story");
+        q.keep_open(false, |id| id == "a_favour");
+        assert!(!q.errands, "a short list");
+        q.keep_open(true, |id| id == "a_favour");
+        assert!(q.errands);
     }
 
     /// The board, the tracker and the map say when a neighbour has something to show, to whoever has not seen it.
