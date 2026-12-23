@@ -196,7 +196,8 @@ impl Run {
                 dispatch(&mut self.g, p, ClientMsg::Interact(Target::Entity(e)));
             }
             Goal::Talk { npc } => need(self.talk(npc), &format!("cannot find {npc}"))?,
-            Goal::Emote { near_npc } => {
+            Goal::Emote { near_npc, at } => {
+                if let Some((zone, spot)) = c.place(at) { self.g.teleport(p, zone, spot.x, spot.y); }
                 need(near_npc.is_empty() || self.go_to(near_npc).is_some(), &format!("cannot find {near_npc}"))?;
                 self.g.tick += 200;
                 dispatch(&mut self.g, p, ClientMsg::Emote(Emote::Wave));

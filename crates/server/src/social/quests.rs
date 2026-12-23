@@ -163,7 +163,7 @@ fn settle_beside(g: &mut Game, p: PlayerId, id: &str, beside: &str) -> bool {
         if met {
             next_step(g, p, id);
             // What there is to see, at a place where nobody is there to say it.
-            if matches!(goal, Goal::Visit { .. }) { for t in &step.say { g.notice(p, NoticeKind::Good, t.clone()); } }
+            if matches!(goal, Goal::Visit { .. } | Goal::Emote { .. }) { for t in &step.say { g.notice(p, NoticeKind::Good, t.clone()); } }
             changed = true;
             continue;
         }
@@ -568,6 +568,23 @@ mod tests {
         assert_eq!(at(&mut g, x, y + NEAR_SPOT + 1.0), (false, false));
         assert_eq!(at(&mut g, x + 2.0, y), (true, true));
         assert_eq!(at(&mut g, x, y), (true, false), "said once");
+    }
+
+    #[test]
+    fn a_cheer_can_belong_to_a_place() {
+        let (mut g, p, mut rx) = setup(json!([
+            quest("cheer", json!({"steps": [{"text": "", "goal": {"type": "emote", "at": "plaza"}, "say": ["It hears you."]}]})),
+        ]));
+        let (x, y) = g.spot(zones::OVERWORLD, "plaza").unwrap();
+        begin(&mut g, p, "cheer");
+        for (far, heard) in [(NEAR_SPOT + 1.0, false), (0.0, true)] {
+            put(&mut g, p, x, y + far);
+            g.emit(p, GameEvent::Emoted { emote: dassie_shared::Emote::Cheer });
+            pump(&mut g);
+            settle_all(&mut g, p);
+            assert_eq!(g.save(p).unwrap().quests.active["cheer"].ready, heard);
+            assert_eq!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text == "It hears you.")), heard);
+        }
     }
 
     #[test]

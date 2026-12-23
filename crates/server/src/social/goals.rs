@@ -66,7 +66,7 @@ pub fn advance(g: &Game, p: PlayerId, goal: &Goal, had: u32, e: &GameEvent) -> u
         (G::Tend { .. }, E::Tended) => 1,
         (G::Pair { .. }, E::Paired) => 1,
         (G::Friendship { npc, .. }, E::FriendLevel { npc: n, level }) if any(npc, n) => return had.max(*level),
-        (G::Emote { near_npc }, E::Emoted { .. }) => (near_npc.is_empty() || npc::near(g, p, near_npc, 5.0)) as u32,
+        (G::Emote { near_npc, at }, E::Emoted { .. }) => ((near_npc.is_empty() || npc::near(g, p, near_npc, 5.0)) && (at.is_empty() || at_place(g, p, at))) as u32,
         _ => 0,
     };
     had.saturating_add(add)
@@ -79,6 +79,12 @@ pub fn held(g: &Game, p: PlayerId, what: &str) -> u32 {
     g.count_item(p, what).saturating_add(other)
 }
 
+/// Close enough to a spot (`Content::place`) to have found it.
+fn at_place(g: &Game, p: PlayerId, place: &str) -> bool {
+    let (Some(pl), Some((map, s))) = (g.players.get(&p), g.c.place(place)) else { return false };
+    pl.save.zone == map && (pl.body.x - s.x).hypot(pl.body.y - s.y) < NEAR_SPOT
+}
+
 /// Progress that follows from how things stand rather than from an event: what you hold, where
 /// you are, whom you know. Also lets goals the bay has already used up count as met.
 pub fn standing(g: &Game, p: PlayerId, goal: &Goal) -> u32 {
@@ -89,8 +95,7 @@ pub fn standing(g: &Game, p: PlayerId, goal: &Goal) -> u32 {
         G::Friendship { npc, .. } if npc.is_empty() => pl.save.friends.values().map(|f| f.level()).max().unwrap_or(0),
         G::Friendship { npc, .. } => pl.save.friends.get(npc).map_or(0, |f| f.level()),
         G::Visit { region } => {
-            let there = |(map, s): (&str, &Spot)| pl.save.zone == map && (pl.body.x - s.x).hypot(pl.body.y - s.y) < NEAR_SPOT;
-            (pl.region.as_ref() == Some(region) || pl.save.zone == *region || g.c.place(region).is_some_and(there)) as u32
+            (pl.region.as_ref() == Some(region) || pl.save.zone == *region || at_place(g, p, region)) as u32
         }
         G::Contribute { project, count } => {
             let over = if project.is_empty() { g.c.projects.keys().all(|id| g.project_done(id)) } else { g.project_done(project) };

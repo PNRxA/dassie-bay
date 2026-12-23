@@ -44,7 +44,7 @@ pub fn hit(g: &mut Game, p: PlayerId, zone: &str, tool: ToolKind, tier: u32, x: 
     if *needs != tool { hint(g, p, zone, idx, *needs); return true; }
     let (cx, cy) = (o.x as f32 + 0.5, o.y as f32 + 0.5);
     if tier < *min_tier {
-        g.notice(p, NoticeKind::Info, format!("Clonk! You need a better {} for this one.", tool_word(tool)));
+        g.notice(p, NoticeKind::Info, format!("Clonk! You need a better {} for this one. Ask Stig, at the Workshop.", tool_word(tool)));
         g.fx(zone, Fx::Swing, cx, cy, None);
         return true;
     }

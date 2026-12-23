@@ -108,7 +108,8 @@ fn check_goal(p: &mut Problems, at: &str, g: &Goal) {
     let (ok, why) = match g {
         Goal::Have { what, count } => (item_like(what) && *count > 0, "nothing like it"),
         Goal::Deliver { npc: n, what, count } => (npc(n) && !what.is_empty() && item_like(what) && *count > 0, "bad delivery"),
-        Goal::Talk { npc: n } | Goal::Emote { near_npc: n } => (npc(n), "no such neighbour"),
+        Goal::Talk { npc: n } => (npc(n), "no such neighbour"),
+        Goal::Emote { near_npc: n, at } => (npc(n) && (at.is_empty() || c.place(at).is_some()), "no such neighbour or place"),
         Goal::Visit { region } => (c.regions.contains_key(region) || c.place(region).is_some(), "no such region or place"),
         Goal::Catch { what, count } => (*count > 0 && any(Box::new(c.fish.iter().chain(&c.bugs).chain(&c.dives).map(|r| r.item.as_str())), what), "cannot be caught"),
         Goal::Gather { what, count } => (*count > 0 && any(Box::new(c.forage.iter().map(|r| r.item.as_str()).chain(drops().into_iter().map(|d| d.1.item.as_str()))), what), "cannot be gathered"),

@@ -180,7 +180,7 @@
  {
   "id": "restore_springs",
   "name": "The Hot Springs",
-  "desc": "Something has been blocking the springs for seven years. New pipes, new pools and a proper roof will turn the trickle back into a spa. Moss has costed it and is quietly thrilled.",
+  "desc": "Something has been blocking the springs for seven years. New pipes, a good scrub and a proper roof will turn the cold pools back into a spa. Moss has costed it and is quietly thrilled.",
   "requires": [
    {"type": "project", "project": "clear_mine"}
   ],
@@ -191,7 +191,7 @@
    ["copper_bar", 12],
    ["bamboo", 20]
   ],
-  "effect": "The springs run hot, the pools are full, and the spa opens its doors on the slopes of Emberpeak.",
+  "effect": "The springs run hot, the pools steam again, and the spa opens its doors on the slopes of Emberpeak.",
   "reward": {
    "title": "Well Soaked",
    "pebbles": 1200,

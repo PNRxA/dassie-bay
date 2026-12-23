@@ -793,6 +793,8 @@ mod tests {
         assert!(shown.0 == "Somebody's waiting" && shown.1.contains("Saltwick"), "{shown:?}");
         s.me.quests.active.insert("the_dark_lighthouse".into(), QuestProgress::default());
         assert_eq!(tracked(&s).unwrap().0, "The Dark Lighthouse");
+        s.world.time = 5.0 * 1440.0;
+        assert_eq!(tracked(&s).unwrap().0, "A Warm Place", "it is hatching");
         s.me.quests.active.get_mut("a_warm_place").unwrap().ready = true;
         assert_eq!(tracked(&s).unwrap().0, "A Warm Place");
     }

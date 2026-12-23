@@ -908,7 +908,7 @@
    {"type": "quest", "quest": "a_lamp_for_small_places"}
   ],
   "offer": [
-   "Go down into the Tide Caves, where the light turns green. There's a pool at the very back. You'll know the place. It'll feel like being listened to.",
+   "Go down into the Tide Caves, where the light turns green. There's a shrine at the very back. You'll know the place. It'll feel like being listened to.",
    "Look at what the sea keeps in there. Bring a glow mushroom out with you, so I know you went all the way.",
    "Then I'll tell you a story I've been putting off."
   ],
@@ -918,14 +918,14 @@
     "goal": {"type": "visit", "region": "tide_caves"}
    },
    {
-    "text": "Find the pool at the very back of the caves, to the north",
+    "text": "Find the shrine at the very back of the caves, to the north",
     "goal": {"type": "visit", "region": "tide_caves:heart"},
-    "say": ["Green water, so still that it might be listening. In the stone beside it is a round hollow, just big enough for a pearl. It's empty."]
+    "say": ["A little shrine, and a hush, as if somebody were listening. In front of it is a round hollow, just big enough for a pearl. It's empty."]
    },
    {
     "text": "Bring Selkie a glow mushroom from the caves",
     "goal": {"type": "deliver", "npc": "selkie", "what": "glow_mushroom", "count": 1},
-    "say": ["So you did go. And the pool was empty, wasn't it? Of course it was. Hold out your hand."]
+    "say": ["So you did go. And it was empty, wasn't it? Of course it was. Hold out your hand."]
    }
   ],
   "complete": [
@@ -966,7 +966,7 @@
     "goal": {"type": "visit", "region": "emberpeak"}
    }
   ],
-  "complete": ["You went up. See the smoke? Mm.", "It's not angry. It's stuck. Something warm's down there with nowhere to go.", "Mine's the way in. I shut it, that night. ... I'll have to think how to say this. Come back."],
+  "complete": ["You went up. See the smoke? Mm.", "It's not angry. It's stuck. Something warm's down there with nowhere to go.", "Mine's the way in. I shut it, that night. ... Give me a minute. I have to think how to say this."],
   "reward": {
    "pebbles": 450,
    "items": [
@@ -1087,11 +1087,11 @@
    {"type": "quest", "quest": "under_the_mountain"}
   ],
   "offer": [
-   "A pool does not fill by being looked at. I have tested this. Seven years. I kept notes, and then I let go of the notes.",
+   "A pool does not warm up by being looked at. I have tested this. Seven years. I kept notes, and then I let go of the notes.",
    "There is a board. There are materials. I have costed it, purely as an exercise. It comes in under budget. Forgive me. That gave me a small thrill."
   ],
   "offer_if_done": [
-   "The pools are full again. Many hands, one bath. I had costed it beforehand, purely as an exercise. It came in under budget. I had a small thrill.",
+   "The pools are hot again. Many hands, one bath. I had costed it beforehand, purely as an exercise. It came in under budget. I had a small thrill.",
    "And yet the mountain is holding something back. The water has learned to run. It has not yet learned to rest. I know the feeling.",
    "So. You will show it how. This is not a small job. I was nine years at it."
   ],
@@ -1101,13 +1101,13 @@
     "goal": {"type": "contribute", "project": "restore_springs", "count": 1}
    },
    {
-    "text": "Sit on a sun rock and practise being warm",
+    "text": "Sit on a sun rock, on the kopje far north-west, and practise being warm",
     "goal": {"type": "sunbathe", "seconds": 45}
    }
   ],
   "complete": [
    "You are warm right through. Good. The spring will know you as one of its own.",
-   "When the pools are full, go to the bakery. Yes. The bakery. Rexford's oven was lit from this mountain. An old fire always knows where its mother is."
+   "When the pools run hot, go to the bakery. Yes. The bakery. Rexford's oven was lit from this mountain. An old fire always knows where its mother is."
   ],
   "complete_if_done": [
    "You are warm to the middle. Good. The water went a little quieter when you came in. That is how it says a name.",
@@ -1144,15 +1144,17 @@
    {
     "text": "Bring Moss something sweet for the spring",
     "goal": {"type": "deliver", "npc": "moss", "what": "tag:sweet", "count": 1},
-    "say": ["We float it on the pool. So. It turns three times. It sinks. ... I have seen many things in this water. Never custard."]
+    "say": ["It goes on the pool. So. It will turn three times, and sink. I have seen many things in that water. This will be the first dessert.",
+     "But she likes to be asked, too. Go and stand by the springs, and be kind to the steam."]
    },
    {
-    "text": "Cheer the spring on. Use any emote beside Moss",
-    "goal": {"type": "emote", "near_npc": "moss"}
+    "text": "Cheer the spring on: use any emote at the hot springs on Emberpeak",
+    "goal": {"type": "emote", "at": "ember_springs"},
+    "say": ["The steam stops to listen. Down in the pool a small round light comes loose, and rises, like a bubble that has made up its mind."]
    }
   ],
   "complete": [
-   "Look. There. Rising, like a bubble that has made up its mind. The Ember Pearl. It wasn't stuck, {name}. It was holding.",
+   "So she let go of it. The Ember Pearl. I have dried it off for you. It wasn't stuck, all that while, {name}. It was holding.",
    "The night of the storm, the cold sea ran in under the mountain.",
    "Somebody put this in the crack, and it kept the springs from dying. It kept the heat in.",
    "First an egg. Now a spring. I am only an old... I'm only a seal. But I begin to see a column forming."

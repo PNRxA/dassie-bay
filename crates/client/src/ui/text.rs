@@ -207,7 +207,7 @@ pub fn goal_count(g: &Goal) -> u32 {
 }
 /// Who a goal sends you to.
 pub fn goal_npc(g: &Goal) -> Option<&Id> {
-    match g { Goal::Deliver { npc, .. } | Goal::Talk { npc } | Goal::Gift { npc, .. } | Goal::Friendship { npc, .. } | Goal::Emote { near_npc: npc } if !npc.is_empty() => Some(npc), _ => None }
+    match g { Goal::Deliver { npc, .. } | Goal::Talk { npc } | Goal::Gift { npc, .. } | Goal::Friendship { npc, .. } | Goal::Emote { near_npc: npc, .. } if !npc.is_empty() => Some(npc), _ => None }
 }
 /// Who to see next for an active quest: the turn-in when ready, else the step's neighbour.
 pub fn quest_npc(q: &QuestDef, p: &QuestProgress) -> Option<Id> {

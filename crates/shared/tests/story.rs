@@ -53,7 +53,7 @@ impl Check<'_> {
             Goal::Have { what, .. } | Goal::Catch { what, .. } | Goal::Gather { what, .. } | Goal::Harvest { what, .. }
             | Goal::Plant { what, .. } | Goal::Craft { what, .. } => { self.what(at, what); true }
             Goal::Deliver { npc: n, what, .. } => { self.what(at, what); npc(n) }
-            Goal::Talk { npc: n } | Goal::Gift { npc: n, .. } | Goal::Friendship { npc: n, .. } | Goal::Emote { near_npc: n } => npc(n),
+            Goal::Talk { npc: n } | Goal::Gift { npc: n, .. } | Goal::Friendship { npc: n, .. } | Goal::Emote { near_npc: n, .. } => npc(n),
             Goal::Visit { region } => c.regions.contains_key(region) || c.maps.contains_key(region) || c.place(region).is_some(),
             Goal::Contribute { project, .. } => c.projects.contains_key(project),
             Goal::Race { course, .. } => course.is_empty() || c.courses.contains_key(course),
@@ -151,7 +151,7 @@ fn quests() {
             k.goal(at, &s.goal);
             for t in s.say.iter().chain(&s.say_if_done).chain(&s.say_again) { k.page(at, t); }
             // At a place it is what there is to see, on the screen.
-            let speaks = matches!(s.goal, Goal::Talk { .. } | Goal::Deliver { .. } | Goal::Gift { .. } | Goal::Visit { .. });
+            let speaks = matches!(s.goal, Goal::Talk { .. } | Goal::Deliver { .. } | Goal::Gift { .. } | Goal::Visit { .. }) || matches!(&s.goal, Goal::Emote { at, .. } if !at.is_empty());
             k.that(speaks || (s.say.is_empty() && s.say_if_done.is_empty() && s.say_again.is_empty()), at, "nobody is there to say this step's pages");
         }
         k.reward(at, &q.reward);

@@ -235,7 +235,9 @@ pub fn followed(s: &ClientState) -> Option<&'static QuestDef> {
     let q = &s.me.quests;
     let d = q.tracked.as_ref().filter(|t_| q.active.contains_key(*t_)).and_then(|t_| content().quests.get(t_))?;
     let p = &q.active[&d.id];
-    let sleeping = !p.ready && s.me.nest.egg.is_some() && matches!(d.steps.get(p.step).map(|t_| &t_.goal), Some(Goal::Hatch { .. }));
+    let days = |e: &Id| match content().item(e).map(|i| &i.kind) { Some(ItemKind::Egg { days, .. }) => *days, _ => 3 };
+    let warming = s.me.nest.egg.as_ref().is_some_and(|e| s.time().day_index().saturating_sub(s.me.nest.laid_day) < days(e));
+    let sleeping = !p.ready && warming && matches!(d.steps.get(p.step).map(|t_| &t_.goal), Some(Goal::Hatch { .. }));
     // Another page of the story that is open already comes before one that nobody has turned yet.
     let other = || q.active.keys().filter(|id| **id != d.id).filter_map(|id| content().quests.get(id)).find(|o| o.kind == QuestKind::Main);
     if !sleeping { return Some(d); }

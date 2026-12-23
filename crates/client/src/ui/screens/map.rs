@@ -226,7 +226,7 @@ impl Screen for MapScreen {
         if let Some((d, p)) = quest {
             note = text::quest_step(d, p, &s.world.big_dig).0;
             if let Some(n) = text::quest_npc(d, p) && let Some((x, y)) = npc_spot(&n, s) { pins.push(Pin { x, y, what: What::Quest(text::npc_name(&n)) }); }
-            let place = d.steps.get(p.step).filter(|_| !p.ready).and_then(|t_| if let Goal::Visit { region } = &t_.goal { content().place(region).filter(|(map, _)| *map == "overworld").map(|(_, at)| at) } else { None });
+            let place = d.steps.get(p.step).filter(|_| !p.ready).and_then(|t_| if let Goal::Visit { region } | Goal::Emote { at: region, .. } = &t_.goal { content().place(region).filter(|(map, _)| *map == "overworld").map(|(_, at)| at) } else { None });
             if let Some(at) = place { pins.push(Pin { x: at.x, y: at.y, what: What::Quest("somewhere round here".into()) }); }
             let digs = !p.ready && matches!(d.steps.get(p.step).map(|t_| &t_.goal), Some(Goal::Together { what, .. }) if what == "dig");
             if digs && let Some(at) = content().maps.get("overworld").and_then(|m| m.spots.get(&s.world.big_dig.site)) { pins.push(Pin { x: at.x, y: at.y, what: What::Quest("the roped-off dig".into()) }); }

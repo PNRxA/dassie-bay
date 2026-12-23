@@ -384,7 +384,13 @@ pub enum Goal {
     Eat { count: u32 },
     HelpWater { count: u32 },
     Friendship { npc: Id, level: u32 },
-    Emote { near_npc: Id },
+    /// Any emote: beside somebody, at a place (as for `Visit`), or anywhere at all.
+    Emote {
+        #[serde(default)]
+        near_npc: Id,
+        #[serde(default)]
+        at: Id,
+    },
     /// Things to do in company (or alone): `pot`, `seesaw`, `dig`, `map`, `visit`; "" = any.
     Together { what: String, count: u32 },
     /// Brush, treat or collect from herd animals, anybody's.
