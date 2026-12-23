@@ -11,6 +11,7 @@ mod db;
 pub mod game;
 mod gate;
 mod net;
+mod porch;
 mod restore;
 mod server;
 pub mod social;
@@ -20,7 +21,7 @@ pub mod testkit;
 
 pub use db::{OpenError, remove_resident, residents};
 pub use gate::AddressRange;
-pub use net::Who;
+pub use net::{Inside, Who};
 pub use server::{GuestDoor, JoinHook, ServerConfig, ServerHandle, TickHook, check_content, start, start_with};
 
 /// What the game is called among those that use Lilypad. Codes of one name do not work under another, so it never changes.

@@ -28,7 +28,8 @@ pub struct Title {
     /// Hosting or joining: with a code rather than an address. What suits best until somebody chooses.
     by_code: Option<bool>,
     address: Option<String>,
-    code: String,
+    /// Before anything is typed: the one that did not work, if there was one.
+    code: Option<String>,
     /// Typed here and now; the ones we remember are looked up by address.
     join_password: Option<String>,
     error: String,
@@ -58,11 +59,14 @@ fn label_row(name: &str, field: Gd<Control>) -> Gd<Control> { row_of(6, vec![t(n
 impl Title {
     pub fn at(mode: Mode) -> Title { Title { mode, ..Default::default() } }
     #[cfg(debug_assertions)]
-    pub fn typed(self, code: &str, error: &str) -> Title { Title { by_code: Some(true), code: code.into(), error: error.into(), ..self } }
+    pub fn typed(self, code: &str, error: &str) -> Title { Title { by_code: Some(true), code: Some(code.into()), error: error.into(), ..self } }
     #[cfg(debug_assertions)]
     pub fn by_address(self) -> Title { Title { by_code: Some(false), ..self } }
 
-    fn go(&mut self, mode: Mode) { self.mode = mode; self.error.clear(); self.bay.clear(); (self.address, self.join_password, self.by_code) = (None, None, None); self.code.clear(); self.delete = None; }
+    /// Sent off as an address.
+    #[cfg(debug_assertions)]
+    pub fn misplaced(mut self, code: &str, core: &mut Core) -> Title { let s = Default::default(); self.join(code.into(), String::new(), &mut Cx { s: &s, core }); self }
+    fn go(&mut self, mode: Mode) { self.mode = mode; self.error.clear(); self.bay.clear(); (self.address, self.join_password, self.by_code) = (None, None, None); self.code = None; self.delete = None; }
     /// Everyone makes a character before their first bay.
     fn play(&mut self, then: Then, cx: &mut Cx) {
         if cx.book.created { self.go(match then { Then::Bays => Mode::Bays, Then::Host => Mode::Host, Then::Join => Mode::Join, Then::Back => Mode::Main }); }
@@ -119,7 +123,16 @@ impl Title {
     fn join(&mut self, address: String, password: String, cx: &mut Cx) {
         let address = address.trim().to_string();
         if address.is_empty() { self.error = "Ask your friend for their address, then type it here.".into(); return; }
-        cx.hosting = None;
+        if crate::online::looks_like_code(&address) && !cx.book.servers.iter().any(|s| !s.code && s.address.eq_ignore_ascii_case(&address)) {
+            // The name of a computer can look like one too.
+            let host = format!("For a computer of that name, add :{DEFAULT_PORT}.");
+            self.error = if let Some(why) = &cx.online.off { format!("That looks like a code. {why} {host}") } else {
+                (self.by_code, self.code) = (Some(true), Some(address));
+                format!("That looks like a code, so here it is. {host}")
+            };
+            return;
+        }
+        (cx.hosting, cx.tried) = (None, None);
         cx.book.joined(&address, &password);
         let a = UiAction::Join { to: To::Address(address), password, profile: cx.book.profile.clone() };
         cx.retry = Some(a.clone());
@@ -129,7 +142,7 @@ impl Title {
     fn join_code(&mut self, typed: &str, password: String, cx: &mut Cx) {
         if typed.trim().is_empty() { self.error = "Ask your friend for their code, then type it here.".into(); return; }
         let code = match crate::online::read_code(typed) { Ok(c) => c, Err(e) => { self.error = e; return; } };
-        cx.hosting = None;
+        (cx.hosting, cx.tried) = (None, Some((code.clone(), password.clone())));
         let a = UiAction::Join { to: To::Code(code), password, profile: cx.book.profile.clone() };
         cx.retry = Some(a.clone());
         cx.act(a);
@@ -199,10 +212,11 @@ impl Title {
         rows.push(label_row("Bay", entry(&self.bay, "Bay name", 24, |s: &mut Title, v| s.bay = v).first()));
         if code {
             rows.push(card(col_of(5, vec![
-                para("You get a short code to pass on, and friends come in with it from wherever they are. There is no address and no router to see to.", wide(270.0), col::INK),
-                para("The code is a new one each time, and works for as long as you are playing. It stays in sight under Visitors.", wide(270.0), col::SOFT),
+                para("Friends come in from anywhere with a short code. Your router may be asked to let them in.", wide(270.0), col::INK),
+                para("The code is a new one each time, and works while you play. You find it under Visitors.", wide(270.0), col::SOFT),
             ])));
             rows.push(screens::hide_address::<Title>("Friends who join can", cx));
+            rows.push(screens::hide_codes::<Title>(cx));
         } else {
             let port = self.port.clone().unwrap_or_else(|| cx.book.host_port.to_string());
             let pw = self.password.clone().unwrap_or_else(|| cx.book.host_password.clone());
@@ -228,12 +242,16 @@ impl Title {
         let now_ = book::unix_now();
         let recent = cx.book.servers.clone();
         // As the last time.
-        let code = cx.online.off.is_none() && self.by_code.unwrap_or(recent.first().is_none_or(|s| s.code));
+        let code = cx.online.off.is_none() && self.by_code.unwrap_or(cx.tried.is_some() || recent.first().is_none_or(|s| s.code));
+        if code && self.code.is_none() && let Some((c, p)) = cx.tried.clone() {
+            self.code = Some(c);
+            if !p.is_empty() { self.join_password = Some(p); }
+        }
         let recent: Vec<_> = recent.into_iter().filter(|s| s.code == code).collect();
         let empty = recent.is_empty();
         let mut rows: Kids = vec![];
         for (i, b) in recent.iter().cloned().enumerate() {
-            let (name, ago) = (if code && !b.bay.is_empty() { format!("{}, {}", b.bay, b.address) } else { b.address.clone() }, book::ago(now_, b.played));
+            let (name, ago) = (if code { let c = screens::shown_code(&b.address, &cx.settings); if b.bay.is_empty() { c } else if cx.settings.hide_codes { b.bay.clone() } else { format!("{}, {c}", b.bay) } } else { b.address.clone() }, book::ago(now_, b.played));
             rows.push(line(18.0, false, move |p| {
                 let w = p.size.x;
                 p.text_fit(7.0, 6.0, w - 20.0 - width(&ago), &name, col::INK);
@@ -246,13 +264,13 @@ impl Title {
         let visit: Gd<Control>;
         if code {
             let go = |s: &mut Title, cx: &mut Cx| {
-                let p = s.join_password.clone().unwrap_or_else(|| cx.book.password_for_code(&s.code));
-                let c = s.code.clone();
+                let p = s.join_password.clone().unwrap_or_else(|| cx.book.password_for_code(s.code.as_deref().unwrap_or("")));
+                let c = s.code.clone().unwrap_or_default();
                 s.join_code(&c, p, cx);
             };
             // There is no typing on a gamepad, and codes come by message anyway.
-            let paste = button("Paste", |s: &mut Title, cx| { s.code = clean_text(&godot::classes::DisplayServer::singleton().clipboard_get().to_string(), 40); s.error.clear(); cx.sfx("ui_click"); });
-            body.push(label_row("Code", row_of(3, vec![entry_with(&self.code, "7K3M-QX9D", 40, false, |s: &mut Title, _, v| s.code = v, go).key("code").first().grow(), paste]).grow()));
+            let paste = button("Paste", |s: &mut Title, cx| { let all = godot::classes::DisplayServer::singleton().clipboard_get().to_string(); s.code = Some(crate::online::find_code(&all).unwrap_or_else(|| clean_text(&all, 40))); s.error.clear(); cx.sfx("ui_click"); });
+            body.push(label_row("Code", row_of(3, vec![entry_with(self.code.as_deref().unwrap_or(""), "7K3M-QX9D", 40, cx.settings.hide_codes, |s: &mut Title, _, v| s.code = Some(v), go).key("code").first().grow(), paste]).grow()));
             password = entry_with(&self.join_password.clone().unwrap_or_default(), "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go);
             visit = primary("Visit", go);
             hide = Some(screens::hide_address::<Title>("The host can", cx));
@@ -279,7 +297,7 @@ impl Title {
             self.error_line(),
         ]);
         // With a complaint in large lettering there is no room for a heading.
-        if self.error.is_empty() || !big() { body.push(dim(if empty { "" } else { "Visited before" })); }
+        if self.error.is_empty() || !big() { body.push(dim(if empty { "" } else if code { "Visited before. Friends may have a new code by now." } else { "Visited before" })); }
         body.extend([
             scroll("servers", col_of(2, rows)),
             row_of(4, vec![visit.grow(), button("Back", |s: &mut Title, _| s.go(Mode::Main)).grow()]),
@@ -426,6 +444,7 @@ impl Screen for Failed {
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let mut b: Kids = vec![];
         if cx.retry.is_some() { b.push(primary("Try again", |_: &mut Failed, cx| if let Some(a) = cx.retry.clone() { cx.act(a); }).grow().first()); }
+        if cx.tried.is_some() { b.push(button("Change the code", |s: &mut Failed, cx| { cx.to_code = true; s.back(cx); }).grow()); }
         b.push(button("Back to the title", |s: &mut Failed, cx| s.back(cx)).grow());
         let body = col_of(8, vec![hc("The ferry turned back", col::WOOD).center(), para_c(&self.why, wide(230.0), col::INK).center(), row_of(4, b)]);
         overlay(scene::starter_cast(cx.book.created.then_some(&cx.book.profile.appearance)), vec![centred(boxed("panel", margin(10, 6, body)))])

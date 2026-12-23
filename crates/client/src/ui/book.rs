@@ -17,8 +17,8 @@ pub struct Bay { pub name: String, /** unix seconds */ pub played: u64, /** Its 
 #[serde(default)]
 pub struct Server {
     pub address: String, pub password: String, pub played: u64,
-    /// `address` is a code, and this was the bay's name.
-    pub code: bool, pub bay: String,
+    /// `address` is a code, and this was the bay's name, and the public key of whoever hosted it.
+    pub code: bool, pub bay: String, pub host: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -48,7 +48,8 @@ impl Default for Book {
     }
 }
 const EDITION: u8 = 1;
-/// Most hosts have a new code every time: only the last few are worth keeping, and they must not push out addresses.
+/// Who hosts from the game has a new code every time, a dedicated server keeps its own, and we cannot tell which it was. So the
+/// last few are kept, the page says how it is with codes, and they do not push out addresses.
 const CODES: usize = 3;
 /// The usual port, once.
 pub const OLD_PORT: u16 = 7777;
@@ -110,6 +111,11 @@ impl Book {
         let Ok(c) = crate::online::read_code(typed) else { return String::new() };
         self.servers.iter().find(|s| s.code && s.address == c).map_or(String::new(), |s| s.password.clone())
     }
+    /// Under this code there used to be another host: the name of their bay. A code stays with its host for as long as it is
+    /// any good, so whoever answers now may be somebody else, and must not get the password we have for it.
+    pub fn other_host(&self, code: &str, host: &str) -> Option<&str> { self.servers.iter().find(|s| s.code && s.address == code && !s.host.is_empty() && s.host != host).map(|s| s.bay.as_str()) }
+    /// The player goes in all the same: from now on it is a code like any new one.
+    pub fn forget_code(&mut self, code: &str) { self.servers.retain(|s| !s.code || s.address != code); self.save(); }
     pub fn played_bay(&mut self, name: &str, file: &str) {
         self.bays.retain(|b| b.name != name);
         self.bays.insert(0, Bay { name: name.into(), played: unix_now(), file: file.into() });
@@ -120,8 +126,8 @@ impl Book {
         self.save();
     }
     /// Once we were let in: a code that was typed wrong, or is of no use any more, is not worth keeping.
-    pub fn joined_by_code(&mut self, code: &str, password: &str, bay: &str) {
-        self.note(Server { address: code.into(), password: password.into(), played: unix_now(), code: true, bay: bay.into() });
+    pub fn joined_by_code(&mut self, code: &str, password: &str, bay: &str, host: &str) {
+        self.note(Server { address: code.into(), password: password.into(), played: unix_now(), code: true, bay: bay.into(), host: host.into() });
         self.save();
     }
     fn note(&mut self, new: Server) {
@@ -194,6 +200,17 @@ mod tests {
         assert_eq!(b.servers.iter().filter(|s| s.code).map(|s| s.address.as_str()).collect::<Vec<_>>(), ["CCCC-CCCC", "DDDD-DDDD", "BBBB-BBBB"]);
         assert_eq!(b.servers.iter().filter(|s| !s.code).count(), 8);
         assert_eq!((b.password_for_code("cccc cccc"), b.password_for("CCCC-CCCC"), b.password_for_code("a1.example")), ("pond".into(), String::new(), String::new()));
+    }
+    /// Whoever runs the online server could answer a known code themselves, and would have the password at once.
+    #[test]
+    fn a_saved_password_is_for_the_host_it_was_given_to() {
+        let mut b = Book { fake: true, ..Default::default() };
+        b.note(Server { address: "AAAA-AAAA".into(), password: "sea".into(), ..Default::default() });
+        b.note(Server { address: "AAAA-AAAA".into(), password: "pond".into(), code: true, bay: "Turnip Cove".into(), host: "aa".into(), ..Default::default() });
+        assert_eq!((b.other_host("AAAA-AAAA", "aa"), b.other_host("BBBB-BBBB", "bb")), (None, None));
+        assert_eq!(b.other_host("AAAA-AAAA", "bb"), Some("Turnip Cove"));
+        b.forget_code("AAAA-AAAA");
+        assert_eq!((b.other_host("AAAA-AAAA", "bb"), b.password_for_code("AAAA-AAAA"), b.password_for("AAAA-AAAA")), (None, String::new(), "sea".into()));
     }
     /// A friend who types only the host's address must find the door.
     #[test]

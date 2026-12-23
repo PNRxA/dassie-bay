@@ -77,11 +77,15 @@ pub struct Door {
     pub closed: AtomicBool,
     /// Whom guests must have signed for. Until this is set nobody gets in.
     pub host: OnceLock<HostNow>,
-    /// Players who came this way and are still here, by connection: whence, as `Who` has it, and their name.
-    inside: Mutex<HashMap<u64, (IpAddr, String)>>,
+    /// Players who came this way and are still here, by connection.
+    inside: Mutex<HashMap<u64, Inside>>,
 }
+/// A player who came through a door for guests: whence, as `Who` has it, who they are, and their name, which is empty for
+/// the moment it takes the bay to let them in.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Inside { pub from: IpAddr, pub key: String, pub name: String }
 impl Door {
-    pub fn inside(&self) -> MutexGuard<'_, HashMap<u64, (IpAddr, String)>> { self.inside.lock().unwrap_or_else(PoisonError::into_inner) }
+    pub fn inside(&self) -> MutexGuard<'_, HashMap<u64, Inside>> { self.inside.lock().unwrap_or_else(PoisonError::into_inner) }
 }
 
 /// Who is at the other end of a connection. The address `accept` returned has been left behind.
@@ -95,7 +99,7 @@ impl Caller {
 }
 /// On the door's list for as long as it lives.
 struct Listed(Arc<Door>, u64);
-impl Listed { fn new(door: &Arc<Door>, conn: u64, ip: IpAddr) -> Listed { door.inside().insert(conn, (ip, String::new())); Listed(door.clone(), conn) } }
+impl Listed { fn new(door: &Arc<Door>, conn: u64, from: IpAddr, key: &str) -> Listed { door.inside().insert(conn, Inside { from, key: key.into(), name: String::new() }); Listed(door.clone(), conn) } }
 impl Drop for Listed { fn drop(&mut self) { self.0.inside().remove(&self.1); } }
 
 /// What saves were filed under before players had keys.
@@ -212,17 +216,23 @@ async fn connection(net: &Arc<Net>, conn: u64, out: &Notify, stream: TcpStream, 
     if !verify(&key, &signature, &greeting.challenge, &greeting.bay, host.as_ref()) {
         return refuse(ws, if host.is_some() { "Your game couldn't prove who you are. Ask your friend for their code: this one may be a stranger's." } else { "Your game couldn't prove who you are." }, false).await;
     }
-    if !net.password.is_empty() && !same_secret(&password, &net.password) {
-        // Slow guessing down.
-        tokio::time::sleep(Duration::from_millis(800)).await;
-        return refuse(ws, if password.is_empty() { "This bay needs a password." } else { "That's not the password." }, false).await;
-    }
     let key = player_key(&key);
+    if !net.password.is_empty() {
+        let right = same_secret(&password, &net.password);
+        // No password at all is no guess.
+        let patient = caller.door.is_none() || password.is_empty() || net.gate.guess(&key, right);
+        if !right || !patient {
+            // Slow guessing down.
+            tokio::time::sleep(Duration::from_millis(800)).await;
+            return refuse(ws, if !patient { "Too many wrong passwords from people with the code. Try again in a few minutes." } else if password.is_empty() { "This bay needs a password." } else { "That's not the password." }, !patient).await;
+        }
+        net.gate.knows_password(&key);
+    }
     if let Err(why) = net.gate.sit(conn, &key) { return refuse(ws, why, true).await; }
     let old = old_token.filter(|t| direct && caller.at_home() && (8..=256).contains(&t.len())).map(|t| hash_token(&t));
 
     let (out, rx) = Outbox::new(OUTBOX);
-    let _listed = caller.door.as_ref().map(|d| Listed::new(d, conn, caller.ip));
+    let _listed = caller.door.as_ref().map(|d| Listed::new(d, conn, caller.ip, &key));
     let join = Cmd::Join { conn, key, old, from: origin(from), door: caller.door, name, appearance, out: out.clone() };
     if net.cmds.send(join).await.is_err() { return refuse(ws, "The bay is closing for now.", true).await; }
     tracing::debug!(conn, %from, "connected");

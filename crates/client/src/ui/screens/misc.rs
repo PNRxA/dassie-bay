@@ -33,7 +33,7 @@ impl Screen for Pause {
         }
         if let Some(code) = cx.online.host.as_ref().and_then(|h| h.code.as_ref()) {
             card_.push(tc("Friends join with", col::GREEN).center());
-            card_.push(hc(code, col::ORANGE).center());
+            card_.push(hc(&shown_code(code, &cx.settings), col::ORANGE).center());
         }
         let tip = TIPS[(time.day_index() as usize) % TIPS.len()];
         card_.push(plain().tall());
@@ -173,6 +173,7 @@ impl Screen for SettingsScreen {
                 flip("Tap to run", &format!("{} once to run, once more to walk", { let k = keys::cap("run", false); if k.is_empty() { "press".into() } else { k } }), s.tap_run, |s| s.tap_run = !s.tap_run),
                 flip("Always run", "the run key then walks", s.always_run, |s| s.always_run = !s.always_run),
                 flip("Gentle minigames", "slower fish, kinder songs", s.gentle_minigames, |s| s.gentle_minigames = !s.gentle_minigames),
+                flip("Hide codes", "when others can watch your screen", s.hide_codes, |s| s.hide_codes = !s.hide_codes),
             ]),
             Tab::Controls => {
                 tabs.push(button("Put them all back", |s: &mut SettingsScreen, cx| {
@@ -203,7 +204,7 @@ impl Screen for SettingsScreen {
     }
     fn msg(&mut self, _: &ServerMsg, _: &mut Cx) -> bool { false }
 }
-fn change(cx: &mut Cx, f: impl Fn(&mut Settings)) { f(&mut cx.settings); let s = cx.settings.clone(); comfort(&s); cx.act(UiAction::SettingsChanged(s)); }
+pub(super) fn change(cx: &mut Cx, f: impl Fn(&mut Settings)) { f(&mut cx.settings); let s = cx.settings.clone(); comfort(&s); cx.act(UiAction::SettingsChanged(s)); }
 
 pub struct Credits;
 impl Screen for Credits {

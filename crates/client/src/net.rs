@@ -20,6 +20,10 @@ const MAX_ATTEMPTS: u32 = 14;
 /// No greeting for this long: whatever it is, it is not a bay of ours.
 const GREETING: Duration = Duration::from_secs(8);
 
+/// The bay runs another version than we do.
+pub const OLDER: &str = "This bay runs an older version of the game. Ask your friend to update it.";
+pub const NEWER: &str = "This bay runs a newer version of the game. Please update yours.";
+
 /// How we get to a bay. What we tell it, and what we want to be sure of first, goes by this and not by the address at the
 /// other end: a bay joined with a code answers on this very computer, but belongs to somebody else.
 #[derive(Clone, Debug, PartialEq)]
@@ -211,8 +215,8 @@ fn greeting(ws: &mut Socket, out: &Receiver<ClientMsg>) -> Result<Greeting, End>
     let until = Instant::now() + GREETING;
     let theirs = |m: Mismatch| End::Fatal(match m {
         Mismatch::NotABay => "Something answered there, but it isn't a Dassie Bay server.".into(),
-        Mismatch::Older => "This bay runs an older version of the game. Ask your friend to update it.".into(),
-        Mismatch::Newer => "This bay runs a newer version of the game. Please update yours.".into(),
+        Mismatch::Older => OLDER.into(),
+        Mismatch::Newer => NEWER.into(),
         Mismatch::Content { theirs } => format!("Your game ({}) and this bay ({theirs}) have different maps and items. Everyone needs the same version of the game.", env!("CARGO_PKG_VERSION")),
     });
     while Instant::now() < until {

@@ -44,6 +44,10 @@ struct Args {
     /// `.lilypad.key` at the end. Never use one file for two running servers
     #[arg(long, env = "LILYPAD_IDENTITY", value_name = "FILE")]
     lilypad_identity: Option<std::ffi::OsString>,
+    /// Never ask the router to open a port for friends with a code (UPnP, NAT-PMP, PCP). More of them may then have to go by
+    /// way of the Lilypad server, which is slower
+    #[arg(long, env = "LILYPAD_NO_PORT_MAPPING")]
+    no_port_mapping: bool,
     /// Show who has a save in this bay, and exit. The server must not be running
     #[arg(long, conflicts_with = "remove_player")]
     list_players: bool,
@@ -72,7 +76,7 @@ fn main() -> anyhow::Result<()> {
     })?;
     // Whatever becomes of this, the bay is open and stays so.
     let mut online = a.lilypad_server.as_deref().map(str::trim).filter(|s| !s.is_empty())
-        .and_then(|at| Online::start(&server, at, identity, a.max_players as usize).inspect_err(|e| tracing::error!("friends cannot join with a code: {e:#}")).ok());
+        .and_then(|at| Online::start(&server, at, identity, a.max_players as usize, !a.no_port_mapping).inspect_err(|e| tracing::error!("friends cannot join with a code: {e:#}")).ok());
     tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
         let mut watch = tokio::time::interval(std::time::Duration::from_secs(1));
         let stop = asked_to_stop();
@@ -82,7 +86,7 @@ fn main() -> anyhow::Result<()> {
                 why = &mut stop => { tracing::info!("{}", why?); break }
                 _ = watch.tick() => {
                     if !server.is_running() { anyhow::bail!("the game loop stopped unexpectedly") }
-                    if let Some(o) = &mut online { o.report(); }
+                    if let Some(o) = &mut online { o.look_after(); }
                 }
             }
         }
@@ -103,19 +107,22 @@ fn identity_beside(db: &Path) -> PathBuf {
 }
 
 /// The bay, reachable with a code. Trying again is Lilypad's business.
-struct Online { lily: Lilypad, hosting: Arc<Hosting>, _door: GuestDoor, said: Option<HostStatus> }
+struct Online { lily: Lilypad, hosting: Arc<Hosting>, door: GuestDoor, places: usize, said: Option<HostStatus> }
 
 impl Online {
-    fn start(server: &ServerHandle, at: &str, identity: PathBuf, players: usize) -> anyhow::Result<Online> {
+    fn start(server: &ServerHandle, at: &str, identity: PathBuf, players: usize, port_mapping: bool) -> anyhow::Result<Online> {
         let lily = Lilypad::new(lilypad::Config { server: at.parse()?, game: dassie_server::LILYPAD_GAME.into(), version: PROTOCOL_VERSION.to_string() })?;
-        let peers = lily.peers();
+        lily.set_port_mapping(port_mapping);
+        let (peers, places) = (lily.peers(), dassie_server::lilypad_guests(players));
         let door = server.open_door(Arc::new(move |addr| peers.guest_ip(addr)))?;
-        let hosting = Arc::new(lily.host(door.addr(), HostOptions { max_guests: dassie_server::lilypad_guests(players), identity: Some(identity), ..Default::default() }));
+        let hosting = Arc::new(lily.host(door.addr(), HostOptions { max_guests: places, identity: Some(identity), ..Default::default() }));
         let own = Arc::downgrade(&hosting);
         door.host_from(move || Some(*own.upgrade()?.host_id()?.as_bytes()));
-        Ok(Online { lily, hosting, _door: door, said: None })
+        Ok(Online { lily, hosting, door, places, said: None })
     }
-    fn report(&mut self) {
+    fn look_after(&mut self) {
+        let gone = self.door.tend(&self.hosting, self.places);
+        if gone > 0 { tracing::info!("made room for friends: {gone} with the code had been connected for long without coming in"); }
         let now = self.hosting.status();
         if self.said.as_ref() == Some(&now) { return; }
         match &now {

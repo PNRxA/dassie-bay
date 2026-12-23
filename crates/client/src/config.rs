@@ -108,6 +108,8 @@ pub struct Cli {
     pub join_code: Option<String>,
     /// With `--solo`: open to friends with a code.
     pub host_online: bool,
+    /// Never ask the router for a port when playing with a code.
+    pub no_port_mapping: bool,
     pub password: String,
     pub name: Option<String>,
     pub species: Option<Species>,
@@ -163,6 +165,7 @@ pub fn parse_cli(args: &[String]) -> Cli {
             "--gear" => c.over.gear = true,
             "--host-online" => { c.solo = true; c.host_online = true; }
             "--join" => c.join = Some(v()),
+            "--no-port-mapping" => c.no_port_mapping = true,
             "--join-code" => c.join_code = Some(v()),
             "--password" => c.password = v(),
             "--name" => c.name = Some(v()),

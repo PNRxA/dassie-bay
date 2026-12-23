@@ -26,6 +26,8 @@ pub trait Tweak: Sized {
     fn first(self) -> Self;
     fn tip(self, t: &str) -> Self;
     fn off(self, off: bool) -> Self;
+    /// Of no use for a moment: like `off`, but the focus can stay.
+    fn wait(self, on: bool) -> Self;
     fn at(self, x: f32, y: f32, w: f32, h: f32) -> Self;
     fn ghost(self) -> Self;
     fn also(self, f: impl FnOnce(Self) -> Self) -> Self { f(self) }
@@ -47,6 +49,7 @@ impl Tweak for Gd<Control> {
         }
         self
     }
+    fn wait(self, on: bool) -> Self { if let Ok(mut b) = self.clone().try_cast::<Button>() { b.set_disabled(on); } self }
     fn at(mut self, x: f32, y: f32, w: f32, h: f32) -> Self {
         self.set_custom_minimum_size(v(w, h));
         self.set_position(v(x, y));

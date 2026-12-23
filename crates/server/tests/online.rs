@@ -25,7 +25,10 @@ async fn pond() -> lilypad_server::Server {
     panic!("no port is free");
 }
 fn lily(pond: &lilypad_server::Server) -> Lilypad {
-    Lilypad::new(Config { server: pond.address("127.0.0.1"), game: LILYPAD_GAME.into(), version: PROTOCOL_VERSION.to_string() }).unwrap()
+    let lily = Lilypad::new(Config { server: pond.address("127.0.0.1"), game: LILYPAD_GAME.into(), version: PROTOCOL_VERSION.to_string() }).unwrap();
+    // The router of whoever runs the tests has nothing to do with this.
+    lily.set_port_mapping(false);
+    lily
 }
 
 /// A bay from the first version, where Ann's save is filed under a secret that is good only on the computer of the bay.
@@ -64,13 +67,14 @@ async fn guest(pond: &lilypad_server::Server, code: &str) -> Guest {
 }
 
 /// Signs in and says how that went, with the old secret or a header if there is one.
-async fn visit(at: SocketAddr, host: Option<HostKey>, who: &str, old: Option<&str>, header: Option<&str>) -> Result<(Ws, PlayerSave), String> {
+async fn visit(at: SocketAddr, host: Option<HostKey>, who: &str, old: Option<&str>, header: Option<&str>) -> Result<(Ws, PlayerSave), String> { visit_with(at, host, who, old, header, "").await }
+async fn visit_with(at: SocketAddr, host: Option<HostKey>, who: &str, old: Option<&str>, header: Option<&str>, word: &str) -> Result<(Ws, PlayerSave), String> {
     let mut r = format!("ws://{at}/").into_client_request().unwrap();
     if let Some(h) = header { r.headers_mut().insert("x-forwarded-for", h.parse().unwrap()); }
     let mut ws = tokio_tungstenite::connect_async(r).await.map_err(|e| e.to_string())?.0;
     let Some(Ok(Message::Binary(b))) = futures_util::StreamExt::next(&mut ws).await else { return Err("no greeting".into()) };
     let mut m = hello_by(&Greeting::decode(&b).unwrap(), host.as_ref(), who, who);
-    if let ClientMsg::Hello { old_token, .. } = &mut m { *old_token = old.map(Into::into); }
+    if let ClientMsg::Hello { old_token, password, .. } = &mut m { (*old_token, *password) = (old.map(Into::into), word.into()); }
     ws.send(Message::Binary(encode(&m).into())).await.unwrap();
     match next(&mut ws).await {
         Some(ServerMsg::Welcome { save, .. }) => Ok((ws, *save)),
@@ -156,7 +160,8 @@ async fn guests_play_and_are_told_when_the_door_closes() {
     ann.wait(|m| matches!(m, ServerMsg::Chat { from, text, .. } if from == "Zed" && text == "hello from afar")).await;
     // The host sees who came with the code, and how.
     let there = net.hosting.peers();
-    assert_eq!(net.door.players(), [(there[0].stand_in_ip(), "Zed".to_string())]);
+    let who = format!("ed25519:{}", to_hex(&identity("zed").public()));
+    assert_eq!(net.door.players(), [Inside { from: there[0].stand_in_ip(), key: who, name: "Zed".into() }]);
     assert!(there.len() == 1 && matches!(there[0].route, Route::Direct | Route::Relayed));
     // Stop hosting: the door first, so that its words still get through.
     let Online { host, hosting, door, .. } = net;
@@ -265,6 +270,56 @@ async fn a_friend_is_back_at_once_in_a_full_bay() {
     refused(visit(cid.addr, cid.host, "cid", None, None).await, "The bay is full");
 }
 
+/// Whoever knows the code can hold as many lines as there are places, without a word to the bay. Lilypad would send friends
+/// away from then on.
+#[tokio::test(flavor = "multi_thread")]
+async fn silent_lines_do_not_keep_friends_out() {
+    let b = bay(ServerConfig { max_players: 3, ..Default::default() });
+    let net = Online::new(&b).await;
+    let places = lilypad_guests(b.players - 1);
+    let later = |s: u64| std::time::Instant::now() + Duration::from_secs(s);
+    let ann = net.guest().await;
+    let _ann = Bot::join_by(ann.host.as_ref(), ann.addr, "ann", "Ann").await;
+    let mut silent = vec![];
+    for _ in 1..places { silent.push(net.guest().await); }
+    // They have a while to sign in, and Lilypad has no room for another one.
+    assert_eq!((net.door.tend(&net.hosting, places), net.hosting.peers().len()), (0, places));
+    let code = net.hosting.code().unwrap().to_string();
+    let bob = lily(&net.pond);
+    assert_eq!(timeout(SOON, bob.join(&code, JoinOptions::default()).unwrap().connected()).await.unwrap().unwrap_err(), lilypad::Error::HostFull);
+    assert_eq!(net.door.tend_at(later(50), &net.hosting, places), 2);
+    timeout(SOON, async { while net.hosting.peers().len() > places - 2 { tokio::time::sleep(Duration::from_millis(20)).await; } }).await.unwrap();
+    // Ann is not one of them, and Bob finds a place.
+    assert!(net.hosting.peers().iter().any(|p| p.stand_in_ip() == net.door.players()[0].from));
+    let bob = net.guest().await;
+    Bot::join_by(bob.host.as_ref(), bob.addr, "bob", "Bob").await;
+    // There is room now, so the silent one that is left may stay for as long as it likes.
+    assert_eq!(net.door.tend_at(later(99), &net.hosting, places + 1), 0);
+}
+
+/// Leaving and coming back makes a new guest of anybody, but not a dozen new guesses. Players of the bay notice nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn guessing_the_password_does_not_start_over_with_every_visit() {
+    let b = bay(ServerConfig { password: "sunbeam".into(), max_players: 40, ..Default::default() });
+    let net = Online::new(&b).await;
+    let ann = net.guest().await;
+    drop(visit_with(ann.addr, ann.host, "ann", None, None, "sunbeam").await.unwrap());
+    let mut tries = vec![];
+    for g in 0..3 {
+        let eve = net.guest().await;
+        tries.extend((0..6).map(|i| { let (at, host) = (eve.addr, eve.host); tokio::spawn(async move { visit_with(at, host, &format!("eve{g}{i}"), None, None, "guess").await.err().unwrap() }) }));
+        tries.push(tokio::spawn(async move { tokio::time::sleep(Duration::from_secs(4)).await; drop(eve); String::new() }));
+    }
+    let mut said = vec![];
+    for t in tries { said.push(t.await.unwrap()); }
+    let looked_at = said.iter().filter(|s| s.contains("not the password")).count();
+    assert!((12..=14).contains(&looked_at) && said.iter().any(|s| s.contains("Too many wrong passwords")), "{said:?}");
+    let ann = net.guest().await;
+    drop(visit_with(ann.addr, ann.host, "ann", None, None, "sunbeam").await.unwrap());
+    // Nor does anybody who comes by address.
+    drop(visit_with(b.server.addr(), None, "bob", None, None, "sunbeam").await.unwrap());
+}
+
 /// The bay closes altogether: those who came with a code hear the same as everybody.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_farewell_reaches_guests() {
@@ -292,7 +347,7 @@ async fn a_dedicated_server_keeps_its_code() {
     // Starts it, waits for the bay to open, and hands on what it logs after that.
     let run = |address: &str| {
         let mut c = Running(Command::new(env!("CARGO_BIN_EXE_dassie-server")).args(["--host", "127.0.0.1", "--port", &port.port().to_string()])
-            .env("DASSIE_DB", dir.path().join("bay.db")).env("LILYPAD_SERVER", address).env_remove("LILYPAD_IDENTITY").env_remove("RUST_LOG").env("NO_COLOR", "1").stdout(Stdio::piped()).spawn().unwrap());
+            .env("DASSIE_DB", dir.path().join("bay.db")).env("LILYPAD_SERVER", address).env_remove("LILYPAD_IDENTITY").env("LILYPAD_NO_PORT_MAPPING", "true").env("RUST_LOG", "info,portmapper=trace").env("NO_COLOR", "1").stdout(Stdio::piped()).spawn().unwrap());
         let out = c.0.stdout.take().unwrap();
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || for l in BufReader::new(out).lines().map_while(Result::ok) { let _ = tx.send(l); });
@@ -300,6 +355,7 @@ async fn a_dedicated_server_keeps_its_code() {
     };
     let said = |rx: &std::sync::mpsc::Receiver<String>, what: &str| loop {
         let l = rx.recv_timeout(SOON).unwrap_or_else(|_| panic!("never said: {what}"));
+        assert!(!l.contains("portmapper"), "asked the router all the same: {l}");
         if l.contains(what) { return l; }
     };
     let pond = pond().await;

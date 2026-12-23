@@ -165,6 +165,8 @@ impl Hud {
 
     // ---- messages ----
 
+    #[cfg(debug_assertions)]
+    pub fn says(&self, words: &str) -> bool { self.st.borrow().toasts.iter().any(|t| t.text.contains(words)) }
     pub fn toast(&self, icon: Option<String>, text: impl Into<String>, colour: Color) {
         let mut s = self.st.borrow_mut();
         let text = text.into();

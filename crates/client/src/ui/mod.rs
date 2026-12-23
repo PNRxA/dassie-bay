@@ -38,11 +38,14 @@ pub enum UiAction {
     Join { to: To, password: String, profile: Profile },
     /// `Join`, although the bay does not fit what we remember of this `Way::place`.
     JoinAnyway { to: To, password: String, profile: Profile, place: String, bay: BayId },
+    /// Into the bay with this code, although it is not where the code led before. Whoever is there does not get the password
+    /// that was saved with it.
+    JoinNewHost { code: String, profile: Profile },
     /// Give friends a code for the bay we are in, which is ours; and take it back.
     HostOnline,
     StopOnline,
-    /// A guest who came with the code (`online::Guest`), and stays away.
-    SendAway { id: String, name: String },
+    /// A guest who came with the code, and stays away.
+    SendAway(crate::online::Guest),
     NewCode,
     /// Whether newcomers may come in with the code.
     LetIn(bool),
@@ -90,11 +93,13 @@ pub struct Settings {
     pub tap_run: bool,
     /// Choir and fishing are easier and slower.
     pub gentle_minigames: bool,
+    /// Others are watching the screen: codes, which let anybody in, are not shown.
+    pub hide_codes: bool,
     /// Keys and buttons that differ from the usual ones.
     pub keys: keys::Binds,
 }
 impl Default for Settings {
-    fn default() -> Self { Settings { music: 0.7, sfx: 0.8, ambience: 0.6, fullscreen: false, calm: false, text_size: 0, always_run: false, tap_run: false, gentle_minigames: false, keys: Default::default() } }
+    fn default() -> Self { Settings { music: 0.7, sfx: 0.8, ambience: 0.6, fullscreen: false, calm: false, text_size: 0, always_run: false, tap_run: false, gentle_minigames: false, hide_codes: false, keys: Default::default() } }
 }
 
 /// Connection phase, driven by the app.
@@ -127,6 +132,8 @@ pub struct Ui {
     in_list: Option<kit::Callback>,
     gone: bool,
     bed: Bedtime,
+    /// The code we last said friends can join with.
+    said_code: Option<String>,
 }
 
 /// Our own round-trip timer; nonces have the top bit set so they never collide with the app's.
@@ -165,8 +172,8 @@ impl Ui {
         let hud = hud::Hud::new(&mut root);
         let screens = kit::full(kit::plain());
         root.add_child(&screens);
-        let core = Core { actions: vec![], settings, book, nav: vec![], dirty: false, focus: None, keep: false, hosting: None, online: Default::default(), retry: None, trade_asks: vec![], draft: None, ping: None };
-        let mut ui = Ui { core, root, screens, stack: vec![], line: vec![], hud, phase: Phase::Playing, deaf: 0.0, ping: Ping::default(), off: None, in_list: None, gone: false, bed: Bedtime::default() };
+        let core = Core { actions: vec![], settings, book, nav: vec![], dirty: false, focus: None, keep: false, hosting: None, online: Default::default(), retry: None, tried: None, to_code: false, trade_asks: vec![], draft: None, ping: None };
+        let mut ui = Ui { core, root, screens, stack: vec![], line: vec![], hud, phase: Phase::Playing, deaf: 0.0, ping: Ping::default(), off: None, in_list: None, gone: false, bed: Bedtime::default(), said_code: None };
         ui.set_phase(Phase::Title);
         ui
     }
@@ -177,7 +184,7 @@ impl Ui {
         self.line.clear();
         let nav = &mut self.core.nav;
         match phase {
-            Phase::Title => { nav.push(Nav::CloseAll); nav.push(Nav::Open(Box::new(title::Title::default()))); }
+            Phase::Title => { nav.push(Nav::CloseAll); nav.push(Nav::Open(Box::new(title::Title::at(if std::mem::take(&mut self.core.to_code) { title::Mode::Join } else { title::Mode::Main })))); }
             Phase::Connecting(what) => nav.push(Nav::Open(Box::new(title::Connecting { what }))),
             Phase::Playing => { nav.push(Nav::CloseAll); if !matches!(was, Phase::Reconnecting(_)) { self.hud.reset(); self.core.trade_asks.clear(); } }
             Phase::Reconnecting(n) => nav.push(Nav::Open(Box::new(title::Reconnecting { attempt: n }))),
@@ -187,21 +194,28 @@ impl Ui {
 
     /// How things stand online, twice a second.
     pub fn set_online(&mut self, v: crate::online::View, s: &ClientState) {
+        let v = v.steadied(&self.core.online);
         if v == self.core.online { return; }
-        let code = |v: &crate::online::View| v.host.as_ref().filter(|h| h.state == crate::online::State::Online).and_then(|h| h.code.clone());
-        let news = code(&v).filter(|c| code(&self.core.online).as_ref() != Some(c));
+        // The connection to the online server may come and go. The code is news only when it is another one.
+        let code = v.host.as_ref().filter(|h| h.state == crate::online::State::Online).and_then(|h| h.code.clone());
+        let news = code.filter(|c| self.said_code.as_ref() != Some(c));
+        let only_guests = v.same_but_guests(&self.core.online);
         self.core.online = v;
+        if news.is_some() { self.said_code = news.clone(); }
         let top = self.stack.last().map(|o| o.screen.window());
-        if matches!(top, Some(Window::Online | Window::Players | Window::Pause | Window::Title)) { self.core.dirty = true; }
-        else if let Some(c) = news { self.hud.on_msg(&ServerMsg::Notice { kind: NoticeKind::Good, text: format!("Friends can join with the code {c}"), icon: Some("icon_friends".into()) }, s); }
+        if matches!(top, Some(Window::Online)) || !only_guests && matches!(top, Some(Window::Players | Window::Pause | Window::Title)) { self.core.dirty = true; }
+        else if let Some(c) = news { let c = if self.core.settings.hide_codes { "your code".to_string() } else { format!("the code {c}") }; self.hud.on_msg(&ServerMsg::Notice { kind: NoticeKind::Good, text: format!("Friends can join with {c}"), icon: Some("icon_friends".into()) }, s); }
     }
     /// We have just opened our bay to friends far away, and they are waiting for the code.
     pub fn show_code(&mut self) { self.core.nav.push(Nav::Open(Box::new(screens::OnlineScreen))); }
     pub fn hides_address(&self) -> bool { self.core.book.hide_address }
     /// We were sent away.
-    pub fn no_retry(&mut self) { self.core.retry = None; }
+    pub fn no_retry(&mut self) { (self.core.retry, self.core.tried) = (None, None); }
     /// A bay let us in by this code, which may be good for another time.
-    pub fn came_by_code(&mut self, code: &str, password: &str, bay: &str) { self.core.book.joined_by_code(code, password, bay); }
+    pub fn came_by_code(&mut self, code: &str, password: &str, bay: &str, host: &str) { self.core.tried = None; self.core.book.joined_by_code(code, password, bay, host); }
+    /// `Book::other_host`
+    pub fn other_host(&self, code: &str, host: &str) -> Option<String> { self.core.book.other_host(code, host).map(String::from) }
+    pub fn forget_code(&mut self, code: &str) { self.core.book.forget_code(code); (self.core.retry, self.core.tried) = (None, Some((code.into(), String::new()))); }
 
     /// News from the app itself, over whatever is open.
     pub fn tell(&mut self, title: &str, text: String) { self.core.nav.push(Nav::Over(Box::new(screens::Note { title: title.into(), text }))); }
@@ -465,6 +479,8 @@ impl Ui {
         o.content = Some(content);
         // The same place only means something while the layout is the same.
         let by_index = by_index.filter(|_| n == before);
+        // Whoever scrolls with the wheel leaves the focus behind, and must not be fetched back to it.
+        let left = kit::mouse_mode() && wanted.is_none() && (by_key.is_some() || by_index.is_some());
         let mut chosen_row = None;
         if let Some(mut c) = wanted.or(by_key).or(by_index).or(first).or(chosen).or(any).or(stop) {
             c.grab_focus();
@@ -480,7 +496,7 @@ impl Ui {
         if lists.is_empty() { return; }
         let settle = Callable::from_fn("settle", move |_| for sc in &mut lists {
             if !sc.is_instance_valid() { continue; }
-            if let Some(c) = chosen_row.as_ref().filter(|c| c.is_instance_valid()) && sc.is_ancestor_of(c) { sc.ensure_control_visible(c); }
+            if let Some(c) = chosen_row.as_ref().filter(|c| !left && c.is_instance_valid()) && sc.is_ancestor_of(c) { sc.ensure_control_visible(c); }
             if sc.get_focus_mode() == godot::classes::control::FocusMode::ALL && !overflows(sc) { sc.set_focus_mode(godot::classes::control::FocusMode::NONE); }
         });
         let mut t = o.holder.create_tween();

@@ -55,7 +55,7 @@ pub struct App {
 const PHOTOS: &str = "user://photos";
 /// `place` is what `Way::place` says, or `HERE` for the bay inside this game.
 #[derive(Default)]
-struct Visit { place: String, bay: Option<BayId>, to: To, password: String }
+struct Visit { place: String, bay: Option<BayId>, to: To, password: String, /** Key of the host, if we came with a code. */ host: String }
 /// How the bays on this computer are remembered: one of their own answering elsewhere is worth a question.
 const HERE: &str = "this computer";
 
@@ -87,6 +87,7 @@ impl INode for App {
         let (profile, news) = config::load_profile();
         self.profile = profile;
         self.cli = config::cli();
+        self.online.ports = !self.cli.no_port_mapping;
         apply_window(&self.settings);
         let root = Node2D::new_alloc();
         let mut layer = CanvasLayer::new_alloc();
@@ -171,7 +172,7 @@ impl App {
                         // Each bay of ours has an entry of its own.
                         let at = if self.visit.place == HERE { format!("{HERE} ({bay})") } else { self.visit.place.clone() };
                         self.known.remember(&at, id, bay);
-                        if let (To::Code(code), true) = (&self.visit.to, self.phase != Phase::Playing) { let (c, w) = (code.clone(), self.visit.password.clone()); self.ui.as_mut().expect("ready ran").came_by_code(&c, &w, bay); }
+                        if let (To::Code(code), true) = (&self.visit.to, self.phase != Phase::Playing) { let (c, w, h) = (code.clone(), self.visit.password.clone(), self.visit.host.clone()); self.ui.as_mut().expect("ready ran").came_by_code(&c, &w, bay, &h); }
                     }
                     self.state.apply(&m);
                     #[cfg(debug_assertions)]
@@ -211,9 +212,10 @@ impl App {
             UiAction::StartLocal { bay, file, public, port, password, profile, online } => { self.start_local(bay, file, public, port, password, profile); self.go_online = online && self.local.is_some(); }
             UiAction::Join { to, password, profile } => self.join(to, password, profile),
             UiAction::JoinAnyway { to, password, profile, place, bay } => { self.known.remember(&place, &bay, ""); self.join(to, password, profile); }
+            UiAction::JoinNewHost { code, profile } => { self.ui().forget_code(&code); self.join(To::Code(code), String::new(), profile); }
             UiAction::HostOnline => self.host_online(),
             UiAction::StopOnline => { self.online.stop_hosting(); self.glance = 0.0; }
-            UiAction::SendAway { id, name } => { self.online.remove(&id, &name); self.glance = 0.0; }
+            UiAction::SendAway(g) => { self.online.remove(&g); self.glance = 0.0; }
             UiAction::NewCode => { self.online.new_code(); self.glance = 0.0; }
             UiAction::LetIn(open) => { self.online.set_open(open); self.glance = 0.0; }
             UiAction::Leave => { let kept = self.leave(); self.set_phase(Phase::Title); self.tell_lost(kept); }
@@ -279,8 +281,18 @@ impl App {
     /// Our bay, or a friend's, by way of Lilypad.
     fn pump_online(&mut self, dt: f64) {
         if let Some(way) = self.online.arrived() && let Some((password, profile)) = self.knocking.take() {
-            self.set_phase(Phase::Connecting("Crossing the water...".into()));
-            self.connect(way, password, profile);
+            if let Way::Code { host, .. } = &way { self.visit.host = to_hex(host); }
+            let known = if let To::Code(code) = &self.visit.to { let c = code.clone(); let h = self.visit.host.clone(); self.ui().other_host(&c, &h).map(|was| (c, was)) } else { None };
+            if let Some((code, was)) = known {
+                let words = online::other_host_words(&was);
+                self.leave_and_tell();
+                self.set_phase(Phase::Title);
+                if self.script.on { self.script.failed = true; godot_error!("script: not in the bay: {words}"); }
+                self.ui().ask("Is this the right bay?", &words, "Go in", UiAction::JoinNewHost { code, profile });
+            } else {
+                self.set_phase(Phase::Connecting("Crossing the water...".into()));
+                self.connect(way, password, profile);
+            }
         }
         if let Some((why, again)) = self.online.ended() {
             self.leave_and_tell();
@@ -291,6 +303,7 @@ impl App {
         self.glance -= dt;
         if self.glance > 0.0 { return; }
         self.glance = 0.5;
+        self.online.tend();
         let view = self.online.view(self.local.is_some());
         let state = std::mem::take(&mut self.state);
         self.ui().set_online(view, &state);

@@ -121,14 +121,14 @@ impl Screen for Players {
             None if online.host.is_some() => {}
             None => if let Some((code, line)) = &online.joined {
                 let (w, c) = line_word(line);
-                side.push(card(col_of(4, vec![t("You came with the code"), hc(code, col::ORANGE), tc(&w, c)])));
+                side.push(card(col_of(4, vec![t("You came with the code"), hc(&shown_code(code, &cx.settings), col::ORANGE), tc(&w, c)])));
             } else if !online.own || online.off.is_some() { side.push(para("To play together, choose “Host with friends” on the title screen, or join theirs.", wide(134.0), col::SOFT)); }
             else { side.push(para("Friends can join you here with a code, from wherever they are.", wide(134.0), col::SOFT)); },
         }
         if let Some(h) = &online.host {
             let mut c = vec![t("Friends join with")];
-            if let Some(code) = &h.code { c.push(hc(code, col::ORANGE)); }
-            if h.state != State::Online || !h.open { let (w, col_) = state_word(h); c.push(tc(w, col_)); }
+            if let Some(code) = &h.code { c.push(hc(&shown_code(code, &cx.settings), col::ORANGE)); }
+            if h.state != State::Online || !h.open { let (w, col_) = state_word(h, cx.hosting.is_some()); c.push(tc(w, col_)); }
             side.push(card(col_of(4, c)));
             // With an address there as well it gets tight, and the next window has the button too.
             if let (Some(code), None) = (code, &cx.hosting) { side.push(copy_code::<Players>(code)); }

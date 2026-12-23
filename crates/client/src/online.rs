@@ -2,10 +2,10 @@
 //! connections; the wire between game and bay is the same as ever.
 //!
 //! Lilypad works on threads of its own and nothing here waits. It is only started when somebody wants it.
-use crate::net::Way;
+use crate::net::{NEWER, OLDER, Way};
 use dassie_server::{GuestDoor, LILYPAD_GAME, ServerConfig, Who, lilypad_guests};
 use dassie_shared::PROTOCOL_VERSION;
-use lilypad::{Code, Config, Error, HostOptions, HostStatus, Hosting, JoinOptions, JoinStatus, Joining, Lilypad, Route, ServerAddr};
+use lilypad::{Code, Config, Error, HostOptions, HostStatus, Hosting, JoinOptions, JoinStatus, Joining, Lilypad, PeerId, Route, ServerAddr};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -35,12 +35,30 @@ pub struct Host {
 pub enum State { Starting, Online, Retrying(String), Failed(String) }
 /// The name is empty until the bay has let them in.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Guest { /** `Peer::id` */ pub id: String, pub name: String, pub line: Line }
+pub struct Guest { /** `Peer::id` */ pub id: String, /** The player, `dassie_server::Inside::key` */ pub who: String, pub name: String, pub line: Line }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Line { pub direct: bool, pub ping: u32 }
 impl Line { fn new(route: Route, ping: Duration) -> Line { Line { direct: route == Route::Direct, ping: ping.as_millis() as u32 } } }
 
-struct Hosted { hosting: Arc<Hosting>, door: GuestDoor, note: String }
+impl View {
+    /// Pings never stand still. One that has hardly changed stays as it was, or whoever looks at it would be shown a new page
+    /// twice a second.
+    pub fn steadied(mut self, was: &View) -> View {
+        let hold = |now: &mut Line, was: &Line| if now.direct == was.direct && now.ping.abs_diff(was.ping) <= 10 + was.ping / 4 { now.ping = was.ping; };
+        let guests = |v: &View| v.host.as_ref().map_or(vec![], |h| h.guests.clone());
+        for g in self.host.iter_mut().flat_map(|h| &mut h.guests) { if let Some(o) = guests(was).iter().find(|o| o.id == g.id) { hold(&mut g.line, &o.line); } }
+        if let (Some(now), Some(was)) = (&mut self.joined, &was.joined) { hold(&mut now.1, &was.1); }
+        self
+    }
+    /// The same but for the guests, whom only one window shows.
+    pub fn same_but_guests(&self, other: &View) -> bool {
+        let bare = |v: &View| { let mut v = v.clone(); if let Some(h) = &mut v.host { h.guests.clear(); } v };
+        bare(self) == bare(other)
+    }
+}
+
+/// `gone`: who was sent away, with the lines that nobody had signed in over yet just then.
+struct Hosted { hosting: Arc<Hosting>, door: GuestDoor, note: String, gone: Vec<(String, Vec<PeerId>)> }
 struct Joined { joining: Joining, code: Code, told: bool, over: Option<Instant> }
 
 pub struct Online {
@@ -51,7 +69,11 @@ pub struct Online {
     joined: Option<Joined>,
     /// Never connect directly, so that nobody at the other end sees our internet address. From the next time on.
     pub hide: bool,
+    /// Whether our router may be asked for a port, which only happens when we don't hide. From the next time on.
+    pub ports: bool,
 }
+/// Lines Lilypad may give out for a bay of ours, where one seat is our own.
+fn places() -> usize { lilypad_guests(ServerConfig::default().max_players - 1) }
 
 /// From the environment, or as the game was built. An empty one is none.
 fn server_address() -> Option<String> { pick(std::env::var("LILYPAD_SERVER").ok(), option_env!("LILYPAD_SERVER")) }
@@ -59,12 +81,37 @@ fn pick(now: Option<String>, built: Option<&str>) -> Option<String> { now.into_i
 
 /// The code in what somebody typed or pasted, as it is written, or what is wrong with it.
 pub fn read_code(typed: &str) -> Result<String, String> { typed.parse::<Code>().map(|c| c.to_string()).map_err(|e| e.to_string()) }
+/// Whether it reads like a code and not like the name of a computer, which `read_code` takes for one as well: "basement".
+pub fn looks_like_code(typed: &str) -> bool {
+    let t = typed.trim();
+    read_code(t).is_ok() && !t.contains(['.', ':', '/']) && (t.contains(|c: char| c.is_ascii_digit()) || in_two(t))
+}
+/// XXXX-XXXX, with any dash.
+fn in_two(t: &str) -> bool { let c: Vec<char> = t.chars().collect(); c.len() == 9 && c.iter().enumerate().all(|(i, c)| c.is_ascii_alphanumeric() == (i != 4)) }
+/// The code in a message that may have more in it.
+pub fn find_code(text: &str) -> Option<String> {
+    if let Ok(c) = read_code(text) { return Some(c); }
+    let words: Vec<&str> = text.split(|c: char| c.is_whitespace() || ",;:!?\"'()[]<>*`".contains(c)).map(|w| w.trim_matches(['.', '-', '_'])).collect();
+    // The usual way to write one says most; other words of eight letters need a digit to be one.
+    words.iter().filter(|w| in_two(w) && w.contains(|c: char| c.is_ascii_digit())).chain(words.iter().filter(|w| in_two(w) && **w == w.to_uppercase()))
+        .chain(words.iter().filter(|w| w.len() == 8 && w.contains(|c: char| c.is_ascii_digit()))).find_map(|w| read_code(w).ok())
+}
+/// Somebody else answers under a code we know (`Book::other_host`); `was` is the bay it led to.
+pub fn other_host_words(was: &str) -> String { format!("The last time, this code led to \"{was}\" on another computer. A code stays with its host, so this may be a stranger. Ask your friend first. Whoever it is won't get the password you saved.") }
+/// What to tell a player. Mostly Lilypad's own words; here the game knows more.
+pub fn words(e: &Error) -> String {
+    match e {
+        Error::CodeNotFound => "No bay is open under that code. Whoever hosts from the game has a new one each time, and may change it, so ask your friend for the latest. If it's that one, check the spelling.".into(),
+        Error::VersionMismatch { host } => match host.parse::<u32>() { Ok(v) if v > PROTOCOL_VERSION => NEWER.into(), Ok(v) if v < PROTOCOL_VERSION => OLDER.into(), _ => e.to_string() },
+        _ => e.to_string(),
+    }
+}
 
 impl Online {
     pub fn new() -> Online { Online::at(server_address()) }
     fn at(address: Option<String>) -> Online {
         let server = address.ok_or("Playing online with a code is not set up in this build.".to_string()).and_then(|a| a.parse().map_err(|e: Error| e.to_string()));
-        Online { server, lily: None, host: None, joined: None, hide: false }
+        Online { server, lily: None, host: None, joined: None, hide: false, ports: !cfg!(test) }
     }
 
     /// Kept for the rest of the program once there is one.
@@ -73,7 +120,9 @@ impl Online {
             let config = Config { server: self.server.clone()?, game: LILYPAD_GAME.into(), version: PROTOCOL_VERSION.to_string() };
             self.lily = Some(Lilypad::new(config).map_err(|e| e.to_string())?);
         }
-        Ok(self.lily.as_ref().expect("just made"))
+        let lily = self.lily.as_ref().expect("just made");
+        lily.set_port_mapping(self.ports);
+        Ok(lily)
     }
 
     /// Put our bay online. `open` opens a door for guests in it, and only that one is passed on.
@@ -83,25 +132,46 @@ impl Online {
         self.host = Some(self.lily().and_then(|lily| {
             let peers = lily.peers();
             let door = open(Arc::new(move |addr| peers.guest_ip(addr)))?;
-            let hosting = Arc::new(lily.host(door.addr(), HostOptions { max_guests: lilypad_guests(ServerConfig::default().max_players - 1), relay_only, ..Default::default() }));
+            let hosting = Arc::new(lily.host(door.addr(), HostOptions { max_guests: places(), relay_only, ..Default::default() }));
             let own = Arc::downgrade(&hosting);
             door.host_from(move || Some(*own.upgrade()?.host_id()?.as_bytes()));
-            Ok(Hosted { hosting, door, note: String::new() })
+            Ok(Hosted { hosting, door, note: String::new(), gone: vec![] })
         }));
     }
     /// The door goes first, and guests with it, so that the bay's words to them still get through.
     pub fn stop_hosting(&mut self) { if let Some(Ok(Hosted { hosting, door, .. })) = self.host.take() { drop(door); drop(hosting); } }
 
-    /// Out with a guest (`Guest::id`) and, as they know the code, on with another one. In this order, or they would be back in between.
-    pub fn remove(&mut self, id: &str, name: &str) {
+    /// Out with a guest and, as they know the code, on with another one. In this order, or they would be back in between.
+    /// While the host was still thinking about it they may have left, or left and come back over another line.
+    pub fn remove(&mut self, out: &Guest) {
         let Some(Ok(h)) = &mut self.host else { return };
-        let Some(p) = h.hosting.peers().into_iter().find(|p| p.id.to_string() == id) else { return };
-        let name = if name.is_empty() { "Your guest" } else { name };
-        h.note = match h.hosting.new_code() {
-            Ok(()) => format!("{name} is out, and the old code no longer works. Friends who come later need the new one."),
-            Err(_) => format!("{name} is out, but can come back: the code stays the same. Close the bay to newcomers to prevent that."),
-        };
-        h.hosting.kick(p.id);
+        let fresh = h.hosting.new_code().is_ok();
+        let (peers, players) = (h.hosting.peers(), h.door.players());
+        let who = |ip| players.iter().find(|p| p.from == ip).map(|p| p.key.as_str());
+        let theirs: Vec<PeerId> = peers.iter().filter(|p| p.id.to_string() == out.id || who(p.stand_in_ip()).is_some_and(|k| k == out.who)).map(|p| p.id).collect();
+        for id in &theirs { h.hosting.kick(*id); }
+        // Perhaps they are just coming in again, by the old code.
+        if !out.who.is_empty() { h.gone.push((out.who.clone(), peers.iter().filter(|p| who(p.stand_in_ip()).is_none()).map(|p| p.id).collect())); }
+        let name = if out.name.is_empty() { "Your guest" } else { &out.name };
+        let left = if theirs.is_empty() { "had left already" } else { "is out" };
+        h.note = if fresh { format!("{name} {left}, and the old code no longer works. Friends who come later need the new one.") }
+            else { format!("{name} {left}, but can come back: the code stays the same. Close the bay to newcomers to prevent that.") };
+    }
+    /// Now and then while we host: whoever was sent away stays out, and lines that lead to nobody make room.
+    pub fn tend(&mut self) {
+        let Some(Ok(h)) = &mut self.host else { return };
+        h.door.tend(&h.hosting, places());
+        if h.gone.is_empty() { return; }
+        let (peers, players) = (h.hosting.peers(), h.door.players());
+        h.gone.retain_mut(|(key, lines)| {
+            lines.retain(|l| {
+                let Some(p) = peers.iter().find(|p| p.id == *l) else { return false };
+                let Some(now) = players.iter().find(|i| i.from == p.stand_in_ip()) else { return true };
+                if now.key == *key { h.hosting.kick(*l); }
+                false
+            });
+            !lines.is_empty()
+        });
     }
     pub fn new_code(&mut self) {
         let Some(Ok(h)) = &mut self.host else { return };
@@ -134,7 +204,7 @@ impl Online {
         let j = self.joined.as_mut()?;
         let JoinStatus::Ended(e) = j.joining.status() else { return None };
         let since = j.over.get_or_insert_with(Instant::now).elapsed();
-        (!j.told || since > LAST_WORDS).then(|| (e.to_string(), e != Error::Kicked))
+        (!j.told || since > LAST_WORDS).then(|| (words(&e), e != Error::Kicked))
     }
 
     /// We have left the bay, and ours, if it was ours, has said its goodbyes.
@@ -148,11 +218,11 @@ impl Online {
     pub fn view(&self, own: bool) -> View {
         let host = self.host.as_ref().map(|h| match h {
             Err(why) => Host { code: None, state: State::Failed(why.clone()), guests: vec![], open: true, note: String::new() },
-            Ok(Hosted { hosting, door, note }) => {
-                let names = door.players();
+            Ok(Hosted { hosting, door, note, .. }) => {
+                let players = door.players();
                 let mut guests: Vec<Guest> = hosting.peers().into_iter().map(|p| {
-                    let name = names.iter().find(|n| n.0 == p.stand_in_ip()).map_or(String::new(), |n| n.1.clone());
-                    Guest { id: p.id.to_string(), name, line: Line::new(p.route, p.ping) }
+                    let (who, name) = players.iter().find(|i| i.from == p.stand_in_ip()).map_or_else(Default::default, |i| (i.key.clone(), i.name.clone()));
+                    Guest { id: p.id.to_string(), who, name, line: Line::new(p.route, p.ping) }
                 }).collect();
                 guests.sort_by(|a, b| (a.name.is_empty(), &a.name).cmp(&(b.name.is_empty(), &b.name)));
                 let state = match hosting.status() { HostStatus::Starting => State::Starting, HostStatus::Online => State::Online, HostStatus::Retrying(e) => State::Retrying(e.to_string()), HostStatus::Failed(e) => State::Failed(e.to_string()) };
@@ -186,6 +256,12 @@ mod tests {
         });
         (rt, address)
     }
+    /// The other end of it, without the game around it.
+    fn plain(address: &str) -> Lilypad {
+        let l = Lilypad::new(Config { server: address.parse().unwrap(), game: LILYPAD_GAME.into(), version: PROTOCOL_VERSION.to_string() }).unwrap();
+        l.set_port_mapping(false);
+        l
+    }
     fn until<T>(mut f: impl FnMut() -> Option<T>) -> T {
         let end = Instant::now() + SOON;
         loop { if let Some(t) = f() { return t; } assert!(Instant::now() < end, "never happened"); std::thread::sleep(Duration::from_millis(10)); }
@@ -211,6 +287,40 @@ mod tests {
         assert!(read_code("").is_err() && read_code("7K3M").is_err() && read_code("bay.example.org").is_err());
     }
 
+    #[test]
+    fn codes_are_found_where_they_turn_up() {
+        for s in ["7K3M-QX9D", "Come and play! The code is 7K3M-QX9D", "code: 7k3m-qx9d.", "“7K3M-QX9D” (it changes)", "Together tomorrow? 7K3MQX9D!", "a well-made well-kept bay, 7K3M–QX9D"] {
+            let s = s.replace(['“', '”'], "\"");
+            assert_eq!(find_code(&s).as_deref(), Some("7K3M-QX9D"), "{s}");
+        }
+        assert_eq!(find_code(&format!("{} ABCD-EFGH", "words ".repeat(40))).as_deref(), Some("ABCD-EFGH"), "no digit, and far back");
+        for s in ["", "together tomorrow", "see you at the well-made bench", "bay.example.org:7345", "ring me: 555-1234"] { assert_eq!(find_code(s), None, "{s}"); }
+        // Typed where an address goes.
+        for s in ["7K3M-QX9D", " 7k3mqx9d", "ABCD-EFGH", "7K3M QX9D"] { assert!(looks_like_code(s), "{s}"); }
+        for s in ["basement", "7k3m-qx9d:7345", "bay.example", "play", "192.168.1.24", "7k3m-qx9d.lan"] { assert!(!looks_like_code(s), "{s}"); }
+    }
+
+    /// The game's own words where Lilypad cannot know better.
+    #[test]
+    fn errors_say_what_to_do() {
+        let v = |v: u32| words(&Error::VersionMismatch { host: v.to_string() });
+        assert!(v(PROTOCOL_VERSION + 1).contains("update yours") && v(PROTOCOL_VERSION - 1).contains("Ask your friend to update"));
+        assert!(words(&Error::VersionMismatch { host: "x".into() }).contains("(x)"));
+        assert!(words(&Error::CodeNotFound).contains("new one each time"));
+        assert_eq!(words(&Error::HostFull), Error::HostFull.to_string());
+    }
+
+    #[test]
+    fn a_trembling_ping_is_no_news() {
+        let v = |ping, other, n: usize| View {
+            host: Some(Host { code: None, state: State::Online, open: true, note: String::new(), guests: [("a", ping), ("b", other)][..n].iter().map(|(i, p)| Guest { id: i.to_string(), who: String::new(), name: String::new(), line: Line { direct: true, ping: *p } }).collect() }),
+            joined: Some(("7K3M-QX9D".into(), Line { direct: false, ping })), ..Default::default()
+        };
+        assert_eq!(v(29, 95, 2).steadied(&v(23, 100, 2)), v(23, 100, 2));
+        assert_eq!(v(80, 100, 2).steadied(&v(23, 100, 2)), v(80, 100, 2), "a real change is shown");
+        assert!(v(23, 100, 1).same_but_guests(&v(23, 100, 2)) && !v(23, 100, 1).same_but_guests(&v(90, 100, 1)));
+    }
+
     /// The other end of a code is somebody else's computer, however much it looks like ours. It never gets the old
     /// secret, and what we know about bays is looked up before we say a word.
     #[test]
@@ -218,7 +328,7 @@ mod tests {
         let (_rt, address) = pond();
         // Not a bay but somebody listening closely, online under a code as any host is.
         let ear = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let theirs = Lilypad::new(Config { server: address.parse().unwrap(), game: LILYPAD_GAME.into(), version: PROTOCOL_VERSION.to_string() }).unwrap();
+        let theirs = plain(&address);
         let hosting = theirs.host(ear.local_addr().unwrap(), HostOptions::default());
         let code = until(|| hosting.code().filter(|_| hosting.status() == HostStatus::Online)).to_string();
         let greet = || {
@@ -288,7 +398,7 @@ mod tests {
         until(|| real.view(true).host.unwrap().guests.iter().all(|g| g.name.is_empty()).then_some(()));
 
         // The one in the middle tries the bay's other door as well, as if it could be reached.
-        let theirs = Lilypad::new(Config { server: address.parse().unwrap(), game: LILYPAD_GAME.into(), version: PROTOCOL_VERSION.to_string() }).unwrap();
+        let theirs = plain(&address);
         let guest = theirs.join(&code, JoinOptions::default()).unwrap();
         let inside = until(|| match guest.status() { JoinStatus::Connected { addr, .. } => Some(addr), _ => None });
         for to in [inside, bay.addr()] {
@@ -319,24 +429,23 @@ mod tests {
         host.host(|who| bay.open_door(who).map_err(|e| e.to_string()));
         let now = |host: &Online| until(|| host.view(true).host.filter(|h| h.state == State::Online)?.code);
         let code = now(&host);
+        let as_ = |name: &str| crate::net::Hello { identity: Identity::from_secret([name.as_bytes()[0]; 32]), name: name.into(), ..hello("") };
         let enter = |o: &mut Online, code: &str, name: &str| {
             o.join(code).unwrap();
-            let mut h = hello("");
-            (h.identity, h.name) = (Identity::generate(), name.into());
-            let net = Net::connect(until(|| o.arrived()), h);
+            let net = Net::connect(until(|| o.arrived()), as_(name));
             until(|| matches!(net.poll()?, NetEvent::Msg(m) if matches!(*m, ServerMsg::Welcome { .. })).then_some(()));
             net
         };
         let (_b, _e) = (enter(&mut bob, &code, "Bob"), enter(&mut eve, &code, "Eve"));
         let out = until(|| host.view(true).host?.guests.into_iter().find(|g| g.name == "Eve"));
-        host.remove(&out.id, &out.name);
+        host.remove(&out);
         assert!(host.view(true).host.unwrap().note.contains("Eve is out, and the old code"));
         let (why, again) = until(|| eve.ended());
         assert!(why.contains("removed you") && !again, "{why}");
         let new = now(&host);
         assert_ne!(new, code);
         eve.join(&code).unwrap();
-        assert!(until(|| eve.ended()).0.contains("No game with that code"));
+        assert!(until(|| eve.ended()).0.contains("No bay is open under that code"));
         assert!(bob.ended().is_none() && host.view(true).host.unwrap().guests.iter().any(|g| g.name == "Bob"), "the others stay");
 
         host.set_open(false);
@@ -345,7 +454,35 @@ mod tests {
         assert!(until(|| eve.ended()).0.contains("not letting anybody new in"));
         assert!(bob.ended().is_none());
         host.set_open(true);
-        let _e = enter(&mut eve, &new, "Eve");
+        let e = enter(&mut eve, &new, "Eve");
+        let see = |host: &Online, not: &str| until(|| host.view(true).host?.guests.into_iter().find(|g| g.name == "Eve" && g.id != not));
+        // The host has to think about it, and by the time they are sure Eve has left and come back: somebody else for Lilypad,
+        // and still the one who has to go.
+        let first = see(&host, "");
+        drop(e);
+        let e = enter(&mut eve, &new, "Eve");
+        let second = see(&host, &first.id);
+        host.remove(&first);
+        assert!(until(|| eve.ended()).0.contains("removed you"), "back in, and staying");
+        drop(e);
+        // The same with her at the door: she has the line, but has not signed in.
+        let new = now(&host);
+        assert_ne!(new, code);
+        eve.join(&new).unwrap();
+        let way = until(|| eve.arrived());
+        until(|| host.view(true).host?.guests.into_iter().find(|g| g.name.is_empty()));
+        host.remove(&second);
+        let e = Net::connect(way, as_("Eve"));
+        until(|| matches!(e.poll()?, NetEvent::Msg(m) if matches!(*m, ServerMsg::Welcome { .. })).then_some(()));
+        assert!(until(|| { host.tend(); eve.ended() }).0.contains("removed you"));
+        // Gone altogether, she could come back with the code, so there is another one all the same.
+        let last = now(&host);
+        assert_ne!(last, new);
+        host.remove(&second);
+        assert!(host.view(true).host.unwrap().note.contains("Eve had left already, and the old code"));
+        assert_ne!(now(&host), last);
+        host.tend();
+        assert!(bob.ended().is_none(), "the others stay");
     }
 
     /// Both ends as the game has them: names, ways, a goodbye, and what is said when there is nobody.
@@ -370,7 +507,7 @@ mod tests {
         assert!(until(|| guest.ended()).0.contains("host has closed"));
         // The code is good for nothing now, and that has words of its own.
         guest.join(&code).unwrap();
-        assert!(until(|| guest.ended()).0.contains("No game with that code"));
+        assert!(until(|| guest.ended()).0.contains("No bay is open under that code"));
         host.close();
         guest.close();
     }

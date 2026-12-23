@@ -148,6 +148,10 @@ pub struct Core {
     pub online: crate::online::View,
     /// The last way we tried to get into a bay.
     pub retry: Option<UiAction>,
+    /// The code and password we last tried in vain, to be put right.
+    pub tried: Option<(String, String)>,
+    /// The title screen opens where they are typed.
+    pub to_code: bool,
     /// Players who asked to trade and have not been answered.
     pub trade_asks: Vec<Ask>,
     /// The letter being written, until the bird is really on its way.

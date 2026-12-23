@@ -31,14 +31,17 @@ pub struct Known {
 pub enum Doubt {
     /// Another bay used to be at this address.
     Changed { was: String },
-    /// We know this bay from another address.
-    Moved { name: String, from: String },
+    /// We know this bay from elsewhere: under which names, and where from, the ones to go by first.
+    Moved { names: Vec<(String, String)> },
 }
 
 /// What a bay joined with a code is filed under: the key of its host. The code changes, and the address on this computer
 /// that such a bay seems to have may be another bay's tomorrow.
 pub fn by_code(host: &HostKey) -> String { format!("{CODE}{}", to_hex(host)) }
-const CODE: &str = "lilypad:";
+/// With spaces, which no address has.
+const CODE: &str = "with a code ";
+/// Names of one bay to put into a question.
+const NAMES: usize = 3;
 
 impl Doubt {
     /// The question for the player; `code` if they came with one.
@@ -47,7 +50,10 @@ impl Doubt {
         match self {
             Doubt::Changed { was } if code => format!("The last time you visited this host, it was at \"{was}\". Now another bay answers. That's fine if your friend started a new one. If not, ask them first."),
             Doubt::Changed { was } => format!("The last time you came here, this was \"{was}\". Now another bay answers. That's fine if your friend started a new one. If not, ask them first."),
-            Doubt::Moved { name, from: at } => format!("This says it's \"{name}\", which you know from {}. That's fine if the bay moved or has two addresses. If a stranger sent you here, stay out: they could go to \"{name}\" as you.", from(at)),
+            Doubt::Moved { names } => {
+                let known: Vec<String> = names.iter().map(|(name, at)| format!("\"{name}\" from {}", from(at))).collect();
+                format!("This says it's a bay you know: {}. That's fine if it moved or has two addresses. If a stranger sent you here, stay out: they could go there as you.", known.join(", and "))
+            }
         }
     }
 }
@@ -75,7 +81,15 @@ impl Known {
         let here = self.visits.iter().find(|v| v.address == at);
         if here.is_some_and(|v| v.bay == bay) { return None; }
         // The more serious one first. It is about our signature, which protects itself for hosts.
-        if !at.starts_with(CODE) && let Some(v) = self.visits.iter().rev().find(|v| v.bay == bay) { return Some(Doubt::Moved { name: v.name.clone(), from: v.address.clone() }); }
+        // A bay says itself which one it is and what it is called. With a code we don't ask about that, so a host can have put
+        // names of their own beside the ones we had: addresses count for more, and then what we have known for longest.
+        if !at.starts_with(CODE) {
+            let mut known: Vec<&Visit> = self.visits.iter().filter(|v| v.bay == bay).collect();
+            known.sort_by_key(|v| v.address.starts_with(CODE));
+            let mut names: Vec<(String, String)> = vec![];
+            for v in known { if names.len() < NAMES && names.iter().all(|n| n.0 != v.name) { names.push((v.name.clone(), v.address.clone())); } }
+            if !names.is_empty() { return Some(Doubt::Moved { names }); }
+        }
         here.map(|v| Doubt::Changed { was: v.name.clone() })
     }
 
@@ -85,9 +99,9 @@ impl Known {
         let same = |v: &Visit| v.address == address && v.bay == bay;
         if self.visits.iter().any(|v| same(v) && (name.is_empty() || v.name == name)) { return false; }
         let name = if name.is_empty() { self.visits.iter().find(|v| v.bay == bay).map_or("a new bay".into(), |v| v.name.clone()) } else { name.to_string() };
-        // Whoever hosts from the game has a new key every time, and the old one never comes back: one for each bay is enough, or they would crowd out the rest.
+        // Whoever hosts from the game has a new key every time, and the old one never comes back: one for each bay and name is enough, or they would crowd out the rest.
         let code = address.starts_with(CODE);
-        self.visits.retain(|v| v.address != address && !(code && v.bay == bay && v.address.starts_with(CODE)));
+        self.visits.retain(|v| v.address != address && !(code && v.bay == bay && v.name == name && v.address.starts_with(CODE)));
         self.visits.push(Visit { address, bay, name });
         if self.visits.len() > MOST { self.visits.remove(0); }
         true
@@ -104,14 +118,15 @@ mod tests {
     #[test]
     fn strange_bays_raise_doubts() {
         let mut k = Known::default();
+        let moved = |n: &[(&str, &str)]| Some(Doubt::Moved { names: n.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect() });
         let (a, b, c) = ([1; 16], [2; 16], [3; 16]);
         assert_eq!(k.doubt("ws://a.example:7345/", &a), None, "a first visit");
         k.note("ws://a.example:7345/", &a, "Ann's");
         k.note("the bay on this computer", &c, "Mine");
         assert_eq!(k.doubt("wss://A.example:7345", &a), None);
         assert_eq!(k.doubt("ws://a.example:7345/", &b), Some(Doubt::Changed { was: "Ann's".into() }));
-        assert_eq!(k.doubt("ws://b.example/", &a), Some(Doubt::Moved { name: "Ann's".into(), from: "a.example:7345".into() }));
-        assert_eq!(k.doubt("ws://a.example:7345/", &c), Some(Doubt::Moved { name: "Mine".into(), from: "the bay on this computer".into() }), "somebody passing on our own bay's challenge");
+        assert_eq!(k.doubt("ws://b.example/", &a), moved(&[("Ann's", "a.example:7345")]));
+        assert_eq!(k.doubt("ws://a.example:7345/", &c), moved(&[("Mine", "the bay on this computer")]), "somebody passing on our own bay's challenge");
         // The player went in anyway: not asked again, and the bay's name follows.
         k.note("ws://b.example/", &a, "");
         assert_eq!(k.doubt("ws://b.example/", &a), None);
@@ -130,8 +145,44 @@ mod tests {
         // By address it still is, also for a bay we have only been to with a code.
         k.note(&one, &[5; 16], "Eve's");
         let d = k.doubt("ws://c.example/", &[5; 16]).unwrap();
-        assert!(matches!(&d, Doubt::Moved { name, .. } if name == "Eve's") && d.words(false).contains("from a visit with a code"), "{d:?}");
+        assert!(matches!(&d, Doubt::Moved { names } if names[0].0 == "Eve's") && d.words(false).contains("from a visit with a code"), "{d:?}");
         let back: Known = serde_json::from_str(&serde_json::to_string(&k).unwrap()).unwrap();
         assert_eq!(back, k);
+    }
+
+    /// With a code nobody is asked about a known bay, so a host can say theirs is any bay and call it what they like. The
+    /// question by address must still name the one it is about.
+    #[test]
+    fn nobody_can_rename_a_bay_we_know() {
+        let bay = [1; 16];
+        let ask = |k: &Known| match k.doubt("ws://eve.example/", &bay) { Some(d @ Doubt::Moved { .. }) => d.words(false), d => panic!("{d:?}") };
+        for first in ["ws://bay.example.org:7345/", &by_code(&[7; 32])] {
+            let mut k = Known::default();
+            k.note(first, &bay, "Turnip Cove");
+            for i in 0..5 { k.note(&by_code(&[20 + i; 32]), &bay, &format!("Eve's {i}")); }
+            let words = ask(&k);
+            assert!(words.contains("a bay you know: \"Turnip Cove\" from"), "{words}");
+            // Hosting again and again under one name leaves one trace.
+            let n = k.visits.len();
+            for i in 0..5 { k.note(&by_code(&[40 + i; 32]), &bay, "Turnip Cove"); }
+            assert!(k.visits.len() <= n + 1);
+        }
+        // The other way round: she was there first, and it still says where we really have been.
+        let mut k = Known::default();
+        for i in 0..5 { k.note(&by_code(&[20 + i; 32]), &bay, &format!("Eve's {i}")); }
+        k.note("ws://bay.example.org:7345/", &bay, "Turnip Cove");
+        assert!(ask(&k).contains("a bay you know: \"Turnip Cove\" from bay.example.org:7345"));
+    }
+
+    #[test]
+    fn a_computer_of_any_name_is_an_address() {
+        for name in ["lilypad", "lilypad:9000", "with", "code", "ws://lilypad/with a code"] {
+            let Ok(url) = crate::net::parse_address(name) else { continue };
+            let mut k = Known::default();
+            k.note(&by_code(&[7; 32]), &[1; 16], "Ann's");
+            assert!(matches!(k.doubt(&url, &[1; 16]), Some(Doubt::Moved { .. })), "{name}");
+            k.note(&url, &[1; 16], "Ann's");
+            assert_eq!(k.visits.len(), 2, "{name}");
+        }
     }
 }

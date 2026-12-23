@@ -3,7 +3,8 @@ use crate::db::{Batch, Db, Loaded, Writer};
 use crate::game::*;
 use crate::restore;
 use crate::gate::{AddressRange, Gate, Limits, Origin, TrustedProxies};
-use crate::net::{Cmd, Door, Net, Who, listen};
+use crate::net::{Cmd, Door, Inside, Net, Who, listen};
+use crate::porch::Porch;
 use crate::systems::{self, session};
 use anyhow::{Context, Result, anyhow, bail};
 use dassie_shared::*;
@@ -11,7 +12,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
-use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
+use std::sync::{Arc, Mutex, PoisonError, atomic::{AtomicBool, Ordering}};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
@@ -94,7 +95,7 @@ impl ServerHandle {
         let listener = { let _in = self.runtime.enter(); tokio::net::TcpListener::from_std(listener)? };
         let door = Arc::new(Door::default());
         let task = self.runtime.spawn(listen(self.net.clone(), listener, Some((door.clone(), who))));
-        Ok(GuestDoor { addr, door, task })
+        Ok(GuestDoor { addr, door, task, porch: Mutex::default() })
     }
     pub fn is_running(&self) -> bool { self.thread.as_ref().is_some_and(|t| !t.is_finished()) }
     /// Says goodbye to everyone, saves everything and waits for it to be on disk. An error means that it isn't.
@@ -109,15 +110,26 @@ impl ServerHandle {
     }
 }
 /// See `ServerHandle::open_door`. Dropping it closes the door: whoever came through it is told, and leaves.
-pub struct GuestDoor { addr: SocketAddr, door: Arc<Door>, task: tokio::task::JoinHandle<()> }
+pub struct GuestDoor { addr: SocketAddr, door: Arc<Door>, task: tokio::task::JoinHandle<()>, porch: Mutex<Porch> }
 impl GuestDoor {
     /// Where the tunnel should connect to. On this computer only.
     pub fn addr(&self) -> SocketAddr { self.addr }
     /// Where to look up the key the tunnel has here, each time a guest signs in. Never take it from a guest, and answer
     /// `None` once the tunnel is gone. Once only.
     pub fn host_from(&self, now: impl Fn() -> Option<HostKey> + Send + Sync + 'static) { let _ = self.door.host.set(Box::new(now)); }
-    /// Names of the players inside who came this way, with the address `who` gave them.
-    pub fn players(&self) -> Vec<(IpAddr, String)> { let mut v: Vec<_> = self.door.inside().values().filter(|p| !p.1.is_empty()).cloned().collect(); v.sort(); v }
+    /// The players inside who came this way.
+    pub fn players(&self) -> Vec<Inside> { let mut v: Vec<_> = self.door.inside().values().filter(|p| !p.name.is_empty()).cloned().collect(); v.sort(); v }
+    /// Sends lines away that nobody plays over, should there be too few left for others (see `porch`). For whoever hosts, about
+    /// once a second; `places` is their `HostOptions::max_guests`. Says how many had to go.
+    pub fn tend(&self, hosting: &lilypad::Hosting, places: usize) -> usize { self.tend_at(Instant::now(), hosting, places) }
+    #[doc(hidden)]
+    pub fn tend_at(&self, now: Instant, hosting: &lilypad::Hosting, places: usize) -> usize {
+        let (peers, players) = (hosting.peers(), self.players());
+        let here: Vec<IpAddr> = peers.iter().map(|p| p.stand_in_ip()).collect();
+        let out = self.porch.lock().unwrap_or_else(PoisonError::into_inner).look(now, &here, |ip| players.iter().any(|p| p.from == *ip), places);
+        for p in peers.iter().filter(|p| out.contains(&p.stand_in_ip())) { hosting.kick(p.id); }
+        out.len()
+    }
 }
 impl Drop for GuestDoor { fn drop(&mut self) { self.task.abort(); self.door.closed.store(true, Ordering::Relaxed); } }
 /// For guests whose door closes while the bay stays open.
@@ -166,7 +178,7 @@ pub fn start_with(config: ServerConfig, c: &'static Content) -> Result<ServerHan
         password: config.password.clone(), cmds: tx, next: Default::default(),
         bay: from_hex(&bay.g.world.bay_id).context("the bay has no id")?,
         // Room for reconnects and refusals on top of a full bay.
-        gate: Gate::new(Limits { waiting: 64, seated: config.max_players * 2 + 32, per_address: config.max_per_address.max(1) }),
+        gate: Gate::new(Limits { waiting: 64, seated: config.max_players * 2 + 32, per_address: config.max_per_address.max(1) }, bay.keys.keys().cloned().collect()),
         proxies: TrustedProxies(config.trusted_proxies.clone()),
     });
     let stopping = stop.clone();
@@ -202,6 +214,8 @@ struct Bay {
     /// New players lately, by address.
     newcomers: HashMap<Origin, Allowance>,
     all_newcomers: Allowance,
+    /// Those with a code have another address each time, so they have a budget of their own and cannot use up the other one.
+    door_newcomers: Allowance,
     conns: HashMap<u64, PlayerId>,
     /// Of those, the ones that came through a door for guests.
     doors: HashMap<u64, Arc<Door>>,
@@ -240,7 +254,7 @@ impl Bay {
         if fitting { restore::fit(&mut g, &loaded.refs, &map_hashes); }
         crate::social::coop::on_load(&mut g);
         systems::zones::ensure(&mut g, systems::zones::OVERWORLD);
-        Bay { g, map_hashes, keys, key_of, newcomers: HashMap::new(), all_newcomers: Allowance::default(), unsaved: None, conns: HashMap::new(), doors: HashMap::new(), current: HashMap::new(), writer, max_players: config.max_players.max(1), on_join: config.on_join.clone(), on_tick: config.on_tick.clone(), farewell: config.farewell.clone(), saved: Instant::now() }
+        Bay { g, map_hashes, keys, key_of, newcomers: HashMap::new(), all_newcomers: Allowance::default(), door_newcomers: Allowance::default(), unsaved: None, conns: HashMap::new(), doors: HashMap::new(), current: HashMap::new(), writer, max_players: config.max_players.max(1), on_join: config.on_join.clone(), on_tick: config.on_tick.clone(), farewell: config.farewell.clone(), saved: Instant::now() }
     }
 
     fn run(&mut self, mut rx: mpsc::Receiver<Cmd>, stop: &AtomicBool) {
@@ -316,12 +330,12 @@ impl Bay {
                     sent.send(ServerMsg::Refused { reason: DOOR_CLOSED.into(), retry: false });
                     return sent.close();
                 }
-                if let Err(reason) = self.join(conn, key, old, from, &name, appearance, out) {
+                if let Err(reason) = self.join(conn, key, old, from, door.is_some(), &name, appearance, out) {
                     sent.send(ServerMsg::Refused { reason: reason.into(), retry: true });
                     sent.close();
                 } else if let Some(d) = door {
                     let name = self.conns.get(&conn).and_then(|p| self.g.save(*p)).map_or(String::new(), |s| s.name.clone());
-                    if let Some(seat) = d.inside().get_mut(&conn) { seat.1 = name; }
+                    if let Some(seat) = d.inside().get_mut(&conn) { seat.name = name; }
                     self.doors.insert(conn, d);
                 }
             }
@@ -358,15 +372,15 @@ impl Bay {
     }
 
     /// New players are rationed, so that nobody can fill the bay with them.
-    fn may_move_in(&mut self, from: Origin) -> bool {
+    fn may_move_in(&mut self, from: Origin, by_code: bool) -> bool {
         let tick = self.g.tick;
         self.newcomers.retain(|_, a| !a.idle(tick));
         if from.is_some() && !self.newcomers.entry(from).or_default().spend(tick, 1.0, NEWCOMERS.0, NEWCOMERS.1) { return false; }
-        self.all_newcomers.spend(tick, 1.0, ALL_NEWCOMERS.0, ALL_NEWCOMERS.1)
+        (if by_code { &mut self.door_newcomers } else { &mut self.all_newcomers }).spend(tick, 1.0, ALL_NEWCOMERS.0, ALL_NEWCOMERS.1)
     }
 
     #[allow(clippy::too_many_arguments)] // the fields of `Cmd::Join`
-    fn join(&mut self, conn: u64, key: String, old: Option<String>, from: Origin, name: &str, appearance: Appearance, out: Outbox) -> Result<(), &'static str> {
+    fn join(&mut self, conn: u64, key: String, old: Option<String>, from: Origin, by_code: bool, name: &str, appearance: Appearance, out: Outbox) -> Result<(), &'static str> {
         self.forget();
         // A save from before there were keys: from now on it belongs to this key, and the old secret is worth nothing.
         if !self.keys.contains_key(&key) && let Some(p) = old.and_then(|o| self.keys.remove(&o)) {
@@ -381,7 +395,7 @@ impl Bay {
         let p = match known {
             Some(p) => { session::rename(&mut self.g, p, name); session::restyle(&mut self.g, p, &appearance); p }
             None => {
-                if !self.may_move_in(from) { return Err("Many new faces lately! Give the bay a minute, then try again."); }
+                if !self.may_move_in(from, by_code) { return Err("Many new faces lately! Give the bay a minute, then try again."); }
                 let name = session::unique_name(&self.g, name);
                 let p = session::new_player(&mut self.g, name, appearance);
                 self.keys.insert(key.clone(), p);
@@ -425,5 +439,15 @@ mod tests {
         let bay = Bay::new(&ServerConfig::default(), content(), loaded, None);
         assert_eq!(bay.g.offline[&1].mail.iter().flat_map(|l| &l.attached).collect::<Vec<_>>(), [&Stack { item: "apple".into(), count: 1 }]);
         assert!(bay.g.save_now && bay.g.world.in_pots.is_empty(), "nobody is number seven");
+    }
+
+    /// Guests with a code have another address each time, so nothing but a budget of their own holds them back.
+    #[test]
+    fn a_crowd_with_a_code_does_not_shut_the_front_door() {
+        let mut bay = Bay::new(&ServerConfig::default(), content(), Loaded::default(), None);
+        let from = |n: u16| crate::gate::origin(std::net::Ipv6Addr::new(0x2001, 0xdb8, n, 0, 0, 0, 0, 1).into());
+        assert_eq!((0..100).filter(|n| bay.may_move_in(from(*n), true)).count(), 60);
+        assert!(bay.may_move_in(from(500), false) && bay.may_move_in(None, false));
+        assert!(!bay.may_move_in(from(501), true));
     }
 }

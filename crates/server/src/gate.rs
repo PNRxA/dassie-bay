@@ -5,8 +5,10 @@
 //! - An address on the internet gets a few seats and a few visits a minute.
 //! - Addresses of the computer itself and of private networks are not told apart: behind one there may be a
 //!   whole household, or a reverse proxy nobody told us about (`TrustedProxies`). Together they have generous limits.
+//! - Guests with a code have an address each, but another one whenever they come: leaving and coming back resets what is
+//!   counted by address. So wrong passwords are counted for all of them together (`Gate::guess`).
 use crate::game::Allowance;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::{IpAddr, Ipv6Addr};
 use std::str::FromStr;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -98,10 +100,15 @@ struct Inner {
     /// With `net::player_key`.
     seated: HashMap<u64, (Origin, String)>,
     visits: HashMap<Origin, Allowance>,
+    /// Wrong passwords from guests with a code: from each of the `known`, and `None` for everybody else.
+    guesses: HashMap<Option<String>, Allowance>,
+    /// `net::player_key`s that have been let in here. Nobody makes one of those up.
+    known: HashSet<String>,
 }
 
 impl Gate {
-    pub fn new(limits: Limits) -> Gate { Gate { limits, started: Instant::now(), inner: Mutex::default() } }
+    pub fn new(limits: Limits, known: HashSet<String>) -> Gate { Gate { limits, started: Instant::now(), inner: Mutex::new(Inner { known, ..Default::default() }) } }
+    fn tick(&self) -> u64 { (self.started.elapsed().as_secs_f32() * dassie_shared::TICK_HZ as f32) as u64 }
     fn lock(&self) -> MutexGuard<'_, Inner> { self.inner.lock().unwrap_or_else(PoisonError::into_inner) }
 
     /// Someone connected. The answer is notified if they must make room for others.
@@ -124,7 +131,7 @@ impl Gate {
 
     /// Wants to sign in: counts as a visit whether it works or not.
     pub fn visit(&self, id: u64) -> bool {
-        let tick = (self.started.elapsed().as_secs_f32() * dassie_shared::TICK_HZ as f32) as u64;
+        let tick = self.tick();
         let mut g = self.lock();
         let Some(from) = g.waiting.get(&id).map(|w| w.0) else { return false };
         if g.visits.len() >= REMEMBERED && !g.visits.contains_key(&from) {
@@ -136,6 +143,20 @@ impl Gate {
         let (burst, rate) = if from.is_some() { VISITS } else { LOCAL_VISITS };
         g.visits.entry(from).or_default().spend(tick, 1.0, burst, rate)
     }
+    /// Whether to look at the password of a guest who came with a code. All of those we have never seen share what one
+    /// address on the internet has, or a rejoin would be good for another dozen tries. Players of this bay have theirs to
+    /// themselves, so that somebody guessing does not lock them out. Only wrong ones count.
+    pub fn guess(&self, who: &str, right: bool) -> bool {
+        let tick = self.tick();
+        let mut g = self.lock();
+        let who = g.known.contains(who).then(|| who.to_string());
+        g.guesses.retain(|w, a| *w == who || !a.full(tick, VISITS.1));
+        let a = g.guesses.entry(who).or_default();
+        let ok = a.spend(tick, 1.0, VISITS.0, VISITS.1);
+        if ok && right { a.spend(tick, -1.0, VISITS.0, VISITS.1); }
+        ok
+    }
+    pub fn knows_password(&self, who: &str) { let mut g = self.lock(); if g.known.len() < REMEMBERED { g.known.insert(who.into()); } }
     /// Signed in: from the waiting room to a seat. Whoever has one already moves on to this: their last connection may be
     /// long dead without our knowing, and the game lets go of it in a moment.
     pub fn sit(&self, id: u64, who: &str) -> Result<(), &'static str> {
@@ -161,7 +182,7 @@ mod tests {
 
     #[test]
     fn the_noisy_address_makes_room() {
-        let g = Gate::new(Limits { waiting: 8, seated: 100, per_address: 2 });
+        let g = Gate::new(Limits { waiting: 8, seated: 100, per_address: 2 }, HashSet::new());
         let (bad, good) = (origin(ip("203.0.113.5")), origin(ip("198.51.100.7")));
         let friend = g.knock(1, good);
         let silent: Vec<_> = (2..40).map(|i| g.knock(i, bad)).collect();
@@ -185,7 +206,7 @@ mod tests {
 
     #[test]
     fn visits_are_rationed() {
-        let g = Gate::new(Limits { waiting: 100, seated: 100, per_address: 100 });
+        let g = Gate::new(Limits { waiting: 100, seated: 100, per_address: 100 }, HashSet::new());
         let (a, b) = (origin(ip("2001:db8:1:2::1")), origin(ip("2001:db8:1:2:ffff::9")));
         assert_eq!(a, b, "one household");
         let many = (0..60).filter(|i| { g.knock(*i, if i % 2 == 0 { a } else { b }); g.visit(*i) }).count();
@@ -193,6 +214,20 @@ mod tests {
         g.knock(99, origin(ip("192.0.2.1")));
         assert!(g.visit(99), "others are not affected");
         assert!((100..160).all(|i| { g.knock(i, None); g.visit(i) }));
+    }
+
+    #[test]
+    fn guessing_with_a_code_is_one_effort_however_many_do_it() {
+        let g = Gate::new(Limits { waiting: 10, seated: 10, per_address: 10 }, ["ann".to_string()].into());
+        assert!((0..50).all(|i| g.guess(&format!("friend {i}"), true)), "the right one costs nothing");
+        assert_eq!((0..50).filter(|i| g.guess(&format!("stranger {i}"), false)).count(), 12);
+        assert!(!g.guess("stranger 50", true), "nor do they learn when they are right");
+        // Players of the bay have not lost anything by it.
+        assert!(g.guess("ann", true));
+        assert_eq!((0..50).filter(|_| g.guess("ann", false)).count(), 12);
+        assert!(!g.guess("ann", true));
+        g.knows_password("bob");
+        assert!(g.guess("bob", true));
     }
 
     #[test]
@@ -211,7 +246,7 @@ mod tests {
 
     #[test]
     fn a_great_many_addresses_shut_nobody_out() {
-        let g = Gate::new(Limits { waiting: 10_000, seated: 100, per_address: 100 });
+        let g = Gate::new(Limits { waiting: 10_000, seated: 100, per_address: 100 }, HashSet::new());
         for i in 0..REMEMBERED as u64 + 500 {
             g.knock(i, origin(IpAddr::V6(Ipv6Addr::new(0x2001, 0xdb8, 1, i as u16, 0, 0, 0, 1))));
             assert!(g.visit(i));

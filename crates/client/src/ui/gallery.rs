@@ -70,6 +70,7 @@ impl INode for UiGallery {
             ui.core.hosting = None;
             ui.core.online = online(None, vec![]);
             ui.core.book.hide_address = false;
+            (ui.core.retry, ui.core.tried, ui.core.settings.hide_codes) = (None, None, false);
             ui.core.settings.text_size = u8::from(large);
             ui.core.ping = Some(24);
             ui.hud.reset();
@@ -83,6 +84,7 @@ impl INode for UiGallery {
             setup(ui, &mut self.state);
             world.curtain_up(&self.state);
         }
+        if let Some((_, f)) = LIVE.iter().find(|l| name.strip_suffix("_large").unwrap_or(&name) == l.0) { f(ui, &self.state, self.frame); }
         world.frame(&mut self.state, dt, false, true);
         if name.starts_with("hud") && !name.contains("race") { self.state.prompt = Some("Talk to Tilly".into()); }
         ui.update(&self.state, dt);
@@ -154,13 +156,15 @@ const SHOTS: &[(&str, Setup)] = &[
     ("title_host_address", |u, _| { u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Host).by_address()); }),
     ("title_join", |u, _| { offline(u); at_title(u, title::Mode::Join); }),
     ("title_join_code", |u, _| { u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("", "")); }),
+    ("title_join_again", |u, _| { u.core.tried = Some(("7K3M-QX9E".into(), "sunbeam".into())); u.set_phase(super::Phase::Failed(crate::online::words(&lilypad::Error::CodeNotFound))); }),
+    ("title_join_no_address", |u, _| { u.phase = super::Phase::Title; let t = title::Title::at(title::Mode::Join).misplaced("7K3M-QX9D", &mut u.core); open(u, t); }),
     ("title_join_code_wrong", |u, _| { u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("turnip", &crate::online::read_code("turnip").unwrap_err())); }),
     ("title_join_address", |u, _| at_title(u, title::Mode::Join)),
     ("title_creator", |u, _| at_title(u, title::Mode::Creator)),
     ("connecting", |u, _| { u.phase = super::Phase::Title; open(u, title::Connecting { what: "Rowing across to Dassie Bay".into() }); }),
     ("connecting_code", |u, _| { u.phase = super::Phase::Title; open(u, title::Connecting { what: "Looking for the bay with that code...".into() }); }),
-    ("failed_code", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: lilypad::Error::CodeNotFound.to_string() }); }),
-    ("failed_version", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: lilypad::Error::VersionMismatch { host: "7".into() }.to_string() }); }),
+    ("failed_code", |u, _| { u.phase = super::Phase::Title; (u.core.retry, u.core.tried) = (Some(super::UiAction::Leave), Some(("7K3M-QX9D".into(), String::new()))); open(u, title::Failed { why: crate::online::words(&lilypad::Error::CodeNotFound) }); }),
+    ("failed_version", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: crate::online::words(&lilypad::Error::VersionMismatch { host: "7".into() }) }); }),
     ("reconnecting", |u, _| open(u, title::Reconnecting { attempt: 3 })),
     ("failed", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: "This bay has a different version of the game. Ask your friend which one they are playing.".into() }); }),
     ("hud", |u, s| { msg(u, s, ServerMsg::Chat { from: "Juniper".into(), entity: Some(1), text: "turnip soup at mine tonight?".into() }); u.hud.toast(Some("mackerel".into()), "New in your collection: Mackerel", super::kit::col::GOLD); u.on_msg(&ServerMsg::Gained(vec![("wood".into(), 3), ("sardine".into(), 1)]), s); }),
@@ -218,11 +222,19 @@ const SHOTS: &[(&str, Setup)] = &[
     ("online_sent_away", |u, _| { let mut v = online(Some(State::Online), sample_guests(1)); if let Some(h) = &mut v.host { h.note = "Nia is out, and the old code no longer works. Friends who come later need the new one.".into(); } u.core.online = v; open(u, OnlineScreen); }),
     ("online_old_server", |u, _| { let mut v = online(Some(State::Online), sample_guests(1)); if let Some(h) = &mut v.host { h.note = "Nia is out, but can come back: the code stays the same. Close the bay to newcomers to prevent that.".into(); } u.core.online = v; open(u, OnlineScreen); }),
     ("online_closed", |u, _| { let mut v = online(Some(State::Online), sample_guests(2)); if let Some(h) = &mut v.host { h.open = false; } u.core.online = v; open(u, OnlineScreen); }),
+    ("online_closed_both", |u, _| { u.core.hosting = Some((DEFAULT_PORT, String::new())); let mut v = online(Some(State::Online), sample_guests(2)); if let Some(h) = &mut v.host { h.open = false; } u.core.online = v; open(u, OnlineScreen); }),
+    ("online_wheel", |u, _| { u.core.online = online(Some(State::Online), sample_guests(12)); open(u, OnlineScreen); }),
+    ("online_new_code", |u, _| { u.core.online = online(Some(State::Online), sample_guests(3)); open(u, OnlineScreen); }),
+    ("online_secret", |u, _| { u.core.settings.hide_codes = true; u.core.online = online(Some(State::Online), sample_guests(1)); open(u, OnlineScreen); }),
+    ("players_secret", |u, _| { u.core.settings.hide_codes = true; u.core.online = online(Some(State::Online), sample_guests(2)); open(u, Players); }),
+    ("title_join_secret", |u, _| { u.core.settings.hide_codes = true; u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("7K3M-QX9D", "")); }),
     ("online_hidden", |u, _| { u.core.online.own = true; u.core.book.hide_address = true; open(u, OnlineScreen); }),
     ("failed_sent_away", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: lilypad::Error::Kicked.to_string() }); }),
     ("online_retrying", |u, _| { u.core.online = online(Some(State::Retrying(lilypad::Error::ServerUnreachable.to_string())), sample_guests(2)); open(u, OnlineScreen); }),
     ("online_failed", |u, _| { u.core.online = online(Some(State::Failed(lilypad::Error::ServerNotTrusted.to_string())), vec![]); open(u, OnlineScreen); }),
-    ("hud_code", |u, s| { u.set_online(online(Some(State::Online), vec![]), s); }),
+    ("hud_code", |u, s| { u.said_code = None; u.set_online(online(Some(State::Online), vec![]), s); }),
+    ("hud_code_again", |u, s| { u.said_code = None; u.set_online(online(Some(State::Online), vec![]), s); }),
+    ("hud_code_secret", |u, s| { u.core.settings.hide_codes = true; u.said_code = None; u.set_online(online(Some(State::Online), vec![]), s); }),
     ("hud_trade", |u, s| { u.core.trade_asks.clear(); msg(u, s, ServerMsg::TradeRequested { from: 2, name: "Maximilian".into() }); }),
     ("hud_trade_pad", |u, s| { super::keys::pretend(Some(super::keys::Face::Xbox)); super::kit::set_mouse_mode(false); u.core.trade_asks.clear(); msg(u, s, ServerMsg::TradeRequested { from: 2, name: "Maximilian".into() }); }),
     ("trade", |u, _| open(u, Trade::staged(TradeState { with: "Maximilian".into(), mine: TradeSide { pebbles: 200, items: vec![st("wood", 12), st("turnip", 5)], accepted: false }, theirs: TradeSide { pebbles: 0, items: vec![st("luna_moth", 1), st("moonstone", 2), st("straw_hat", 1)], accepted: true }, rev: 1 }, vec![(10, 12), (16, 5)]))),
@@ -273,8 +285,9 @@ const SHOTS: &[(&str, Setup)] = &[
     ("pause", |u, _| open(u, Pause)),
     ("pause_online", |u, _| { u.core.online = online(Some(State::Online), vec![]); open(u, Pause); }),
     ("confirm", |u, _| { let yes: Callback = std::rc::Rc::new(|_, _| {}); open(u, Confirm::new("Leave the bay?", "Everything is saved as you go. The bay will wait for you.", "Set sail", yes)); }),
-    ("doubt", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Moved { name: "Turnip Cove".into(), from: "bay.example.org:7345".into() }.words(false), "Go in", super::UiAction::Leave); }),
+    ("doubt", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Moved { names: vec![("Turnip Cove".into(), "bay.example.org:7345".into()), ("Turnip Cove of Old".into(), crate::known::by_code(&[0; 32]))] }.words(false), "Go in", super::UiAction::Leave); }),
     ("doubt_code", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Changed { was: "Turnip Cove".into() }.words(true), "Go in", super::UiAction::Leave); }),
+    ("doubt_host", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::online::other_host_words("Turnip Cove"), "Go in", super::UiAction::Leave); }),
     ("settings", |u, _| open(u, SettingsScreen::default())),
     ("controls", |u, _| open(u, SettingsScreen::controls())),
     ("controls_asking", |u, _| open(u, SettingsScreen::asking("interact"))),
@@ -299,12 +312,54 @@ const SHOTS: &[(&str, Setup)] = &[
     ("choir_results", |u, _| open(u, choir::Choir::staged_results(vec![("Juniper".into(), 94), ("Maximilian".into(), 88), ("Nia".into(), 61)]))),
 ];
 
+type Live = fn(&mut Ui, &ClientState, u32);
+/// Windows that must keep their place while something changes, frame by frame. They are photographed from frame 18 on.
+const LIVE: [(&str, Live); 4] = [
+    // The host turns the wheel down to the last guest, away from the button that has the focus, and pings go on changing.
+    ("online_wheel", |u, s, frame| {
+        let bar = |u: &Ui| { let mut b = None; super::walk(&u.root, &mut |c| if let Ok(l) = c.clone().try_cast::<godot::classes::ScrollContainer>() { b = l.get_v_scroll_bar(); }); b.expect("a list") };
+        match frame {
+            3 => focus(u, "away 0"),
+            6 => { let mut b = bar(u); let end = b.get_max(); b.set_value(end); }
+            8 | 13 => { let mut g = sample_guests(12); g.iter_mut().for_each(|g| g.line.ping += 100 * frame); u.set_online(online(Some(State::Online), g), s); }
+            17 => { let b = bar(u); assert!(b.get_value() > 0.0 && b.get_value() + b.get_page() >= b.get_max() - 1.0, "the list sprang back to {} of {}", b.get_value(), b.get_max()); }
+            _ => {}
+        }
+    }),
+    // New code by keys: there is none for a moment, and the next press must not land on somebody's "Send away".
+    ("online_new_code", |u, s, frame| match frame {
+        3 => { super::kit::set_mouse_mode(false); focus(u, "new"); }
+        6 => u.set_online(online(Some(State::Starting), sample_guests(3)), s),
+        9 => assert_eq!(focused(u), "new", "while there is no code"),
+        11 => u.set_online(online(Some(State::Online), sample_guests(3)), s),
+        14 => { assert_eq!(focused(u), "new", "with the new code"); u.set_online(online(Some(State::Starting), sample_guests(3)), s); }
+        _ => {}
+    }),
+    // The connection to the online server breaks and is back, with the code it had. Only another one is news.
+    ("hud_code_again", |u, s, frame| match frame {
+        3 => { assert!(u.hud.says("7K3M-QX9D")); u.hud.reset(); }
+        4 => u.set_online(online(Some(State::Retrying(String::new())), vec![]), s),
+        5 => { u.set_online(online(Some(State::Online), vec![]), s); assert!(!u.hud.says("7K3M-QX9D"), "said again"); }
+        7 => { let mut v = online(Some(State::Online), vec![]); if let Some(h) = &mut v.host { h.code = Some("AYHW-Y98E".into()); } u.set_online(v, s); assert!(u.hud.says("AYHW-Y98E")); }
+        _ => {}
+    }),
+    // One wrong letter, and back to put it right.
+    ("title_join_again", |u, _, frame| match frame {
+        3 => { let mut b = None; super::walk(&u.root, &mut |c| if let Ok(k) = c.clone().try_cast::<godot::classes::Button>() && k.get_text() == "Change the code" { b = Some(k); }); b.expect("a way back").emit_signal("pressed", &[]); }
+        5 => u.set_phase(super::Phase::Title),
+        12 => { let mut t = String::new(); super::walk(&u.root, &mut |c| if super::meta(c, "k") == "code" && let Ok(e) = c.clone().try_cast::<godot::classes::LineEdit>() { t = e.get_text().to_string(); }); assert_eq!(t, "7K3M-QX9E"); }
+        _ => {}
+    }),
+];
+fn focus(u: &Ui, key: &str) { super::walk(&u.root, &mut |c| if super::meta(c, "k") == key { c.clone().grab_focus(); }); assert_eq!(focused(u), key); }
+fn focused(u: &Ui) -> String { u.root.get_viewport().and_then(|v| v.gui_get_focus_owner()).map_or(String::new(), |c| super::meta(&c, "k")) }
+
 fn online(state: Option<State>, guests: Vec<Guest>) -> View {
     let code = !matches!(state, None | Some(State::Starting | State::Failed(_)));
     View { off: None, own: state.is_some(), host: state.map(|state| Host { code: code.then(|| "7K3M-QX9D".into()), state, guests, open: true, note: String::new() }), joined: None }
 }
 fn offline(u: &mut Ui) { u.core.online = View { off: Some("Playing online with a code is not set up in this build.".into()), ..Default::default() }; }
-fn sample_guests(n: u32) -> Vec<Guest> { (0..n).map(|i| Guest { id: i.to_string(), name: ["Maximilian", "Nia", ""][i as usize % 3].into(), line: Line { direct: i % 3 != 1, ping: 23 + i * 61 } }).collect() }
+fn sample_guests(n: u32) -> Vec<Guest> { (0..n).map(|i| Guest { id: i.to_string(), who: String::new(), name: ["Maximilian", "Nia", ""][i as usize % 3].into(), line: Line { direct: i % 3 != 1, ping: 23 + i * 61 } }).collect() }
 fn ask(name: &str, from: PlayerId) -> super::kit::Ask { super::kit::Ask { from, name: name.into(), until: super::kit::now() + 20.0 } }
 fn st(i: &str, n: u32) -> Stack { Stack { item: i.into(), count: n } }
 fn home(id: u32, name: &str, online: bool, open: bool) -> HomeEntry { HomeEntry { id, name: name.into(), online, open } }
