@@ -69,7 +69,8 @@ built. Without either, the online choices are greyed out. For tests, run one fro
 cargo run -p lilypad-server -- --data /tmp/pond --public-host 127.0.0.1             # its log says the address
 LILYPAD_SERVER='<that address>' scripts/play.sh --host-online --save test
 ```
-The release workflow builds with the repository variable `LILYPAD_SERVER`, if there is one. Don't write a real address into the repository.
+Only the build steps of the release workflow set an address, which the repository variable `LILYPAD_SERVER` replaces. Everything else,
+CI included, does without or uses a server of its own. The address is for the game: `dassie-server` takes one from its operator only.
 For a newer Lilypad change the tag in `Cargo.toml`, for both crates.
 
 ## Content and assets

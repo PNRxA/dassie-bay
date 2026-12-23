@@ -11,7 +11,7 @@ struct Server(Child);
 impl Drop for Server { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
 
 async fn serve(addr: SocketAddr, db: &std::path::Path) -> Server {
-    let s = Server(Command::new(env!("CARGO_BIN_EXE_dassie-server"))
+    let s = Server(Command::new(env!("CARGO_BIN_EXE_dassie-server")).env_remove("LILYPAD_SERVER")
         .args(["--host", "127.0.0.1", "--name", "Real Bay", "--port", &addr.port().to_string()]).env("DASSIE_DB", db).spawn().unwrap());
     for _ in 0..200 {
         if TcpStream::connect(addr).is_ok() { return s; }
@@ -54,7 +54,7 @@ async fn signals_save_and_the_next_run_resumes() {
     assert!((a.body.x - at.x).abs() + (a.body.y - at.y).abs() < 0.01);
     stop(&mut server, "-INT");
 
-    let run = |args: &[&str]| { let o = Command::new(env!("CARGO_BIN_EXE_dassie-server")).args(args).env("DASSIE_DB", &db).output().unwrap(); (o.status.success(), String::from_utf8(o.stdout).unwrap()) };
+    let run = |args: &[&str]| { let o = Command::new(env!("CARGO_BIN_EXE_dassie-server")).env_remove("LILYPAD_SERVER").args(args).env("DASSIE_DB", &db).output().unwrap(); (o.status.success(), String::from_utf8(o.stdout).unwrap()) };
     assert!(run(&["--list-players"]).1.contains("#1  Ann"));
     assert!(!run(&["--remove-player", "Bob"]).0);
     assert!(run(&["--remove-player", "ann"]).0 && !run(&["--list-players"]).1.contains("Ann"));
