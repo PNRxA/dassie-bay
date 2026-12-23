@@ -11,7 +11,9 @@ pub fn target(goal: &Goal) -> u32 {
         | G::Plant { count, .. } | G::Water { count } | G::Craft { count, .. } | G::Donate { count } | G::Gift { count, .. }
         | G::Place { count } | G::Chop { count } | G::Mine { count } | G::Dig { count } | G::Contribute { count, .. }
         | G::Race { count, .. } | G::Hatch { count } | G::Eat { count } | G::HelpWater { count } | G::Together { count, .. } | G::Tend { count }
-        | G::Herd { count } | G::Coats { count } | G::Pair { count } | G::Albums { count } | G::Favours { count } => *count,
+        | G::Herd { count } | G::Coats { count } | G::Pair { count } | G::Albums { count } | G::Favours { count }
+        | G::Hear { count } | G::Tales { count } | G::Walks { count, .. } | G::BayTasks { count } => *count,
+        G::Bond { stage } => *stage,
         G::Album { items } => items.len() as u32,
         G::Stay { days } => *days,
         G::Sell { pebbles } => *pebbles,
@@ -65,6 +67,7 @@ pub fn advance(g: &Game, p: PlayerId, goal: &Goal, had: u32, e: &GameEvent) -> u
         (G::Together { what, .. }, E::Together { what: x }) => any(what, x) as u32,
         (G::Tend { .. }, E::Tended) => 1,
         (G::Pair { .. }, E::Paired) => 1,
+        (G::BayTasks { .. }, E::HelpedTheBay) => 1,
         (G::Friendship { npc, .. }, E::FriendLevel { npc: n, level }) if any(npc, n) => return had.max(*level),
         (G::Emote { near_npc, at }, E::Emoted { .. }) => ((near_npc.is_empty() || npc::near(g, p, near_npc, 5.0)) && (at.is_empty() || at_place(g, p, at))) as u32,
         _ => 0,
@@ -114,6 +117,10 @@ pub fn standing(g: &Game, p: PlayerId, goal: &Goal) -> u32 {
         G::Album { items } => items.iter().filter(|i| pl.save.collection.found.get(*i).is_some_and(|f| f.0 > 0)).count() as u32,
         G::Albums { .. } => pl.save.collection.achievements.iter().filter(|a| g.c.achievements.get(*a).is_some_and(|a| matches!(a.goal, G::Album { .. }))).count() as u32,
         G::Favours { .. } => pl.save.favours.values().map(|f| f.times).fold(0, u32::saturating_add),
+        G::Hear { .. } => pl.save.heard.iter().filter(|i| g.c.voices.contains_key(*i)).count() as u32,
+        G::Tales { .. } => pl.save.heard.iter().filter(|i| g.c.tales.contains_key(*i)).count() as u32,
+        G::Walks { npc, .. } => pl.save.walks.iter().filter(|(i, n)| **n > 0 && g.c.walks.get(*i).is_some_and(|w| any(npc, &w.npc))).count() as u32,
+        G::Bond { .. } => pl.save.nest.bonds.values().map(|b| b.stage()).max().unwrap_or(0),
         _ => 0,
     }
 }

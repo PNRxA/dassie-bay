@@ -10,7 +10,7 @@ fn now() -> String {
     let mut t = Tracer::new(TracerConfig::default());
     let s = Samples::new();
     macro_rules! trace { ($($t:ty)*) => { $(t.trace_type::<$t>(&s).expect(stringify!($t));)* } }
-    trace!(PlayerSave WorldSave BuffKind Skill Species WearSlot Weather);
+    trace!(PlayerSave WorldSave BookKind BuffKind Skill Species WearSlot Weather);
     let mut out = format!("layout {SAVE_VERSION}\n");
     for (name, format) in t.registry().expect("every variant of every enum was seen") { writeln!(out, "{name}: {format:?}").unwrap(); }
     out

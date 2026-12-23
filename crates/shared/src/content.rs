@@ -441,6 +441,16 @@ pub enum Goal {
     Albums { count: u32 },
     /// Favours done, every time counted.
     Favours { count: u32 },
+    /// Different exchanges between neighbours heard to the end.
+    Hear { count: u32 },
+    /// Different tales heard by the fire.
+    Tales { count: u32 },
+    /// Different walks taken to their end, with one neighbour or "" for anybody.
+    Walks { npc: Id, count: u32 },
+    /// A companion this close: 1..=4 (`Bond::stage`).
+    Bond { stage: u32 },
+    /// Tasks for the whole bay that one had a paw in.
+    BayTasks { count: u32 },
 }
 /// How close counts as having found a place.
 pub const NEAR_SPOT: f32 = 7.0;
@@ -558,6 +568,136 @@ pub struct FestivalDef {
     pub reward: Reward,
     /// From the bay's second year on.
     #[serde(default)] pub encore: Option<EncoreDef>,
+    /// Neighbours who take part.
+    #[serde(default)] pub cast: Vec<GuestDef>,
+    /// What everybody there finishes together.
+    #[serde(default)] pub party: Option<PartyDef>,
+    /// The third year, the fourth, and so on; see `turn`.
+    #[serde(default)] pub turns: Vec<TurnDef>,
+}
+
+impl FestivalDef {
+    /// How it goes in a year of the bay. `None`: with its own words in the first year, and those of the encore in the
+    /// second. After that come the `turns`, and then the encore and the turns by turns. Keepsake and stall of the encore stay.
+    pub fn turn(&self, year: u32) -> Option<&TurnDef> { self.turns.get(((year.checked_sub(2)?) as usize % (self.turns.len() + 1)).checked_sub(1)?) }
+}
+
+/// A neighbour's part in a festival.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct GuestDef {
+    pub npc: Id,
+    /// What they do, for whoever asks: "brings a turnip pie".
+    pub does: String,
+    /// Dish, fish or whatever else they put in, if it is a thing.
+    #[serde(default)] pub brings: Option<Id>,
+    /// Said by turns as they do it, as a bubble.
+    #[serde(default)] pub says: Vec<String>,
+    /// Only once a player of the bay has done this quest.
+    #[serde(default)] pub after_quest: Option<Id>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PartyDef {
+    /// How to help: the second thing to do.
+    pub how: String,
+    /// While it fills: "The cloth is filling up."
+    pub filling: String,
+    /// Once it is full, over the ground and at the stall.
+    pub full: String,
+}
+
+/// A festival in one of its later years: other words, another host, and at most one thing that counts differently.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TurnDef {
+    pub name: String,
+    /// Instead of the festival's own.
+    pub desc: String,
+    pub host: Id,
+    /// What the host says to whoever comes, as bubbles.
+    pub says: Vec<String>,
+    /// The one difference, if any: an item or `tag:<tag>` that is asked after,
+    #[serde(default)] pub what: Option<String>,
+    /// or another spot in the overworld for things to find,
+    #[serde(default)] pub spot: Option<Id>,
+    /// or another number than the activity's own.
+    #[serde(default)] pub count: Option<u32>,
+}
+
+// Conditions that voices, tales, walks and tasks for the bay share are written as in `LineDef`.
+
+/// Two neighbours talking to each other where somebody can hear it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct VoiceDef {
+    /// `talk_<a>_<b>_<1..3>`
+    pub id: Id,
+    pub between: (Id, Id),
+    /// Who of the two (0 or 1), and what.
+    pub lines: Vec<(u8, String)>,
+    #[serde(default)] pub season: Option<Season>,
+    #[serde(default)] pub weather: Option<Weather>,
+    #[serde(default)] pub hours: Option<(u32, u32)>,
+    /// Every player in earshot has done this quest, or not done that one.
+    #[serde(default)] pub after_quest: Option<Id>,
+    #[serde(default)] pub until_quest: Option<Id>,
+    /// May be a quarter, as `"moon_gate@1"`.
+    #[serde(default)] pub after_project: Option<Id>,
+}
+
+/// Told by the fire of an evening.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TaleDef {
+    /// `tale_<teller>`
+    pub id: Id,
+    pub teller: Id,
+    pub name: String,
+    pub lines: Vec<String>,
+    /// Who says something afterwards, and what. They are asked to the fire as the teller is.
+    pub listener: (Id, String),
+    /// Hour before which the two are not to be had; they stay up for it instead: 20 for those who ring the evening bell first.
+    #[serde(default)] pub from: Option<u32>,
+    /// Only once a player of the bay has done this quest.
+    #[serde(default)] pub after_quest: Option<Id>,
+}
+
+/// A neighbour's way to somewhere.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct WalkDef {
+    /// `walk_<npc>_<1|2>`
+    pub id: Id,
+    pub npc: Id,
+    /// Hearts needed.
+    pub level: u32,
+    pub name: String,
+    #[serde(default = "overworld")] pub zone: Id,
+    pub hours: (u32, u32),
+    /// Spot, and what they say there.
+    pub stops: Vec<(Id, String)>,
+    pub end: Id,
+    /// Pages at the end, the first time.
+    pub arrive: Vec<String>,
+    /// And after that.
+    pub again: Vec<String>,
+    /// Only with a player who has done this quest, or has not done that one.
+    #[serde(default)] pub after_quest: Option<Id>,
+    #[serde(default)] pub until_quest: Option<Id>,
+    #[serde(default)] pub after_project: Option<Id>,
+}
+
+/// One job a day for the whole bay.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BayTaskDef {
+    /// `bay_<name>`
+    pub id: Id,
+    /// Who asks.
+    pub npc: Id,
+    pub text: String,
+    /// With what it takes for one player alone. Something that everybody can do side by side and that is over in a moment.
+    pub goal: Goal,
+    /// The same for `Emote` and `Sing`, which have no number of their own.
+    #[serde(default)] pub count: Option<u32>,
+    #[serde(default)] pub season: Option<Season>,
+    /// Answered for the bay: somebody who lives here meets it.
+    #[serde(default)] pub requires: Vec<Requirement>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -594,6 +734,25 @@ pub struct CompanionDef {
     /// Small passive while following.
     pub perk: BuffKind,
     pub flies: bool,
+    /// Item id or `tag:<tag>`.
+    #[serde(default)] pub treat: String,
+    /// On being petted, and the one that answers an emote. Both or none.
+    #[serde(default)] pub tricks: Vec<TrickDef>,
+    /// Dropped at its owner's feet, once a day.
+    #[serde(default)] pub brings: Option<Id>,
+    /// Who writes when it is family, and what.
+    #[serde(default)] pub letter: Option<(Id, String)>,
+    /// Furniture that comes with the letter.
+    #[serde(default)] pub bed: Option<Id>,
+}
+
+/// Its picture is the strip `<companion>_trick_1` or `_2` of the critters.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TrickDef {
+    /// "Opens a door that is not there"
+    pub does: String,
+    /// What it answers. It is what they like to play as well.
+    #[serde(default)] pub emote: Option<Emote>,
 }
 
 /// A kind of small wild dinosaur for the ranch.
@@ -681,6 +840,8 @@ pub struct SongDef {
     pub track: String,
     /// (beat, lane 0..=3, hold beats or 0)
     pub notes: Vec<(f32, u8, f32)>,
+    /// Not in a player's list before they have done this quest.
+    #[serde(default)] pub after_quest: Option<Id>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -692,6 +853,14 @@ pub struct CourseDef {
     pub checkpoints: Vec<Id>,
     /// Seconds for gold, silver, bronze.
     pub medals: (f32, f32, f32),
+    /// Runs along if asked.
+    #[serde(default)] pub pacer: Option<Id>,
+    /// What they say at the end: beaten, and first.
+    #[serde(default)] pub says: Option<[String; 2]>,
+}
+impl CourseDef {
+    /// Seconds a pace-setter takes. Gold always beats them.
+    pub fn pace(&self, p: crate::Pace) -> f32 { let (gold, silver, bronze) = self.medals; match p { crate::Pace::Easy => bronze - 2.0, crate::Pace::Steady => silver - 1.0, crate::Pace::Quick => gold + 1.0 } }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -795,6 +964,10 @@ pub struct Content {
     pub achievements: BTreeMap<Id, AchievementDef>,
     pub dailies: BTreeMap<Id, DailyDef>,
     pub festivals: BTreeMap<Id, FestivalDef>,
+    pub voices: BTreeMap<Id, VoiceDef>,
+    pub tales: BTreeMap<Id, TaleDef>,
+    pub walks: BTreeMap<Id, WalkDef>,
+    pub bay_tasks: BTreeMap<Id, BayTaskDef>,
     pub companions: BTreeMap<Id, CompanionDef>,
     pub herd: BTreeMap<Id, HerdDef>,
     pub scenes: BTreeMap<Id, SceneDef>,
@@ -857,6 +1030,10 @@ impl Content {
             achievements: load_map("achievements", |d: &AchievementDef| &d.id)?,
             dailies: load_map("dailies", |d: &DailyDef| &d.id)?,
             festivals: load_map("festivals", |d: &FestivalDef| &d.id)?,
+            voices: load_map("voices", |d: &VoiceDef| &d.id)?,
+            tales: load_map("tales", |d: &TaleDef| &d.id)?,
+            walks: load_map("walks", |d: &WalkDef| &d.id)?,
+            bay_tasks: load_map("bay_tasks", |d: &BayTaskDef| &d.id)?,
             companions: load_map("companions", |d: &CompanionDef| &d.id)?,
             herd: load_map("herd", |d: &HerdDef| &d.id)?,
             scenes: load_map("scenes", |d: &SceneDef| &d.id)?,

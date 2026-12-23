@@ -93,13 +93,15 @@ pub struct Settings {
     pub tap_run: bool,
     /// Choir and fishing are easier and slower.
     pub gentle_minigames: bool,
+    /// Show what neighbours say to each other.
+    pub neighbours_talk: bool,
     /// Others are watching the screen: codes, which let anybody in, are not shown.
     pub hide_codes: bool,
     /// Keys and buttons that differ from the usual ones.
     pub keys: keys::Binds,
 }
 impl Default for Settings {
-    fn default() -> Self { Settings { music: 0.7, sfx: 0.8, ambience: 0.6, fullscreen: false, calm: false, text_size: 0, always_run: false, tap_run: false, gentle_minigames: false, hide_codes: false, keys: Default::default() } }
+    fn default() -> Self { Settings { music: 0.7, sfx: 0.8, ambience: 0.6, fullscreen: false, calm: false, text_size: 0, always_run: false, tap_run: false, gentle_minigames: false, neighbours_talk: true, hide_codes: false, keys: Default::default() } }
 }
 
 /// Connection phase, driven by the app.

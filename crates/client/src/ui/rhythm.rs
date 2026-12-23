@@ -101,7 +101,7 @@ pub fn verdict(score: u8) -> (&'static str, u32) {
 mod tests {
     use super::*;
     fn song(notes: &[(f32, u8, f32)]) -> SongDef {
-        SongDef { id: "s".into(), name: "S".into(), bpm: 120, difficulty: 1, track: "s".into(), notes: notes.to_vec() }
+        SongDef { id: "s".into(), name: "S".into(), bpm: 120, difficulty: 1, track: "s".into(), notes: notes.to_vec(), after_quest: None }
     }
 
     #[test]

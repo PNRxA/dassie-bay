@@ -38,7 +38,15 @@ pub struct State {
     open: Option<(usize, HashSet<Id>)>,
     /// Who has been asked to join whom, by somebody's quest, and until when.
     called: HashMap<Id, (Call, u64)>,
+    /// Who is moved by somebody else for now, and until when at the latest.
+    lent: HashMap<Id, (Stand, u64)>,
 }
+
+/// Exactly here, whatever their own plans: a pace-setter on the course, a singer on the stage.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stand { pub zone: Id, pub x: f32, pub y: f32, pub facing: Facing, pub anim: Anim }
+/// Whoever lent a neighbour and says nothing for so long has forgotten them.
+const LENT: u64 = 2 * TICK_HZ as u64;
 
 /// Keep this neighbour company, or take the nth place round this spot in the overworld.
 #[derive(Clone, Debug, PartialEq)]
@@ -111,6 +119,48 @@ pub fn attend(g: &mut Game, npc: &str, p: PlayerId, seconds: f32) {
 
 /// Is somebody still talking to them?
 pub fn listening(g: &Game, npc: &str) -> bool { g.social.npc.actors.get(npc).is_some_and(|a| a.busy.is_some()) }
+
+/// Neighbours up and about within `dist` tiles of a point, nearest first.
+pub fn around(g: &Game, zone: &str, x: f32, y: f32, dist: f32) -> Vec<Id> {
+    let mut near: Vec<(f32, &Id)> = g.social.npc.actors.iter().filter(|(_, a)| a.zone == zone && a.entity.is_some()).map(|(id, a)| ((a.x - x).hypot(a.y - y), id)).filter(|n| n.0 <= dist).collect();
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    near.into_iter().map(|n| n.1.clone()).collect()
+}
+
+/// May they be asked to do something else for a while (`stand`)? Not while they are talked to, needed by a quest or at tea.
+pub fn at_leisure(g: &Game, npc: &str) -> bool {
+    is_about(g, npc) && !listening(g, npc) && !g.social.npc.called.contains_key(npc) && !g.social.npc.lent.contains_key(npc) && tea::plan(g, npc).is_none()
+}
+
+/// Puts a neighbour exactly there and keeps them for two seconds, so call it at least that often, and every tick to move them.
+/// The first time ask `at_leisure`. Afterwards, or after `dismiss`, they walk back to their own day from wherever that is.
+pub fn stand(g: &mut Game, npc: &str, at: Stand) {
+    let until = g.tick + LENT;
+    if g.c.npcs.contains_key(npc) { g.social.npc.lent.insert(npc.into(), (at, until)); }
+}
+pub fn dismiss(g: &mut Game, npc: &str) { if let Some(l) = g.social.npc.lent.get_mut(npc) { l.1 = 0; } }
+
+/// Moves whoever is lent. False if this one is not.
+fn stand_in(g: &mut Game, id: &str) -> bool {
+    let Some((at, until)) = g.social.npc.lent.get(id).cloned() else { return false };
+    if g.tick >= until {
+        g.social.npc.lent.remove(id);
+        if let Some(a) = g.social.npc.actors.get_mut(id) {
+            a.anim = Anim::Idle;
+            a.busy = None;
+            // Forgetting the plan makes them think again.
+            a.plan.spot.clear();
+        }
+        return false;
+    }
+    if g.social.npc.actors.get(id).is_some_and(|a| a.zone != at.zone) { arrive(g, id, &at.zone, at.x, at.y, false); }
+    if let Some(a) = g.social.npc.actors.get_mut(id) {
+        (a.x, a.y, a.facing, a.anim, a.arrived) = (at.x, at.y, at.facing, at.anim, false);
+        a.path.clear();
+        a.search = None;
+    }
+    true
+}
 
 /// Is this neighbour where the schedule, the weather and the day want them?
 #[cfg(test)]
@@ -317,8 +367,10 @@ pub fn tick(g: &mut Game) {
     }
     for (i, id) in g.c.npcs.keys().enumerate() {
         // Plans are looked at twice a second, everyone at a different moment.
-        if (g.tick + i as u64).is_multiple_of(HALF_SECOND) { replan(g, id); }
-        travel(g, id, &seen, &mut visits);
+        if !stand_in(g, id) {
+            if (g.tick + i as u64).is_multiple_of(HALF_SECOND) { replan(g, id); }
+            travel(g, id, &seen, &mut visits);
+        }
         show(g, id);
     }
     if g.tick.is_multiple_of(HALF_SECOND) { refresh_markers(g); }
@@ -685,6 +737,36 @@ pub mod tests {
     fn at(g: &mut Game, hour: f64) { g.world.time = hour * 60.0; g.world.weather = Weather::Sunny; }
     fn npc_entity(g: &Game, zone: &str, id: &str) -> Option<Entity> {
         g.zones.get(zone)?.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id: i, .. } if i == id)).cloned()
+    }
+
+    #[test]
+    fn whoever_is_lent_goes_where_they_are_told_and_then_home() {
+        let mut g = game_with(bay());
+        at(&mut g, 7.0);
+        let (p, _rx) = join(&mut g, "Ada");
+        run(&mut g, 60);
+        assert_eq!(around(&g, "overworld", 5.5, 5.5, 40.0).len(), 2);
+        assert!(at_leisure(&g, "tilly"));
+        let to = |x: f32| Stand { zone: "overworld".into(), x, y: 6.5, facing: Facing::Right, anim: Anim::Run };
+        for i in 0..90 {
+            stand(&mut g, "tilly", to(6.5 + i as f32 * 0.1));
+            run(&mut g, 1);
+            let e = npc_entity(&g, "overworld", "tilly").unwrap();
+            assert_eq!((e.x, e.facing, e.anim), (6.5 + i as f32 * 0.1, Facing::Right, Anim::Run));
+        }
+        assert!(!at_leisure(&g, "tilly"), "one thing at a time");
+        attend(&mut g, "tilly", p, 60.0);
+        dismiss(&mut g, "tilly");
+        run(&mut g, 60 * TICK_HZ);
+        assert!(plan_is_kept(&g, "tilly") && at_leisure(&g, "tilly"));
+        // Forgotten about, from another zone, and in the middle of the night.
+        g.world.time = 23.0 * 60.0;
+        run(&mut g, 60);
+        stand(&mut g, "tilly", Stand { zone: "museum".into(), ..to(3.5) });
+        run(&mut g, 1);
+        assert_eq!(place(&g, "tilly").unwrap().0, "museum");
+        run(&mut g, 60 * TICK_HZ);
+        assert!(npc_entity(&g, "overworld", "tilly").is_none() && plan_is_kept(&g, "tilly"));
     }
 
     #[test]

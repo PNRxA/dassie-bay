@@ -35,6 +35,12 @@ pub mod travel;
 pub mod ranch;
 pub mod coop;
 pub mod scenes;
+pub mod voices;
+pub mod tales;
+pub mod walks;
+pub mod party;
+pub mod baytask;
+pub mod book;
 #[cfg(test)]
 mod playthrough;
 
@@ -62,10 +68,16 @@ pub struct State {
     pub ranch: ranch::State,
     pub coop: coop::State,
     pub scenes: scenes::State,
+    pub voices: voices::State,
+    pub tales: tales::State,
+    pub walks: walks::State,
+    pub party: party::State,
+    pub baytask: baytask::State,
+    pub book: book::State,
 }
 
 macro_rules! each {
-    ($f:ident($($a:expr),*)) => {{ npc::$f($($a),*); dialogue::$f($($a),*); quests::$f($($a),*); dailies::$f($($a),*); achievements::$f($($a),*); rewards::$f($($a),*); shops::$f($($a),*); crafting::$f($($a),*); museum::$f($($a),*); projects::$f($($a),*); mail::$f($($a),*); trade::$f($($a),*); festivals::$f($($a),*); songs::$f($($a),*); races::$f($($a),*); companions::$f($($a),*); buffs::$f($($a),*); sleep::$f($($a),*); travel::$f($($a),*); ranch::$f($($a),*); coop::$f($($a),*); scenes::$f($($a),*); }};
+    ($f:ident($($a:expr),*)) => {{ npc::$f($($a),*); dialogue::$f($($a),*); quests::$f($($a),*); dailies::$f($($a),*); achievements::$f($($a),*); rewards::$f($($a),*); shops::$f($($a),*); crafting::$f($($a),*); museum::$f($($a),*); projects::$f($($a),*); mail::$f($($a),*); trade::$f($($a),*); festivals::$f($($a),*); songs::$f($($a),*); races::$f($($a),*); companions::$f($($a),*); buffs::$f($($a),*); sleep::$f($($a),*); travel::$f($($a),*); ranch::$f($($a),*); coop::$f($($a),*); scenes::$f($($a),*); voices::$f($($a),*); tales::$f($($a),*); walks::$f($($a),*); party::$f($($a),*); baytask::$f($($a),*); book::$f($($a),*); }};
 }
 
 pub fn tick(g: &mut Game) {
@@ -84,6 +96,12 @@ pub fn tick(g: &mut Game) {
     timed(g, "ranch", ranch::tick);
     timed(g, "coop", coop::tick);
     timed(g, "scenes", scenes::tick);
+    timed(g, "voices", voices::tick);
+    timed(g, "tales", tales::tick);
+    timed(g, "walks", walks::tick);
+    timed(g, "party", party::tick);
+    timed(g, "baytask", baytask::tick);
+    timed(g, "book", book::tick);
 }
 pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) { each!(on_event(g, p, e)) }
 pub fn on_join(g: &mut Game, p: PlayerId) { each!(on_join(g, p)) }
@@ -95,6 +113,7 @@ pub fn renamed(g: &mut Game, old: &str, new: &str) {
     museum::renamed(g, old, new);
     races::renamed(g, old, new);
     songs::renamed(g, old, new);
+    book::renamed(g, old, new);
 }
 
 pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
@@ -112,11 +131,15 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
         M::TradeRequest(_) | M::TradeOffer { .. } | M::TradeAccept(_) | M::TradeAgree(_) => trade::handle(g, p, m),
         M::FestivalJoin { .. } => festivals::handle(g, p, m),
         M::StartSong(_) | M::SongResult { .. } => songs::handle(g, p, m),
-        M::LayEgg { .. } | M::Hatch | M::Follow(_) | M::NameCompanion { .. } => companions::handle(g, p, m),
+        M::LayEgg { .. } | M::Hatch | M::Follow(_) | M::NameCompanion { .. } | M::Companion(_) => companions::handle(g, p, m),
         M::Sleep(_) => sleep::handle(g, p, m),
         M::Travel(_) | M::Unstuck => travel::handle(g, p, m),
         M::Ranch(m) => ranch::handle(g, p, m),
         M::Coop(m) => coop::handle(g, p, m),
+        M::Walk(m) => walks::handle(g, p, m),
+        M::Pace(pace) => races::choose_pace(g, p, pace),
+        M::LanternFor(_) => party::handle(g, p, m),
+        M::OpenBayBook => book::handle(g, p),
         M::PlayScene(_) | M::SceneDone { .. } => scenes::handle(g, p, m),
         _ => {}
     }

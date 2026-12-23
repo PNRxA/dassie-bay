@@ -120,6 +120,42 @@ async fn a_bay_of_0_1_0_keeps_what_was_given() {
     }
 }
 
+/// A bay of 0.2.0 whose story is over: companions, painted furniture and all are as they were, and nobody is told that anything is new.
+#[tokio::test]
+async fn a_bay_of_0_2_0_opens_as_it_was_left() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("bay.db");
+    Connection::open(&path).unwrap().execute_batch(include_str!("fixtures/bay_v0_2_0.sql")).unwrap();
+    let saved = |f: &str, sql: &str| -> Value { serde_json::from_str(&Connection::open(dir.path().join(f)).unwrap().query_row(sql, [], |r| r.get::<_, String>(0)).unwrap()).unwrap() };
+    let before = saved("bay.db", "SELECT save FROM players WHERE id = 1");
+    for visit in 0..2 {
+        let server = start(ServerConfig { db_path: Some(path.clone()), ..Default::default() }).unwrap();
+        let (mut ws, ann) = sign_in(&server, "ann", None).await;
+        assert_eq!((ann.id, ann.pebbles, ann.sunstones), (1, before["pebbles"].as_u64().unwrap() as u32, before["sunstones"].as_u64().unwrap() as u32));
+        assert_eq!(serde_json::to_value(&ann.quests.done).unwrap(), before["quests"]["done"]);
+        assert!(ann.quests.done.contains("where_letters_go"));
+        let names: Vec<(&str, &str)> = ann.nest.companions.iter().map(|(i, n)| (i.as_str(), n.as_str())).collect();
+        assert_eq!(names, [("baby_raptor", "Zip"), ("baby_trike", "Biscuit"), ("ember_newt", "Ember newt"), ("seal_pup", "Sprat")]);
+        assert_eq!((ann.nest.following.as_deref(), ann.nest.bonds.values().map(|b| b.points).sum::<u32>()), (Some("seal_pup"), 0));
+        let mut painted: Vec<_> = ann.home.placed.iter().map(|f| (f.item.as_str(), f.tint)).collect();
+        painted.sort();
+        assert_eq!(painted, [("fern_pot", 0), ("wooden_chair", 5), ("wooden_table", 2)]);
+        assert_eq!((ann.heard.len(), ann.walks.len(), ann.walked_day), (0, 0, None));
+        // Nothing of the new is announced.
+        let quiet = tokio::time::timeout(std::time::Duration::from_secs(1), async { loop {
+            let m = next(&mut ws).await;
+            if let Some(ServerMsg::Say { .. } | ServerMsg::Me(SelfUpdate::Around(_) | SelfUpdate::OnWalk(Some(_)))) = m { return m; }
+        } }).await;
+        assert!(quiet.is_err(), "visit {visit}: {quiet:?}");
+        server.shutdown().unwrap();
+        let world: WorldSave = serde_json::from_value(saved("bay.db", "SELECT save FROM world")).unwrap();
+        assert!(world.projects["grand_baobab"].done && world.placed.iter().any(|f| f.item == "wooden_bench" && f.tint == 1));
+    }
+    let version = |f: &str| Connection::open(dir.path().join(f)).unwrap().pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0)).unwrap() as usize;
+    assert_eq!((version("bay.db.v4.bak"), version("bay.db")), (4, SAVE_VERSION));
+    assert_eq!(saved("bay.db.v4.bak", "SELECT save FROM players WHERE id = 1"), before, "the way back");
+}
+
 /// Take away any one field anywhere in a save: what is left must still load, or adding that field would
 /// have made every older save unreadable.
 fn any_field_may_be_new<T: Serialize + DeserializeOwned>(json: &str) {
@@ -158,11 +194,21 @@ fn saves_survive_new_fields() {
     ann["home"]["guestbook"] = serde_json::json!([{"from": 0, "npc": "tilly", "name": "Tilly", "stamp": 3, "day": 5}]);
     ann["home"]["rooms"] = serde_json::json!({"1": {"wallpaper": "wall_leaf", "flooring": null}});
     ann["favours"] = serde_json::json!({"favour_tilly_spring": {"times": 2, "last": 4}});
+    ann["nest"]["bonds"] = serde_json::json!({"seal_pup": {"points": 12, "petted": 4, "treated": 4, "played": null, "walked": 3, "brought": 2}});
+    ann["heard"] = serde_json::json!(["talk_coralie_pip_1", "tale_boulder"]);
+    ann["walks"] = serde_json::json!({"walk_tilly_1": 2});
+    ann["walked_day"] = 4.into();
+    ann["book_day"] = 5.into();
     any_field_may_be_new::<PlayerSave>(&ann.to_string());
     let mut world: Value = serde_json::from_str(&get("SELECT save FROM world")).unwrap();
     world["dropped"] = serde_json::json!([{"id": 9, "zone": "overworld", "x": 1.5, "y": 2.5, "item": "wood", "count": 3, "owner": 1}]);
     world["projects"] = serde_json::json!({"bridge": {"pebbles": 5, "items": {"wood": 3}, "contributors": [1], "done": false}});
     world["big_dig"] = serde_json::json!({"site": "dig_beach", "done": 12, "begun": 4, "helpers": [1], "finished": false});
+    world["tales"] = serde_json::json!(["tale_boulder"]);
+    world["tale_day"] = 4.into();
+    world["bay_task"] = serde_json::json!({"id": "bay_wood", "day": 5, "count": 7, "needed": 40, "here": [1, 2], "by": [1], "done": false});
+    world["book"] = serde_json::json!([{"day": 3, "kind": "hatched", "what": "seal_pup", "who": "Ann", "n": 1}]);
+    world["party"] = serde_json::json!({"festival": "blossom_picnic", "year": 2, "count": 3, "cast": 4, "here": [1], "by": [1], "full": false});
     any_field_may_be_new::<WorldSave>(&world.to_string());
 }
 

@@ -131,7 +131,12 @@ fn check_goal(p: &mut Problems, at: &str, g: &Goal) {
         Goal::Sing { song, min_score } => (*min_score <= 95 && (song.is_empty() || c.songs.contains_key(song)), "no such song"),
         Goal::Album { items } => (!items.is_empty() && items.iter().collect::<BTreeSet<_>>().len() == items.len() && items.iter().all(|i| collected(i)), "something twice, or that no collection ever has"),
         Goal::Albums { count } => (*count > 0 && *count as usize <= c.achievements.values().filter(|a| matches!(a.goal, Goal::Album { .. })).count(), "more than there are"),
-        Goal::Favours { count } => (*count > 0, "zero"),
+        Goal::Favours { count } | Goal::BayTasks { count } => (*count > 0, "zero"),
+        // Against what the bay is to have in the end: the words arrive bit by bit (`company.rs` counts them).
+        Goal::Hear { count } => ((1..=78).contains(count), "more than there are"),
+        Goal::Tales { count } => ((1..=26).contains(count), "more than there are"),
+        Goal::Walks { npc: n, count } => (npc(n) && (1..=if n.is_empty() { 52 } else { 2 }).contains(count), "no such neighbour, or more than there are"),
+        Goal::Bond { stage } => ((1..BOND_STAGES.len() as u32).contains(stage), "no such stage"),
         Goal::Friendship { npc: n, level } => (npc(n) && (1..=10).contains(level), "bad friendship"),
     };
     p.need(ok, || format!("{at}: {why}: {g:?}"));
@@ -269,6 +274,7 @@ fn every_item_can_be_obtained() {
     // In the chests that torn maps lead to (`coop::maps`).
     have.extend(["beetle_compass", "map_rug"]);
     have.extend(c().festivals.values().filter_map(|f| f.encore.as_ref()).map(|e| e.keepsake.as_str()));
+    have.extend(c().companions.values().flat_map(|d| d.bed.iter().chain(&d.brings)).map(|i| i.as_str()));
     loop {
         let before = have.len();
         for d in c().herd.values() { if have.contains(d.egg.as_str()) { have.insert(&d.produce); } }
@@ -541,13 +547,18 @@ fn dailies_and_achievements_can_be_done() {
                 Goal::Craft { what, .. } => c.recipes.values().any(|r| r.unlock == Unlock::Start && c.matches(what, &r.output)),
                 Goal::Visit { region } => EARLY.contains(&region.as_str()),
                 Goal::HelpWater { .. } | Goal::Hatch { .. } | Goal::Contribute { .. } | Goal::Donate { .. } | Goal::Have { .. }
-                | Goal::Album { .. } | Goal::Albums { .. } | Goal::Favours { .. } => false,
+                | Goal::Album { .. } | Goal::Albums { .. } | Goal::Favours { .. }
+                | Goal::Hear { .. } | Goal::Tales { .. } | Goal::Walks { .. } | Goal::Bond { .. } | Goal::BayTasks { .. } => false,
                 _ => true,
             };
             p.need(ok, || format!("{at}: not for a newcomer in {}", s.name()));
         }
     }
     for s in Season::ALL { p.need(c.dailies.values().filter(|d| d.requires.is_empty()).filter(|d| d.seasons.is_empty() || d.seasons.contains(&s)).count() >= 40, || format!("few dailies in {}", s.name())); }
+    for d in c.bay_tasks.values() {
+        check_goal(&mut p, &d.id, &d.goal);
+        for r in &d.requires { check_requirement(&mut p, &d.id, r); }
+    }
     let mut titles = BTreeSet::new();
     for a in c.achievements.values() {
         let at = format!("achievement {}", a.id);
@@ -598,7 +609,9 @@ fn songs_can_be_sung() {
         for part in ["lead", "harmony", "bass"] { p.need(score.iter().any(|n| n.3 == part), || format!("{at}: no {part}")); }
         for n in &s.notes { p.need(score.iter().any(|x| x.3 == "lead" && (x.0 - n.0).abs() < 0.01), || format!("{at}: no tune under the note at {}", n.0)); }
     }
-    p.need(c.songs.len() == 7, || format!("{} songs", c.songs.len()));
+    // Beside these there may be one that comes with a quest.
+    let later: Vec<&Id> = c.songs.values().filter_map(|s| s.after_quest.as_ref()).collect();
+    p.need(c.songs.len() - later.len() == 7 && later.len() <= 1 && later.iter().all(|q| c.quests.contains_key(*q)), || format!("{} songs, {later:?}", c.songs.len()));
 }
 
 // ---------------------------------------------------------------- maps

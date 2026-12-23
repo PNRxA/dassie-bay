@@ -123,6 +123,7 @@ pub struct World {
     cast: Option<Vector2>,
     /// What a festival has set out since its second year: which one, the year, and where.
     extras: Option<(&'static str, u32, Vec<festival::Extra>)>,
+    company: festival::Company,
     race: Option<(Id, usize)>,
     glide: labels::Glide,
     /// Through a door as soon as the picture is dark.
@@ -204,7 +205,7 @@ impl World {
             blocked: Blocked::default(), stale: false, tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, acc: 0.0,
             facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cost: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
             fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
-            want_slot: None, walk_to: None, legs: Legs::default(), cast: None, extras: None, race: None, glide: Default::default(), leaving: None, song: false, settings: settings.clone(), script: Script::default(), posing: false,
+            want_slot: None, walk_to: None, legs: Legs::default(), cast: None, extras: None, company: Default::default(), race: None, glide: Default::default(), leaving: None, song: false, settings: settings.clone(), script: Script::default(), posing: false,
             #[cfg(debug_assertions)]
             route: Default::default(),
             #[cfg(debug_assertions)]
@@ -316,6 +317,7 @@ impl World {
                 _ => return,
             }
         }
+        self.company.on_msg(m, self.now);
         match m {
             ServerMsg::Welcome { .. } => { self.owed = None; if self.attract { self.attract = false; self.map = None; self.zone.clear(); } self.clock = ServerClock::default(); self.race = None; self.cast = None; self.song(None); }
             // Whoever is still looking at the song, it is over.
@@ -373,6 +375,8 @@ impl World {
                 self.fx.say(*e, text);
                 if let Some(e) = s.entities.get(e) && let EntityKind::Player { appearance, .. } = &e.kind { let (n, at) = (blip(appearance.species), px(e.x, e.y)); self.audio.at(n, at, 0.8); }
             }
+            // The words over a head that are nobody's chat: no sound, and none at all of what somebody would rather not overhear.
+            ServerMsg::Say { entity, text, kind } => if *kind != SayKind::Talk || self.settings.neighbours_talk { self.fx.say(*entity, text); },
             ServerMsg::Gained(items) => self.fx.gained(items),
             ServerMsg::FishCast { x, y } => { self.cast = Some(px(*x, *y)); self.fx.play(Fx::Splash, px(*x, *y)); self.audio.at("splash", px(*x, *y), 0.7); }
             ServerMsg::Bite { .. } => if let Some(c) = self.cast { self.fx.play(Fx::Splash, c); },
@@ -893,7 +897,8 @@ impl World {
                 }
                 EntityKind::Companion { id, name, .. } => {
                     let flies = content().companions.get(id).is_some_and(|d| d.flies);
-                    self.actors.small(&mut self.art, &mut sub, pos, pose, id, flies, afloat, t + phase);
+                    if let Some((f, i)) = self.company.antics(&mut self.art, e, pose, self.now) { sub.push(pos.y, sprite(f, i, pos, pose.facing == Facing::Left, WHITE)); }
+                    else { self.actors.small(&mut self.art, &mut sub, pos, pose, id, flies, afloat, t + phase); }
                     if matches!(id.as_str(), "star_sprite" | "ember_newt") { self.lights.add(pos - v2(0.0, 8.0), 2.4, rgba(if id == "star_sprite" { 0xcfe0ff } else { 0xffa86b }, 0.8)); }
                     plates.push((pos - v2(0.0, 18.0), if near && !name.is_empty() { name.clone() } else { String::new() }, None, 0xd9f0c8, e.id, Marker::None, false));
                 }

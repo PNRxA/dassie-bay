@@ -273,7 +273,7 @@ impl Run {
                 if let Some(i) = items.iter().find(|i| !self.items.contains(*i)) { return Err(format!("no {i} for the album")); }
                 self.g.save_mut(p).expect("online").collection.found.extend(items.iter().map(|i| (i.clone(), (1, 0.0))));
             }
-            Goal::Albums { .. } | Goal::Favours { .. } => return Err("comes with the others".into()),
+            Goal::Albums { .. } | Goal::Favours { .. } | Goal::Hear { .. } | Goal::Tales { .. } | Goal::Walks { .. } | Goal::Bond { .. } | Goal::BayTasks { .. } => return Err("comes with the others".into()),
             Goal::Stay { days } => self.wait(days.saturating_sub(self.g.days_here(p))),
             Goal::Friendship { .. } => return Err("needs more friendship".into()),
             Goal::Place { count } => { need(self.has("tag:furniture"), "nothing to place")?; many(*count, E::Placed { item: "x".into() }) }

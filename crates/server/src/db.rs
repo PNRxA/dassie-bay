@@ -27,6 +27,8 @@ const MIGRATIONS: [&str; SAVE_VERSION] = ["
     -- The tables stay as they are. New in the saves: ranches, treasure maps, scenes, keepsakes, visitors' books, the big dig, pots.
 ", "
     -- The tables stay as they are. New in the saves: favours, colours of furniture, a style for each room.
+", "
+    -- The tables stay as they are. New in the saves: what was heard, walks, bonds, tales, the task for the bay, the Bay Book, parties.
 "];
 
 pub struct Db { conn: Connection }
@@ -200,6 +202,7 @@ pub fn remove_resident(path: &Path, who: &str) -> Result<String> {
         w.soil.retain(|s| s.owner != gone.id);
         w.dropped.retain(|d| d.owner != gone.id);
         w.in_pots.retain(|x| x.0 != gone.id);
+        for who in [&mut w.bay_task.here, &mut w.bay_task.by, &mut w.party.here, &mut w.party.by] { who.remove(&gone.id); }
         // Their number is never given to anyone else.
         w.last_player = w.last_player.max(gone.id);
     }

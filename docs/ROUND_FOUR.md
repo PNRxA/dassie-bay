@@ -1,6 +1,6 @@
 # In company
 
-The plan of the fourth round, for 0.3.0. **Nothing of it is built.** It was written against 0.2.0 (commit 3a7b314), with every count taken again from `content/` and `crates/`, not from older documents.
+The plan of the fourth round, for 0.3.0. Built so far: the contract (part 7), which nobody notices while playing. Where something was built differently, the text says so ("As built"). It was written against 0.2.0 (commit 3a7b314), with every count taken again from `content/` and `crates/`, not from older documents.
 [ROUND_THREE.md](ROUND_THREE.md) is the round before this one; [DESIGN.md](DESIGN.md) has the rules, [STORY.md](STORY.md) the voices, [BALANCE.md](BALANCE.md) the numbers.
 
 **The finding.** The bay is full of things and full of people, and the people never have anything to do with each other. Twenty-six neighbours stand side by side at the beach fire and nobody says a word. A
@@ -398,6 +398,18 @@ CourseDef { pacer: Option<Id>, says: [String; 2] };  SongDef { after_quest: Opti
 Goal::Hear { count: u32 }, Goal::Tales { count: u32 }, Goal::Walks { npc: Id /* "" = anybody */, count: u32 }, Goal::Bond { stage: u32 }
 ```
 The same commit has empty modules (`voices`, `tales`, `walks`, `party`, `baytask`, `book`) declared and called from `social/mod.rs`, the new arms in `goals.rs`, and the content checks for all of the above, so that writers can land content from the next commit on.
+
+**As built.** `save.rs`, `protocol.rs` and `content.rs` are the truth now. What differs from the above, and why:
+- *Saved.* `BayTask` also keeps `needed` and `here`, and `Party` keeps `cast` and `here`: how much is asked for depends on who was there that day, and has to be the same after a restart. `Bond::stage()` goes from 0 to 4 at 10, 25, 45 and 70 points.
+- *Messages.* `Fx::Trick` and `Fx::SecondTrick`, since an effect carries no number. `RaceMsg::Countdown.pacer` is the neighbour and the pace; what they say at the end is a `Say`. `WorldInfo` travels in a box, as the save does. The pot's and the tea table's words are no longer in the chat log.
+- *Content.* `CastDef` was taken by the scenes, so who takes part in a festival is a `GuestDef { npc, does, brings, says, after_quest }`. `party` may be left out. `TurnDef { name, desc, host, says, what | spot | count }` is chosen by `FestivalDef::turn(year)`.
+  `WalkDef` has `after_quest` and `until_quest` as well. `TaleDef` has `from`, the hour before which nobody is called to the fire for it; **the listener is called like the teller**, since only Saltwick is there for the whole evening by himself. Marlow and Dulse come after the bell at eight and stay up that night,
+  and Dulse's tale waits for `supper_on_the_sand`, not for `down_the_rope`. `BayTaskDef` has a `count` for emotes and songs, which have no number in their goals.
+- *Goals.* `Goal::BayTasks { count }` is new: `many_paws` had nothing to count with. It hears of `GameEvent::HelpedTheBay`, and keeps its own count, so nothing more is saved. `Hear`, `Tales`, `Walks` and `Bond` look at the save, so what was done before counts.
+- *Lending a neighbour.* `npc::{at_leisure, stand, dismiss, around}` let festivals, races and the stage move one without touching `npc.rs`. Who is not told again within two seconds goes back to their day.
+- *Bubbles.* `bubble_rows` and `bubbles` in `protocol.rs` are used by the client, the server and the checks: a line has to fit 4 rows of 24, and a page of a walk's end is cut into several for friends who listen.
+- *Checks.* They are in `crates/shared/tests/company.rs` and not in `story.rs`. They hold for whatever is there; the numbers (78, 26, 52, 36) are asked for once a writer sets `VOICES_DONE` and its like at the top of the file to `true`.
+- *The fixture* `bay_v0_2_0.sql` was written by the released 0.2.0 server, with two friends playing on it.
 
 ---
 

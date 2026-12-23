@@ -174,7 +174,7 @@ mod tests {
         let entity = g.zones.get(&zone).and_then(|z| { let k: Vec<_> = z.entities.keys().copied().collect(); k.choose(r).copied() }).unwrap_or(0);
         let beside: Vec<ObjectIdx> = g.zones.get(&zone).map_or(vec![], |z| (0..z.template.objects.len() as u32).filter(|i| g.object_in_reach(p, *i)).collect());
         let slots = |r: &mut SmallRng| (0..r.random_range(0..12)).map(|_| (small(r), count(r))).collect::<Vec<_>>();
-        match r.random_range(0..73) {
+        match r.random_range(0..80) {
             0 => M::Chat(["hi", "", "\u{0}\u{202e}", &"é".repeat(999)].choose(r).unwrap().to_string()),
             1 => M::Emote(*[Emote::Wave, Emote::Sit, Emote::Sleepy, Emote::Sing].choose(r).unwrap()),
             2..=5 => M::Interact(Target::Object(if beside.is_empty() { r.random_range(0..15) } else { *beside.choose(r).unwrap() })),
@@ -251,6 +251,11 @@ mod tests {
                 _ => HomeMsg::Invite(id(r, c)),
             }),
             70 => M::DropFavour(id(r, c)),
+            71..=72 => M::Walk(if r.random() { WalkMsg::Ask(id(r, c)) } else { WalkMsg::Enough }),
+            73..=74 => M::Companion(if r.random() { let n = small(r); CompanionMsg::Treat { id: id(r, c), slot: if r.random() { SlotRef::Bag(n) } else { SlotRef::Storage(n) } } } else { CompanionMsg::Play { id: id(r, c) } }),
+            75 => M::Pace(*[None, Some(Pace::Easy), Some(Pace::Steady), Some(Pace::Quick)].choose(r).unwrap()),
+            76 => M::LanternFor(["", "Ann", "\u{202e}\n"].choose(r).unwrap().repeat(100)),
+            77 => M::OpenBayBook,
             _ => {
                 *seq = if r.random_range(0..500) == 0 { u32::MAX - 5 } else { seq.wrapping_add(1) };
                 M::Input(MoveInput { seq: *seq, dx: r.random(), dy: r.random(), run: r.random() })

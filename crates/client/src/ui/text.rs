@@ -195,7 +195,9 @@ pub fn goal_count(g: &Goal) -> u32 {
         Goal::Have { count, .. } | Goal::Deliver { count, .. } | Goal::Catch { count, .. } | Goal::Gather { count, .. } | Goal::Harvest { count, .. } | Goal::Plant { count, .. }
         | Goal::Water { count } | Goal::Craft { count, .. } | Goal::Donate { count } | Goal::Gift { count, .. } | Goal::Place { count } | Goal::Chop { count } | Goal::Mine { count }
         | Goal::Dig { count } | Goal::Contribute { count, .. } | Goal::Race { count, .. } | Goal::Hatch { count } | Goal::Eat { count } | Goal::HelpWater { count } | Goal::Together { count, .. } | Goal::Tend { count }
-        | Goal::Herd { count } | Goal::Coats { count } | Goal::Pair { count } | Goal::Albums { count } | Goal::Favours { count } => *count,
+        | Goal::Herd { count } | Goal::Coats { count } | Goal::Pair { count } | Goal::Albums { count } | Goal::Favours { count }
+        | Goal::Hear { count } | Goal::Tales { count } | Goal::Walks { count, .. } | Goal::BayTasks { count } => *count,
+        Goal::Bond { stage } => *stage,
         Goal::Album { items } => items.len() as u32,
         Goal::Stay { days } => *days,
         Goal::Sell { pebbles } => *pebbles,
@@ -207,7 +209,7 @@ pub fn goal_count(g: &Goal) -> u32 {
 }
 /// Who a goal sends you to.
 pub fn goal_npc(g: &Goal) -> Option<&Id> {
-    match g { Goal::Deliver { npc, .. } | Goal::Talk { npc } | Goal::Gift { npc, .. } | Goal::Friendship { npc, .. } | Goal::Emote { near_npc: npc, .. } if !npc.is_empty() => Some(npc), _ => None }
+    match g { Goal::Deliver { npc, .. } | Goal::Talk { npc } | Goal::Gift { npc, .. } | Goal::Friendship { npc, .. } | Goal::Walks { npc, .. } | Goal::Emote { near_npc: npc, .. } if !npc.is_empty() => Some(npc), _ => None }
 }
 /// Who to see next for an active quest: the turn-in when ready, else the step's neighbour.
 pub fn quest_npc(q: &QuestDef, p: &QuestProgress) -> Option<Id> {

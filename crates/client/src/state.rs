@@ -32,6 +32,12 @@ pub struct ClientState {
     pub tea: Option<Id>,
     /// Neighbours who have set out for tea or sit there, and whose burrow it is in.
     pub visiting: BTreeMap<Id, PlayerId>,
+    /// The walk we are on.
+    pub walk: Option<OnWalk>,
+    /// What the Bay Book has to tell since we were last here.
+    pub around: Vec<BookLine>,
+    /// The whole Bay Book, as of when it was last opened.
+    pub book: Vec<BookLine>,
     /// The first of its kind for the collection, if that is what the last message told.
     pub first_find: Option<Id>,
     /// The overworld's fields as last seen, and on which day (`today`): one asks about them at the kitchen table too.
@@ -74,9 +80,12 @@ impl ClientState {
                 self.my_entity = *entity;
                 self.bay = bay.clone();
                 self.me = (**save).clone();
-                self.world = world.clone();
+                self.world = (**world).clone();
                 self.coop.clear();
                 self.tea = None;
+                self.walk = None;
+                self.around.clear();
+                self.book.clear();
                 self.visiting.clear();
                 self.fields = None;
             }
@@ -130,7 +139,11 @@ impl ClientState {
                 WorldUpdate::BigDig(d) => self.world.big_dig = d.clone(),
                 WorldUpdate::Tea { npc, host } => { match host { Some(p) => self.visiting.insert(npc.clone(), *p), None => self.visiting.remove(npc) }; }
                 WorldUpdate::SongBoard(id, b) => { self.world.song_board.insert(id.clone(), b.clone()); }
+                WorldUpdate::BayTask(t) => self.world.bay_task = t.clone(),
+                WorldUpdate::Party(p) => self.world.party = p.clone(),
+                WorldUpdate::Book(l) => self.book.push(l.clone()),
             },
+            ServerMsg::BayBook(b) => self.book = b.clone(),
             ServerMsg::Coop(u) => match u {
                 CoopUpdate::PotGone(idx) | CoopUpdate::Seesaw { idx, seats: [None, None], .. } => { self.coop.remove(idx); }
                 CoopUpdate::Pot { idx, .. } | CoopUpdate::Seesaw { idx, .. } => { self.coop.insert(*idx, (u.clone(), std::time::Instant::now())); }
@@ -173,6 +186,10 @@ impl ClientState {
             SelfUpdate::Keepsakes(v) => me.keepsakes = v,
             SelfUpdate::Favour(id, f) => { me.favours.insert(id, f); }
             SelfUpdate::Tea(who) => self.tea = who,
+            SelfUpdate::Heard(id) => { me.heard.insert(id); }
+            SelfUpdate::Walk { id, times } => { me.walks.insert(id, times); }
+            SelfUpdate::OnWalk(w) => self.walk = w,
+            SelfUpdate::Around(v) => self.around = v,
         }
     }
 }
@@ -186,6 +203,22 @@ mod tests {
         let mut s = ClientState::default();
         let mut found = |times| { s.apply(&ServerMsg::Me(SelfUpdate::Found { item: "conch".into(), times, best: 0.0 })); s.first_find.is_some() };
         assert!(found(2) && !found(3));
+    }
+
+    #[test]
+    fn what_is_new_in_company_is_mirrored() {
+        let mut s = ClientState::default();
+        s.apply(&ServerMsg::BayBook(vec![BookLine::default()]));
+        s.apply(&ServerMsg::World(WorldUpdate::Book(BookLine { day: 3, ..Default::default() })));
+        assert_eq!(s.book.iter().map(|l| l.day).collect::<Vec<_>>(), [0, 3]);
+        s.apply(&ServerMsg::World(WorldUpdate::BayTask(BayTask { count: 2, ..Default::default() })));
+        s.apply(&ServerMsg::World(WorldUpdate::Party(Party { count: 4, ..Default::default() })));
+        assert_eq!((s.world.bay_task.count, s.world.party.count), (2, 4));
+        for u in [SelfUpdate::Heard("a".into()), SelfUpdate::Walk { id: "w".into(), times: 2 }, SelfUpdate::OnWalk(Some(OnWalk::default())), SelfUpdate::Around(vec![BookLine::default()])] { s.apply(&ServerMsg::Me(u)); }
+        assert!(s.me.heard.contains("a") && s.me.walks["w"] == 2 && s.walk.is_some() && s.around.len() == 1);
+        // Another bay, or the same again.
+        s.apply(&ServerMsg::Welcome { you: 1, entity: 1, bay: "b".into(), save: Box::default(), world: Box::default() });
+        assert!(s.walk.is_none() && s.around.is_empty() && s.book.is_empty() && s.world.party == Party::default());
     }
 
     #[test]

@@ -109,7 +109,7 @@ pub fn tick(g: &mut Game) {
         let Some(id) = want else { continue };
         if !g.social.companions.out.contains_key(&p) {
             let name = g.save(p).and_then(|s| s.nest.companions.get(&id)).cloned().unwrap_or_default();
-            let Some(entity) = g.spawn(&zone, EntityKind::Companion { id: id.clone(), owner: p, name }, at.0, at.1) else { continue };
+            let Some(entity) = g.spawn(&zone, EntityKind::Companion { id: id.clone(), owner: p, name, home: false }, at.0, at.1) else { continue };
             g.social.companions.out.insert(p, Follower { id, zone, entity, x: at.0, y: at.1, trail: VecDeque::new(), petted: 0 });
             continue;
         }

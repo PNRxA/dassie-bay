@@ -96,7 +96,7 @@ pub fn invite(g: &mut Game, p: PlayerId, npc: &str) {
 fn answer(g: &mut Game, p: PlayerId, npc: &str, text: String) {
     npc::attend(g, npc, p, 6.0);
     let entity = npc::whereabouts(g, npc).map(|w| w.1);
-    g.send(p, ServerMsg::Dialogue(Dialogue { npc: npc.into(), entity, pages: vec![text], mood: 1, offers: vec![], shop: None, can_gift: false, scene: None, tea: false }));
+    g.send(p, ServerMsg::Dialogue(Dialogue { npc: npc.into(), entity, pages: vec![text], mood: 1, offers: vec![], shop: None, can_gift: false, scene: None, tea: false, walk: None }));
 }
 
 fn at_home(g: &Game, p: PlayerId) -> bool { g.save(p).is_some_and(|s| zones::home_owner(&s.zone) == Some(p)) }
@@ -144,8 +144,8 @@ fn step(g: &mut Game, p: PlayerId) {
     if now - since >= STAY && !npc::listening(g, &npc) {
         const BYE: [&str; 3] = ["That was lovely. Thank you for the tea!", "Look at the time! Thank you for having me.", "Best cup in the baobab. See you soon!"];
         let text = BYE[g.rng.random_range(0..BYE.len())];
-        if let (Some((_, e, ..)), Some(n)) = (npc::whereabouts(g, &npc), g.c.npcs.get(&npc)) {
-            for q in g.players_in(&zone) { g.send(q, ServerMsg::Chat { from: n.name.clone(), entity: Some(e), text: text.into() }); }
+        if let Some((_, entity, ..)) = npc::whereabouts(g, &npc) {
+            for q in g.players_in(&zone) { g.send(q, ServerMsg::Say { entity, text: text.into(), kind: SayKind::Party }); }
         }
         forget(g, p);
     }
@@ -341,7 +341,7 @@ mod tests {
         wait(&mut g, 260);
         assert_ne!(whereis(&g), home);
         let last = drain(&mut ra);
-        assert!(last.iter().any(|m| matches!(m, ServerMsg::Chat { from, .. } if from == "Tilly")) && last.iter().any(|m| matches!(m, ServerMsg::Me(SelfUpdate::Tea(None)))));
+        assert!(last.iter().any(|m| matches!(m, ServerMsg::Say { kind: SayKind::Party, .. })) && last.iter().any(|m| matches!(m, ServerMsg::Me(SelfUpdate::Tea(None)))));
         // Once a day.
         for p in [a, b] { g.teleport(p, "overworld", 10.5, 10.5); }
         wait(&mut g, 40);
@@ -359,7 +359,7 @@ mod tests {
         // Ada never goes home: it lapses without a word, and does not count.
         drain(&mut ra);
         wait(&mut g, 125);
-        assert!(!drain(&mut ra).iter().any(|m| matches!(m, ServerMsg::Notice { .. } | ServerMsg::Chat { .. })));
+        assert!(!drain(&mut ra).iter().any(|m| matches!(m, ServerMsg::Notice { .. } | ServerMsg::Say { .. })));
         assert_eq!(rewards::turns(&g, a, TURN), 0);
         g.teleport(b, "overworld", 10.5, 10.5);
         assert!(ask(&mut g, b, &mut rb).unwrap().contains("I'd love to"));

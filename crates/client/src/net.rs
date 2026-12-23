@@ -372,7 +372,7 @@ pub mod tests {
     fn refuses_politely_and_resumes() {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = l.local_addr().unwrap();
-        let welcome = || encode(&ServerMsg::Welcome { you: 1, entity: 1, bay: "b".into(), save: Box::default(), world: WorldInfo::default() });
+        let welcome = || encode(&ServerMsg::Welcome { you: 1, entity: 1, bay: "b".into(), save: Box::default(), world: Box::default() });
         let server = std::thread::spawn(move || {
             for round in 0..3 {
                 let mut ws = tungstenite::accept(l.accept().unwrap().0).unwrap();

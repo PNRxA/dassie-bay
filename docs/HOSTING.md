@@ -176,5 +176,5 @@ protocol or with other maps and items is turned away with a word about which sid
 **There is no way back with the same save file.** A save carries the version of its layout. When a newer server or game opens an older
 file, it first puts a copy beside it, named after the old version (`dassie-bay.db.v2.bak`), and then raises the version. From then on
 older programs refuse the file with "this bay was saved by a newer version of the game" and leave it alone, because they would lose what
-they don't know about: ranches, for instance. To go back, stop the server and put the copy in the place of the save file, without the
+they don't know about: ranches, for instance. Versions 0.1.0 and 0.2.0 write layout 4, and 0.3.0 writes layout 5. To go back, stop the server and put the copy in the place of the save file, without the
 newer `-wal` and `-shm` files if there are any. What happened since the update is not in it. Copies are never deleted for you.

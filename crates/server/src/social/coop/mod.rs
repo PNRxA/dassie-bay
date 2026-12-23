@@ -65,8 +65,7 @@ fn neighbour_says(g: &Game, zone: &str, (x, y): (f32, f32), dist: f32, to: &[Pla
     let near = z.entities.values().filter_map(|e| match &e.kind { EntityKind::Npc { id, .. } => Some((e.id, id, (e.x - x).hypot(e.y - y))), _ => None })
         .filter(|n| n.2 <= dist).min_by(|a, b| a.2.total_cmp(&b.2));
     let Some((entity, npc, _)) = near else { return };
-    let Some(from) = g.c.npcs.get(npc).map(|n| n.name.clone()) else { return };
-    for p in to { g.send(*p, ServerMsg::Chat { from: from.clone(), entity: Some(entity), text: text(npc).into() }); }
+    for p in to { g.send(*p, ServerMsg::Say { entity, text: text(npc).into(), kind: SayKind::Party }); }
 }
 
 pub fn tick(g: &mut Game) {

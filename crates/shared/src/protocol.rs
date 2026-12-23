@@ -104,7 +104,39 @@ pub enum ClientMsg {
     Home(HomeMsg),
     /// Put down an active favour. Other quests stay.
     DropFavour(Id),
+    Walk(WalkMsg),
+    Companion(CompanionMsg),
+    /// Who is to run along next time the flag is rung: the course's own neighbour, at this pace. `None`: nobody.
+    Pace(Option<Pace>),
+    /// Whom the lantern just lit is for: at most `LANTERN_WORDS` characters, for whoever stands there now, and kept nowhere.
+    LanternFor(String),
+    /// Answered with `ServerMsg::BayBook`.
+    OpenBayBook,
 }
+
+/// A stroll with a neighbour (`WalkDef`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum WalkMsg {
+    /// The one that `Dialogue.walk` just offered.
+    Ask(Id),
+    /// "Another time": ends the one you are on.
+    Enough,
+}
+
+/// About a companion of your own, at home or at your heels.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum CompanionMsg {
+    Treat { id: Id, slot: SlotRef },
+    Play { id: Id },
+}
+
+/// How fast a pace-setter goes (`CourseDef::pace`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Pace { Easy, Steady, Quick }
+
+/// Longest dedication on a lantern, characters.
+pub const LANTERN_WORDS: usize = 60;
 
 /// About your own burrow and what is yours.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -157,7 +189,7 @@ pub enum Emote { Wave, Dance, Laugh, Heart, Cry, Sleepy, Sing, Sit, Cheer, Surpr
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum ServerMsg {
-    Welcome { you: PlayerId, entity: EntityId, bay: String, save: Box<PlayerSave>, world: WorldInfo },
+    Welcome { you: PlayerId, entity: EntityId, bay: String, save: Box<PlayerSave>, world: Box<WorldInfo> },
     /// Fatal; the socket closes after it. `retry` = reconnecting may help.
     Refused { reason: String, retry: bool },
     Pong(u32),
@@ -227,6 +259,22 @@ pub enum ServerMsg {
     Coop(CoopUpdate),
     /// Play this one.
     Scene(Id),
+    /// Words over somebody's head that are not chat: never in the log.
+    Say { entity: EntityId, text: String, kind: SayKind },
+    /// The whole Bay Book, oldest first.
+    BayBook(Vec<BookLine>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SayKind {
+    /// Neighbours among themselves. Players may turn these off.
+    Talk,
+    /// By the fire.
+    Tale,
+    /// On a walk.
+    Walk,
+    /// Said to the people there: at a festival, the pot, the tea table, the flag.
+    Party,
 }
 
 /// What people do together near you.
@@ -254,6 +302,8 @@ pub enum NoticeKind { Info, Good, Warn, Social }
 pub enum Fx {
     Chop, TreeFall, Mine, RockBreak, Dig, Till, Water, Plant, Harvest, Splash, Shake, Swing, Pickup, Place, Eat,
     Hearts, Sparkle, LevelUp, Firework, Lantern, Poof, Note, Teleport, Brush, PotPlop, PotServe, PlankCreak, BellDeep,
+    /// A companion's first trick, and the one that answers an emote.
+    Trick, SecondTrick,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -288,6 +338,22 @@ pub enum SelfUpdate {
     Favour(Id, Favour),
     /// Who is on the way to tea, or there. `None` when that is over.
     Tea(Option<Id>),
+    /// An exchange or a tale, heard to its end for the first time (`PlayerSave::heard`).
+    Heard(Id),
+    Walk { id: Id, times: u32 },
+    /// The walk you are on. `None` when it is over.
+    OnWalk(Option<OnWalk>),
+    /// The newest of the Bay Book since you were last here: at most three, sent once on coming in, and only if there are any.
+    Around(Vec<BookLine>),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct OnWalk {
+    pub id: Id,
+    /// Stops already behind you; as many as the walk has: on the way to its end.
+    pub stop: u32,
+    /// You asked, rather than came along.
+    pub asked: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -301,6 +367,8 @@ pub struct WorldInfo {
     pub race_board: BTreeMap<Id, Vec<(String, f32)>>,
     pub song_board: BTreeMap<Id, Vec<(String, u32)>>,
     pub big_dig: BigDig,
+    pub bay_task: BayTask,
+    pub party: Party,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -314,6 +382,10 @@ pub enum WorldUpdate {
     BigDig(BigDig),
     /// A neighbour has set out for tea in this player's burrow, or sits there. `None` when they are about their own day again.
     Tea { npc: Id, host: Option<PlayerId> },
+    BayTask(BayTask),
+    Party(Party),
+    /// A new line in the Bay Book.
+    Book(BookLine),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -360,7 +432,7 @@ pub enum EntityKind {
     DigSpot,
     /// Ripples: better fishing here.
     FishShadow { big: bool },
-    Companion { id: Id, owner: PlayerId, name: String },
+    Companion { id: Id, owner: PlayerId, name: String, /** Lives here, rather than following its owner */ home: bool },
     /// Ambient critters.
     Critter { kind: Id },
     /// One of a ranch's animals. `id` is `HerdAnimal::id`.
@@ -410,11 +482,13 @@ pub struct Dialogue {
     pub scene: Option<Id>,
     /// "Come to tea?" may be asked now (`HomeMsg::Invite`).
     pub tea: bool,
+    /// The walk they would go on now (`WalkMsg::Ask`).
+    pub walk: Option<Id>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum RaceMsg {
-    Countdown { course: Id, seconds: u32, racers: Vec<String> },
+    Countdown { course: Id, seconds: u32, racers: Vec<String>, /** The neighbour who runs along; not among the `racers` */ pacer: Option<(Id, Pace)> },
     Go { course: Id },
     Checkpoint { index: u32, total: u32, seconds: f32 },
     Finish { course: Id, seconds: f32, place: u32, /** 0 none, 1 bronze, 2 silver, 3 gold */ medal: u8, best: bool },
@@ -431,6 +505,31 @@ pub struct TradeState {
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TradeSide { pub pebbles: u32, pub items: Vec<Stack>, pub accepted: bool }
+
+/// Rows and characters a row that a bubble over a head has room for.
+pub const BUBBLE: (usize, usize) = (4, 24);
+/// The rows of a bubble with these words, however many that makes: a check may find that they are too many.
+pub fn bubble_rows(text: &str) -> Vec<String> {
+    let mut rows = vec![String::new()];
+    for w in text.split_whitespace() {
+        let last = rows.last_mut().expect("starts with one");
+        if !last.is_empty() && last.chars().count() + w.chars().count() > BUBBLE.1 { rows.push(w.to_string()); } else { if !last.is_empty() { last.push(' '); } last.push_str(w); }
+    }
+    rows
+}
+/// A page as bubbles, one after another, for whoever only listens. Breaks after a sentence if one ends in it.
+pub fn bubbles(page: &str) -> Vec<String> {
+    let words: Vec<&str> = page.split_whitespace().collect();
+    let (mut out, mut from) = (vec![], 0);
+    while from < words.len() {
+        let mut to = from + 1;
+        while to < words.len() && bubble_rows(&words[from..=to].join(" ")).len() <= BUBBLE.0 { to += 1; }
+        if to < words.len() && let Some(end) = (from..to).rev().find(|i| words[*i].ends_with(['.', '!', '?'])) { to = end + 1; }
+        out.push(words[from..to].join(" "));
+        from = to;
+    }
+    out
+}
 
 /// Chat, names and letters: trims, strips what cannot be seen (control and formatting characters, invisible
 /// letters, private use) and caps length. Only what can be read is left, so empty means empty.
@@ -478,8 +577,17 @@ mod tests {
     }
 
     #[test]
+    fn a_page_goes_into_bubbles_whole() {
+        let page = "It does that by itself, does it? Then what've I been doing with my shoulders all these years, and who is going to tell the rope that it was never needed, love?";
+        let b = bubbles(page);
+        assert_eq!(b[0], "It does that by itself, does it?");
+        assert!(b.iter().all(|b| bubble_rows(b).len() <= BUBBLE.0) && b.join(" ") == page, "{b:?}");
+        assert_eq!((bubbles("Rock."), bubbles("").len()), (vec!["Rock.".to_string()], 0));
+    }
+
+    #[test]
     fn welcome_round_trips() {
-        let m = ServerMsg::Welcome { you: 1, entity: 2, bay: "b".into(), save: Box::default(), world: WorldInfo::default() };
+        let m = ServerMsg::Welcome { you: 1, entity: 2, bay: "b".into(), save: Box::default(), world: Box::default() };
         assert_eq!(decode::<ServerMsg>(&encode(&m)).unwrap(), m);
     }
 

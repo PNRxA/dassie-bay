@@ -213,6 +213,8 @@ pub enum GameEvent {
     /// Two of the herd have an egg on the way.
     Paired,
     SceneSeen { scene: Id },
+    /// Had a paw in the day's task for the whole bay, which is done.
+    HelpedTheBay,
     DayStarted,
     Joined,
 }

@@ -52,7 +52,7 @@ pub fn update(g: &Game, zone: &str, idx: ObjectIdx) -> Option<CoopUpdate> {
 
 /// The companion trotting after this player, if it is out.
 fn companion(g: &Game, p: PlayerId, zone: &str) -> Option<EntityId> {
-    g.zones.get(zone)?.entities.values().find(|e| matches!(&e.kind, EntityKind::Companion { owner, .. } if *owner == p)).map(|e| e.id)
+    g.zones.get(zone)?.entities.values().find(|e| matches!(&e.kind, EntityKind::Companion { owner, home: false, .. } if *owner == p)).map(|e| e.id)
 }
 
 pub fn climb(g: &mut Game, p: PlayerId, idx: ObjectIdx) {

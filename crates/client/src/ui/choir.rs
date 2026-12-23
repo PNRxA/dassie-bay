@@ -22,7 +22,7 @@ pub struct Choir { song: Id, track: Option<String>, v: Rc<RefCell<View>>, playin
 impl Choir {
     pub fn new(song: &str, singers: Vec<String>, lead_in: f32, gentle: bool) -> Choir {
         let def = content().songs.get(song);
-        let empty = SongDef { id: song.into(), name: text::pretty(song), bpm: 100, difficulty: 1, track: String::new(), notes: vec![] };
+        let empty = SongDef { id: song.into(), name: text::pretty(song), bpm: 100, difficulty: 1, track: String::new(), notes: vec![], after_quest: None };
         let d = def.unwrap_or(&empty);
         Choir {
             song: song.into(), track: def.map(|d| d.track.clone()), playing: false, sent: false, results: None,

@@ -197,7 +197,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("hud_achievement", |u, s| msg(u, s, ServerMsg::Achievement("hooked".into()))),
     ("hud_race", |u, s| { msg(u, s, ServerMsg::Race(RaceMsg::Go { course: "belly_slide".into() })); msg(u, s, ServerMsg::Race(RaceMsg::Checkpoint { index: 3, total: 8, seconds: 21.4 })); }),
     ("hud_race_finish", |u, s| msg(u, s, ServerMsg::Race(RaceMsg::Finish { course: "belly_slide".into(), seconds: 41.27, place: 1, medal: 3, best: true }))),
-    ("hud_race_count", |u, s| msg(u, s, ServerMsg::Race(RaceMsg::Countdown { course: "belly_slide".into(), seconds: 3, racers: vec!["Juniper".into(), "Nia".into()] }))),
+    ("hud_race_count", |u, s| msg(u, s, ServerMsg::Race(RaceMsg::Countdown { course: "belly_slide".into(), seconds: 3, racers: vec!["Juniper".into(), "Nia".into()], pacer: None }))),
     ("hud_storm", |u, s| { s.world.weather = Weather::Storm; msg(u, s, ServerMsg::Sleeping { asleep: 1, total: 3 }); }),
     ("bag", |u, _| open(u, Bag::on(12))),
     ("bag_carry", |u, _| open(u, Bag::holding(16, 6))),
@@ -419,7 +419,7 @@ fn play_date(s: &mut ClientState) {
     s.zone.entities = s.entities.values().cloned().collect();
 }
 fn talk(pages: Vec<&str>) -> Dialogue {
-    Dialogue { npc: "tilly".into(), entity: None, pages: pages.into_iter().map(Into::into).collect(), mood: 1, offers: content().quests.values().filter(|q| q.giver == "tilly").take(1).map(|q| q.id.clone()).collect(), shop: Some("seed_stall".into()), can_gift: true, scene: None, tea: false }
+    Dialogue { npc: "tilly".into(), entity: None, pages: pages.into_iter().map(Into::into).collect(), mood: 1, offers: content().quests.values().filter(|q| q.giver == "tilly").take(1).map(|q| q.id.clone()).collect(), shop: Some("seed_stall".into()), can_gift: true, scene: None, tea: false, walk: None }
 }
 fn stock(shop: &str) -> Vec<StockLine> {
     let Some(d) = content().shops.get(shop) else { return vec![] };
@@ -467,7 +467,7 @@ fn sample() -> ClientState {
             Letter { id: 2, from: "Professor Dassington".into(), subject: "Your ammonite".into(), body: "It is magnificent.".into(), attached: vec![], read: true, day: 14 },
         ],
         home: Home { storage: Inventory { slots: storage }, ..Default::default() },
-        nest: Nest { egg: Some("speckled_egg".into()), laid_day: 15, companions: [("baby_trike".to_string(), "Biscuit".to_string()), ("seal_pup".to_string(), String::new()), ("star_sprite".to_string(), "Twinkle".to_string())].into(), following: Some("baby_trike".into()) },
+        nest: Nest { egg: Some("speckled_egg".into()), laid_day: 15, companions: [("baby_trike".to_string(), "Biscuit".to_string()), ("seal_pup".to_string(), String::new()), ("star_sprite".to_string(), "Twinkle".to_string())].into(), following: Some("baby_trike".into()), bonds: Default::default() },
         travel: m.map_or(Default::default(), |m| m.objects.iter().enumerate().filter(|(_, o)| o.kind.contains("travel")).map(|(i, _)| i as u32).enumerate().filter(|(n, _)| n % 3 != 2).map(|(_, i)| i).collect()),
         regions_seen: c.regions.keys().filter(|r| !["moonlit_lagoon", "ember_caves", "emberpeak"].contains(&r.as_str())).cloned().collect(),
         gear: ["flippers".to_string(), "lantern".to_string()].into(), play_seconds: 51234.0, ..Default::default()

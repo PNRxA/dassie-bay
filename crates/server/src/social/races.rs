@@ -49,8 +49,11 @@ pub fn ring(g: &mut Game, p: PlayerId, course: &str) {
     let r = &g.social.races.races[i];
     let racers: Vec<String> = r.racers.iter().map(|x| g.name(x.id)).collect();
     let seconds = (r.go.saturating_sub(g.tick) as u32).div_ceil(TICK_HZ);
-    for x in &r.racers { g.send(x.id, ServerMsg::Race(RaceMsg::Countdown { course: course.into(), seconds, racers: racers.clone() })); }
+    for x in &r.racers { g.send(x.id, ServerMsg::Race(RaceMsg::Countdown { course: course.into(), seconds, racers: racers.clone(), pacer: None })); }
 }
+
+/// Pace: who is to run along next time. The neighbour stays where they are yet.
+pub fn choose_pace(_g: &mut Game, _p: PlayerId, _pace: Option<Pace>) {}
 
 fn retire(g: &mut Game, i: usize, p: PlayerId) {
     g.social.races.races[i].racers.retain(|r| r.id != p);

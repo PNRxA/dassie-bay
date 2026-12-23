@@ -95,6 +95,7 @@ pub fn fixture() -> Content {
             {"id": "repair_bridge", "name": "Bridge", "desc": "", "pebbles": 100, "items": [["wood", 5]], "effect": "", "reward": {"pebbles": 50}},
         ])).into_iter().map(|d| (d.id.clone(), d)).collect(),
         achievements: Default::default(), dailies: Default::default(), festivals: Default::default(),
+        voices: Default::default(), tales: Default::default(), walks: Default::default(), bay_tasks: Default::default(),
         companions: list::<CompanionDef>(json!([
             {"id": "baby_raptor", "name": "Baby raptor", "desc": "", "egg": "mossy_egg", "perk": "speed", "flies": false},
         ])).into_iter().map(|d| (d.id.clone(), d)).collect(),

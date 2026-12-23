@@ -58,6 +58,34 @@ fn encore(f: &'static FestivalDef, year: u32) -> impl Iterator<Item = (&'static 
     })
 }
 
+/// Who is with us and what they are up to: companions doing their tricks, or asleep at home. Hears every message (`World::on_msg`).
+#[derive(Default)]
+pub(super) struct Company { /** Which trick, and since when. */ tricks: HashMap<EntityId, (u8, f64)> }
+
+impl Company {
+    pub(super) fn on_msg(&mut self, m: &ServerMsg, now: f64) {
+        match m {
+            ServerMsg::Welcome { .. } | ServerMsg::EnterZone(_) => self.tricks.clear(),
+            ServerMsg::EntityLeave(id) => { self.tricks.remove(id); }
+            ServerMsg::Fx { fx: fx @ (Fx::Trick | Fx::SecondTrick), entity: Some(e), .. } => { self.tricks.insert(*e, (if *fx == Fx::Trick { 1 } else { 2 }, now)); }
+            _ => {}
+        }
+    }
+
+    /// The picture of a companion that is neither standing nor trotting, if it has one: `<id>_trick_1`, `_trick_2`, `_sleep`.
+    pub(super) fn antics(&mut self, art: &mut Art, e: &EntityInfo, pose: Pose, now: f64) -> Option<((Rid, crate::atlas::Frame), i32)> {
+        let EntityKind::Companion { id, .. } = &e.kind else { return None };
+        if let Some((which, since)) = self.tricks.get(&e.id).copied() {
+            // Once through, and back to what it was doing.
+            if let Some(f) = art.frame("critters", &format!("{id}_trick_{which}")) && let i = frame_at(f.1, now - since) && i < f.1.n { return Some((f, i)); }
+            self.tricks.remove(&e.id);
+        }
+        if pose.anim != Anim::Sleep { return None; }
+        art.frame("critters", &format!("{id}_sleep")).map(|f| (f, anim_i(f.1, now as f32)))
+    }
+}
+fn frame_at(f: crate::atlas::Frame, t: f64) -> i32 { (t * if f.fps > 0.0 { f.fps as f64 } else { 6.0 }) as i32 }
+
 /// Finds each piece a place around the middle that one could walk to: on dry ground, with nothing else on it, and in full view.
 /// `drawn`: the picture of a map object, in px from its own lower left corner. `tall`: height of a piece's picture in px.
 fn set_out(f: &'static FestivalDef, year: u32, map: &WorldMap, blocked: &Blocked, done: &dyn Fn(&str) -> bool, drawn: &dyn Fn(&str) -> Option<Rect2>, tall: &dyn Fn(&str) -> f32) -> Vec<Extra> {

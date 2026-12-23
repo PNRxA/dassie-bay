@@ -9,7 +9,7 @@ pub type PlayerId = u32;
 
 /// Layout of the save file. An older game would silently drop the fields it doesn't know, so it refuses files with a
 /// higher number. Raise it whenever anything here gets a field (`tests/saves.rs` notices), with an entry in the server's `MIGRATIONS`.
-pub const SAVE_VERSION: usize = 4;
+pub const SAVE_VERSION: usize = 5;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -132,7 +132,29 @@ impl Default for Home {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Nest { pub egg: Option<Id>, pub laid_day: u32, pub companions: BTreeMap<Id, String /* nickname */>, pub following: Option<Id> }
+pub struct Nest { pub egg: Option<Id>, pub laid_day: u32, pub companions: BTreeMap<Id, String /* nickname */>, pub following: Option<Id>, pub bonds: BTreeMap<Id, Bond> }
+
+/// How well a companion and its owner know each other. Never falls. The days are the last ones on which each thing counted.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Bond {
+    /// 0..=`FRIEND_BOND`
+    pub points: u32,
+    pub petted: Option<u32>,
+    pub treated: Option<u32>,
+    pub played: Option<u32>,
+    /// Followed about for a day.
+    pub walked: Option<u32>,
+    /// Brought something.
+    pub brought: Option<u32>,
+}
+pub const FRIEND_BOND: u32 = 100;
+/// Points from which each stage begins: the first trick, bringing things, the second trick, a letter and a bed.
+pub const BOND_STAGES: [u32; 5] = [0, 10, 25, 45, 70];
+impl Bond {
+    /// 0..=4, an index into `BOND_STAGES`.
+    pub fn stage(&self) -> u32 { BOND_STAGES.iter().rposition(|p| self.points >= *p).unwrap_or(0) as u32 }
+}
 
 /// One line in a visitors' book.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -254,6 +276,14 @@ pub struct PlayerSave {
     pub visits_due: u32,
     /// Quests of the kind `Favour` done so far. They come back every year and never enter `quests.done`.
     pub favours: BTreeMap<Id, Favour>,
+    /// Exchanges and tales heard to the end.
+    pub heard: BTreeSet<Id>,
+    /// Walk -> times walked to its end.
+    pub walks: BTreeMap<Id, u32>,
+    /// Day of the last walk they asked for and finished.
+    pub walked_day: Option<u32>,
+    /// The bay's day when last here, for what the Bay Book has to tell since. 0: not known, so nothing is said.
+    pub book_day: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -274,6 +304,7 @@ impl Default for PlayerSave {
             regions_seen: Default::default(), contributed: Default::default(), project_rewards: Default::default(),
             festival_done: Default::default(), gear: Default::default(), play_seconds: 0.0, donated: Default::default(),
             ranch: Default::default(), treasure: None, scenes: Default::default(), keepsakes: Default::default(), arrived_day: None, visits_due: 0, favours: Default::default(),
+            heard: Default::default(), walks: Default::default(), walked_day: None, book_day: 0,
         }
     }
 }
@@ -337,4 +368,85 @@ pub struct WorldSave {
     pub big_dig: BigDig,
     /// What is in the big pots right now, and whose it is. After a restart it goes back to them.
     pub in_pots: Vec<(PlayerId, Id)>,
+    /// What is left of the shuffled deck of tales, the next one last.
+    pub tales: Vec<Id>,
+    /// Day of the last tale by the fire.
+    pub tale_day: Option<u32>,
+    pub bay_task: BayTask,
+    /// Oldest first.
+    pub book: Vec<BookLine>,
+    pub party: Party,
+}
+
+/// Today's job for the whole bay.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BayTask {
+    /// `BayTaskDef` id. `None`: there is none today.
+    pub id: Option<Id>,
+    pub day: u32,
+    pub count: u32,
+    /// How many it takes, for as many as were here today.
+    pub needed: u32,
+    /// Who was here today.
+    pub here: BTreeSet<PlayerId>,
+    /// Who did at least one.
+    pub by: BTreeSet<PlayerId>,
+    pub done: bool,
+}
+
+/// What a festival's people finish together.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Party {
+    /// Which festival, in which year of the bay, the rest is about.
+    pub festival: Option<Id>,
+    pub year: u32,
+    /// Of `needed()`, neighbours' share included.
+    pub count: u32,
+    /// The neighbours' share: never more than half.
+    pub cast: u32,
+    /// Players who have been on the grounds today.
+    pub here: BTreeSet<PlayerId>,
+    /// Players who did at least one.
+    pub by: BTreeSet<PlayerId>,
+    pub full: bool,
+}
+impl Party {
+    pub fn needed(&self) -> u32 { (8 + 4 * self.here.len() as u32).clamp(12, 40) }
+}
+
+/// One line in the Bay Book. The words are templates on the client.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookLine {
+    /// Counted in dawns.
+    pub day: u32,
+    pub kind: BookKind,
+    /// Project, item, wing, companion, course, song, festival or task it is about.
+    pub what: Id,
+    /// A player's name; empty if it was everybody.
+    pub who: String,
+    /// How many had a paw in it, or which quarter.
+    pub n: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BookKind {
+    /// The first page of a bay that was there before the book.
+    #[default] Opening,
+    Project,
+    /// `n` quarters of one.
+    Quarter,
+    /// First of its kind in the museum.
+    Museum,
+    Wing,
+    BigDig,
+    Newcomer,
+    Course,
+    Song,
+    Festival,
+    BayTask,
+    Hatched,
 }

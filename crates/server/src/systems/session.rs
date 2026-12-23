@@ -55,7 +55,7 @@ pub fn join(g: &mut Game, p: PlayerId, out: Outbox) -> bool {
         let entity = g.new_entity();
         g.players.insert(p, Player::new(save, entity, out));
     }
-    let world = world_info(g);
+    let world = Box::new(world_info(g));
     let Some(pl) = g.players.get(&p) else { return false };
     let (zone, x, y) = (pl.save.zone.clone(), pl.body.x, pl.body.y);
     pl.out.send(ServerMsg::Welcome {
@@ -136,6 +136,7 @@ pub fn world_info(g: &Game) -> WorldInfo {
     WorldInfo {
         time: w.time, weather: w.weather, festival: social::festivals::current(g), projects: w.projects.clone(),
         museum: w.museum.clone(), players: g.player_infos(), race_board: w.race_board.clone(), song_board: w.song_board.clone(), big_dig: w.big_dig.clone(),
+        bay_task: w.bay_task.clone(), party: w.party.clone(),
     }
 }
 
