@@ -19,7 +19,7 @@ const FAR: usize = 18;
 /// A little beyond the view radius, so nobody pops in or out at the edge.
 const SIGHT: f32 = VIEW_RADIUS + 4.0;
 /// Neighbours manage any terrain a player can with all the gear.
-const CAPS: MoveCaps = MoveCaps { speed: 1.0, swim: 1.0, deep: true, climb: true };
+pub(super) const CAPS: MoveCaps = MoveCaps { speed: 1.0, swim: 1.0, deep: true, climb: true };
 const MAX_VISITS: usize = 60_000;
 /// The same for a few steps of wandering.
 const STROLL_VISITS: usize = 300;
@@ -553,7 +553,7 @@ fn potter(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, visits:
     }
 }
 
-fn towards(dx: f32, dy: f32) -> Facing {
+pub(super) fn towards(dx: f32, dy: f32) -> Facing {
     if dx.abs() > dy.abs() { if dx > 0.0 { Facing::Right } else { Facing::Left } } else if dy < 0.0 { Facing::Up } else { Facing::Down }
 }
 

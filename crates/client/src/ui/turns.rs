@@ -26,7 +26,7 @@ macro_rules! windows { ($($claim:ident: $($w:ident)*;)*) => {
 } }
 windows! {
     Page: Bag Craft Quests Map Neighbours Collection Journal Players Online Dialogue Shop Desk Project Dailies Mail Letter Nest Storage Gift Wardrobe Homes Upgrade
-        Guestbook Pot Ranches Shed Nursery Travel Songs SongResults Sign Pause Settings Confirm Note Credits Emotes Asleep;
+        Guestbook Pot Ranches Shed Nursery Travel Flag Songs SongResults Sign Pause Settings Confirm Note Credits Emotes Asleep;
     Polite: Treasure;
     Moment: Scene Fishing Song Trade;
     Door: Title Connecting Reconnecting Failed;

@@ -24,7 +24,7 @@ struct Toast { icon: Option<String>, text: String, colour: Color, born: f64 }
 pub struct Fanfare { pub icon: String, pub over: String, pub title: String, pub sub: String, pub rewards: Vec<(String, String)>, pub portrait: bool, pub sfx: &'static str }
 
 #[derive(Default)]
-struct Race { course: Id, countdown: Option<(f64, u32)>, started: Option<f64>, passed: (u32, u32), split: Option<(f64, f32)> }
+struct Race { course: Id, /** Who runs along, in words. */ along: Option<String>, countdown: Option<(f64, u32)>, started: Option<f64>, passed: (u32, u32), split: Option<(f64, f32)> }
 
 struct Gain { item: Id, count: u32, at: f64 }
 
@@ -236,16 +236,19 @@ impl Hud {
                 }
             }
             ServerMsg::Sleeping { asleep, total } => self.st.borrow_mut().sleeping = (*asleep > 0).then_some((*asleep, *total)),
-            ServerMsg::Race(r) => self.race(r),
+            ServerMsg::Race(r) => self.race(r, s),
             _ => {}
         }
     }
 
-    fn race(&mut self, r: &RaceMsg) {
+    fn race(&mut self, r: &RaceMsg, s: &ClientState) {
         match r {
-            RaceMsg::Countdown { course, seconds, .. } => {
+            RaceMsg::Countdown { course, seconds, racers, pacer } => {
                 push(Queued::Sfx("countdown"));
-                self.st.borrow_mut().race = Some(Race { course: course.clone(), countdown: Some((now(), *seconds)), ..Default::default() });
+                let mut others: Vec<String> = racers.iter().filter(|n| racers.len() > 1 && **n != s.me.name).cloned().collect();
+                if let Some((npc, pace)) = pacer { others.push(format!("{} ({})", content().npcs.get(npc).map_or(npc.as_str(), |n| &n.name), super::screens::pace_word(*pace))); }
+                let along = (!others.is_empty()).then(|| format!("with {}", text::list(&others, "and")));
+                self.st.borrow_mut().race = Some(Race { along, course: course.clone(), countdown: Some((now(), *seconds)), ..Default::default() });
             }
             RaceMsg::Go { course } => {
                 push(Queued::Sfx("race_go"));
@@ -709,6 +712,7 @@ fn race(p: &mut Painter, w: f32, h: f32, r_: &Race) {
         p.disc(w / 2.0, y, 22.0 - k.min(1.0) * 4.0, fade(col::DARK, 0.7));
         p.title_oc(w / 2.0, y - 6.0, &n.to_string(), col::GOLD, col::BARK);
         p.text_oc(w / 2.0, y - 36.0, "Ready…", col::CREAM, col::DARK);
+        if let Some(a) = &r_.along { p.text_oc(w / 2.0, y + 28.0, &fitted(a, w - 40.0, &width), col::CREAM, col::DARK); }
     } else if t < 1.0 && r_.started.is_some() { p.title_oc(w / 2.0, (h * 0.27).round() - 6.0, "Go!", col::GOLD, col::BARK); }
 }
 

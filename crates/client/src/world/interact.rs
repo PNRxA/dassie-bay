@@ -60,6 +60,12 @@ impl World {
     /// The big pot has a panel of its own, which opens without asking the server.
     pub fn is_pot(&self, i: ObjectIdx) -> bool { self.props.get(i as usize).is_some_and(|p| p.def.is_some_and(|d| d.interact == Interact::Pot)) }
 
+    /// The course of this flag, if there is somebody to run along. In a race the flag is for giving up.
+    pub fn flag(&self, i: ObjectIdx) -> Option<Id> {
+        let Interact::RaceFlag { course } = &self.props.get(i as usize)?.def?.interact else { return None };
+        content().courses.get(course).filter(|c| c.pacer.is_some() && self.race.is_none()).map(|c| c.id.clone())
+    }
+
     pub fn begin_place(&mut self, from: SlotRef, s: &ClientState) {
         let Some(st) = stack_at(s, from) else { return };
         if !matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. })) { return; }

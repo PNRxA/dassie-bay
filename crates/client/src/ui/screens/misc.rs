@@ -307,7 +307,7 @@ pub struct SongPicker { sel: Pick<Id> }
 impl Screen for SongPicker {
     fn window(&self) -> Window { Window::Songs }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
-        let mut songs: Vec<&SongDef> = content().songs.values().collect();
+        let mut songs: Vec<&SongDef> = content().songs.values().filter(|s| s.after_quest.as_ref().is_none_or(|q| cx.s.me.quests.done.contains(q))).collect();
         songs.sort_by_key(|s| (s.difficulty, s.name.clone()));
         self.sel.always(|_| true, songs.first().map(|s| s.id.clone()));
         let rows: Kids = songs.iter().map(|d| {

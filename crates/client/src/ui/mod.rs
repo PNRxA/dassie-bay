@@ -278,6 +278,7 @@ impl Ui {
         out
     }
 
+    pub fn open_flag(&mut self, idx: ObjectIdx, course: Id) { self.core.nav.push(Nav::Open(Box::new(screens::Flag::new(idx, course)))); }
     pub fn open_pot(&mut self, idx: ObjectIdx) { self.core.nav.push(Nav::Open(Box::new(screens::BigPot::new(idx)))); }
 
     pub fn update(&mut self, s: &ClientState, dt: f64) {
