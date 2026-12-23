@@ -13,6 +13,7 @@ then a bed skips to 06:00. The timeline assumes the player sleeps soon after dar
 3. Every step says where, from the plaza. The map pins the neighbour; the tracker names who would like a word next, and where they are
    at this hour (or until when they sleep). Side quests never take the story's place there. When the story waits for a project, the tracker
    and the map say what the project still needs and where its board is.
+   Whoever arrives at night is not left standing at a closed door: Bronwyn, Nibbles and Granny stay up for a player whose first quest sends them there (`late` on a step).
 4. Something small and lovely that nobody asked for, early.
 
 ## Minute by minute

@@ -150,6 +150,20 @@ def places(totals):
     return L
 
 
+def bills(totals):
+    """What the dear projects ask of a bay of one, two and more: `ProjectDef::gift` and `asked` in crates/shared/src/content.rs."""
+    dear = [p for p in load("projects") if p.get("helpers")]
+    if not dear: return []
+    sizes = (1, 2, 3, 6)
+    late = totals[-1]
+    asked = lambda p, n: p["pebbles"] - len(p["helpers"]) * (p["pebbles"] // (8 * n) // 10 * 10)
+    L = ["", "| With the neighbours' help, pebbles | Price | " + " | ".join(f"Asked of {'one' if n == 1 else n}" for n in sizes) + " | Days for one player | For three |", "|---|" + "---:|" * (len(sizes) + 3)]
+    rows = [(p["name"], p["pebbles"], [asked(p, n) for n in sizes]) for p in dear]
+    rows.append(("**Together**", sum(r[1] for r in rows), [sum(r[2][i] for r in rows) for i in range(len(sizes))]))
+    for name, price, ask in rows: L.append(f"| {name} | {price:,} | " + " | ".join(f"{a:,}" for a in ask) + f" | {ask[0] / late:.1f} | {ask[2] / late / 3:.1f} |")
+    return L
+
+
 def extras(res):
     """What the later parts of the game pay beside the table above: nobody does all of it every day."""
     L = []
@@ -266,6 +280,7 @@ def main():
     paws = [SMALL_PAWS * by_hand(st, nodes) for st in STAGES]
     L += ["", "| Small paws, pebbles per day | " + " | ".join(s["name"].split(":")[0] for s in STAGES) + " |", "|---|" + "---:|" * len(STAGES)]
     L.append("| One more, one time in four | " + " | ".join(str(round(x)) for x in paws) + " |")
+    L += bills(totals)
     L += places(totals)
     L += extras(res)
     text = "\n".join(L)

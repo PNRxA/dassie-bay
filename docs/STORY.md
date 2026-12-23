@@ -113,12 +113,18 @@ Moss does Nibbles' books. Pip and Twitch are best friends. Rexford and Stig swap
 - A `complete` line is read at any hour, wherever its neighbour is, with the project standing or not: no "tonight", no "over there", unless a `meet` makes it so.
 - **Chapters** (`"chapter": true`) are side stories as long as an act. The tracker offers them after the main story and before errands.
 - `festival_after` on a neighbour is the quest that has to be finished before they come up for festivals: nobody is met there before their own introduction.
-- **Scenes** (`content/scenes`): one for a neighbour, at ten hearts and after their third quest. The player never speaks except through one choice,
+- **Scenes** (`content/scenes`): one for a neighbour (besides those about a project, below), at ten hearts and after their third quest. The player never speaks except through one choice,
   whose reply is the neighbour's own. Both options are kind; neither is better. Every option has a line with `after_scene`, so that the neighbour remembers.
   A scene is about one small thing (a second chair, a second hook, half an inch on a wall), and it stops before anybody explains it.
   All 26 neighbours have theirs: the first nine in `scenes.json`, the rest in `moments.json`. Read a few on both sides of a new one: no two open, turn or end alike.
   A scene may put a few `props` on its own stage, furniture on whole tiles from the spot, when it is about that thing (Granny's wool, the third stool). It must
   make sense without them. Dinosaurs are two and a half tiles wide: leave two tiles between one and whoever it talks to, or they stand in each other.
+- **While the bay saves.** `"moon_gate@1"` to `"moon_gate@3"` stand wherever a project can: a quarter, half and three quarters of the pebbles are there (and all of them once it is finished).
+  A line about work on its way has `after_project` with such a mark and `until_project` with a later one, or the project itself: nobody says "nearly" of what is done. A map object may have them too,
+  so that there is something to see, and it goes when the next one takes its place. A project's three `helpers` each put something in at their quarter, with a word that fits in a notice.
+- **Scenes about a project** (`"project": "moon_gate@1"`, in `scenes/projects.json`): one for each quarter of the Moon Gate and the baobab, each with a different host, at level 0, after the quest that begins
+  the work. They are offered from their quarter until the project is finished, once, to each player for themselves: somebody who was away finds them waiting, and when the work is over they are gone.
+  So they may be seen in any order, or not at all: nothing in one leans on another or on how it ends, no sum is named, and the hour is the scene's own. The host may have a scene at ten hearts as well.
 - **Tea** (`tea` on a line): four for a neighbour, said only at tea in somebody's burrow. One `""`, true of any room; three about a piece (`mirror`) or a kind of
   piece (`tag:potted`) that nobody else would notice in that way. A guest never judges the room, never says who made or bought a thing, and never counts on another piece.
   One piece with the tag is enough for the line, so it must be true of every one of them. `book`, `plant` and `cozy` are too wide (a globe, a wreath, a candle):

@@ -34,14 +34,17 @@ latecomer's words fitted what had already been built. The rest of the story was 
   nor the bay at the last song or the supper: they gather now. Marlow and Dulse came to festivals before anybody had met them. Many lines were wrong at another hour or place.
 - **Order.** The Sunken Garden is a chapter, offered before errands.
 
-No price was changed.
+No price was changed in this pass.
 
-## Suggestions, not made
-1. **Act 6 costs 62,000 pebbles in two bills**, after 14,000 for the ferry. For a bay of one that is most of the game's length with hardly any story in it. Either let a small bay pay less,
-   or put a scene at every quarter of the Moon Gate and the baobab.
-2. The springs come straight after the mine: 15,000 pebbles in one act. One of the two could ask for more material and less money.
-3. "Give all" at a board empties the purse without asking. Something given before the quest begins does not count for it.
-4. Story treasures go to the post when the bag is full, which is easy to miss.
-5. Hardwood, and moonflowers (at night only, about three a night), need a hint about where else to get them.
-6. A newcomer who arrives at night finds Bronwyn asleep.
-7. About thirty quests are open late in the game. The book could fold errands away.
+## Suggestions, and what became of them
+1. **Act 6 costs 62,000 pebbles in two bills**, after 14,000 for the ferry, with hardly any story in it. *Done, both ways:* at every quarter of the Moon Gate and the baobab the site changes, a neighbour has
+   something to show, and another puts pebbles in, more in a small bay (`docs/BALANCE.md`). The springs and the ferry have the help and something to talk about, and no scenes.
+2. The springs come straight after the mine: 15,000 pebbles in one act. *Left as they are:* with the neighbours' help a bay of one pays 5,640 of the 9,000. Asking for more material would
+   have made the springs dearer for a bay that is in the middle of them.
+3. "Give all" at a board emptied the purse without asking. *Done:* the board asks when less than a tenth would be left. Something given before the quest begins now counts for it.
+4. Story treasures went to the post when the bag was full, which was easy to miss. *Done:* a notice says what went there.
+5. Hardwood and moonflowers needed a hint about where to get them. *Done:* on the boards and in the steps that ask for them.
+6. A newcomer who arrived at night found Bronwyn asleep. *Done:* Bronwyn, Nibbles and Granny stay up for whoever is sent to them in the first quest.
+7. About thirty quests are open late in the game. *Done:* a long book folds away its errands and favours, except what is followed or can be handed in.
+
+None of this has been played from start to end. The days above are from before it.

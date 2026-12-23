@@ -81,6 +81,14 @@ Racing and singing in full, gold and top scores every time: at most 528 a day, t
 |---|---:|---:|---:|---:|
 | One more, one time in four | 45 | 36 | 29 | 29 |
 
+| With the neighbours' help, pebbles | Price | Asked of one | Asked of 2 | Asked of 3 | Asked of 6 | Days for one player | For three |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| The Hot Springs | 9,000 | 5,640 | 7,320 | 7,890 | 8,460 | 1.6 | 0.7 |
+| The Ferry "Second Helping" | 14,000 | 8,750 | 11,390 | 12,260 | 13,130 | 2.5 | 1.2 |
+| The Moon Gate | 22,000 | 13,750 | 17,890 | 19,270 | 20,650 | 3.9 | 1.8 |
+| The Great Baobab | 40,000 | 25,000 | 32,500 | 35,020 | 37,510 | 7.1 | 3.3 |
+| **Together** | 85,000 | 53,140 | 69,100 | 74,440 | 79,750 | 15.0 | 7.0 |
+
 | After the Great Baobab | Pebbles | Materials would sell for | Days for one player | For three |
 |---|---:|---:|---:|---:|
 | The Lookout Terrace | 8,000 | 560 | 2.4 | 0.8 |
@@ -115,6 +123,11 @@ scene: about the same as fishing for somebody who has settled in, and less than 
 the first week, which is meant kindly. The ranch is about a tenth of a day's income for a minute's work, and it waits: nothing is lost by staying away, and
 baskets stop at three rounds. The first tuftback comes with the paddock and the next egg with the quest, so nobody has to buy a whole herd. Bigger paddocks
 are a luxury: tier 2 takes about two seasons to earn back and tier 3 four or five. They are for people who want more animals, not more pebbles. A chest from a torn map is worth about 320, and holds one for each of the two who joined the halves.
+**The dear projects** (the springs, the ferry, the Moon Gate and the baobab) suit the size of the bay. At a quarter, at half and at three quarters of the pebbles a neighbour
+puts something in as well: together three eighths of the price for somebody who lives there alone, half of that for two, a third for three. The days in the table are of everything one player earns.
+Who counts is settled by the first gift and never again: whoever gives it, and everybody who has spent an hour in the bay and was there in the last two weeks of its days. A visitor therefore makes
+nothing dearer, moving in or out later changes nothing, and nobody is ever asked for more than the price on the board. What has been given stays given. A project begun in 0.1.0 is
+settled when somebody next comes by, and gets what the neighbours would have brought by then. Materials are the same for everybody.
 **Favours** pay what the thing would sell for, a quarter more, and 40 for the walk; where nothing is handed over, 60. Each neighbour asks once a season, so buying
 what they want and bringing it is a kindness to yourself and not a trade: about 57 is left of each, and at most 150 a day for somebody who misses nobody. No hand-in sells for more
 than 290, and each can be found, grown or made in the season that asks for it (tested). **Small paws**, the hyraxes' one more in four, are worth 25 to 45 a day, most in the first week.
