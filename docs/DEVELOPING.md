@@ -91,10 +91,11 @@ stops when a crate comes under a licence it doesn't know yet. The macOS app is s
 (their output must be what is committed), every screen of the interface, an exported Linux game played for a few seconds (the pictures of
 both are attached to the run), and the server image.
 
-`release.yml` runs on tags, does all of that again first, and checks the version numbers. To release:
+`release.yml` does all of that again first, and checks the version numbers. To release:
 1. Set the version in `Cargo.toml`, `game/project.godot` and the macOS entries of `game/export_presets.cfg`. If network messages changed,
    raise `PROTOCOL_VERSION`.
 2. Write the release notes in `docs/releases/<version>.md`. Landing them on `main` starts a rehearsal, as does starting *Release* by hand
    from the Actions page. It builds everything and publishes nothing.
-3. Push the tag, such as `v0.2.0`. It must match `Cargo.toml`. The run builds clients and servers for the three systems, creates the GitHub
-   release, and pushes the server image.
+3. Start *Release* on `main` from the Actions page with *publish* ticked. If everything succeeds it makes the tag and the release, with
+   clients and servers for the three systems, and pushes the server image. Pushing the tag, such as `v0.2.0`, or publishing a release with
+   that tag on GitHub's page does the same.
