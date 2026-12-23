@@ -49,6 +49,8 @@ impl Friend { pub fn level(&self) -> u32 { (self.points / 100).min(10) } }
 pub struct QuestProgress {
     pub step: usize,
     pub count: u32,
+    /// Of the count, what friends beside them did.
+    pub company: u32,
     /// All steps done: talk to the turn-in NPC.
     pub ready: bool,
 }
@@ -65,7 +67,7 @@ pub struct Quests {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct DailyTask { pub id: Id, pub count: u32, pub claimed: bool }
+pub struct DailyTask { pub id: Id, pub count: u32, pub claimed: bool, /** Of the count, what friends beside them did. */ pub company: u32 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

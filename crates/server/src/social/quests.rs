@@ -1,5 +1,5 @@
 //! Quest offers, progress and turn-in.
-use super::{bag, dialogue, goals, npc, rewards};
+use super::{bag, dialogue, goals, npc, paws, rewards};
 use crate::game::*;
 use crate::systems::zones;
 use dassie_shared::*;
@@ -48,16 +48,26 @@ pub fn tick(g: &mut Game) {
 
 pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) {
     // Conversations and presents are handled in `on_talk` and `on_gift`, which also have the words for them.
-    if matches!(e, GameEvent::Talked { .. } | GameEvent::Gifted { .. }) { return; }
+    if !matches!(e, GameEvent::Talked { .. } | GameEvent::Gifted { .. }) { happened(g, p, e, false); }
+}
+/// A friend beside them did something. True if it counted.
+pub fn beside(g: &mut Game, p: PlayerId, e: &GameEvent) -> bool { happened(g, p, e, true) }
+
+/// `company`: it was a friend who did it.
+fn happened(g: &mut Game, p: PlayerId, e: &GameEvent, company: bool) -> bool {
     let c = g.c;
     let mut changed = false;
     for id in active(g, p) {
         let Some((step, pr)) = current(c, g, p, &id) else { continue };
+        if company && !paws::counts(&step.goal) { continue; }
         let now = goals::advance(g, p, &step.goal, pr.count, e);
+        if company && now == pr.count { continue; }
         if now != pr.count { changed = true; set_count(g, p, &id, now); }
+        if company && let Some(q) = g.save_mut(p).and_then(|s| s.quests.active.get_mut(&id)) { q.company += now - pr.count; }
         changed |= settle(g, p, &id);
     }
     if changed { sync(g, p); }
+    changed
 }
 
 pub fn on_join(g: &mut Game, p: PlayerId) {
@@ -197,7 +207,7 @@ fn will_take(g: &Game, p: PlayerId, npc: &str, what: &str, n: u32) {
 }
 
 fn next_step(g: &mut Game, p: PlayerId, id: &str) {
-    if let Some(q) = g.save_mut(p).and_then(|s| s.quests.active.get_mut(id)) { q.step += 1; q.count = 0; }
+    if let Some(q) = g.save_mut(p).and_then(|s| s.quests.active.get_mut(id)) { (q.step, q.count, q.company) = (q.step + 1, 0, 0); }
 }
 
 /// Is one of their quests waiting for this to be done together?

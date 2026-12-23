@@ -107,6 +107,7 @@ impl Screen for Players {
             cards.push(tinted_card(if mine { col::CREAM } else { hex(0xf6e4b8) }, hex(0xe2c796), row_of(6, row)));
         }
         let mut side: Kids = vec![hc(&s.bay, col::WOOD), dim(&format!("{} here now", text::cap(&match s.world.players.len() { 1 => "just you".to_string(), n => n.to_string() })))];
+        if s.world.players.len() > 1 { side.push(para("Many paws: gather, water, chop or dig side by side, and it counts for you both.", wide(134.0), col::TEAL)); }
         let online = cx.online.clone();
         let code = online.host.as_ref().and_then(|h| h.code.clone());
         match &cx.hosting {

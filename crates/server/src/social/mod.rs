@@ -41,6 +41,7 @@ pub mod walks;
 pub mod party;
 pub mod baytask;
 pub mod book;
+mod paws;
 #[cfg(test)]
 mod playthrough;
 
@@ -74,10 +75,11 @@ pub struct State {
     pub party: party::State,
     pub baytask: baytask::State,
     pub book: book::State,
+    pub paws: paws::State,
 }
 
 macro_rules! each {
-    ($f:ident($($a:expr),*)) => {{ npc::$f($($a),*); dialogue::$f($($a),*); quests::$f($($a),*); dailies::$f($($a),*); achievements::$f($($a),*); rewards::$f($($a),*); shops::$f($($a),*); crafting::$f($($a),*); museum::$f($($a),*); projects::$f($($a),*); mail::$f($($a),*); trade::$f($($a),*); festivals::$f($($a),*); songs::$f($($a),*); races::$f($($a),*); companions::$f($($a),*); buffs::$f($($a),*); sleep::$f($($a),*); travel::$f($($a),*); ranch::$f($($a),*); coop::$f($($a),*); scenes::$f($($a),*); voices::$f($($a),*); tales::$f($($a),*); walks::$f($($a),*); party::$f($($a),*); baytask::$f($($a),*); book::$f($($a),*); }};
+    ($f:ident($($a:expr),*)) => {{ npc::$f($($a),*); dialogue::$f($($a),*); quests::$f($($a),*); dailies::$f($($a),*); achievements::$f($($a),*); rewards::$f($($a),*); shops::$f($($a),*); crafting::$f($($a),*); museum::$f($($a),*); projects::$f($($a),*); mail::$f($($a),*); trade::$f($($a),*); festivals::$f($($a),*); songs::$f($($a),*); races::$f($($a),*); companions::$f($($a),*); buffs::$f($($a),*); sleep::$f($($a),*); travel::$f($($a),*); ranch::$f($($a),*); coop::$f($($a),*); scenes::$f($($a),*); voices::$f($($a),*); tales::$f($($a),*); walks::$f($($a),*); party::$f($($a),*); baytask::$f($($a),*); book::$f($($a),*); paws::$f($($a),*); }};
 }
 
 pub fn tick(g: &mut Game) {
@@ -102,8 +104,9 @@ pub fn tick(g: &mut Game) {
     timed(g, "party", party::tick);
     timed(g, "baytask", baytask::tick);
     timed(g, "book", book::tick);
+    timed(g, "paws", paws::tick);
 }
-pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) { each!(on_event(g, p, e)) }
+pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) { each!(on_event(g, p, e)); paws::share(g, p, e); }
 pub fn on_join(g: &mut Game, p: PlayerId) { each!(on_join(g, p)) }
 pub fn on_leave(g: &mut Game, p: PlayerId) { each!(on_leave(g, p)) }
 pub fn on_new_day(g: &mut Game) { each!(on_new_day(g)) }

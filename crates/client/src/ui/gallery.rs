@@ -448,7 +448,7 @@ fn sample() -> ClientState {
     for (i, d) in c.items.values().filter(|d| matches!(d.kind, ItemKind::Furniture { .. } | ItemKind::Mineral)).take(34).enumerate() { storage[i + i / 9] = Some(st(&d.id, 1 + (i as u32 * 7) % 9)); }
     let look_me = look(Species::Hyrax, 2, &[(WearSlot::Head, "straw_hat")]);
     let friends: BTreeMap<Id, Friend> = c.npcs.keys().enumerate().filter(|(_, n)| *n != "rexford").take(17).chain(c.npcs.keys().enumerate().filter(|(_, n)| *n == "tilly")).map(|(i, n)| (n.clone(), Friend { points: if n == "tilly" { 362 } else { (i as u32 * 157) % 1010 }, met: true, talked_day: Some(16), gifted_day: None, rewards_claimed: Default::default() })).collect();
-    let quests = Quests { active: c.quests.keys().take(4).enumerate().map(|(i, q)| (q.clone(), QuestProgress { step: 0, count: i as u32, ready: i == 2 })).collect(), done: c.quests.keys().skip(4).take(5).cloned().collect(), tracked: c.quests.keys().next().cloned(), ..Default::default() };
+    let quests = Quests { active: c.quests.keys().take(4).enumerate().map(|(i, q)| (q.clone(), QuestProgress { count: i as u32, ready: i == 2, company: i as u32 / 2, ..Default::default() })).collect(), done: c.quests.keys().skip(4).take(5).cloned().collect(), tracked: c.quests.keys().next().cloned(), ..Default::default() };
     let found: BTreeMap<Id, (u32, f32)> = c.items.values().enumerate().filter(|(i, d)| c.wing(&d.id).is_some() && (i % 3 != 1 || d.id == "mackerel") && d.id != "luna_moth").map(|(i, d)| (d.id.clone(), (1 + i as u32 % 9, if matches!(d.kind, ItemKind::Fish) { 24.0 + (i % 40) as f32 * 1.3 } else { 0.0 }))).collect();
     let museum = found.keys().enumerate().filter(|(i, _)| i % 2 == 0).map(|(i, k)| (k.clone(), ["Juniper", "Maximilian", "Nia"][i % 3].to_string())).filter(|(k, _)| !["ammonite", "trilobite", "conch", "amethyst", "sea_bream", "mackerel"].contains(&k.as_str())).collect();
     let m = c.maps.get("overworld");
@@ -457,7 +457,7 @@ fn sample() -> ClientState {
     let me = PlayerSave {
         id: 1, name: "Juniper".into(), appearance: look_me.clone(), pebbles: 12480, sunstones: 17, inventory: Inventory { slots }, friends, quests,
         skills: text::SKILLS.iter().enumerate().map(|(i, s)| (*s, [340, 1210, 90, 5000, 620, 15, 260, 760, 130, 420][i % 10])).collect(),
-        dailies: c.dailies.keys().take(3).enumerate().map(|(i, d)| DailyTask { id: d.clone(), count: [2, 99, 99][i], claimed: i == 2 }).collect(),
+        dailies: c.dailies.keys().take(3).enumerate().map(|(i, d)| DailyTask { id: d.clone(), count: [2, 99, 99][i], claimed: i == 2, company: 1 }).collect(),
         collection: Collection { found, achievements: c.achievements.values().filter(|a| !matches!(a.goal, Goal::Album { .. })).take(9).map(|a| a.id.clone()).collect(), progress: c.achievements.keys().enumerate().map(|(i, k)| (k.clone(), i as u32 * 3)).collect(), titles: vec!["Fishwhisperer".into(), "Early Riser".into(), "Friend of Rocks".into()], title: Some("Fishwhisperer".into()), race_best: [("belly_slide".to_string(), 44.2), ("bay_swim".to_string(), 73.9)].into(), song_best: [("pebble_shuffle".to_string(), 88)].into() },
         recipes: c.recipes.keys().enumerate().filter(|(i, _)| i % 3 != 0).map(|(_, r)| r.clone()).collect(),
         buffs: vec![Buff { kind: BuffKind::Speed, power: 1, seconds: 213.0 }, Buff { kind: BuffKind::FishBite, power: 1, seconds: 48.0 }],

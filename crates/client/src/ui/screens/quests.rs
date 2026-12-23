@@ -105,7 +105,7 @@ impl Screen for QuestLog {
                 let n = text::goal_count(&s.goal);
                 if i == now_ && n > 1 {
                     let have = p.map_or(0, |p| p.count).min(n);
-                    words.push(row_of(5, vec![progress(have as f32 / n as f32, 120.0, 7.0, col::LEAF), dim(&format!("{}/{}", text::commas(have), text::commas(n)))]));
+                    words.push(row_of(5, vec![progress_together(p.map_or(0, |p| p.count), p.map_or(0, |p| p.company), n, 120.0), dim(&format!("{}/{}", text::commas(have), text::commas(n)))]));
                 }
                 inner.push(row_of(5, vec![tick, col_of(2, words)]));
             }
@@ -144,7 +144,7 @@ impl Screen for Dailies {
             let (have, done) = (t_.count.min(n), t_.count >= n);
             let id = t_.id.clone();
             let act = if t_.claimed { row_of(3, vec![ui_icon("check_on"), dim("Thank you!")]) } else if done { primary("Collect", move |_: &mut Dailies, cx| { cx.send(ClientMsg::ClaimDaily(id.clone())); cx.sfx("coin"); }).key(&format!("claim {}", t_.id)) } else {
-                row_of(4, vec![progress(have as f32 / n as f32, 50.0, 7.0, col::LEAF), dim(&format!("{}/{}", text::commas(have), text::commas(n)))])
+                row_of(4, vec![progress_together(t_.count, t_.company, n, 50.0), dim(&format!("{}/{}", text::commas(have), text::commas(n)))])
             };
             tinted_card(if t_.claimed { hex(0xf1e2bb) } else { col::CREAM }, hex(0xe2c796), col_of(3, vec![row_of(4, vec![read_para(&d.text, wide(220.0), if t_.claimed { col::FAINT.darkened(0.1) } else { col::INK }).grow().mid(), act.mid()]), rewards(&d.reward, wide(300.0))]))
         }).collect();

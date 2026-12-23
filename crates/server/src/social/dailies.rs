@@ -1,5 +1,5 @@
 //! Daily tasks: three each, the same for a player all day however often they reconnect.
-use super::{goals, rewards};
+use super::{goals, paws, rewards};
 use crate::game::*;
 use crate::systems::clock::today;
 use dassie_shared::*;
@@ -29,26 +29,31 @@ fn sync(g: &Game, p: PlayerId) {
 }
 
 pub fn tick(g: &mut Game) {
-    if g.tick.is_multiple_of(TICK_HZ as u64) { for p in g.player_ids() { check(g, p, None); } }
+    if g.tick.is_multiple_of(TICK_HZ as u64) { for p in g.player_ids() { check(g, p, None, false); } }
 }
-pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) { check(g, p, Some(e)); }
+pub fn on_event(g: &mut Game, p: PlayerId, e: &GameEvent) { check(g, p, Some(e), false); }
+/// A friend beside them did something. True if it counted.
+pub fn beside(g: &mut Game, p: PlayerId, e: &GameEvent) -> bool { check(g, p, Some(e), true) }
 pub fn on_join(g: &mut Game, p: PlayerId) { refresh(g, p); }
 pub fn on_leave(_g: &mut Game, _p: PlayerId) {}
 pub fn on_new_day(g: &mut Game) { for p in g.player_ids() { refresh(g, p); } }
 
-fn check(g: &mut Game, p: PlayerId, e: Option<&GameEvent>) {
+/// `company`: it was a friend who did it.
+fn check(g: &mut Game, p: PlayerId, e: Option<&GameEvent>, company: bool) -> bool {
     let c = g.c;
-    let Some(s) = g.save(p) else { return };
+    let Some(s) = g.save(p) else { return false };
     let mut now = s.dailies.clone();
     for t in now.iter_mut().filter(|t| !t.claimed) {
         let Some(def) = c.dailies.get(&t.id) else { continue };
         let want = goals::target(&def.goal);
-        if t.count >= want { continue; }
+        if t.count >= want || company && !paws::counts(&def.goal) { continue; }
         let had = t.count.max(goals::standing(g, p, &def.goal));
         t.count = e.map_or(had, |e| goals::advance(g, p, &def.goal, had, e)).min(want);
+        if company { t.company += t.count - had.min(t.count); }
         if t.count == want { g.notice(p, NoticeKind::Good, format!("Daily task done: {}", def.text)); }
     }
-    if let Some(s) = g.save_mut(p) && s.dailies != now { s.dailies = now; sync(g, p); }
+    if let Some(s) = g.save_mut(p) && s.dailies != now { s.dailies = now; sync(g, p); return true; }
+    false
 }
 
 fn refresh(g: &mut Game, p: PlayerId) {

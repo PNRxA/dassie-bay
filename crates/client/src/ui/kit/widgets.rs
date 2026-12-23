@@ -207,6 +207,17 @@ pub fn portrait(npc: &str, mood: u8, scale: f32) -> Gd<Control> {
     paint(48.0 * scale, 48.0 * scale, move |p| p.portrait(&id, mood, 0.0, 0.0, scale))
 }
 pub fn progress(part: f32, w: f32, h: f32, c: Color) -> Gd<Control> { paint(w, h, move |p| { let s = p.size; p.bar(r(0.0, 0.0, s.x, s.y), part, c) }).mid() }
+/// So many of `n`, with what came from friends (`company` of `have`) in a colour of its own at the end, and in words for whoever points at it.
+pub fn progress_together(have: u32, company: u32, n: u32, w: f32) -> Gd<Control> {
+    let (own, all, n) = (have.saturating_sub(company).min(n) as f32, have.min(n) as f32, n.max(1) as f32);
+    if own >= all { return progress(all / n, w, 7.0, col::LEAF); }
+    paint(w, 7.0, move |p| {
+        let s = p.size;
+        p.bar(r(0.0, 0.0, s.x, s.y), all / n, col::PURPLE);
+        let (x, h) = (((s.x - 2.0) * own / n).round(), s.y);
+        if x > 0.0 { p.rect(r(1.0, 1.0, x, h - 2.0), col::LEAF); p.rect(r(1.0, 1.0, x, 1.0), col::LEAF.lightened(0.35)); }
+    }).tip(&format!("{} of them with friends", text::commas(have.min(n as u32) - own as u32))).mid()
+}
 /// Pebble or sunstone amount with its icon.
 pub fn money(n: u32, sun: bool, c: Color) -> Gd<Control> {
     let s = text::commas(n);
