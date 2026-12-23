@@ -141,7 +141,7 @@ pub fn take_pickup(g: &mut Game, p: PlayerId, zone: &str, id: EntityId) {
     let EntityKind::Pickup { item, count } = e.kind.clone() else { return };
     let (x, y) = (e.x, e.y);
     if !social::festivals::may_find(g, p, id) { return g.notice(p, NoticeKind::Info, "You've found your share! Leave this one for somebody else."); }
-    if !g.has_room(p, &item, count) { return g.notice(p, NoticeKind::Warn, "Your bag is full!"); }
+    if !g.has_room(p, &item, count) { return g.notice(p, NoticeKind::Warn, "Your bag is full! The chest in your burrow has room."); }
     g.despawn(zone, id);
     g.fx(zone, Fx::Pickup, x, y, None);
     if social::festivals::hidden(g, id) {

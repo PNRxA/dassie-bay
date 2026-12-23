@@ -59,7 +59,7 @@
    {"text": "You lot climb my shelves. Stop climbing my shelves.", "player_species": "hyrax"},
    {"text": "That lantern holding up? Course it is. I made it. Still. Is it?", "after_quest": "a_lamp_for_small_places"},
    {"text": "Cart's on the windowsill. The little one. Morning sun gets it about nine.", "after_quest": "stig_3"},
-   {"text": "Saw the beam go round last night. Bracket held. Slept like a stone.", "after_project": "relight_lighthouse"},
+   {"text": "Saw that beam go round. Bracket held. Knew it would. Checked it twice.", "after_project": "relight_lighthouse"},
    {"text": "Lightning. That's what it was. Not the bracket. Told the bracket. It took it well.", "after_quest": "the_night_in_the_logbook"},
    {"text": "Pups wanted a monster. I stood still in the dark for an hour. Best festival we do.", "festival": "spooky_kopje"},
    {"text": "Made two hundred of those lantern frames. Hands hurt. Worth it. Look at it.", "festival": "lantern_night"},

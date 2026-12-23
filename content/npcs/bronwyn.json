@@ -68,7 +68,7 @@
    {"text": "Another dinosaur! Do mind the lamp posts, dear. They were built by hyraxes, for hyraxes, out of spite.", "player_species": "dinosaur"},
    {"text": "A seal! You'll feel at home here. We widened the slipway in my second term. It's my favourite law.", "player_species": "seal"},
    {"text": "Oh, a hyrax, down there! Do wave before you walk near my feet, dear. I fret.", "player_species": "hyrax"},
-   {"text": "I could listen to that fountain for hours. I did, yesterday. I missed two meetings with myself.", "after_project": "fix_fountain"},
+   {"text": "I could listen to that fountain for hours. I have. I missed two meetings with myself.", "after_project": "fix_fountain"},
    {"text": "The council has sent us an official plaque. I've labelled it \"Plaque\".", "after_quest": "bronwyn_3"},
    {"text": "The tree said good morning to me today. It was only a hum, but I know when I'm being spoken to.", "after_quest": "wake_the_baobab"},
    {"text": "Do you know, not one of us can remember who first said \"let's mend it\". I've put you down for it, dear. Somebody has to be.", "after_quest": "wake_the_baobab"},

@@ -25,7 +25,8 @@
    {"hour": 21, "spot": "home_rexford", "activity": "sleep"}
   ],
   "lines": [
-   {"text": "Halt! Who darkens the door of my... oh, a customer! Come in, come in! I am Rexford! These are buns! We are all three delighted!", "intro": true},
+   {"text": "Halt! Who darkens the door of my... oh, a customer! Come in, come in! I am Rexford! These are buns! We are all three delighted!", "intro": true, "zone": "bakery"},
+   {"text": "Halt! Who approaches? ... A customer! Out here! I am Rexford! I bake! I have a bun in my apron at ALL times! We are all three delighted!", "intro": true, "zone": "overworld"},
    {"text": "Observe this loaf. This morning it was dust and ambition. NOW look at it."},
    {"text": "People see the teeth and expect a tragedy. I give them a cinnamon knot. That, my friend, is a twist."},
    {"text": "I cannot clap, you know. I pat my own chest rapidly. It is considered a standing ovation."},

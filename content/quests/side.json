@@ -981,10 +981,10 @@
   "requires": [
    {"type": "quest", "quest": "bridge_to_the_vale"}
   ],
-  "offer": ["It's autumn! Is it autumn? I need acorns! I hide one in everything I build, and I've got none left, and I've just finished a GATE!", "It's out there right now, with NOTHING in it!"],
+  "offer": ["Is it autumn? It might not be autumn! I need acorns! I hide one in everything I build, and I've got none left, and I've just finished a GATE!", "It's out there right now, with NOTHING in it!"],
   "steps": [
    {
-    "text": "Gather eight acorns, best found in autumn",
+    "text": "Gather eight acorns. Oaks drop them, and in autumn they lie about",
     "goal": {"type": "gather", "what": "acorn", "count": 8}
    },
    {
