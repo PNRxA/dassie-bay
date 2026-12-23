@@ -115,7 +115,7 @@ computer they have reached. If you move your bay, keep the save file and tell yo
   person can take more seats than `--max-per-address`. That is why all of them together get no more wrong passwords than one internet address
   gets visits (players of the bay have a dozen of their own), and have an allowance for new players apart from everyone else's. Those who only
   hold a connection with the code, without coming in, make room for others when it gets tight, after 45 seconds, or 5 minutes for
-  the one a player was last in the bay with. Slow friends are not sent away while there is room.
+  the one a player was last in the bay with. While there is room, only those go whose game hasn't called at the bay within 5 minutes.
 - Someone who comes and goes without doing anything leaves no save behind.
 - A full bay lets a returning player in if someone else has lost their connection, or is new and hasn't done anything yet.
 

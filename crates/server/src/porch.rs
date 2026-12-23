@@ -1,7 +1,11 @@
 //! Guests who hold a line to us without being in the bay. Lilypad counts lines, and whoever knows the code can have as many
 //! as there are places without ever signing in, so somebody has to see to it that there is room for friends.
 //!
-//! Nobody has to go while there is room, however long they take. When it gets tight it is whoever has been out there longest,
+//! Lilypad itself lets go of lines without any connection to us: after five minutes if there never was one, after one if
+//! all places are taken. A connection now and then is enough to keep it from that, whether or not anybody signs in, so what
+//! happens here is still needed.
+//!
+//! Here nobody has to go while there is room, however long they take. When it gets tight it is whoever has been out there longest,
 //! and never anybody the game would still bring in: signing in is a matter of seconds, and a player whose line broke is
 //! back within a minute and a half or not at all. (A question on a friend's screen is asked without a line.)
 use std::collections::HashMap;
