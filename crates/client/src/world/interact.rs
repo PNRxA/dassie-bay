@@ -283,7 +283,7 @@ impl World {
                         }
                         Interact::Pick { .. } => if !gone { add(near, at, 0.1, 1.8, if h > 0.0 && p.full.is_some_and(|f| f.1.h > 40) { format!("Shake {}", name.to_lowercase()) } else { format!("Pick from {}", name.to_lowercase()) }, go) },
                         Interact::Door { zone, .. } => {
-                            let label = if zone == "overworld" { "Go outside".to_string() } else if zone == "home" { "Visit the burrows".to_string() } else if zone == "ranch" { "Open the ranch gate".to_string() } else { format!("Enter {}", c.maps.get(zone).map_or(zone.as_str(), |m| &m.name)) };
+                            let label = if zone == "overworld" && map.underwater { "Ride the bell up".to_string() } else if zone == "overworld" { "Go outside".to_string() } else if zone == "home" { "Visit the burrows".to_string() } else if zone == "ranch" { "Open the ranch gate".to_string() } else { format!("Enter {}", c.maps.get(zone).map_or(zone.as_str(), |m| &m.name)) };
                             let act = if zone == "home" || zone == "ranch" { go } else { Act::Door(ClientMsg::Interact(Target::Object(i))) };
                             add(v2(x0 + 0.5, y1 - 0.5), v2((x0 + 0.5) * PX, y1 * PX), 0.8, 1.7, label, act);
                         }

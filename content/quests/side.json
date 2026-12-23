@@ -1570,14 +1570,16 @@
     "say": ["It's all numbers! \"One, two, and in on three.\" Oh, that's not singing, love, that's only my job with a tune on. I can do that."]
    },
    {
-    "text": "Sing \"Low Tide Round\" at a choir stage",
+    "text": "Sing \"Low Tide Round\" on the stage at the plaza",
+    "meet": "plaza_stage",
+    "guests": ["yowl", "clementine", "parker", "selkie", "bristle", "bronwyn", "granny", "rexford", "ankie", "stig", "saltwick", "boulder", "flop", "pip", "tilly", "nibbles", "pterry", "coralie", "twitch", "moss", "sunny", "veloria", "dassington", "nerida"],
     "goal": {"type": "sing", "song": "low_tide_round", "min_score": 50}
    }
   ],
   "complete": [
    "Did you HEAR it? We went up, and they came in UNDERNEATH! I could feel it in my FEET! The sea has a BASS SECTION! It has had one ALL ALONG!",
    "Clementine says that a round hasn't got an end. You only agree to stop. I said, who's agreed? NOBODY'S agreed! The gulls have got it now!",
-   "(Dolce) I used to hold the last note until somebody clapped. Tonight I let go of it, and it went on without me. That's better. Isn't that better?"
+   "(Dolce) I used to hold the last note until somebody clapped. This time I let go of it, and it went on without me. That's better. Isn't that better?"
   ],
   "reward": {
    "title": "Second Shore",
@@ -1697,7 +1699,7 @@
   ],
   "steps": [
    {
-    "text": "Dig up three things in the Sunken Garden, first of all round the bell",
+    "text": "Dig in three sparkling spots in the Sunken Garden, to free the bell",
     "goal": {"type": "dig", "count": 3}
    },
    {
@@ -1752,7 +1754,7 @@
    "Let's have a look. \"My ears.\" \"My ears.\" \"My ears, and very fine tonight.\" Oh, bless the man. He's given it a MARK.",
    "Seven years. Two thousand and more, and he's got every one. Every single one of them got there. Marlow never lost a number.",
    "They each thought there was something the matter with them. One's upstairs with his ears, and one's downstairs with his manners. It'd make you spit.",
-   "I'll read it to Marlow tonight. All of it. I'll do the voices. You find somebody up there who can make a noise, love. It's our turn to get an answer."
+   "I'm off to read it to Marlow. All of it. I'll do the voices. You find somebody up there who can make a noise, love. It's our turn to get an answer."
   ],
   "reward": {
    "pebbles": 800,
@@ -1770,7 +1772,7 @@
    {"type": "quest", "quest": "seven_years_of_evenings"}
   ],
   "offer": [
-   "She read me the book. We were up until the lamp squid went home. He wrote \"very fine tonight\", on a day I nearly didn't go.",
+   "She's read me the book. All of it, with voices. Twice, in places. He wrote \"very fine tonight\", on a day I nearly didn't go.",
    "I'll ring at dusk. I've decided. Only, I know what it is if nobody answers. I've had practice. I don't know what I do if somebody DOES."
   ],
   "steps": [
@@ -1783,7 +1785,9 @@
     ]
    },
    {
-    "text": "Sing at a choir stage, loud enough to be heard downstairs",
+    "text": "Sing on the stage at the plaza, loud enough to be heard downstairs",
+    "meet": "plaza_stage",
+    "guests": ["yowl", "clementine", "parker", "selkie", "bristle", "bronwyn", "granny", "rexford", "ankie", "stig", "saltwick", "boulder", "flop", "pip", "tilly", "nibbles", "pterry", "coralie", "twitch", "moss", "sunny", "veloria", "dassington", "nerida"],
     "goal": {"type": "sing", "song": "", "min_score": 50}
    },
    {
@@ -1793,10 +1797,10 @@
    }
   ],
   "complete": [
-   "I rang once. I thought, just the one, and then I'd go in. And I waited. And there was nothing, and I thought, well, that's all right.",
+   "I couldn't wait for dusk. I rang, just the once, and I waited. And there was nothing, and I thought, well, that's all right.",
    "And then it came down through the green. There were so many of you. It was all in bits, and at least one of you was flat. And then a bell.",
    "A bell, {name}. From up there. It rang once, and it waited. It had been wondering if it would get an answer as well.",
-   "So I rang again. And so did he. We went on until it was dark. I don't believe that either of us knew how to stop."
+   "So I rang again. And so did he. And then again. I don't believe that either of us knew how to stop."
   ],
   "reward": {
    "pebbles": 1000,

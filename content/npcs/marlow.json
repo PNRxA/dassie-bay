@@ -56,7 +56,7 @@
    {"text": "You're one of the long-boned ones! My aunt had elbows like that. We're cousins, if you go back far enough and then turn left.", "player_species": "dinosaur"},
    {"text": "How easily you go! I've lived here all my life, and I still turn round like a wardrobe on a staircase.", "player_species": "seal", "zone": "sunken_garden"},
    {"text": "You held your nose the whole way down. That's very brave. It's a small nose, and it's a long way.", "player_species": "hyrax", "zone": "sunken_garden"},
-   {"text": "She rings true again. I gave her one tap this morning, just to say good morning. It went right through me. In a nice way.", "after_quest": "the_one_who_rang"},
+   {"text": "She rings true again. I gave her one tap, just to say good morning. It went right through me. In a nice way.", "after_quest": "the_one_who_rang"},
    {"text": "He wrote it down. Every evening. I've asked for the page about the Thursday. I was particularly good that Thursday.", "after_quest": "seven_years_of_evenings"},
    {"text": "I ring at dusk, and I wait. And now it's quite a different sort of waiting. It's the sort you do on a doorstep.", "after_quest": "an_answer"},
    {"text": "I had three bowls. Nobody minded my tail. Somebody small used it as a bench, and fell asleep on it, so I stayed until morning.", "after_quest": "supper_on_the_sand"},
