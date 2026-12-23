@@ -69,7 +69,7 @@ async fn live(addr: SocketAddr, control: u16, i: u32, all: u32, secs: u64, tally
     // An old friend of everybody, with the story behind them.
     let told: Vec<&str> = content().quests.values().filter(|q| q.kind != QuestKind::Favour).map(|q| q.id.as_str()).collect();
     for some in told.chunks(40) { r.ask(&format!("quest NAME {}", some.join(" "))).await; }
-    for n in content().npcs.keys() { r.ask(&format!("hearts NAME {n} 650")).await; }
+    for n in content().npcs.keys() { r.ask(&format!("hearts NAME {n} 1000")).await; }
     let end = Instant::now() + Duration::from_secs(secs);
     let mut turn = i;
     while Instant::now() < end {
@@ -295,8 +295,10 @@ impl Resident {
         let Some(ServerMsg::Dialogue(d)) = self.b.wait_for(2, |m| matches!(m, ServerMsg::Dialogue(d) if d.npc == npc)).await else { return None };
         if let Some(scene) = d.scene.clone() {
             self.say(ClientMsg::PlayScene(scene.clone())).await;
-            self.say(ClientMsg::SceneDone { scene, choice: any(2) as u8 }).await;
-            self.did("scene");
+            // Watched for a while: nobody is through one at once.
+            self.b.idle(5500).await;
+            self.b.send(ClientMsg::SceneDone { scene: scene.clone(), choice: any(2) as u8 }).await;
+            if self.b.wait_for(2, |m| matches!(m, ServerMsg::Me(SelfUpdate::Scene { id, .. }) if *id == scene)).await.is_some() { self.did("scene"); }
         }
         Some(d)
     }
@@ -407,7 +409,7 @@ impl Resident {
         if !self.to("overworld", x + 0.5, y + 1.4).await { return; }
         self.say(ClientMsg::Interact(Target::Object(idx))).await;
         if kind == "sun_rock" { self.b.idle(4000).await; self.b.walk(0, 1, 10).await; self.did(what); return; }
-        self.say(ClientMsg::StartSong("kelp_lullaby".into())).await;
+        self.b.send(ClientMsg::StartSong("kelp_lullaby".into())).await;
         if self.b.wait_for(3, |m| matches!(m, ServerMsg::SongStart { .. })).await.is_some() {
             self.b.idle(5000).await;
             self.say(ClientMsg::SongResult { song: "kelp_lullaby".into(), score: 60 }).await;
