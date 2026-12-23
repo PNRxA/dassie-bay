@@ -127,7 +127,7 @@ are a luxury: tier 2 takes about two seasons to earn back and tier 3 four or fiv
 puts something in as well: together three eighths of the price for somebody who lives there alone, half of that for two, a third for three. The days in the table are of everything one player earns.
 Who counts is settled by the first gift and never again: whoever gives it, and everybody who has spent an hour in the bay and was there in the last two weeks of its days. A visitor therefore makes
 nothing dearer, moving in or out later changes nothing, and nobody is ever asked for more than the price on the board. What has been given stays given. A project begun in 0.1.0 is
-settled when somebody next comes by, and gets what the neighbours would have brought by then. Materials are the same for everybody.
+settled when somebody next comes by (who only counts if they live there), and gets what the neighbours would have brought by then, up to the last 100: whoever finishes it is a player. Materials are the same for everybody.
 **Favours** pay what the thing would sell for, a quarter more, and 40 for the walk; where nothing is handed over, 60. Each neighbour asks once a season, so buying
 what they want and bringing it is a kindness to yourself and not a trade: about 57 is left of each, and at most 150 a day for somebody who misses nobody. No hand-in sells for more
 than 290, and each can be found, grown or made in the season that asks for it (tested). **Small paws**, the hyraxes' one more in four, are worth 25 to 45 a day, most in the first week.

@@ -18,12 +18,15 @@ pub struct State {
     on: HashMap<PlayerId, (Id, u64)>,
 }
 
+/// Close enough to be shown this, and not shown it yet.
+fn ready(g: &Game, p: PlayerId, d: &SceneDef) -> bool {
+    let Some(s) = g.save(p) else { return false };
+    s.friends.get(&d.npc).map_or(0, |f| f.level()) >= d.level && !s.scenes.contains_key(&d.id) && d.requires.iter().all(|r| g.meets(p, r))
+}
 /// The moment this neighbour would like to share with this player, if there is one they have not had.
 pub fn offered(g: &Game, p: PlayerId, npc: &str) -> Option<Id> {
-    let s = g.save(p)?;
-    let level = s.friends.get(npc).map_or(0, |f| f.level());
     // What the bay is busy with comes first: that moment passes, the others wait.
-    g.c.scenes.values().filter(|d| d.npc == npc && level >= d.level && !s.scenes.contains_key(&d.id) && d.timely(|x| g.project_done(x)) && d.requires.iter().all(|r| g.meets(p, r)))
+    g.c.scenes.values().filter(|d| d.npc == npc && ready(g, p, d) && d.timely(|x| g.project_done(x)))
         .min_by_key(|d| d.project.is_none()).map(|d| d.id.clone())
 }
 /// Has this neighbour something to show about what the bay is building?
@@ -43,7 +46,9 @@ fn play(g: &mut Game, p: PlayerId, id: Id) {
     let (Some(d), Some(s)) = (c.scenes.get(&id), g.save(p)) else { return };
     // A memory can be looked at anywhere, and earns nothing.
     if s.scenes.contains_key(&id) { g.social.scenes.on.remove(&p); return g.send(p, ServerMsg::Scene(id)); }
-    if dialogue::partner(g, p) != Some(&d.npc) || offered(g, p, &d.npc).as_ref() != Some(&id) { return; }
+    // Not `offered`: somebody else's gift may have put another moment first since they were asked.
+    if dialogue::partner(g, p) != Some(&d.npc) || !ready(g, p, d) { return; }
+    if !d.timely(|x| g.project_done(x)) { return g.notice(p, NoticeKind::Info, "Too late to see that one: the bay has just got further with it. Go and look!".to_string()); }
     if !npc::near(g, p, &d.npc, REACH + 2.0) { return g.notice(p, NoticeKind::Info, format!("{} has gone on ahead. Catch up with them first.", c.npcs.get(&d.npc).map_or("Your friend", |n| &n.name))); }
     npc::attend(g, &d.npc, p, PATIENCE);
     g.social.scenes.on.insert(p, (id.clone(), g.tick));
@@ -285,5 +290,31 @@ mod tests {
         paid(&mut g, 100, true);
         assert_eq!(offered(&g, q, &id), None);
         assert_eq!(npc::marker(&g, q, &id), Marker::None);
+    }
+
+    /// Somebody else gives while the question is still on the screen: a yes is never met with silence.
+    #[test]
+    fn a_yes_counts_whatever_the_others_gave_meanwhile() {
+        let paid = |g: &mut Game, pebbles, done| { g.world.projects.insert("repair_bridge".into(), ProjectState { pebbles, done, ..Default::default() }); };
+        let ask = |first: u32, scene: &str, then: (u32, bool)| {
+            let (mut c, id) = stage();
+            let mut d = c.scenes["quiet"].clone();
+            (d.id, d.level, d.project, d.requires) = ("aa".into(), 0, Some("repair_bridge@2".into()), vec![]);
+            c.scenes.insert(d.id.clone(), d);
+            let mut g = game_with(c);
+            let (p, mut rx) = join(&mut g, "Ada");
+            run(&mut g, 40);
+            let s = g.save_mut(p).unwrap();
+            s.friends.entry(id.clone()).or_default().points = 1000;
+            s.quests.done.insert("third".into());
+            paid(&mut g, first, false);
+            assert_eq!(talk(&mut g, p, &id, &mut rx).as_deref(), Some(scene));
+            paid(&mut g, then.0, then.1);
+            dispatch(&mut g, p, ClientMsg::PlayScene(scene.into()));
+            let got = drain(&mut rx);
+            (got.iter().any(|m| matches!(m, ServerMsg::Scene(s) if s == scene)), got.iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.starts_with("Too late"))))
+        };
+        assert_eq!(ask(0, "quiet", (80, false)), (true, false), "another one comes first now");
+        assert_eq!(ask(80, "aa", (100, true)), (false, true), "over, and it says so");
     }
 }

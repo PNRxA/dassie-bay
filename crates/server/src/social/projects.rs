@@ -12,24 +12,29 @@ pub struct State {}
 
 /// Somebody lives here who has spent an hour in the bay, and was in it during the last two weeks of its days.
 const AT_HOME: (f64, u32) = (3600.0, 14);
+/// In a project begun before they helped, the neighbours leave at least this much to the players: whoever finishes it is
+/// one of them, and there is time to see what was done until then.
+const LAST_PEBBLES: u32 = 100;
 const QUARTERS: [&str; 3] = ["a quarter", "half", "three quarters"];
 
-/// How many live in the bay, `p` included.
-fn residents(g: &Game, p: PlayerId) -> u32 {
+/// How many live in the bay. Whoever gives something is one of them; somebody who only looks in is not.
+fn residents(g: &Game, giver: Option<PlayerId>) -> u32 {
     let today = today(g);
+    let settled = |s: &PlayerSave| s.play_seconds >= AT_HOME.0;
+    let here = g.players.iter().filter(|(id, p)| Some(**id) == giver || settled(&p.save)).count();
     // `dailies_day` is the last morning somebody saw here.
-    let lives = |s: &PlayerSave| s.play_seconds >= AT_HOME.0 && s.dailies_day + AT_HOME.1 >= today;
-    g.players.iter().map(|(id, pl)| (*id, &pl.save)).chain(g.offline.iter().map(|(id, s)| (*id, s))).filter(|(id, s)| *id == p || lives(s)).count() as u32
+    let away = g.offline.values().filter(|s| settled(s) && s.dailies_day + AT_HOME.1 >= today).count();
+    (here + away).max(1) as u32
 }
 
-/// Whatever the neighbours owe for the quarters after `had`: who, and how much.
-fn chip_in<'a>(def: &'a ProjectDef, s: &mut ProjectState, had: u8) -> Vec<(&'a HelperDef, u32)> {
+/// Whatever the neighbours owe for the quarters after `had`, up to so many pebbles in all: who, and how much.
+fn chip_in<'a>(def: &'a ProjectDef, s: &mut ProjectState, had: u8, most: u32) -> Vec<(&'a HelperDef, u32)> {
     let gift = s.household().map_or(0, |n| def.gift(n));
     let mut out = vec![];
     for (i, h) in def.helpers.iter().enumerate().skip(had as usize) {
         // One gift may well reach the next quarter.
         if def.quarters(s) as usize <= i { break; }
-        let n = gift.min(def.pebbles.saturating_sub(s.pebbles));
+        let n = gift.min(most.saturating_sub(s.pebbles));
         s.pebbles += n;
         if n > 0 { out.push((h, n)); }
     }
@@ -47,7 +52,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
         return g.notice(p, NoticeKind::Info, format!("Not just yet. {why}."));
     }
     let mut state = g.world.projects.entry(project.clone()).or_default().clone();
-    if !def.helpers.is_empty() { state.settle_household(residents(g, p)); }
+    if !def.helpers.is_empty() { state.settle_household(residents(g, Some(p))); }
     let household = state.household();
     // Never more than is needed, nor more than is there. What the neighbours are going to bring is theirs to bring.
     let pebbles = pebbles.min(def.asked(&state)).min(g.save(p).map_or(0, |s| s.pebbles));
@@ -69,7 +74,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     for (i, n) in &given { *state.items.entry(i.clone()).or_default() += n; }
     state.contributors.insert(p);
     if let Some(n) = household { state.settle_household(n); }
-    let gifts = chip_in(def, state, before);
+    let gifts = chip_in(def, state, before, def.pebbles);
     state.done = complete(def, state);
     let state = state.clone();
     if let Some(s) = g.save_mut(p) { s.contributed.insert(project.clone()); }
@@ -127,27 +132,27 @@ fn finish(g: &mut Game, def: &ProjectDef, state: &ProjectState) {
 
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 /// Begun before the neighbours had heard of it: they put in what they would have by now, once.
-fn catch_up(g: &mut Game, p: PlayerId) {
+fn catch_up(g: &mut Game) {
     let c = g.c;
     for (id, def) in c.projects.iter().filter(|(_, d)| !d.helpers.is_empty()) {
         if g.world.projects.get(id).is_none_or(|s| s.done || s.contributors.is_empty() || s.household().is_some()) { continue; }
-        let n = residents(g, p);
-        let before = quarters(g, def);
+        let n = residents(g, None);
         let Some(state) = g.world.projects.get_mut(id) else { continue };
         state.settle_household(n);
-        let sum: u32 = chip_in(def, state, 0).iter().map(|x| x.1).sum();
+        let sum: u32 = chip_in(def, state, 0, def.pebbles.saturating_sub(LAST_PEBBLES)).iter().map(|x| x.1).sum();
         let state = state.clone();
         g.send_all(ServerMsg::World(WorldUpdate::Project(id.clone(), state)));
         if sum > 0 { for o in g.player_ids() { g.notice(o, NoticeKind::Good, format!("The neighbours have put {sum} pebbles into \u{201c}{}\u{201d}.", def.name)); } }
-        further(g, def, before);
+        // To this bay every quarter is new, those from before as well.
+        if !g.world.projects.get(id).is_some_and(|s| complete(def, s)) { further(g, def, 0); }
         g.save_now = true;
     }
 }
 
 /// An update may ask for less than was already given; nobody could give the rest, so it is finished now.
-pub fn on_join(g: &mut Game, p: PlayerId) {
+pub fn on_join(g: &mut Game, _p: PlayerId) {
     let c = g.c;
-    catch_up(g, p);
+    catch_up(g);
     for (id, def) in &c.projects {
         let Some(state) = g.world.projects.get_mut(id).filter(|s| !s.done && !s.contributors.is_empty() && complete(def, s)) else { continue };
         state.done = true;
@@ -299,12 +304,54 @@ mod tests {
         };
         let (s, n) = old(100, false);
         assert_eq!((s.pebbles, s.household(), n), (100, Some(1), 0), "nothing passed yet");
-        let (s, n) = old(410, false);
-        assert_eq!((s.pebbles, n), (710, 1), "never less than before");
+        let (s, n) = old(250, false);
+        assert_eq!((s.pebbles, n), (350, 1), "never less than before");
         let (s, n) = old(790, false);
-        assert_eq!((s.pebbles, s.done, n), (800, false, 1), "never more than the price");
+        assert_eq!((s.pebbles, s.done, n), (790, false, 0), "the last of it is for a player to give");
+        let (s, n) = old(610, false);
+        assert_eq!((s.pebbles, s.done, n), (700, false, 1));
         let (s, n) = old(800, true);
         assert_eq!((s.pebbles, s.household(), n), (800, None, 0), "finished is finished");
+    }
+
+    /// Whoever happens to come by first after the update may be a stranger.
+    #[test]
+    fn a_visitor_settles_nothing_for_the_others() {
+        for owner_first in [true, false] {
+            let mut g = game_with(dear());
+            let (a, _ra) = settler(&mut g, "Ada");
+            crate::systems::session::leave(&mut g, a);
+            g.world.projects.insert("gate".into(), ProjectState { pebbles: 100, items: Default::default(), contributors: [a].into(), done: false });
+            let back = |g: &mut Game| { let (out, _r) = Outbox::new(1000); assert!(crate::systems::session::join(g, a, out)); };
+            if owner_first {
+                // Back after a year: they are here now, whenever that was.
+                g.offline.get_mut(&a).unwrap().dailies_day = 0;
+                g.world.time += 112.0 * 1440.0;
+                back(&mut g);
+            }
+            let (_b, _rb) = join(&mut g, "Bo");
+            assert_eq!(gate(&g).household(), Some(1), "{owner_first}");
+        }
+    }
+
+    /// All the wood is there and most of the pebbles. The neighbours don't finish it over everybody's head: what there
+    /// is to see is announced, and still there to be seen.
+    #[test]
+    fn an_older_project_is_finished_by_a_player() {
+        let mut c = dear();
+        let scene = |k: u8, npc: &str| serde_json::json!({"id": format!("s{k}"), "name": "", "npc": npc, "level": 0, "project": format!("gate@{k}"), "map": "overworld", "spot": "spawn", "hour": 12,
+            "cast": [{"who": "you", "at": [0, 0], "facing": "Up"}], "beats": [], "reward": {}});
+        c.npcs = crate::social::npc::tests::bay().npcs;
+        c.scenes = list::<SceneDef>(serde_json::json!([scene(1, "tilly"), scene(3, "stig")])).into_iter().map(|d| (d.id.clone(), d)).collect();
+        let mut g = game_with(c);
+        g.world.projects.insert("gate".into(), ProjectState { pebbles: 500, items: [("wood".to_string(), 1)].into(), contributors: [1].into(), done: false });
+        let (a, mut ra) = join(&mut g, "Ada");
+        assert_eq!((gate(&g).pebbles, gate(&g).done), (700, false));
+        assert_eq!(heard(&mut ra, "three quarters paid for! Tilly and Stig have something"), 1);
+        for (npc, id) in [("tilly", "s1"), ("stig", "s3")] { assert_eq!(crate::social::scenes::offered(&g, a, npc).as_deref(), Some(id)); }
+        give(&mut g, a, u32::MAX);
+        assert!(gate(&g).done);
+        assert_eq!(g.save(a).unwrap().pebbles, 400);
     }
 
     /// "Help with the gate" is done for whoever helped before anybody asked, and for nobody else.

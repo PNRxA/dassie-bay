@@ -310,7 +310,10 @@ pub fn tick(g: &mut Game) {
     if g.tick.is_multiple_of(HALF_SECOND) {
         let (now, new) = (g.tick, quests::called(g));
         g.social.npc.called.retain(|_, c| c.1 > now);
-        g.social.npc.called.extend(new.into_iter().map(|(id, c)| { let until = if matches!(c, Call::At(..)) { now + LINGER * TICK_HZ as u64 } else { 0 }; (id, (c, until)) }));
+        for (id, c) in new {
+            // Whoever still lingers at a gathering is not called away by anything smaller.
+            if matches!(c, Call::At(..)) { g.social.npc.called.insert(id, (c, now + LINGER * TICK_HZ as u64)); } else { g.social.npc.called.entry(id).or_insert((c, 0)); }
+        }
     }
     for (i, id) in g.c.npcs.keys().enumerate() {
         // Plans are looked at twice a second, everyone at a different moment.
@@ -727,6 +730,31 @@ pub mod tests {
         g.save_mut(p).unwrap().quests.active.get_mut("q").unwrap().step = 1;
         run(&mut g, 60 * TICK_HZ);
         assert_eq!(place(&g, "tilly"), None, "and to bed");
+    }
+
+    /// A gathering is not over for a guest because a newcomer elsewhere is looking for them.
+    #[test]
+    fn a_newcomer_does_not_break_up_a_gathering() {
+        let mut c = bay();
+        c.quests = list::<QuestDef>(json!([
+            {"id": "party", "name": "P", "kind": "side", "summary": "", "offer": [""], "complete": [""], "reward": {}, "giver": "stig", "steps": [{"text": "", "meet": "plaza", "goal": {"type": "talk", "npc": "stig"}, "guests": ["tilly"]}]},
+            {"id": "q", "name": "Q", "kind": "side", "summary": "", "offer": [""], "complete": [""], "reward": {}, "giver": "stig", "steps": [{"text": "", "goal": {"type": "talk", "npc": "tilly"}, "late": "plaza"}]}
+        ])).into_iter().map(|q: QuestDef| (q.id.clone(), q)).collect();
+        let mut g = game_with(c);
+        at(&mut g, 12.0);
+        let (a, _ra) = join(&mut g, "Ada");
+        let (b, _rb) = join(&mut g, "Bo");
+        g.save_mut(b).unwrap().quests = Default::default();
+        g.save_mut(a).unwrap().quests.active = [("party".to_string(), QuestProgress::default())].into();
+        g.teleport_spot(a, "overworld", "plaza");
+        for _ in 0..HALF_SECOND { tick(&mut g); g.tick += 1; }
+        assert!(matches!(g.social.npc.called.get("tilly"), Some((Call::At(..), _))), "{:?}", g.social.npc.called.get("tilly").map(|c| c.1));
+        g.save_mut(a).unwrap().quests.active.clear();
+        g.save_mut(b).unwrap().quests.active = [("q".to_string(), QuestProgress::default())].into();
+        for _ in 0..4 * HALF_SECOND { tick(&mut g); g.tick += 1; }
+        assert!(matches!(g.social.npc.called.get("tilly"), Some((Call::At(..), _))), "still with the others");
+        for _ in 0..LINGER * TICK_HZ as u64 { tick(&mut g); g.tick += 1; }
+        assert!(matches!(g.social.npc.called.get("tilly"), Some((Call::Up(_), _))), "and then for whoever asks");
     }
 
     #[test]
