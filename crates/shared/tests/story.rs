@@ -188,6 +188,16 @@ fn quests() {
 }
 
 /// Can it be had in this season, from the wild, the fields or a workbench?
+/// Nobody offers the first quest: it has begun when a newcomer arrives. So what it is all about belongs in a conversation.
+#[test]
+fn the_first_quest_opens_with_a_conversation() {
+    let c = content();
+    let first: Vec<_> = c.quests.values().filter(|q| q.kind == QuestKind::Main && q.requires.is_empty()).collect();
+    assert_eq!(first.len(), 1);
+    let (q, step) = (first[0], &first[0].steps[0]);
+    assert!(matches!(&step.goal, Goal::Talk { npc } if *npc == q.giver) && step.say.len() > 1, "{} begins with {}", q.id, step.text);
+}
+
 fn in_season(c: &Content, item: &str, season: Season) -> bool {
     [&c.fish, &c.bugs, &c.forage].into_iter().flatten().any(|r| r.item == item && (r.seasons.is_empty() || r.seasons.contains(&season)))
         || c.crops.values().any(|d| d.produce == item && d.seasons.contains(&season)) || c.recipes.values().any(|r| r.output == item)

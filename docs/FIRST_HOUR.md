@@ -11,13 +11,14 @@ then a bed skips to 06:00. The timeline assumes the player sleeps soon after dar
 1. Nothing in Act 1 before the bridge needs a wait for tomorrow, a season or a kind of weather.
 2. One new system at a time, and each reward lets you try the next thing at once.
 3. Every step says where, from the plaza. The map pins the neighbour; the tracker names who would like a word next, and where they are
-   at this hour (or until when they sleep). Side quests never take the story's place there.
+   at this hour (or until when they sleep). Side quests never take the story's place there. When the story waits for a project, the tracker
+   and the map say what the project still needs and where its board is.
 4. Something small and lovely that nobody asked for, early.
 
 ## Minute by minute
 | Min | Told | Do and walk | Get | New |
 |---|---|---|---|---|
-| 0-2 | Bronwyn's welcome: say hello to Nibbles, just west of the plaza | Plaza to the store, a few seconds. Pat the travel post | A letter with 5 apples and a chair; 500 pebbles, tools and 10 turnip seeds to start with | Walking, talking, shops |
+| 0-2 | Say hello to Bronwyn, the tall purple one. She read the letter you sent, and passes you on to Nibbles, just west of the plaza | Plaza to the store, a few seconds. Pat the travel post | A letter with 5 apples and a chair; 500 pebbles, tools and 10 turnip seeds to start with | Walking, talking, shops |
 | 2-4 | Nibbles: pat travel posts, go up to Granny, north | About 55 tiles up Burrow Lane, past its travel post | | Fast travel, the map |
 | 4-5 | Granny: tell Bronwyn | Back by travel post | 200 pebbles, chair, table, flower | Friendship |
 | 5-7 | Granny: the round door in the baobab is yours. Place two things | Home | 100 pebbles, rug, candles. Granny explains the bed (her own favours wait until after The Sleeping Tree) | Decorating, sleep |

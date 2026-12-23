@@ -7,11 +7,18 @@
   "summary": "You stepped off the ferry with a letter addressed \"To Whoever Needs A Place\". Mayor Bronwyn would like you to meet the neighbours.",
   "requires": [],
   "offer": [
-   "You got my letter! I send one every week, dear. \"To Whoever Needs A Place.\" I had begun to think the ink was invisible.",
-   "We're a bit crooked in places, I'm afraid, and I've misplaced the welcome speech. It was a good one. But you ARE welcome.",
-   "Would you say hello to a few of us? Nibbles has the general store, and Granny Kopje is by the baobab, just north. Tell them I sent you!"
+   "Come and say hello, dear. I'm the tall one."
   ],
   "steps": [
+   {
+    "text": "Say hello to Mayor Bronwyn, the tall purple one, around the plaza",
+    "goal": {"type": "talk", "npc": "bronwyn"},
+    "say": [
+     "You got my letter! I send one every week, dear. \"To Whoever Needs A Place.\" I had begun to think the ink was invisible.",
+     "We're a bit crooked in places, I'm afraid, and so am I. But you ARE welcome. I've underlined it.",
+     "Would you say hello to a few of us? Nibbles has the general store, and Granny Kopje is by the baobab, just north. Tell them I sent you!"
+    ]
+   },
    {
     "text": "Say hello to Nibbles, just west of the plaza",
     "goal": {"type": "talk", "npc": "nibbles"},
