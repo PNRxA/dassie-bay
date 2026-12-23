@@ -39,6 +39,7 @@ No price was changed in this pass.
 ## Suggestions, and what became of them
 1. **Act 6 costs 62,000 pebbles in two bills**, after 14,000 for the ferry, with hardly any story in it. *Done, both ways:* at every quarter of the Moon Gate and the baobab the site changes, a neighbour has
    something to show, and another puts pebbles in, more in a small bay (`docs/BALANCE.md`). The springs and the ferry have the help and something to talk about, and no scenes.
+   Played by two in one bay as well: whoever was away at a mark finds the site changed, and the neighbours still waiting to show them. Paying for the last quarters in one go is allowed, and skips what there was to see.
 2. The springs come straight after the mine: 15,000 pebbles in one act. *Left as they are:* with the neighbours' help a bay of one pays 5,640 of the 9,000. Asking for more material would
    have made the springs dearer for a bay that is in the middle of them.
 3. "Give all" at a board emptied the purse without asking. *Done:* the board asks when less than a tenth would be left. Something given before the quest begins now counts for it.
