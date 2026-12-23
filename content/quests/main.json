@@ -1437,7 +1437,7 @@
    }
   ],
   "complete": [
-   "You found it? The missing verse? Read it to me, pebble. My eyes are... it's just the light in here. You read it.",
+   "You found it? The missing verse? Read it to me, pebble. My eyes are... it's just the light today. You read it.",
    "\"When you are tired, we'll sing it for you. When you are cold, we'll come inside. Sleep, old tree, it's our turn to...\" Oh. Oh, no.",
    "That's not a song for waking her up. That's a lullaby. That's what you sing to somebody who's been up all night, looking after you.",
    "I KNEW there was a night. I've had the wool for it on my lap seven years.",
@@ -1535,6 +1535,7 @@
    },
    {
     "text": "Bring Bristle something hot or good to eat, for the reading",
+    "guests": ["saltwick"],
     "goal": {"type": "deliver", "npc": "bristle", "what": "tag:food", "count": 1},
     "say": ["Three cups. I never thought I'd need three. All right. Here's the page. It's my hand. I don't remember writing it."]
    }

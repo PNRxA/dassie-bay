@@ -337,6 +337,8 @@ pub struct QuestStep {
     #[serde(default)] pub say_if_done: Vec<String>,
     /// Favours: instead of `say` from the second time on.
     #[serde(default)] pub say_again: Vec<String>,
+    /// Neighbours who keep the one of a `Talk` or `Deliver` goal company for as long as somebody is at this step.
+    #[serde(default)] pub guests: Vec<Id>,
 }
 
 impl QuestDef {

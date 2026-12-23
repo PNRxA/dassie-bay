@@ -3,7 +3,7 @@ use super::{bag, dialogue, goals, npc, rewards};
 use crate::game::*;
 use crate::systems::zones;
 use dassie_shared::*;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 /// Starts by itself for every newcomer.
 pub const FIRST: &str = "welcome_to_the_bay";
@@ -207,6 +207,14 @@ pub fn awaits(g: &Game, p: PlayerId, what: &str) -> bool {
         && g.c.quests.get(id).and_then(|q| q.steps.get(pr.step)).is_some_and(|x| matches!(&x.goal, Goal::Together { what: w, .. } if w == what))))
 }
 
+/// Who has been asked to keep whom company, by the steps the players here are at.
+pub fn called(g: &Game) -> HashMap<Id, Id> {
+    g.players.values().flat_map(|p| &p.save.quests.active).filter(|(_, pr)| !pr.ready)
+        .filter_map(|(id, pr)| g.c.quests.get(id)?.steps.get(pr.step)).filter(|s| !s.guests.is_empty())
+        .filter_map(|s| match &s.goal { Goal::Talk { npc } | Goal::Deliver { npc, .. } => Some((&s.guests, npc)), _ => None })
+        .flat_map(|(guests, host)| guests.iter().map(|x| (x.clone(), host.clone()))).collect()
+}
+
 fn turn_in(q: &QuestDef) -> &Id { q.turn_in.as_ref().unwrap_or(&q.giver) }
 
 /// Everything a conversation with `npc` moves along: talk steps, deliveries and turn-ins. Returns what they say about it.
@@ -237,6 +245,8 @@ pub fn on_talk(g: &mut Game, p: PlayerId, npc: &str) -> Vec<String> {
                     _ => break,
                 }
                 pages.extend(say(g, p, q, step).iter().cloned());
+                // They stay to the end of it.
+                for x in &step.guests { npc::attend(g, x, p, 60.0); }
                 next_step(g, p, &id);
                 settle_beside(g, p, &id, npc);
                 again = true;

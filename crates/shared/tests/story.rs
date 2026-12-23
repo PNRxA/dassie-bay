@@ -153,6 +153,7 @@ fn quests() {
             // At a place it is what there is to see, on the screen.
             let speaks = matches!(s.goal, Goal::Talk { .. } | Goal::Deliver { .. } | Goal::Gift { .. } | Goal::Visit { .. }) || matches!(&s.goal, Goal::Emote { at, .. } if !at.is_empty());
             k.that(speaks || (s.say.is_empty() && s.say_if_done.is_empty() && s.say_again.is_empty()), at, "nobody is there to say this step's pages");
+            k.that(s.guests.is_empty() || matches!(&s.goal, Goal::Talk { npc } | Goal::Deliver { npc, .. } if s.guests.iter().all(|x| x != npc && c.npcs.contains_key(x))), at, "guests keep a neighbour company");
         }
         k.reward(at, &q.reward);
 

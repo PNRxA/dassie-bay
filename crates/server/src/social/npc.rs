@@ -36,6 +36,8 @@ pub struct State {
     markers: HashMap<(PlayerId, EntityId), Marker>,
     /// Interiors with a door standing in the overworld, as of this many finished projects.
     open: Option<(usize, HashSet<Id>)>,
+    /// Who has been asked to join whom, by somebody's quest.
+    called: HashMap<Id, Id>,
 }
 
 struct Actor {
@@ -201,6 +203,11 @@ fn plan(g: &Game, id: &str) -> Option<Plan> {
             activity: NpcActivity::Idle, look: Some((x, y)),
         });
     }
+    if let Some(mut host) = g.social.npc.called.get(id).filter(|h| !g.social.npc.called.contains_key(*h)).and_then(|h| plan(g, h)).filter(|h| h.activity != NpcActivity::Sleep) {
+        host.look = Some((host.x, host.y));
+        host.activity = NpcActivity::Idle;
+        return Some(host);
+    }
     if let Some(t) = tea::plan(g, id) {
         return Some(Plan { activity: if t.table.is_some() { NpcActivity::Sit } else { NpcActivity::Idle }, zone: t.zone, spot: t.spot, x: t.x, y: t.y, look: t.table });
     }
@@ -281,6 +288,7 @@ pub fn tick(g: &mut Game) {
     let eyes: Vec<(Id, f32, f32)> = g.players.values().map(|p| (p.save.zone.clone(), p.body.x, p.body.y)).collect();
     let seen = |zone: &str, x: f32, y: f32| eyes.iter().any(|(z, ex, ey)| z == zone && (x - ex).abs().max((y - ey).abs()) <= SIGHT);
     let mut visits = VISITS_PER_TICK;
+    if g.tick.is_multiple_of(HALF_SECOND) { g.social.npc.called = quests::called(g); }
     for (i, id) in g.c.npcs.keys().enumerate() {
         // Plans are looked at twice a second, everyone at a different moment.
         if (g.tick + i as u64).is_multiple_of(HALF_SECOND) { replan(g, id); }
@@ -763,6 +771,23 @@ pub mod tests {
         assert!(first.is_some_and(|d| d > VIEW_RADIUS * 0.6), "came from out of sight: {first:?}");
         let a = &g.social.npc.actors["moss"];
         assert!(a.arrived && (a.x - to.0).hypot(a.y - to.1) < 7.0, "{} {}", a.x, a.y);
+    }
+
+    #[test]
+    fn who_is_asked_to_come_up_comes_up() {
+        let mut g = Game::new(WorldSave::default());
+        at(&mut g, 10.0);
+        let (p, _rx) = join(&mut g, "Ada");
+        run(&mut g, 20);
+        assert_eq!(place(&g, "saltwick").unwrap().0, OVERWORLD);
+        g.save_mut(p).unwrap().quests.active.insert("the_night_in_the_logbook".into(), QuestProgress { step: 1, ..Default::default() });
+        run(&mut g, 40);
+        let (bristle, saltwick) = (place(&g, "bristle").unwrap(), place(&g, "saltwick").unwrap());
+        assert_eq!((bristle.0.as_str(), &saltwick.0), ("lighthouse", &bristle.0));
+        assert!((bristle.1 - saltwick.1).hypot(bristle.2 - saltwick.2) < 6.0, "beside him: {saltwick:?}");
+        g.save_mut(p).unwrap().quests.active.clear();
+        run(&mut g, 40);
+        assert_eq!(place(&g, "saltwick").unwrap().0, OVERWORLD, "and home again");
     }
 
     #[test]
