@@ -94,6 +94,7 @@ both are attached to the run), and the server image.
 `release.yml` runs on tags, does all of that again first, and checks the version numbers. To release:
 1. Set the version in `Cargo.toml`, `game/project.godot` and the macOS entries of `game/export_presets.cfg`. If network messages changed,
    raise `PROTOCOL_VERSION`.
-2. Start *Release* by hand from the Actions page for a rehearsal. It builds everything and publishes nothing.
+2. Write the release notes in `docs/releases/<version>.md`. Landing them on `main` starts a rehearsal, as does starting *Release* by hand
+   from the Actions page. It builds everything and publishes nothing.
 3. Push the tag, such as `v0.2.0`. It must match `Cargo.toml`. The run builds clients and servers for the three systems, creates the GitHub
    release, and pushes the server image.

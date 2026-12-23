@@ -1,9 +1,11 @@
 # Pushing a tag such as v0.2.0 builds everything and publishes a GitHub release and a server image.
-# Started by hand it only builds, and leaves the files on the run's page: a rehearsal.
+# Started by hand, or by a change to the release notes on main, it only builds, and leaves the files on the run's page: a rehearsal.
 name: Release
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+    paths: ["docs/releases/**"] # not looked at for tags
   workflow_dispatch:
 
 permissions:
@@ -36,6 +38,7 @@ jobs:
             exit 1
           fi
           grep -qxF "config/version=\"$version\"" game/project.godot || { echo "::error::game/project.godot has another version than Cargo.toml."; exit 1; }
+          [ -s "docs/releases/$version.md" ] || { echo "::error::docs/releases/$version.md, the release notes, is missing."; exit 1; }
           for key in short_version version; do
             grep -qxF "application/$key=\"$version\"" game/export_presets.cfg || { echo "::error::application/$key of the macOS entry in game/export_presets.cfg is not $version."; exit 1; }
           done
@@ -185,6 +188,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
       - uses: actions/download-artifact@v8
         with: { pattern: dist-*, path: dist, merge-multiple: true }
       - name: Join the images of both architectures
@@ -195,4 +200,4 @@ jobs:
       - name: Create the release
         run: |
           (cd dist && sha256sum -- * > SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "Dassie Bay $VERSION" dist/*
+          gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file "docs/releases/$VERSION.md" --title "Dassie Bay $VERSION" dist/*
