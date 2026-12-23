@@ -1,0 +1,55 @@
+[
+  {
+    "id": "talk_ankie_twitch_1",
+    "between": ["ankie", "twitch"],
+    "lines": [
+      [1, "There's a SPIDER in your TOOLBOX! She's got a WEB up!"],
+      [0, "Oh no! I SLAMMED the lid! Did I SLAM it on her? Is she CROSS?"],
+      [1, "She's fine! She's on the small hammer! She's got her feet up! ALL of them!"],
+      [0, "Then it's HER hammer! I'll use the big one for EVERYTHING!"]
+    ]
+  },
+  {
+    "id": "talk_bristle_coralie_2",
+    "between": ["bristle", "coralie"],
+    "lines": [
+      [0, "Geese went over. Forty-one."],
+      [1, "Forty-two. There was one late."],
+      [0, "... Did it catch up?"],
+      [1, "Watched till it did."]
+    ],
+    "season": "autumn"
+  },
+  {
+    "id": "talk_dassington_sunny_1",
+    "between": ["dassington", "sunny"],
+    "lines": [
+      [1, "You said you'd stop at page NINE, Professor!"],
+      [0, "This is still page nine. It's the footnote."],
+      [1, "It's got CHAPTERS!"]
+    ]
+  },
+  {
+    "id": "talk_granny_pip_3",
+    "between": ["granny", "pip"],
+    "lines": [
+      [1, "Do you want to know what the fire's doing?"],
+      [0, "Go on."],
+      [1, "It's gone orange. Not the shouty one. The wool I held for you when it rained."],
+      [0, "Oh, THAT one. No wonder I'm warm."]
+    ],
+    "hours": [19, 21],
+    "after_quest": "granny_2"
+  },
+  {
+    "id": "talk_pterry_tilly_3",
+    "between": ["pterry", "tilly"],
+    "lines": [
+      [0, "I've put your hay bale down as a runway."],
+      [1, "It's a hay bale."],
+      [0, "Technically, it's a short runway."],
+      [1, "... Wipe your feet, then."]
+    ],
+    "after_quest": "pterry_3"
+  }
+]

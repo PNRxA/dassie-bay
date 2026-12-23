@@ -1,0 +1,40 @@
+[
+  {
+    "id": "walk_dulse_1",
+    "npc": "dulse",
+    "level": 4,
+    "name": "Off the Rope",
+    "zone": "sunken_garden",
+    "hours": [18, 22],
+    "stops": [
+      ["counter", "Here's the shop. This is about where I generally stop, love. ... Right. On we go."],
+      ["coral_terraces", "That's Agnes gone out of sight, then. She'll manage. She's a very good knot."]
+    ],
+    "end": "garden_bell",
+    "arrive": [
+      "Look at that, love. Both flippers, and no rope in either of them.",
+      "I daren't turn round. You look for me. Is it still there? ... Is it hanging straight?",
+      "It does that by itself, does it? Then what've I been doing with my shoulders?"
+    ],
+    "again": ["I only looked back twice. Once was the rope. Once I thought I'd left the pan on."]
+  },
+  {
+    "id": "walk_tilly_1",
+    "npc": "tilly",
+    "level": 4,
+    "name": "Fence to Fence",
+    "zone": "overworld",
+    "hours": [11, 19],
+    "stops": [
+      ["farm_field", "I pace it out most days. It's always the same size. I find that a comfort."],
+      ["home_tilly", "That's the house. I'm told it's very nice. I'm only ever in it with my eyes shut."]
+    ],
+    "end": "orchard",
+    "arrive": [
+      "Right. This bit's the farm's as well. You'll be looking for the fence.",
+      "There was one. Pups climbed it for cherries and tore their trousers. I took it out.",
+      "Whatever's on a tree here, have it. Don't ask first. I can't be doing with being asked."
+    ],
+    "again": ["Still no fence. Ankie's been round with a tape again. I've said I'll think about it."]
+  }
+]

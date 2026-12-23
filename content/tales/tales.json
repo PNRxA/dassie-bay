@@ -1,0 +1,16 @@
+[
+  {
+    "id": "tale_coralie",
+    "teller": "coralie",
+    "name": "The Net That Caught Nothing",
+    "lines": [
+      "I'd a net once with a hole in it. About the size of a door.",
+      "I put it out every night for a month. Never caught a thing.",
+      "They were using it. In at the front, out at the back. There was a queue.",
+      "I got to know them. There was one who always stopped halfway and held up the rest.",
+      "So I mended it. Next night, that one went up and down the front of it till morning.",
+      "There's a hole in my net again. I don't know how it got there."
+    ],
+    "listener": ["pip", "What was on the other SIDE?"]
+  }
+]
