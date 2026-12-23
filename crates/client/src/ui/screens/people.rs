@@ -1,5 +1,6 @@
 //! Neighbours, visiting players and trading.
 use super::*;
+use crate::online::State;
 use crate::ui::{hud, text};
 
 #[derive(Default)]
@@ -106,15 +107,33 @@ impl Screen for Players {
             cards.push(tinted_card(if mine { col::CREAM } else { hex(0xf6e4b8) }, hex(0xe2c796), row_of(6, row)));
         }
         let mut side: Kids = vec![hc(&s.bay, col::WOOD), dim(&format!("{} here now", text::cap(&match s.world.players.len() { 1 => "just you".to_string(), n => n.to_string() })))];
+        let online = cx.online.clone();
+        let code = online.host.as_ref().and_then(|h| h.code.clone());
         match &cx.hosting {
             Some((port, pw)) => {
                 let ip = if cx.book.fake { "192.168.1.24".into() } else { crate::ui::book::local_addresses().first().cloned().unwrap_or_default() };
                 side.push(card(col_of(4, vec![t("Friends can join at"), tc(&format!("{ip}:{port}"), col::ORANGE), dim(&if pw.is_empty() { "No password".to_string() } else { format!("Password: {pw}") })])));
-                side.push(para("Copy it, send it, put the kettle on.", wide(130.0), col::SOFT));
+                if code.is_none() { side.push(para("Copy it, send it, put the kettle on.", wide(130.0), col::SOFT)); }
                 let full = format!("{ip}:{port}");
                 side.push(button("Copy address", move |_: &mut Players, cx| { godot::classes::DisplayServer::singleton().clipboard_set(&full); cx.sfx("coin"); cx.keep(); }));
             }
-            None => side.push(para("To play together, choose “Host with friends” on the title screen, or join theirs.", wide(134.0), col::SOFT)),
+            None if online.host.is_some() => {}
+            None => if let Some((code, line)) = &online.joined {
+                let (w, c) = line_word(line);
+                side.push(card(col_of(4, vec![t("You came with the code"), hc(code, col::ORANGE), tc(&w, c)])));
+            } else if !online.own || online.off.is_some() { side.push(para("To play together, choose “Host with friends” on the title screen, or join theirs.", wide(134.0), col::SOFT)); }
+            else { side.push(para("Friends can join you here with a code, from wherever they are.", wide(134.0), col::SOFT)); },
+        }
+        if let Some(h) = &online.host {
+            let mut c = vec![t("Friends join with")];
+            if let Some(code) = &h.code { c.push(hc(code, col::ORANGE)); }
+            if h.state != State::Online { let (w, col_) = state_word(&h.state); c.push(tc(w, col_)); }
+            side.push(card(col_of(4, c)));
+            if let Some(code) = code { side.push(copy_code::<Players>(code)); }
+            side.push(button("Playing online…", |_: &mut Players, cx| cx.over(OnlineScreen)));
+        } else if online.own {
+            side.push(button("Host online", |_: &mut Players, cx| cx.over(OnlineScreen)).off(online.off.is_some()));
+            if let Some(why) = &online.off { side.push(para(why, wide(134.0), col::SOFT)); }
         }
         page_window::<Players>(Page::Players, "Visitors", vec![], row_of(8, vec![scroll("players", col_of(3, cards)), col_of(6, side).min(wide(142.0), 0.0)]))
     }

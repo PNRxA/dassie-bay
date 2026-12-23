@@ -20,6 +20,33 @@ const MAX_ATTEMPTS: u32 = 14;
 /// No greeting for this long: whatever it is, it is not a bay of ours.
 const GREETING: Duration = Duration::from_secs(8);
 
+/// How we get to a bay. What we tell it, and what we want to be sure of first, goes by this and not by the address at the
+/// other end: a bay joined with a code answers on this very computer, but belongs to somebody else.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Way {
+    /// The bay inside this game, at this URL.
+    Own(String),
+    /// The URL of an address the player gave.
+    Address(String),
+    /// Through Lilypad. The URL is where it listens on this computer just now, and nobody's business.
+    Code { code: String, url: String },
+}
+impl Way {
+    fn url(&self) -> &str { match self { Way::Own(u) | Way::Address(u) | Way::Code { url: u, .. } => u } }
+    /// Under what we remember which bay it was.
+    pub fn place(&self) -> String { match self { Way::Own(u) | Way::Address(u) => u.clone(), Way::Code { code, .. } => crate::known::by_code(code) } }
+    /// Nobody can stand between us and this computer, and people keep more than one bay on it.
+    fn at_home(&self, ws: &mut Socket) -> bool {
+        match self {
+            Way::Own(_) => true,
+            Way::Address(_) => tcp(ws.get_mut()).and_then(|s| s.peer_addr().ok()).is_some_and(|a| a.ip().to_canonical().is_loopback()),
+            Way::Code { .. } => false,
+        }
+    }
+    /// Why it did not work, without the address where that is not the player's.
+    fn words(&self, e: String) -> String { if let Way::Code { .. } = self { "The bay at the other end isn't answering. It may have closed just now.".into() } else { e } }
+}
+
 pub struct Hello {
     pub identity: Identity,
     /// `Profile::token`, only ever sent to this computer itself.
@@ -27,8 +54,8 @@ pub struct Hello {
     pub name: String,
     pub appearance: Appearance,
     pub password: String,
-    /// Whom to expect; `None` for the bay inside this very game.
-    pub known: Option<Known>,
+    /// Whom to expect. Nobody asks about bays on this computer.
+    pub known: Known,
 }
 
 #[derive(Debug)]
@@ -47,10 +74,10 @@ pub enum NetEvent {
 pub struct Net { tx: Sender<ClientMsg>, rx: Receiver<NetEvent> }
 
 impl Net {
-    pub fn connect(url: String, hello: Hello) -> Net {
+    pub fn connect(way: Way, hello: Hello) -> Net {
         let (tx, out) = channel();
         let (events, rx) = channel();
-        std::thread::Builder::new().name("net".into()).spawn(move || run(&url, hello, &out, &events)).expect("spawn net thread");
+        std::thread::Builder::new().name("net".into()).spawn(move || run(&way, hello, &out, &events)).expect("spawn net thread");
         Net { tx, rx }
     }
     pub fn send(&self, m: ClientMsg) { let _ = self.tx.send(m); }
@@ -95,7 +122,7 @@ pub fn parse_address(s: &str) -> Result<String, String> {
 /// Seconds before resume attempt `n` (1-based).
 pub fn backoff(n: u32) -> f32 { (0.4 * 1.7f32.powi(n as i32 - 1)).min(8.0) }
 
-fn run(url: &str, mut hello: Hello, out: &Receiver<ClientMsg>, events: &Sender<NetEvent>) {
+fn run(way: &Way, mut hello: Hello, out: &Receiver<ClientMsg>, events: &Sender<NetEvent>) {
     static PROVIDER: Once = Once::new();
     // The replacement provider needs a C toolchain and cmake on all three platforms.
     #[allow(deprecated)]
@@ -103,8 +130,8 @@ fn run(url: &str, mut hello: Hello, out: &Receiver<ClientMsg>, events: &Sender<N
     let mut welcomed = false;
     let mut attempt = 0;
     // Where we knock. What we remember of a bay stays with the address the player gave.
-    let mut door = url.to_string();
-    let mut other = moved(url);
+    let mut door = way.url().to_string();
+    let mut other = if let Way::Address(url) = way { moved(url) } else { None };
     loop {
         let mut opened = open(&door);
         if !welcomed && opened.as_ref().is_err_and(|e| e.0) && let Some(new) = other.take() {
@@ -112,8 +139,8 @@ fn run(url: &str, mut hello: Hello, out: &Receiver<ClientMsg>, events: &Sender<N
             if again.is_ok() { (door, opened) = (new, again); }
         }
         let end = match opened {
-            Ok(ws) => session(ws, url, &mut hello, out, events, &mut welcomed, &mut attempt),
-            Err((_, e)) => End::Lost(e),
+            Ok(ws) => session(ws, way, &mut hello, out, events, &mut welcomed, &mut attempt),
+            Err((_, e)) => End::Lost(way.words(e)),
         };
         match end {
             End::Quit => return,
@@ -176,9 +203,6 @@ fn would_block(e: &tungstenite::Error) -> bool {
     matches!(e, tungstenite::Error::Io(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted))
 }
 
-/// Is the other end of this connection on this computer?
-fn at_home(ws: &mut Socket) -> bool { tcp(ws.get_mut()).and_then(|s| s.peer_addr().ok()).is_some_and(|a| a.ip().to_canonical().is_loopback()) }
-
 /// The bay speaks first. While we wait, the player may change their mind.
 fn greeting(ws: &mut Socket, out: &Receiver<ClientMsg>) -> Result<Greeting, End> {
     let until = Instant::now() + GREETING;
@@ -202,13 +226,12 @@ fn greeting(ws: &mut Socket, out: &Receiver<ClientMsg>) -> Result<Greeting, End>
     Err(End::Lost("Nobody said hello. This bay may run an older version of the game.".into()))
 }
 
-fn session(mut ws: Socket, url: &str, hello: &mut Hello, out: &Receiver<ClientMsg>, events: &Sender<NetEvent>, welcomed: &mut bool, attempt: &mut u32) -> End {
+fn session(mut ws: Socket, way: &Way, hello: &mut Hello, out: &Receiver<ClientMsg>, events: &Sender<NetEvent>, welcomed: &mut bool, attempt: &mut u32) -> End {
     let lost = || End::Lost("The connection to the bay was lost.".into());
     let write = |ws: &mut Socket, m: &ClientMsg| match ws.write(Message::Binary(encode(m).into())) { Ok(()) => true, Err(e) => would_block(&e) };
     let greeting = match greeting(&mut ws, out) { Ok(g) => g, Err(end) => return end };
-    let home = at_home(&mut ws);
-    // Nobody can stand between us and this computer, and people keep more than one bay on it.
-    if !home && let Some(known) = &hello.known && let Some(d) = known.doubt(url, &greeting.bay) {
+    let home = way.at_home(&mut ws);
+    if !home && let Some(d) = hello.known.doubt(&way.place(), &greeting.bay) {
         let _ = ws.close(None);
         return End::Doubt(greeting.bay, d);
     }
@@ -261,7 +284,7 @@ fn session(mut ws: Socket, url: &str, hello: &mut Hello, out: &Receiver<ClientMs
                             if let ServerMsg::Welcome { bay, .. } = &m {
                                 if events.send(NetEvent::Met(greeting.bay)).is_err() { return End::Quit; }
                                 // Should somebody else answer when we come back after a hiccup, that is worth asking about.
-                                if let Some(k) = &mut hello.known { k.expect(url, &greeting.bay, bay); }
+                                hello.known.expect(&way.place(), &greeting.bay, bay);
                             }
                             if matches!(m, ServerMsg::Welcome { .. }) { (*welcomed, live, *attempt) = (true, true, 0); }
                             // After a reconnect we still look the way we do now.
@@ -285,7 +308,7 @@ fn session(mut ws: Socket, url: &str, hello: &mut Hello, out: &Receiver<ClientMs
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
     #[test]
@@ -316,7 +339,7 @@ mod tests {
         assert!(backoff(1) < 0.5 && backoff(3) > backoff(2) && backoff(30) == 8.0);
     }
 
-    fn hello(token: &str) -> Hello { Hello { identity: Identity::from_secret([1; 32]), old_token: token.into(), name: "n".into(), appearance: Default::default(), password: String::new(), known: Some(Known::default()) } }
+    pub fn hello(token: &str) -> Hello { Hello { identity: Identity::from_secret([1; 32]), old_token: token.into(), name: "n".into(), appearance: Default::default(), password: String::new(), known: Known::default() } }
 
     /// Anything but a proper greeting ends in words a player understands, and before we have said a thing.
     #[test]
@@ -327,7 +350,7 @@ mod tests {
         other.content[0] ^= 1;
         for (says, why) in [(b"hello".to_vec(), "isn't a Dassie Bay"), (newer.encode(), "newer version"), (other.encode(), "different maps")] {
             let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-            let net = Net::connect(format!("ws://{}/", l.local_addr().unwrap()), hello("t"));
+            let net = Net::connect(Way::Address(format!("ws://{}/", l.local_addr().unwrap())), hello("t"));
             let mut ws = tungstenite::accept(l.accept().unwrap().0).unwrap();
             ws.send(Message::Binary(says.into())).unwrap();
             assert!(!matches!(ws.read(), Ok(Message::Binary(_))));
@@ -357,7 +380,7 @@ mod tests {
                 }
             }
         });
-        let net = Net::connect(parse_address(&addr.to_string()).unwrap(), hello("t"));
+        let net = Net::connect(Way::Address(parse_address(&addr.to_string()).unwrap()), hello("t"));
         let mut log = vec![];
         while log.last().is_none_or(|l: &String| !l.starts_with("failed")) {
             match net.rx.recv_timeout(Duration::from_secs(10)).unwrap() {

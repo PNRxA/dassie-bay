@@ -105,6 +105,9 @@ pub struct Cli {
     /// Look around a map without any server: `--view --zone museum --at entry`.
     pub view: bool,
     pub join: Option<String>,
+    pub join_code: Option<String>,
+    /// With `--solo`: open to friends with a code.
+    pub host_online: bool,
     pub password: String,
     pub name: Option<String>,
     pub species: Option<Species>,
@@ -158,7 +161,9 @@ pub fn parse_cli(args: &[String]) -> Cli {
             "--hide-ui" => c.hide_ui = true,
             "--godot-notices" => c.godot_notices = Some(v()),
             "--gear" => c.over.gear = true,
+            "--host-online" => { c.solo = true; c.host_online = true; }
             "--join" => c.join = Some(v()),
+            "--join-code" => c.join_code = Some(v()),
             "--password" => c.password = v(),
             "--name" => c.name = Some(v()),
             "--species" => c.species = word(&v()),

@@ -13,9 +13,10 @@ mod drive;
 use crate::config::{self, Cli};
 use crate::known::Known;
 use crate::local::Local;
-use crate::net::{Hello, Net, NetEvent, parse_address};
+use crate::net::{Hello, Net, NetEvent, Way, parse_address};
+use crate::online::{self, Online};
 use crate::state::ClientState;
-use crate::ui::{Phase, Profile, Settings, Ui, UiAction};
+use crate::ui::{Phase, Profile, Settings, To, Ui, UiAction};
 use crate::world::World;
 use dassie_shared::*;
 use godot::classes::notify::NodeNotification;
@@ -35,6 +36,13 @@ pub struct App {
     /// Where we are, or are going, and the bay that answered there.
     visit: Visit,
     local: Option<Local>,
+    online: Online,
+    /// Our bay goes online as soon as we are in it.
+    go_online: bool,
+    /// Name and password for the bay whose code we are looking up.
+    knocking: Option<(String, Profile)>,
+    /// Until the next look at how things stand online.
+    glance: f64,
     ui: Option<Ui>,
     world: Option<World>,
     cli: Cli,
@@ -45,9 +53,9 @@ pub struct App {
 }
 
 const PHOTOS: &str = "user://photos";
-/// A URL, or `HERE` for the bay inside this game.
+/// `place` is what `Way::place` says, or `HERE` for the bay inside this game.
 #[derive(Default)]
-struct Visit { url: String, bay: Option<BayId>, address: String, password: String }
+struct Visit { place: String, bay: Option<BayId>, to: To, password: String }
 /// How the bays on this computer are remembered: one of their own answering elsewhere is worth a question.
 const HERE: &str = "this computer";
 
@@ -67,7 +75,7 @@ impl INode for App {
     fn init(base: Base<Node>) -> Self {
         App {
             base, state: ClientState::default(), settings: Settings::default(), profile: Profile::default(), phase: Phase::Title,
-            net: None, known: Known::default(), visit: Visit::default(), local: None, ui: None, world: None, cli: Cli::default(),
+            net: None, known: Known::default(), visit: Visit::default(), local: None, online: Online::new(), go_online: false, knocking: None, glance: 0.0, ui: None, world: None, cli: Cli::default(),
             layer: None, shots: vec![], script: ScriptRun::default(),
         }
     }
@@ -96,6 +104,7 @@ impl INode for App {
 
     fn process(&mut self, dt: f64) {
         self.pump_net();
+        self.pump_online(dt);
         let live = self.phase == Phase::Playing;
         let input = live && !self.ui().captures_input();
         let mut world = self.world.take().expect("ready ran");
@@ -135,6 +144,7 @@ impl INode for App {
 
     fn exit_tree(&mut self) {
         let _ = self.leave();
+        self.online.close();
         crate::log::flush();
         self.ui = None;
         self.world = None;
@@ -159,8 +169,9 @@ impl App {
                 NetEvent::Msg(m) => {
                     if let ServerMsg::Welcome { bay, .. } = &*m && let Some(id) = &self.visit.bay {
                         // Each bay of ours has an entry of its own.
-                        let at = if self.visit.url == HERE { format!("{HERE} ({bay})") } else { self.visit.url.clone() };
+                        let at = if self.visit.place == HERE { format!("{HERE} ({bay})") } else { self.visit.place.clone() };
                         self.known.remember(&at, id, bay);
+                        if let (To::Code(code), true) = (&self.visit.to, self.phase != Phase::Playing) { let (c, w) = (code.clone(), self.visit.password.clone()); self.ui.as_mut().expect("ready ran").came_by_code(&c, &w, bay); }
                     }
                     self.state.apply(&m);
                     #[cfg(debug_assertions)]
@@ -183,8 +194,8 @@ impl App {
                 NetEvent::Failed(reason) => { self.leave_and_tell(); self.set_phase(Phase::Failed(reason)); }
                 NetEvent::Met(bay) => self.visit.bay = Some(bay),
                 NetEvent::Doubt(bay, d) => {
-                    let words = d.words();
-                    let then = UiAction::JoinAnyway { address: self.visit.address.clone(), password: self.visit.password.clone(), profile: self.profile.clone(), bay };
+                    let words = d.words(matches!(self.visit.to, To::Code(_)));
+                    let then = UiAction::JoinAnyway { to: self.visit.to.clone(), password: self.visit.password.clone(), profile: self.profile.clone(), bay };
                     self.leave_and_tell();
                     self.set_phase(Phase::Title);
                     if self.script.on { self.script.failed = true; godot_error!("script: not in the bay: {words}"); }
@@ -197,12 +208,17 @@ impl App {
     fn act(&mut self, a: UiAction) {
         match a {
             UiAction::Send(m) => self.send(m),
-            UiAction::StartLocal { bay, file, public, port, password, profile } => self.start_local(bay, file, public, port, password, profile),
-            UiAction::Join { address, password, profile } => self.join(address, password, profile),
-            UiAction::JoinAnyway { address, password, profile, bay } => {
-                if let Ok(url) = parse_address(&address) { self.known.remember(&url, &bay, ""); }
-                self.join(address, password, profile);
+            UiAction::StartLocal { bay, file, public, port, password, profile, online } => { self.start_local(bay, file, public, port, password, profile); self.go_online = online && self.local.is_some(); }
+            UiAction::Join { to, password, profile } => self.join(to, password, profile),
+            UiAction::JoinAnyway { to, password, profile, bay } => {
+                match &to {
+                    To::Address(a) => if let Ok(url) = parse_address(a) { self.known.remember(&url, &bay, ""); },
+                    To::Code(c) => self.known.remember(&crate::known::by_code(c), &bay, ""),
+                }
+                self.join(to, password, profile);
             }
+            UiAction::HostOnline => self.host_online(),
+            UiAction::StopOnline => { self.online.stop_hosting(); self.glance = 0.0; }
             UiAction::Leave => { let kept = self.leave(); self.set_phase(Phase::Title); self.tell_lost(kept); }
             UiAction::Quit => self.quit(),
             UiAction::SetHeldSlot(s) => { self.state.held_slot = s; self.send(ClientMsg::Hold(s)); }
@@ -228,35 +244,70 @@ impl App {
         self.leave_and_tell();
         self.set_phase(Phase::Connecting(if public { "Opening the bay...".into() } else { "Waking up the bay...".into() }));
         match Local::start(&bay, &file, public, port, &password, &self.cli.over) {
-            Ok((l, url)) => { self.local = Some(l); self.connect(url, true, password, profile); }
+            Ok((l, url)) => { self.local = Some(l); self.connect(Way::Own(url), password, profile); }
             Err(e) => self.set_phase(Phase::Failed(e)),
         }
     }
 
-    fn join(&mut self, address: String, password: String, profile: Profile) {
+    fn join(&mut self, to: To, password: String, profile: Profile) {
         self.leave_and_tell();
-        self.visit.address = address.clone();
-        match parse_address(&address) {
-            Ok(url) => { self.set_phase(Phase::Connecting("Crossing the water...".into())); self.connect(url, false, password, profile); }
-            Err(e) => self.set_phase(Phase::Failed(e)),
-        }
+        self.visit.to = to.clone();
+        let sorry = match to {
+            To::Address(a) => match parse_address(&a) {
+                Ok(url) => { self.set_phase(Phase::Connecting("Crossing the water...".into())); return self.connect(Way::Address(url), password, profile); }
+                Err(e) => e,
+            },
+            To::Code(c) => match self.online.join(&c) {
+                // On to `pump_online`.
+                Ok(()) => { self.set_phase(Phase::Connecting("Looking for the bay with that code...".into())); self.knocking = Some((password, profile)); return; }
+                Err(e) => e,
+            },
+        };
+        self.set_phase(Phase::Failed(sorry));
     }
 
-    fn connect(&mut self, url: String, ours: bool, password: String, mut profile: Profile) {
+    fn connect(&mut self, way: Way, password: String, mut profile: Profile) {
         (profile.key, profile.token) = (self.profile.key.clone(), self.profile.token.clone());
-        (self.visit.url, self.visit.bay, self.visit.password) = (if ours { HERE.into() } else { url.clone() }, None, password.clone());
+        if let Way::Own(_) = way { self.visit.to = To::default(); }
+        (self.visit.place, self.visit.bay, self.visit.password) = (if let Way::Own(_) = way { HERE.into() } else { way.place() }, None, password.clone());
         if self.profile != profile { config::save_profile(&profile); }
-        self.net = Some(Net::connect(url, Hello {
+        self.net = Some(Net::connect(way, Hello {
             identity: profile.identity(), old_token: profile.token.clone(), name: profile.name.clone(), appearance: profile.appearance.clone(), password,
-            known: (!ours).then(|| self.known.clone()),
+            known: self.known.clone(),
         }));
         self.profile = profile;
+    }
+
+    /// Our bay, or a friend's, by way of Lilypad.
+    fn pump_online(&mut self, dt: f64) {
+        if let Some(way) = self.online.arrived() && let Some((password, profile)) = self.knocking.take() {
+            self.set_phase(Phase::Connecting("Crossing the water...".into()));
+            self.connect(way, password, profile);
+        }
+        if let Some(why) = self.online.ended() { self.leave_and_tell(); self.set_phase(Phase::Failed(why)); }
+        if self.go_online && self.phase == Phase::Playing { self.go_online = false; self.host_online(); self.ui().show_code(); }
+        self.glance -= dt;
+        if self.glance > 0.0 { return; }
+        self.glance = 0.5;
+        let view = self.online.view(self.local.is_some());
+        let state = std::mem::take(&mut self.state);
+        self.ui().set_online(view, &state);
+        self.state = state;
+    }
+    /// Friends get a door of their own; the one we came in by is never passed on.
+    fn host_online(&mut self) {
+        let Some(l) = &self.local else { return };
+        self.online.host(|who| l.open_door(who));
+        self.glance = 0.0;
     }
 
     /// Leave the bay: closes the socket first so the server saves us, then stops ours. An error: it could not be saved.
     fn leave(&mut self) -> Result<(), String> {
         self.net = None;
+        (self.go_online, self.knocking, self.glance) = (false, None, 0.0);
         let kept = self.local.take().map_or(Ok(()), Local::stop);
+        // After the bay's own goodbye.
+        self.online.leave();
         self.state = ClientState::default();
         if let Some(w) = &mut self.world { w.reset(); }
         kept.map_err(|why| format!("Your bay could not be saved, so the last part of your visit is lost. Is the disk full?\n\n{why}"))
@@ -289,8 +340,9 @@ impl App {
         if c.view {
             if let Some(w) = &mut self.world { w.preview(&mut self.state, &c.over, &p); }
             self.set_phase(Phase::Playing);
-        } else if let Some(a) = c.join { self.join(a, c.password, p); }
-        else if c.solo { let bay = c.save.unwrap_or_else(|| "Dassie Bay".into()); let file = crate::local::file_of(&bay); self.start_local(bay, file, c.host, 0, c.password, p); }
+        } else if let Some(a) = c.join { self.join(To::Address(a), c.password, p); }
+        else if let Some(a) = c.join_code { match online::read_code(&a) { Ok(a) => self.join(To::Code(a), c.password, p), Err(e) => self.set_phase(Phase::Failed(e)) } }
+        else if c.solo { let bay = c.save.unwrap_or_else(|| "Dassie Bay".into()); let file = crate::local::file_of(&bay); self.start_local(bay, file, c.host, 0, c.password, p); self.go_online = c.host_online && self.local.is_some(); }
     }
 }
 
@@ -348,6 +400,8 @@ impl App {
             "wait" => self.script.wait = secs,
             "shot" => self.shots.push((arg.to_string(), 1)),
             "slot" => { self.state.held_slot = secs as u8; self.send(ClientMsg::Hold(secs as u8)); }
+            // For whoever has to type it in next door.
+            "code" => godot_print!("code {}", self.online.view(true).host.and_then(|h| h.code).unwrap_or_default()),
             "chat" => self.send(ClientMsg::Chat(arg.into())),
             "state" => if let Some(w) = &self.world { godot_print!("state {arg}: {:?} {}", self.phase, w.report(&self.state)); },
             "sound" => if let Some(w) = &self.world { godot_print!("sound {arg}: {}", w.audio.report()); },

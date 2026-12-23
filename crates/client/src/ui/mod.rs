@@ -34,10 +34,13 @@ use turns::Verdict;
 pub enum UiAction {
     Send(ClientMsg),
     /// Start the embedded server. `public` listens on the LAN/internet as well.
-    StartLocal { bay: String, /** Name of its save file. */ file: String, public: bool, port: u16, password: String, profile: Profile },
-    Join { address: String, password: String, profile: Profile },
+    StartLocal { bay: String, /** Name of its save file. */ file: String, public: bool, port: u16, password: String, profile: Profile, /** And give friends a code. */ online: bool },
+    Join { to: To, password: String, profile: Profile },
     /// `Join`, although this bay at this address does not fit what we remember.
-    JoinAnyway { address: String, password: String, profile: Profile, bay: BayId },
+    JoinAnyway { to: To, password: String, profile: Profile, bay: BayId },
+    /// Give friends a code for the bay we are in, which is ours; and take it back.
+    HostOnline,
+    StopOnline,
     Leave,
     Quit,
     SetHeldSlot(u8),
@@ -49,6 +52,11 @@ pub enum UiAction {
     SettingsChanged(Settings),
     TakePhoto,
 }
+
+/// A friend's bay, as they told us.
+#[derive(Clone, Debug, PartialEq)]
+pub enum To { Address(String), Code(String) }
+impl Default for To { fn default() -> To { To::Address(String::new()) } }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -152,7 +160,7 @@ impl Ui {
         let hud = hud::Hud::new(&mut root);
         let screens = kit::full(kit::plain());
         root.add_child(&screens);
-        let core = Core { actions: vec![], settings, book, nav: vec![], dirty: false, focus: None, keep: false, hosting: None, retry: None, trade_asks: vec![], draft: None, ping: None };
+        let core = Core { actions: vec![], settings, book, nav: vec![], dirty: false, focus: None, keep: false, hosting: None, online: Default::default(), retry: None, trade_asks: vec![], draft: None, ping: None };
         let mut ui = Ui { core, root, screens, stack: vec![], line: vec![], hud, phase: Phase::Playing, deaf: 0.0, ping: Ping::default(), off: None, in_list: None, gone: false, bed: Bedtime::default() };
         ui.set_phase(Phase::Title);
         ui
@@ -171,6 +179,21 @@ impl Ui {
             Phase::Failed(why) => nav.push(Nav::Open(Box::new(title::Failed { why }))),
         }
     }
+
+    /// How things stand online, twice a second.
+    pub fn set_online(&mut self, v: crate::online::View, s: &ClientState) {
+        if v == self.core.online { return; }
+        let code = |v: &crate::online::View| v.host.as_ref().filter(|h| h.state == crate::online::State::Online).and_then(|h| h.code.clone());
+        let news = code(&v).filter(|c| code(&self.core.online).as_ref() != Some(c));
+        self.core.online = v;
+        let top = self.stack.last().map(|o| o.screen.window());
+        if matches!(top, Some(Window::Online | Window::Players | Window::Pause | Window::Title)) { self.core.dirty = true; }
+        else if let Some(c) = news { self.hud.on_msg(&ServerMsg::Notice { kind: NoticeKind::Good, text: format!("Friends can join with the code {c}"), icon: Some("icon_friends".into()) }, s); }
+    }
+    /// We have just opened our bay to friends far away, and they are waiting for the code.
+    pub fn show_code(&mut self) { self.core.nav.push(Nav::Open(Box::new(screens::OnlineScreen))); }
+    /// A bay let us in by this code, which may be good for another time.
+    pub fn came_by_code(&mut self, code: &str, password: &str, bay: &str) { self.core.book.joined_by_code(code, password, bay); }
 
     /// News from the app itself, over whatever is open.
     pub fn tell(&mut self, title: &str, text: String) { self.core.nav.push(Nav::Over(Box::new(screens::Note { title: title.into(), text }))); }

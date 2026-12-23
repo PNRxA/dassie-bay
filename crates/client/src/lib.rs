@@ -8,6 +8,7 @@ mod local;
 mod log;
 mod net;
 mod notices;
+mod online;
 mod state;
 mod ui;
 mod world;

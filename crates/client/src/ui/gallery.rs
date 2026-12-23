@@ -3,6 +3,7 @@
 use super::kit::{Callback, Nav, Screen};
 use super::screens::*;
 use super::{Settings, Ui, book, choir, dialogue, fishing, text, title};
+use crate::online::{Guest, Host, Line, State, View};
 use crate::state::ClientState;
 use crate::world::World;
 use dassie_shared::*;
@@ -67,6 +68,7 @@ impl INode for UiGallery {
             ui.line.clear();
             ui.core.nav.push(Nav::CloseAll);
             ui.core.hosting = None;
+            ui.core.online = online(None, vec![]);
             ui.core.settings.text_size = u8::from(large);
             ui.core.ping = Some(24);
             ui.hud.reset();
@@ -145,10 +147,19 @@ const SHOTS: &[(&str, Setup)] = &[
     ("title_main", |u, _| at_title(u, title::Mode::Main)),
     ("title_bays", |u, _| at_title(u, title::Mode::Bays)),
     ("title_new", |u, _| at_title(u, title::Mode::NewBay)),
-    ("title_host", |u, _| at_title(u, title::Mode::Host)),
-    ("title_join", |u, _| at_title(u, title::Mode::Join)),
+    // Most builds know no Lilypad server.
+    ("title_host", |u, _| { offline(u); at_title(u, title::Mode::Host); }),
+    ("title_host_code", |u, _| at_title(u, title::Mode::Host)),
+    ("title_host_address", |u, _| { u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Host).by_address()); }),
+    ("title_join", |u, _| { offline(u); at_title(u, title::Mode::Join); }),
+    ("title_join_code", |u, _| { u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("", "")); }),
+    ("title_join_code_wrong", |u, _| { u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("turnip", &crate::online::read_code("turnip").unwrap_err())); }),
+    ("title_join_address", |u, _| at_title(u, title::Mode::Join)),
     ("title_creator", |u, _| at_title(u, title::Mode::Creator)),
     ("connecting", |u, _| { u.phase = super::Phase::Title; open(u, title::Connecting { what: "Rowing across to Dassie Bay".into() }); }),
+    ("connecting_code", |u, _| { u.phase = super::Phase::Title; open(u, title::Connecting { what: "Looking for the bay with that code...".into() }); }),
+    ("failed_code", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: lilypad::Error::CodeNotFound.to_string() }); }),
+    ("failed_version", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: lilypad::Error::VersionMismatch { host: "7".into() }.to_string() }); }),
     ("reconnecting", |u, _| open(u, title::Reconnecting { attempt: 3 })),
     ("failed", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: "This bay has a different version of the game. Ask your friend which one they are playing.".into() }); }),
     ("hud", |u, s| { msg(u, s, ServerMsg::Chat { from: "Juniper".into(), entity: Some(1), text: "turnip soup at mine tonight?".into() }); u.hud.toast(Some("mackerel".into()), "New in your collection: Mackerel", super::kit::col::GOLD); u.on_msg(&ServerMsg::Gained(vec![("wood".into(), 3), ("sardine".into(), 1)]), s); }),
@@ -192,6 +203,20 @@ const SHOTS: &[(&str, Setup)] = &[
     ("neighbours_unmet", |u, _| open(u, Neighbours::on("rexford"))),
     ("players", |u, _| open(u, Players)),
     ("players_host", |u, _| { u.core.hosting = Some((DEFAULT_PORT, "sunbeam".into())); u.core.trade_asks = vec![ask("Nia", 3)]; open(u, Players); }),
+    ("players_off", |u, _| { offline(u); u.core.online.own = true; open(u, Players); }),
+    ("players_mine", |u, _| { u.core.online.own = true; open(u, Players); }),
+    ("players_online", |u, _| { u.core.online = online(Some(State::Online), sample_guests(2)); open(u, Players); }),
+    ("players_both", |u, _| { u.core.hosting = Some((DEFAULT_PORT, "sunbeam".into())); u.core.online = online(Some(State::Online), sample_guests(1)); open(u, Players); }),
+    ("players_by_code", |u, _| { u.core.online.joined = Some(("7K3M-QX9D".into(), Line { direct: true, ping: 23 })); open(u, Players); }),
+    ("online_off", |u, _| { offline(u); u.core.online.own = true; open(u, OnlineScreen); }),
+    ("online_offer", |u, _| { u.core.online.own = true; open(u, OnlineScreen); }),
+    ("online_starting", |u, _| { u.core.online = online(Some(State::Starting), vec![]); open(u, OnlineScreen); }),
+    ("online_alone", |u, _| { u.core.online = online(Some(State::Online), vec![]); open(u, OnlineScreen); }),
+    ("online_guests", |u, _| { u.core.online = online(Some(State::Online), sample_guests(3)); open(u, OnlineScreen); }),
+    ("online_crowd", |u, _| { u.core.hosting = Some((DEFAULT_PORT, "sunbeam".into())); u.core.online = online(Some(State::Online), sample_guests(12)); open(u, OnlineScreen); }),
+    ("online_retrying", |u, _| { u.core.online = online(Some(State::Retrying(lilypad::Error::ServerUnreachable.to_string())), sample_guests(2)); open(u, OnlineScreen); }),
+    ("online_failed", |u, _| { u.core.online = online(Some(State::Failed(lilypad::Error::ServerNotTrusted.to_string())), vec![]); open(u, OnlineScreen); }),
+    ("hud_code", |u, s| { u.set_online(online(Some(State::Online), vec![]), s); }),
     ("hud_trade", |u, s| { u.core.trade_asks.clear(); msg(u, s, ServerMsg::TradeRequested { from: 2, name: "Maximilian".into() }); }),
     ("hud_trade_pad", |u, s| { super::keys::pretend(Some(super::keys::Face::Xbox)); super::kit::set_mouse_mode(false); u.core.trade_asks.clear(); msg(u, s, ServerMsg::TradeRequested { from: 2, name: "Maximilian".into() }); }),
     ("trade", |u, _| open(u, Trade::staged(TradeState { with: "Maximilian".into(), mine: TradeSide { pebbles: 200, items: vec![st("wood", 12), st("turnip", 5)], accepted: false }, theirs: TradeSide { pebbles: 0, items: vec![st("luna_moth", 1), st("moonstone", 2), st("straw_hat", 1)], accepted: true }, rev: 1 }, vec![(10, 12), (16, 5)]))),
@@ -240,8 +265,10 @@ const SHOTS: &[(&str, Setup)] = &[
     ("journal_calendar", |u, _| open(u, Journal::at(4))),
     ("journal_records", |u, _| open(u, Journal::at(5))),
     ("pause", |u, _| open(u, Pause)),
+    ("pause_online", |u, _| { u.core.online = online(Some(State::Online), vec![]); open(u, Pause); }),
     ("confirm", |u, _| { let yes: Callback = std::rc::Rc::new(|_, _| {}); open(u, Confirm::new("Leave the bay?", "Everything is saved as you go. The bay will wait for you.", "Set sail", yes)); }),
-    ("doubt", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Moved { name: "Turnip Cove".into(), from: "bay.example.org:7345".into() }.words(), "Go in", super::UiAction::Leave); }),
+    ("doubt", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Moved { name: "Turnip Cove".into(), from: "bay.example.org:7345".into() }.words(false), "Go in", super::UiAction::Leave); }),
+    ("doubt_code", |u, _| { at_title(u, title::Mode::Join); u.ask("Is this the right bay?", &crate::known::Doubt::Moved { name: "Turnip Cove".into(), from: crate::known::by_code("7K3M-QX9D") }.words(true), "Go in", super::UiAction::Leave); }),
     ("settings", |u, _| open(u, SettingsScreen::default())),
     ("controls", |u, _| open(u, SettingsScreen::controls())),
     ("controls_asking", |u, _| open(u, SettingsScreen::asking("interact"))),
@@ -266,6 +293,12 @@ const SHOTS: &[(&str, Setup)] = &[
     ("choir_results", |u, _| open(u, choir::Choir::staged_results(vec![("Juniper".into(), 94), ("Maximilian".into(), 88), ("Nia".into(), 61)]))),
 ];
 
+fn online(state: Option<State>, guests: Vec<Guest>) -> View {
+    let code = !matches!(state, None | Some(State::Starting | State::Failed(_)));
+    View { off: None, own: state.is_some(), host: state.map(|state| Host { code: code.then(|| "7K3M-QX9D".into()), state, guests }), joined: None }
+}
+fn offline(u: &mut Ui) { u.core.online = View { off: Some("Playing online with a code is not set up in this build.".into()), ..Default::default() }; }
+fn sample_guests(n: u32) -> Vec<Guest> { (0..n).map(|i| Guest { name: ["Maximilian", "Nia", ""][i as usize % 3].into(), line: Line { direct: i % 3 != 1, ping: 23 + i * 61 } }).collect() }
 fn ask(name: &str, from: PlayerId) -> super::kit::Ask { super::kit::Ask { from, name: name.into(), until: super::kit::now() + 20.0 } }
 fn st(i: &str, n: u32) -> Stack { Stack { item: i.into(), count: n } }
 fn home(id: u32, name: &str, online: bool, open: bool) -> HomeEntry { HomeEntry { id, name: name.into(), online, open } }
@@ -308,7 +341,8 @@ fn sample_book() -> book::Book {
     book::Book {
         profile: super::Profile { name: "Juniper".into(), appearance: look(Species::Hyrax, 2, &[(WearSlot::Head, "straw_hat")]), ..Default::default() }, created: true,
         bays: vec![book::Bay { name: "Dassie Bay".into(), played: now - 3600, ..Default::default() }, book::Bay { name: "Turnip Cove".into(), played: now - 86400 * 3, ..Default::default() }],
-        servers: vec![book::Server { address: format!("192.168.1.24:{DEFAULT_PORT}"), password: String::new(), played: now - 7200 }, book::Server { address: "bay.example.org".into(), password: "sunbeam".into(), played: now - 86400 * 9 }],
+        servers: vec![book::Server { address: format!("192.168.1.24:{DEFAULT_PORT}"), played: now - 7200, ..Default::default() }, book::Server { address: "7K3M-QX9D".into(), played: now - 86400, code: true, bay: "Turnip Cove".into(), ..Default::default() },
+            book::Server { address: "bay.example.org".into(), password: "sunbeam".into(), played: now - 86400 * 9, ..Default::default() }],
         host_port: DEFAULT_PORT, host_password: "sunbeam".into(), fake: true, ..Default::default()
     }
 }

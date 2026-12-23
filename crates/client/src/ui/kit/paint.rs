@@ -86,6 +86,13 @@ impl Painter {
     pub fn text_oc(&mut self, cx: f32, y: f32, s: &str, c: Color, o: Color) { let w = width(s); self.text_o((cx - w / 2.0).round(), y, s, c, o); }
     pub fn title(&mut self, x: f32, y: f32, s: &str, c: Color) { let (f, y) = (self.skin.title.clone(), self.y(y, 10.0)); self.draw_text(&f, TITLE, x, y + 10.0, s, c); }
     pub fn title_c(&mut self, cx: f32, y: f32, s: &str, c: Color) { let w = title_width(s); self.title((cx - w / 2.0).round(), y, s, c); }
+    /// Twice the size of a title, for what has to be read out loud.
+    pub fn title_huge_c(&mut self, cx: f32, y: f32, s: &str, c: Color) {
+        let (f, w) = (self.skin.title.clone(), title_width(s) * 2.0);
+        self.c.draw_set_transform_ex(v((cx - w / 2.0).round(), y)).scale(v(2.0, 2.0)).done();
+        self.draw_text(&f, TITLE, 0.0, 10.0, s, c);
+        self.c.draw_set_transform(Vector2::ZERO);
+    }
     pub fn title_oc(&mut self, cx: f32, y: f32, s: &str, c: Color, o: Color) {
         let x = (cx - title_width(s) / 2.0).round();
         for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (1.0, 1.0), (-1.0, 1.0), (1.0, 2.0), (-1.0, 2.0), (0.0, 2.0)] { self.title(x + dx, y + dy, s, o); }

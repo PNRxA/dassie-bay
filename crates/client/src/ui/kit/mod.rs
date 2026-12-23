@@ -144,6 +144,8 @@ pub struct Core {
     pub keep: bool,
     /// How friends reach us while hosting: port and password.
     pub hosting: Option<(u16, String)>,
+    /// Playing with friends by code, as of just now.
+    pub online: crate::online::View,
     /// The last way we tried to get into a bay.
     pub retry: Option<UiAction>,
     /// Players who asked to trade and have not been answered.

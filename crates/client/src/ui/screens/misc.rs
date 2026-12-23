@@ -31,6 +31,10 @@ impl Screen for Pause {
             card_.push(t(&format!("{ip}:{port}")).center());
             if !pw.is_empty() { card_.push(dim(&format!("Password: {pw}")).center()); }
         }
+        if let Some(code) = cx.online.host.as_ref().and_then(|h| h.code.as_ref()) {
+            card_.push(tc("Friends join with", col::GREEN).center());
+            card_.push(hc(code, col::ORANGE).center());
+        }
         let tip = TIPS[(time.day_index() as usize) % TIPS.len()];
         card_.push(plain().tall());
         card_.push(para_c(tip, wide(138.0), col::SOFT));

@@ -15,7 +15,11 @@ const PATH: &str = "user://address_book.json";
 pub struct Bay { pub name: String, /** unix seconds */ pub played: u64, /** Its save file; empty for bays from before files were noted. */ pub file: String }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Server { pub address: String, pub password: String, pub played: u64 }
+pub struct Server {
+    pub address: String, pub password: String, pub played: u64,
+    /// `address` is a code, and this was the bay's name.
+    pub code: bool, pub bay: String,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -27,6 +31,8 @@ pub struct Book {
     pub servers: Vec<Server>,
     pub host_port: u16,
     pub host_password: String,
+    /// The last time we hosted it was by address, although a code would have been possible.
+    pub host_by_address: bool,
     /// 0: from before the usual port changed, when 7777 stood in the field unasked.
     #[serde(default)]
     pub edition: u8,
@@ -36,10 +42,12 @@ pub struct Book {
 }
 impl Default for Book {
     fn default() -> Self {
-        Book { profile: Default::default(), created: false, bays: vec![], servers: vec![], host_port: dassie_shared::DEFAULT_PORT, host_password: String::new(), edition: EDITION, fake: false }
+        Book { profile: Default::default(), created: false, bays: vec![], servers: vec![], host_port: dassie_shared::DEFAULT_PORT, host_password: String::new(), host_by_address: false, edition: EDITION, fake: false }
     }
 }
 const EDITION: u8 = 1;
+/// Most hosts have a new code every time: only the last few are worth keeping, and they must not push out addresses.
+const CODES: usize = 3;
 /// The usual port, once.
 pub const OLD_PORT: u16 = 7777;
 
@@ -93,7 +101,12 @@ impl Book {
     /// The password last used at this address, and nowhere else.
     pub fn password_for(&self, address: &str) -> String {
         let a = address.trim();
-        self.servers.iter().find(|s| s.address.eq_ignore_ascii_case(a)).map_or(String::new(), |s| s.password.clone())
+        self.servers.iter().find(|s| !s.code && s.address.eq_ignore_ascii_case(a)).map_or(String::new(), |s| s.password.clone())
+    }
+    /// The same for a code, however it is typed.
+    pub fn password_for_code(&self, typed: &str) -> String {
+        let Ok(c) = crate::online::read_code(typed) else { return String::new() };
+        self.servers.iter().find(|s| s.code && s.address == c).map_or(String::new(), |s| s.password.clone())
     }
     pub fn played_bay(&mut self, name: &str, file: &str) {
         self.bays.retain(|b| b.name != name);
@@ -101,10 +114,19 @@ impl Book {
         self.save();
     }
     pub fn joined(&mut self, address: &str, password: &str) {
-        self.servers.retain(|s| s.address != address);
-        self.servers.insert(0, Server { address: address.into(), password: password.into(), played: unix_now() });
-        self.servers.truncate(8);
+        self.note(Server { address: address.into(), password: password.into(), played: unix_now(), ..Default::default() });
         self.save();
+    }
+    /// Once we were let in: a code that was typed wrong, or is of no use any more, is not worth keeping.
+    pub fn joined_by_code(&mut self, code: &str, password: &str, bay: &str) {
+        self.note(Server { address: code.into(), password: password.into(), played: unix_now(), code: true, bay: bay.into() });
+        self.save();
+    }
+    fn note(&mut self, new: Server) {
+        self.servers.retain(|s| (s.code, &s.address) != (new.code, &new.address));
+        self.servers.insert(0, new);
+        let (mut codes, mut addresses) = (0, 0);
+        self.servers.retain(|s| { let n = if s.code { &mut codes } else { &mut addresses }; *n += 1; *n <= if s.code { CODES } else { 8 } });
     }
 }
 
@@ -147,7 +169,7 @@ mod tests {
     }
     #[test]
     fn a_password_goes_only_where_it_was_given() {
-        let b = Book { servers: vec![Server { address: "play.friends.org".into(), password: "sunbeam".into(), played: 0 }], ..Default::default() };
+        let b = Book { servers: vec![Server { address: "play.friends.org".into(), password: "sunbeam".into(), ..Default::default() }], ..Default::default() };
         assert_eq!(b.password_for(" Play.Friends.org"), "sunbeam");
         for other in ["", "play.friends.org:9000", "play.friends.or", "play.friends.org.evil.net", "192.168.1.24"] { assert_eq!(b.password_for(other), "", "{other}"); }
     }
@@ -160,6 +182,16 @@ mod tests {
         // From now on 7777 is there because somebody wanted it.
         let chosen = serde_json::to_string(&Book { host_port: 7777, ..old }).unwrap();
         assert_eq!(read(&chosen).host_port, 7777);
+    }
+    #[test]
+    fn codes_come_and_go_and_addresses_stay() {
+        let mut b = Book::default();
+        let server = |a: &str, code| Server { address: a.into(), password: if code { "pond" } else { "sea" }.into(), code, ..Default::default() };
+        for i in 0..8 { b.note(server(&format!("a{i}.example"), false)); }
+        for c in ["AAAA-AAAA", "BBBB-BBBB", "CCCC-CCCC", "DDDD-DDDD", "CCCC-CCCC"] { b.note(server(c, true)); }
+        assert_eq!(b.servers.iter().filter(|s| s.code).map(|s| s.address.as_str()).collect::<Vec<_>>(), ["CCCC-CCCC", "DDDD-DDDD", "BBBB-BBBB"]);
+        assert_eq!(b.servers.iter().filter(|s| !s.code).count(), 8);
+        assert_eq!((b.password_for_code("cccc cccc"), b.password_for("CCCC-CCCC"), b.password_for_code("a1.example")), ("pond".into(), String::new(), String::new()));
     }
     /// A friend who types only the host's address must find the door.
     #[test]

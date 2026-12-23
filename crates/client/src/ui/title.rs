@@ -1,6 +1,6 @@
 //! Title screen, character creator, hosting and joining, and connection states.
 use super::kit::*;
-use super::{Profile, UiAction, book, scene, screens, text};
+use super::{Profile, To, UiAction, book, scene, screens, text};
 use crate::local;
 use dassie_shared::*;
 use godot::classes::Control;
@@ -25,13 +25,20 @@ pub struct Title {
     bay: String,
     port: Option<String>,
     password: Option<String>,
+    /// Hosting or joining: with a code rather than an address. What suits best until somebody chooses.
+    by_code: Option<bool>,
     address: Option<String>,
+    code: String,
     /// Typed here and now; the ones we remember are looked up by address.
     join_password: Option<String>,
     error: String,
     look: Option<Profile>,
     delete: Option<usize>,
 }
+
+/// Who else may come into a bay of ours.
+#[derive(Clone, Copy, PartialEq)]
+enum Open { Alone, ByAddress, ByCode }
 
 fn overlay(cast: Vec<Appearance>, top: Kids) -> Gd<Control> {
     let mut c = plain();
@@ -50,15 +57,19 @@ fn label_row(name: &str, field: Gd<Control>) -> Gd<Control> { row_of(6, vec![t(n
 
 impl Title {
     pub fn at(mode: Mode) -> Title { Title { mode, ..Default::default() } }
+    #[cfg(debug_assertions)]
+    pub fn typed(self, code: &str, error: &str) -> Title { Title { by_code: Some(true), code: code.into(), error: error.into(), ..self } }
+    #[cfg(debug_assertions)]
+    pub fn by_address(self) -> Title { Title { by_code: Some(false), ..self } }
 
-    fn go(&mut self, mode: Mode) { self.mode = mode; self.error.clear(); self.bay.clear(); (self.address, self.join_password) = (None, None); self.delete = None; }
+    fn go(&mut self, mode: Mode) { self.mode = mode; self.error.clear(); self.bay.clear(); (self.address, self.join_password, self.by_code) = (None, None, None); self.code.clear(); self.delete = None; }
     /// Everyone makes a character before their first bay.
     fn play(&mut self, then: Then, cx: &mut Cx) {
         if cx.book.created { self.go(match then { Then::Bays => Mode::Bays, Then::Host => Mode::Host, Then::Join => Mode::Join, Then::Back => Mode::Main }); }
         else { self.then = then; self.look = None; self.go(Mode::Creator); }
     }
     /// Open a bay by name, making it if there is none.
-    fn start(&mut self, bay: &str, public: bool, cx: &mut Cx) {
+    fn start(&mut self, bay: &str, how: Open, cx: &mut Cx) {
         let bay = clean_text(bay, 24);
         if bay.is_empty() { self.error = "Every bay needs a name.".into(); return; }
         // A new one never moves in on an old one, however alike the names are.
@@ -67,7 +78,7 @@ impl Title {
             Some(b) => { let f = local::file_of(&b.name); (b.name, f) }
             None => { let f = local::new_file(&bay); (bay, f) }
         };
-        self.open(bay, file, public, cx);
+        self.open(bay, file, how, cx);
     }
     /// Make a bay; if the name is taken, suggest another instead of opening that one.
     fn start_new(&mut self, cx: &mut Cx) {
@@ -86,9 +97,10 @@ impl Title {
             self.bay = cx.book.free_name(&bay, 24);
             return;
         }
-        self.start(&bay, false, cx);
+        self.start(&bay, Open::Alone, cx);
     }
-    fn open(&mut self, bay: String, file: String, public: bool, cx: &mut Cx) {
+    fn open(&mut self, bay: String, file: String, how: Open, cx: &mut Cx) {
+        let (public, online) = (how == Open::ByAddress, how == Open::ByCode);
         let profile = cx.book.profile.clone();
         let (mut port, mut password) = (0, String::new());
         if public {
@@ -97,9 +109,10 @@ impl Title {
             password = self.password.clone().unwrap_or_else(|| cx.book.host_password.clone()).trim().to_string();
             (cx.book.host_port, cx.book.host_password) = (port, password.clone());
         }
+        if how != Open::Alone && cx.online.off.is_none() { cx.book.host_by_address = public; }
         cx.hosting = public.then(|| (port, password.clone()));
         cx.book.played_bay(&bay, &file);
-        let a = UiAction::StartLocal { bay, file, public, port, password, profile };
+        let a = UiAction::StartLocal { bay, file, public, port, password, profile, online };
         cx.retry = Some(a.clone());
         cx.act(a);
     }
@@ -108,16 +121,34 @@ impl Title {
         if address.is_empty() { self.error = "Ask your friend for their address, then type it here.".into(); return; }
         cx.hosting = None;
         cx.book.joined(&address, &password);
-        let a = UiAction::Join { address, password, profile: cx.book.profile.clone() };
+        let a = UiAction::Join { to: To::Address(address), password, profile: cx.book.profile.clone() };
         cx.retry = Some(a.clone());
         cx.act(a);
+    }
+
+    fn join_code(&mut self, typed: &str, password: String, cx: &mut Cx) {
+        if typed.trim().is_empty() { self.error = "Ask your friend for their code, then type it here.".into(); return; }
+        let code = match crate::online::read_code(typed) { Ok(c) => c, Err(e) => { self.error = e; return; } };
+        cx.hosting = None;
+        let a = UiAction::Join { to: To::Code(code), password, profile: cx.book.profile.clone() };
+        cx.retry = Some(a.clone());
+        cx.act(a);
+    }
+    /// The two ways to play together, and why there is only one if so.
+    fn ways(&self, code: bool, cx: &Cx) -> Kids {
+        let mut v = vec![row_of(3, vec![
+            chip("With a code", code, |s: &mut Title, _| { s.by_code = Some(true); s.error.clear(); }).min(0.0, 17.0).grow().off(cx.online.off.is_some()),
+            chip("By address", !code, |s: &mut Title, _| { s.by_code = Some(false); s.error.clear(); }).min(0.0, 17.0).grow(),
+        ])];
+        if let Some(why) = &cx.online.off { v.push(para(why, wide(280.0), col::SOFT)); }
+        v
     }
 
     fn main(&mut self, cx: &mut Cx) -> Gd<Control> {
         let mut b: Kids = vec![];
         if let Some(bay) = cx.book.bays.first().cloned() && cx.book.created {
             let name = text::ellipsize(&bay.name, wide(90.0), &width);
-            b.push(primary(&format!("Continue {name}"), move |s: &mut Title, cx| s.start(&bay.name, false, cx)).first());
+            b.push(primary(&format!("Continue {name}"), move |s: &mut Title, cx| s.start(&bay.name, Open::Alone, cx)).first());
             b.push(button("Your bays", |s: &mut Title, cx| s.play(Then::Bays, cx)));
         } else { b.push(primary("Start a new bay", |s: &mut Title, cx| s.play(Then::Bays, cx)).first()); }
         b.push(button("Host with friends", |s: &mut Title, cx| s.play(Then::Host, cx)));
@@ -141,7 +172,7 @@ impl Title {
                 p.ui("icon_home", 5.0, 4.0);
                 p.text_fit(26.0, 9.0, w - 40.0 - width(&ago), &name, col::INK);
                 p.text_r(w - 7.0, 9.0, &ago, col::SOFT);
-            }, None, move |s: &mut Title, cx| s.start(&open, false, cx)).key(&format!("bay {i}"));
+            }, None, move |s: &mut Title, cx| s.start(&open, Open::Alone, cx)).key(&format!("bay {i}"));
             rows.push(row);
         }
         if rows.is_empty() { rows.push(gap(0.0, 20.0)); rows.push(para_c("No bays yet. Every good story starts with a ferry ride.", wide(220.0), col::SOFT).center()); }
@@ -163,60 +194,91 @@ impl Title {
 
     fn host(&mut self, cx: &mut Cx) -> Gd<Control> {
         if self.bay.is_empty() { self.bay = cx.book.bays.first().map_or_else(|| "Dassie Bay".into(), |b| b.name.clone()); }
-        let port = self.port.clone().unwrap_or_else(|| cx.book.host_port.to_string());
-        let pw = self.password.clone().unwrap_or_else(|| cx.book.host_password.clone());
-        let ips = if cx.book.fake { vec!["192.168.1.24".to_string()] } else { book::local_addresses() };
-        let shown = ips.first().cloned().unwrap_or_else(|| "this computer".into());
-        let body = col_of(5, vec![
-            label_row("Bay", entry(&self.bay, "Bay name", 24, |s: &mut Title, v| s.bay = v).first()),
-            label_row("Password", entry(&pw, "None: anyone with the address may visit", 32, |s: &mut Title, v| s.password = Some(v))),
-            label_row("Port", row_of(6, vec![entry(&port, &DEFAULT_PORT.to_string(), 5, |s: &mut Title, v| s.port = Some(v)), space()])),
-            card(col_of(3, vec![
-                row_of(5, vec![dim("At home, friends join"), tc(&format!("{shown}:{port}"), col::ORANGE), space()]),
-                para("From further away, open this port on your router and share your public address. The bay is open while you are playing.", wide(270.0), col::SOFT),
-            ])),
+        let code = cx.online.off.is_none() && self.by_code.unwrap_or(!cx.book.host_by_address);
+        let mut rows = self.ways(code, cx);
+        rows.push(label_row("Bay", entry(&self.bay, "Bay name", 24, |s: &mut Title, v| s.bay = v).first()));
+        if code {
+            rows.push(card(col_of(5, vec![
+                para("You get a short code to pass on, and friends come in with it from wherever they are. There is no address and no router to see to.", wide(270.0), col::INK),
+                para("The code is a new one each time, and works for as long as you are playing. It stays in sight under Visitors.", wide(270.0), col::SOFT),
+            ])));
+        } else {
+            let port = self.port.clone().unwrap_or_else(|| cx.book.host_port.to_string());
+            let pw = self.password.clone().unwrap_or_else(|| cx.book.host_password.clone());
+            let ips = if cx.book.fake { vec!["192.168.1.24".to_string()] } else { book::local_addresses() };
+            let shown = ips.first().cloned().unwrap_or_else(|| "this computer".into());
+            rows.extend([
+                label_row("Password", entry(&pw, "None: anyone with the address may visit", 32, |s: &mut Title, v| s.password = Some(v))),
+                label_row("Port", row_of(6, vec![entry(&port, &DEFAULT_PORT.to_string(), 5, |s: &mut Title, v| s.port = Some(v)), space()])),
+                card(col_of(3, vec![
+                    row_of(5, vec![dim("At home, friends join"), tc(&format!("{shown}:{port}"), col::ORANGE), space()]),
+                    para("From further away, open this port on your router and share your public address. The bay is open while you are playing.", wide(270.0), col::SOFT),
+                ])),
+            ]);
+        }
+        rows.extend([
             self.error_line(),
             plain().tall(),
-            row_of(4, vec![primary("Open the bay", |s: &mut Title, cx| { let b = s.bay.clone(); s.start(&b, true, cx); }).grow(), button("Back", |s: &mut Title, _| s.go(Mode::Main)).grow()]),
+            row_of(4, vec![primary("Open the bay", move |s: &mut Title, cx| { let b = s.bay.clone(); s.start(&b, if code { Open::ByCode } else { Open::ByAddress }, cx); }).grow(), button("Back", |s: &mut Title, _| s.go(Mode::Main)).grow()]),
         ]);
-        centred(window::<Title>(310.0, 200.0, "icon_friends", "Host with friends", vec![], body))
+        centred(window::<Title>(310.0, 200.0, "icon_friends", "Host with friends", vec![], col_of(5, rows)))
     }
 
     fn join_page(&mut self, cx: &mut Cx) -> Gd<Control> {
         let now_ = book::unix_now();
         let recent = cx.book.servers.clone();
-        if self.address.is_none() { self.address = Some(recent.first().map_or(String::new(), |s| s.address.clone())); }
-        let addr = self.address.clone().unwrap_or_default();
-        let password = self.join_password.clone().unwrap_or_else(|| cx.book.password_for(&addr));
-        let go = |s: &mut Title, cx: &mut Cx| {
-            let a = s.address.clone().unwrap_or_default();
-            let p = s.join_password.clone().unwrap_or_else(|| cx.book.password_for(&a));
-            s.join(a, p, cx);
-        };
+        // As the last time.
+        let code = cx.online.off.is_none() && self.by_code.unwrap_or(recent.first().is_none_or(|s| s.code));
+        let recent: Vec<_> = recent.into_iter().filter(|s| s.code == code).collect();
+        let empty = recent.is_empty();
         let mut rows: Kids = vec![];
-        for (i, b) in recent.into_iter().enumerate() {
-            let (name, ago) = (b.address.clone(), book::ago(now_, b.played));
+        for (i, b) in recent.iter().cloned().enumerate() {
+            let (name, ago) = (if code && !b.bay.is_empty() { format!("{}, {}", b.bay, b.address) } else { b.address.clone() }, book::ago(now_, b.played));
             rows.push(line(18.0, false, move |p| {
                 let w = p.size.x;
                 p.text_fit(7.0, 6.0, w - 20.0 - width(&ago), &name, col::INK);
                 p.text_r(w - 7.0, 6.0, &ago, col::SOFT);
-            }, None, move |s: &mut Title, cx| s.join(b.address.clone(), b.password.clone(), cx)).key(&format!("server {i}")));
+            }, None, move |s: &mut Title, cx| if code { s.join_code(&b.address, b.password.clone(), cx) } else { s.join(b.address.clone(), b.password.clone(), cx) }).key(&format!("server {i}")));
         }
-        let empty = rows.is_empty();
-        let body = col_of(5, vec![
-            label_row("Address", entry_with(&addr, "play.example.org or 192.168.1.24", 100, false, |s: &mut Title, cx, v| {
+        let mut body = self.ways(code, cx);
+        let password: Gd<Control>;
+        let visit: Gd<Control>;
+        if code {
+            let go = |s: &mut Title, cx: &mut Cx| {
+                let p = s.join_password.clone().unwrap_or_else(|| cx.book.password_for_code(&s.code));
+                let c = s.code.clone();
+                s.join_code(&c, p, cx);
+            };
+            // There is no typing on a gamepad, and codes come by message anyway.
+            let paste = button("Paste", |s: &mut Title, cx| { s.code = clean_text(&godot::classes::DisplayServer::singleton().clipboard_get().to_string(), 40); s.error.clear(); cx.sfx("ui_click"); });
+            body.push(label_row("Code", row_of(3, vec![entry_with(&self.code, "7K3M-QX9D", 40, false, |s: &mut Title, _, v| s.code = v, go).key("code").first().grow(), paste])));
+            password = entry_with(&self.join_password.clone().unwrap_or_default(), "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go);
+            visit = primary("Visit", go);
+        } else {
+            if self.address.is_none() { self.address = Some(recent.first().map_or(String::new(), |s| s.address.clone())); }
+            let addr = self.address.clone().unwrap_or_default();
+            let go = |s: &mut Title, cx: &mut Cx| {
+                let a = s.address.clone().unwrap_or_default();
+                let p = s.join_password.clone().unwrap_or_else(|| cx.book.password_for(&a));
+                s.join(a, p, cx);
+            };
+            body.push(label_row("Address", entry_with(&addr, "play.example.org or 192.168.1.24", 100, false, |s: &mut Title, cx, v| {
                 // The dots below belong to the address they were saved with, and go when it does.
                 let old = cx.book.password_for(s.address.as_deref().unwrap_or(""));
                 if s.join_password.is_none() && old != cx.book.password_for(&v) { cx.dirty = true; }
                 s.address = Some(v);
-            }, go).first()),
-            label_row("Password", entry_with(&password, "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go)),
+            }, go).first()));
+            password = entry_with(&self.join_password.clone().unwrap_or_else(|| cx.book.password_for(&addr)), "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go);
+            visit = primary("Visit", go);
+        }
+        body.extend([
+            label_row("Password", password),
             self.error_line(),
             dim(if empty { "" } else { "Visited before" }),
             scroll("servers", col_of(2, rows)),
-            row_of(4, vec![primary("Visit", go).grow(), button("Back", |s: &mut Title, _| s.go(Mode::Main)).grow()]),
+            row_of(4, vec![visit.grow(), button("Back", |s: &mut Title, _| s.go(Mode::Main)).grow()]),
         ]);
-        centred(window::<Title>(300.0, 200.0, "icon_travel", "Join friends", vec![], body))
+        centred(window::<Title>(300.0, 200.0, "icon_travel", "Join friends", vec![], col_of(5, body)))
     }
 
     fn creator(&mut self, cx: &mut Cx) -> Gd<Control> {

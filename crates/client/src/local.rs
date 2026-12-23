@@ -2,14 +2,14 @@
 //! dedicated server, on its own threads, saving under `user://saves`.
 use crate::config::Overrides;
 use dassie_server::game::Game;
-use dassie_server::{JoinHook, OpenError, ServerConfig, ServerHandle, start};
+use dassie_server::{GuestDoor, JoinHook, OpenError, ServerConfig, ServerHandle, Who, start};
 use dassie_shared::*;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
-pub struct Local(ServerHandle);
+pub struct Local { server: ServerHandle, /** Test options are at work in it. */ changed: bool }
 
 impl Local {
     /// Start a bay on this computer and return it with the URL to connect to.
@@ -17,6 +17,7 @@ impl Local {
     pub fn start(bay: &str, file: &str, public: bool, port: u16, password: &str, over: &Overrides) -> Result<(Local, String), String> {
         let port = if port == 0 { DEFAULT_PORT } else { port };
         let over = overrides(public, over);
+        let changed = over.is_some();
         let config = ServerConfig {
             bay_name: bay.to_string(),
             bind: public.then(|| SocketAddr::from((Ipv4Addr::UNSPECIFIED, port))),
@@ -31,11 +32,17 @@ impl Local {
             why_closed(&e, port)
         })?;
         let url = format!("ws://127.0.0.1:{}/", server.addr().port());
-        Ok((Local(server), url))
+        Ok((Local { server, changed }, url))
     }
 
+    /// A door for friends with a code, beside the one we came in by, which is ours alone. See `ServerHandle::open_door`.
+    /// Only once we are in: test options are for whoever is first.
+    pub fn open_door(&self, who: Who) -> Result<GuestDoor, String> {
+        if self.changed && !cfg!(debug_assertions) { return Err("This bay was opened with options that change it, so it stays at home.".into()); }
+        self.server.open_door(who).map_err(|e| format!("The bay couldn't open to friends: {e:#}"))
+    }
     /// Saves everything and waits for it.
-    pub fn stop(self) -> Result<(), String> { self.0.shutdown().map_err(|e| format!("{e:#}")) }
+    pub fn stop(self) -> Result<(), String> { self.server.shutdown().map_err(|e| format!("{e:#}")) }
 }
 
 /// Test options are for the bay of whoever typed them; released games don't open such a bay to others.
