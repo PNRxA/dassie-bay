@@ -69,6 +69,8 @@
    {"text": "You no longer say what you'll have! I no longer ask! The bun is simply THERE! This, my friend, is called REPERTOIRE!", "min_days": 40, "min_level": 3},
    {"text": "I used to count the house every night, through the curtain. Do you know, I've stopped? You come in, and it's full.", "min_days": 40, "min_level": 5},
    {"text": "You've seen me at five in the morning, in the wrong apron, weeping at yeast. My own understudy never saw so much. Stay for the second act.", "min_days": 40, "min_level": 7},
+   {"text": "We have a ROUTINE! I drop the tray! You cry, \"I've got it!\" You have NEVER got it! I wouldn't change a WORD!", "min_days": 80, "min_level": 3},
+   {"text": "My line was forty WORDS! It had a DEATH in it! Clementine kept the \"and\"! It's a MAGNIFICENT \"and\"! LISTEN for it!", "after_quest": "a_verse_of_our_own"},
    {"text": "\"Is there any more toast?\" I have had it iced above the oven! FIVE ACTS I wrote, and not one LINE to touch it!", "after_scene": ["scene_rexford", 0]},
    {"text": "I sat down to breakfast again today. The jam asked after you. I did the voice. I am an ACTOR, I'm not made of stone.", "after_scene": ["scene_rexford", 1]},
    {"text": "The Moon Gate stands AJAR! All that light, and not ONE foot over the step! No actor alive could draw out an entrance like it!", "after_project": "moon_gate@3", "until_project": "moon_gate"},

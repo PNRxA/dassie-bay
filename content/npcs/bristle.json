@@ -72,6 +72,8 @@
    {"text": "Heard you on the stairs. You take them in two goes now, with a stop at the window. So do I. It's a good window.", "zone": "lighthouse", "min_days": 40, "min_level": 3},
    {"text": "I've caught myself saving things up to tell you. A ship. A funny cloud. It's a while since I'd anybody to save things up for.", "min_days": 40, "min_level": 5},
    {"text": "There's a good deal of you in the log, now I look back. \"Fair. Light wind. {name} called.\" It reads very well.", "min_days": 40, "min_level": 7},
+   {"text": "You don't knock, now, and I don't get up. That's how it was when folk came to see Marta. I'd thought that it was her doing it.", "min_days": 80, "min_level": 3},
+   {"text": "There's that line about leaving the lamp on. I hear her hum it, and I go and look. Every time. ... It's on.", "after_quest": "a_verse_of_our_own"},
    {"text": "I've put a cushion on that chair of yours. Don't read anything into it. It's a cushion.", "after_scene": ["scene_bristle", 0]},
    {"text": "Kettle still goes on at half past three. Some nights you're here, and some you're not. It's company either way.", "after_scene": ["scene_bristle", 1]},
    {"text": "Gave the big lamp half a turn, first thing. It didn't want it. I just thought of you, and there was my hand on it.", "after_scene": ["scene_tree_lights", 0]},

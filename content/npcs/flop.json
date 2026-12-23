@@ -74,6 +74,8 @@
    {"text": "And here they come, folks! Same time, same grin, same terrible wave! It's a CLASSIC! Flop never gets tired of it!", "min_days": 40, "min_level": 3},
    {"text": "I told a gull all about our training! What training? We hang about! Flop calls that an ENDURANCE event! We're UNBEATEN!", "min_days": 40, "min_level": 5},
    {"text": "I ran out of crowd noise yesterday, and you did it for me. Quietly. I, er. ... The crowd goes home happy, folks. It does.", "min_days": 40, "min_level": 7},
+   {"text": "We've got a HANDSHAKE! When did we get a HANDSHAKE? It's got nine moves, folks! Two of them are falling over!", "min_days": 80, "min_level": 3},
+   {"text": "I had a line in the new verse! It got cut! But it was the very LAST one to be cut! It went right to the WIRE, folks!", "after_quest": "a_verse_of_our_own"},
    {"text": "You know the night you stood at the bottom and said NOTHING? Best review of my career! Flop's having the silence FRAMED!", "after_scene": ["scene_flop", 0]},
    {"text": "I went and flattened the lumpy bit on the left, for next time! Then I missed it! I've put it BACK! It's our lump!", "after_scene": ["scene_flop", 1]},
    {"text": "And he's IN! Through the door, over the mat, and down on his TUMMY! The crowd's asking for a biscuit! The crowd is me!", "tea": ""},

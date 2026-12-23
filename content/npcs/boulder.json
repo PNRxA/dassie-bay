@@ -71,6 +71,8 @@
    {"text": "You sit down without asking. Good. Asking's most of the noise.", "min_days": 40, "min_level": 3},
    {"text": "You said a thing last week. About clouds. Still got it.", "min_days": 40, "min_level": 5},
    {"text": "Don't hear you coming any more. You sound like part of here.", "min_days": 40, "min_level": 7},
+   {"text": "We've had this same quiet a good few times. It's wearing in nicely.", "min_days": 80, "min_level": 3},
+   {"text": "My line's not in the verse. Don't mind. Tree still says \"mind the step\", if you know where to listen.", "after_quest": "a_verse_of_our_own"},
    {"text": "Say it to myself, going down the mine. Slow. The way you asked for it.", "after_scene": ["scene_boulder", 0]},
    {"text": "Rock's got room for two. Always did have. Took me a while to notice.", "after_scene": ["scene_boulder", 1]},
    {"text": "Springs are nearly there. Bought a towel.", "after_project": "restore_springs@3", "until_project": "restore_springs"},

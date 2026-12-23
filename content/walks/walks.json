@@ -1,40 +1,1093 @@
 [
-  {
-    "id": "walk_dulse_1",
-    "npc": "dulse",
-    "level": 4,
-    "name": "Off the Rope",
-    "zone": "sunken_garden",
-    "hours": [18, 22],
-    "stops": [
-      ["counter", "Here's the shop. This is about where I generally stop, love. ... Right. On we go."],
-      ["coral_terraces", "That's Agnes gone out of sight, then. She'll manage. She's a very good knot."]
-    ],
-    "end": "garden_bell",
-    "arrive": [
-      "Look at that, love. Both flippers, and no rope in either of them.",
-      "I daren't turn round. You look for me. Is it still there? ... Is it hanging straight?",
-      "It does that by itself, does it? Then what've I been doing with my shoulders?"
-    ],
-    "again": ["I only looked back twice. Once was the rope. Once I thought I'd left the pan on."]
-  },
-  {
-    "id": "walk_tilly_1",
-    "npc": "tilly",
-    "level": 4,
-    "name": "Fence to Fence",
-    "zone": "overworld",
-    "hours": [11, 19],
-    "stops": [
-      ["farm_field", "I pace it out most days. It's always the same size. I find that a comfort."],
-      ["home_tilly", "That's the house. I'm told it's very nice. I'm only ever in it with my eyes shut."]
-    ],
-    "end": "orchard",
-    "arrive": [
-      "Right. This bit's the farm's as well. You'll be looking for the fence.",
-      "There was one. Pups climbed it for cherries and tore their trousers. I took it out.",
-      "Whatever's on a tree here, have it. Don't ask first. I can't be doing with being asked."
-    ],
-    "again": ["Still no fence. Ankie's been round with a tape again. I've said I'll think about it."]
-  }
+ {
+  "id": "walk_ankie_1",
+  "npc": "ankie",
+  "level": 4,
+  "name": "The Morning Round",
+  "zone": "overworld",
+  "hours": [7, 8],
+  "stops": [
+   ["beehives", "Morning, bees! I built those! They've moved everything round inside! It's MUCH better!"],
+   ["farm_gate", "This is the farm gate! I just, um. I check the latch! It's a good latch! It's STILL good!"]
+  ],
+  "end": "farm_barn",
+  "arrive": [
+   "And this is the barn! I knock on it, every morning! Twice, just here, by the post!",
+   "If it goes \"tock\", it's fine! If it goes \"tuck\", I've got a whole day's work! You do it!",
+   "TOCK! Did you HEAR? There's usually only the barrel to tell!"
+  ],
+  "again": [
+   "Tock! And I let you do the second one! I've never let ANYBODY do the second one!"
+  ]
+ },
+ {
+  "id": "walk_ankie_2",
+  "npc": "ankie",
+  "level": 7,
+  "name": "Not a Sound, They're Asleep",
+  "zone": "overworld",
+  "hours": [18, 20],
+  "stops": [
+   ["farm_field", "(Shh! I'm whispering! The field's in bed! Tilly says that it hears everything!)"],
+   ["farm_gate", "(This hinge squeaks! So you lift it! Look! Like THIS! ... Sorry! Sorry, field!)"]
+  ],
+  "end": "orchard",
+  "arrive": [
+   "(We did it! I didn't knock ONE THING over! My tail's been holding its breath!)",
+   "(I practise, you know. In the evenings. I just go past things.)",
+   "(You walked on the tail side, the whole way. Nobody ever picks the tail side.)"
+  ],
+  "again": [
+   "(I clipped a bucket! It was only a small bucket! I think we got away with it!)"
+  ]
+ },
+ {
+  "id": "walk_boulder_1",
+  "npc": "boulder",
+  "level": 4,
+  "name": "Up",
+  "zone": "overworld",
+  "hours": [17, 19],
+  "stops": [
+   ["home_boulder", "Mine. Door's low. You get used to it."],
+   ["kopje_sunrock2", "Steep bit next. Don't look at it. It likes that."]
+  ],
+  "end": "kopje_top",
+  "arrive": [
+   "There. That's the view.",
+   "I come up most days. It hasn't finished yet."
+  ],
+  "again": [
+   "Different again. See?"
+  ]
+ },
+ {
+  "id": "walk_boulder_2",
+  "npc": "boulder",
+  "level": 7,
+  "name": "Down",
+  "zone": "overworld",
+  "hours": [19, 22],
+  "stops": [
+   ["kopje_top", "Down's harder. Folk don't say."],
+   ["kopje_sunrock2", "Stop here. Put your back on that. ... Still got the sun in."]
+  ],
+  "end": "home_boulder",
+  "arrive": [
+   "That's you down.",
+   "I go in front, going down. So if you slip, you've only got as far as me."
+  ],
+  "again": [
+   "Didn't slip. Still going in front."
+  ]
+ },
+ {
+  "id": "walk_bristle_1",
+  "npc": "bristle",
+  "level": 4,
+  "name": "The Tide Line",
+  "zone": "overworld",
+  "hours": [6, 9],
+  "stops": [
+   ["surf_rock", "A cork, a feather and one boot. That's the tide been. I'll write it up."],
+   ["beach_towels", "That'll be Saltwick's boot. It's worn on the side he leans on when he's fibbing."]
+  ],
+  "end": "beach_fire",
+  "arrive": [
+   "That's the walk. Folk think I'm looking for something.",
+   "I was, one time. It never came in. I gave over looking, and I found I'd kept the walk."
+  ],
+  "again": [
+   "Two left gloves. That's a good morning. You can't do a thing with a right one."
+  ]
+ },
+ {
+  "id": "walk_bristle_2",
+  "npc": "bristle",
+  "level": 7,
+  "name": "Home by the Rail",
+  "zone": "overworld",
+  "hours": [18, 20],
+  "stops": [
+   ["beach_fire", "There's a crowd sits here of an evening. I can hear them from the tower. Not the words."],
+   ["home_bristle", "That's my own front door. I go straight past it, more often than not."]
+  ],
+  "end": "lighthouse_point",
+  "arrive": [
+   "Give me your hand. There. Feel that? It's all lumps. I put the paint on too thick.",
+   "Marta did it smooth. You'd not have known there'd been a brush.",
+   "It's easier to find, lumpy."
+  ],
+  "again": [
+   "I've been over the thin bit by the door. Go on, have a feel. Lumpy as you like."
+  ],
+  "after_quest": "bristle_2"
+ },
+ {
+  "id": "walk_bronwyn_1",
+  "npc": "bronwyn",
+  "level": 4,
+  "name": "The Mayor's Round",
+  "zone": "overworld",
+  "hours": [7, 8],
+  "stops": [
+   ["market", "Nibbles has put a price on the lamp post again, dear. It's a very fair price."],
+   ["fountain", "I always touch the edge of this, going by. I've no idea why. It'd be rude to stop now."]
+  ],
+  "end": "baobab",
+  "arrive": [
+   "Here we are. I do the chimneys from here. You take the low ones, dear.",
+   "There's smoke from that one. That's somebody's porridge.",
+   "And that's the whole of it, being mayor. The rest is only stamps."
+  ],
+  "again": [
+   "They're all smoking but one. We'll go home by that one, dear, and knock."
+  ]
+ },
+ {
+  "id": "walk_bronwyn_2",
+  "npc": "bronwyn",
+  "level": 7,
+  "name": "To Meet the Boat",
+  "zone": "overworld",
+  "hours": [19, 21],
+  "stops": [
+   ["fountain", "We mustn't be late, dear. There isn't an evening boat. I like to be in time for it."],
+   ["dock", "Do I look like somebody you'd care to be met by? I've brushed the front of me."]
+  ],
+  "end": "dock_end",
+  "arrive": [
+   "There. Nobody. That's quite all right. It's no trouble, dear, and think if there had been!",
+   "The day you came, I was up in the plaza, looking for a card with my speech on.",
+   "I've come down every evening since."
+  ],
+  "again": [
+   "Nobody again! And what a lovely evening for it."
+  ]
+ },
+ {
+  "id": "walk_clementine_1",
+  "npc": "clementine",
+  "level": 4,
+  "name": "The Quiet Ones",
+  "zone": "overworld",
+  "hours": [6, 11],
+  "stops": [
+   ["woods_hollow", "That's a mushroom ring. We go round. It's only that, um. That's their front room."],
+   ["woods_shrine", "Somebody leaves an acorn here. It isn't me. I've never liked to wait and see who."]
+  ],
+  "end": "woods_pond",
+  "arrive": [
+   "Um. This is it. If you sit on the left, it all starts up again quicker.",
+   "It took them two years to get used to me. I just used to come and be damp.",
+   "There. That was a plop. That's very quick, for a plop. That's, um. That's for you."
+  ],
+  "again": [
+   "Two plops, and we've not even sat down! I think that they've been talking about you."
+  ]
+ },
+ {
+  "id": "walk_clementine_2",
+  "npc": "clementine",
+  "level": 7,
+  "name": "Telling the Bees",
+  "zone": "overworld",
+  "hours": [17, 20],
+  "stops": [
+   ["orchard", "You have to tell bees the news. If you don't, they find out, and then it's, um. Awkward."],
+   ["baobab_roots", "I tell them who's poorly, and who's better, and if anyone's got a new hat."]
+  ],
+  "end": "home_clementine",
+  "arrive": [
+   "I told them about you on your first day. We hadn't met. I'd only seen your boots.",
+   "I said, \"Somebody's come.\" And they all stopped. And then they went on again.",
+   "They don't do that. With hats."
+  ],
+  "again": [
+   "They've started asking after you. It's a sort of lower buzz. I said you were very well."
+  ]
+ },
+ {
+  "id": "walk_coralie_1",
+  "npc": "coralie",
+  "level": 4,
+  "name": "The Harbour, Properly",
+  "zone": "overworld",
+  "hours": [13, 19],
+  "stops": [
+   ["home_coralie", "That's us. The window with the crab on the sill is Pip's. It's a real crab."],
+   ["home_saltwick", "He tells people that's a whale's front door. It's off a shed."]
+  ],
+  "end": "dock_end",
+  "arrive": [
+   "People stop at the bait stall. They think that's the harbour.",
+   "It's this. Down there. Past your own face. Give it a minute.",
+   "I don't bring people. They talk."
+  ],
+  "again": [
+   "You didn't talk last time. I noticed. Don't say anything about it."
+  ]
+ },
+ {
+  "id": "walk_coralie_2",
+  "npc": "coralie",
+  "level": 7,
+  "name": "Past the Last Net",
+  "zone": "overworld",
+  "hours": [19, 21],
+  "stops": [
+   ["beach_towels", "Nobody folds a towel. I'm not folding them. I'm putting them in a square."],
+   ["surf_rock", "Last net's off that rock. After this, nobody's expecting anything of you."]
+  ],
+  "end": "lighthouse_point",
+  "arrive": [
+   "Before Pip, I used to swim from here. Of a night. Out to where it goes black.",
+   "I told Pip that, the other week. Pip said, \"Did you bring any back?\"",
+   "Never thought of it. I've been coming up here since, wondering what I'd put it in."
+  ],
+  "again": [
+   "A jar's no good. Tried it. By the time you're home, it's only water."
+  ]
+ },
+ {
+  "id": "walk_dassington_1",
+  "npc": "dassington",
+  "level": 4,
+  "name": "A Field Trip of Some Importance",
+  "zone": "overworld",
+  "hours": [7, 8],
+  "stops": [
+   ["dig_kopje", "Observe! GROUND! People walk about on it for years, and never ask what it's OF!"],
+   ["kopje_sunrock2", "We pause here for scientific reasons. The scientific reasons are my knees."]
+  ],
+  "end": "kopje_mine",
+  "arrive": [
+   "There! In that stone! A leaf! It fell off something one afternoon, and here it still is!",
+   "I was nine when I found it. I've told nobody. One doesn't publish EVERYTHING.",
+   "Officially, it's down as \"crack\". I wrote the label myself."
+  ],
+  "again": [
+   "Still \"crack\", officially! A child asked me about it, and I LIED! To a CHILD!"
+  ]
+ },
+ {
+  "id": "walk_dassington_2",
+  "npc": "dassington",
+  "level": 7,
+  "name": "Footnotes",
+  "zone": "overworld",
+  "hours": [19, 21],
+  "stops": [
+   ["door_museum", "I distinctly remember locking that. ... It's locked. One feels so much better."],
+   ["baobab", "She isn't in any of my books, you know. They each assume that another book has done her."]
+  ],
+  "end": "home_dassington",
+  "arrive": [
+   "From this step, you can see one lamp, right along the lane. That's Granny's.",
+   "It goes out when mine comes on. She believes that I haven't noticed.",
+   "So one is always very prompt with the lamp."
+  ],
+  "again": [
+   "Lamp first, and then boots. ... There goes hers. Good night, Granny."
+  ]
+ },
+ {
+  "id": "walk_dulse_1",
+  "npc": "dulse",
+  "level": 4,
+  "name": "Off the Rope",
+  "zone": "sunken_garden",
+  "hours": [18, 22],
+  "stops": [
+   ["counter", "Here's the shop. This is about where I generally stop, love. ... Right. On we go."],
+   ["coral_terraces", "That's Agnes gone out of sight, then. She'll manage. She's a very good knot."]
+  ],
+  "end": "garden_bell",
+  "arrive": [
+   "Look at that, love. Both flippers, and no rope in either of them.",
+   "I daren't turn round. You look for me. Is it still there? ... Is it hanging straight?",
+   "It does that by itself, does it? Then what've I been doing with my shoulders?"
+  ],
+  "again": [
+   "I only looked back twice. Once was the rope. Once I thought I'd left the pan on."
+  ]
+ },
+ {
+  "id": "walk_dulse_2",
+  "npc": "dulse",
+  "level": 7,
+  "name": "All Present",
+  "zone": "sunken_garden",
+  "hours": [6, 8],
+  "stops": [
+   ["garden_bell", "One bell. I do the things as well as the people, first off. They like to be asked."],
+   ["marlow_garden", "That's Marlow's garden, and that's most of Marlow. Don't wave, he'll feel he's to get up."]
+  ],
+  "end": "wreck",
+  "arrive": [
+   "And one wreck. I leave her till last. There was nobody aboard. I've looked twice.",
+   "There's a list inside the door, love. Names. Somebody's ticked them. Every single one.",
+   "So somebody did this before me, love. All this time, I thought that it was only me."
+  ],
+  "again": [
+   "All ticked. I know they are. I like to see it."
+  ]
+ },
+ {
+  "id": "walk_flop_1",
+  "npc": "flop",
+  "level": 4,
+  "name": "The Lap of Honour",
+  "zone": "overworld",
+  "hours": [13, 15],
+  "stops": [
+   ["skerries_igloo", "And it's a lap of honour! Nobody's won anything! That's the BEST time to do one!"],
+   ["skerries_ice", "He waves to the left! He waves to the right! There's a FAN! No, it's a tree! He waves!"]
+  ],
+  "end": "skerries_floe",
+  "arrive": [
+   "And here's the finish! It's, er. It's just a bit of ice. I generally get here on my own.",
+   "What do people do now? Is there a thing? Do we shake flippers?",
+   "Let's sit down! And they SIT! There's one gull in tonight, and it's going WILD!"
+  ],
+  "again": [
+   "Two laps of honour! He'll be impossible to live with! He lives by himself! He'll COPE!"
+  ]
+ },
+ {
+  "id": "walk_flop_2",
+  "npc": "flop",
+  "level": 7,
+  "name": "No Commentary",
+  "zone": "overworld",
+  "hours": [18, 20],
+  "stops": [
+   ["fountain", "Right. I'm not going to do the voice. This is me, not doing it. Starting... now."],
+   ["home_pip", "(He's not doing it, folks. He's really not doing it.)"]
+  ],
+  "end": "dock_end",
+  "arrive": [
+   "I only did it the once! All that way! Did you notice?",
+   "It's quite loud in there without it. But I liked it. Don't tell the fans."
+  ],
+  "again": [
+   "Not once! That's a personal... no. No. It was a nice walk, that's all."
+  ]
+ },
+ {
+  "id": "walk_granny_1",
+  "npc": "granny",
+  "level": 4,
+  "name": "Round the Lane and Back",
+  "zone": "overworld",
+  "hours": [8, 13],
+  "stops": [
+   ["home_granny", "That's mine. Don't look at the step, it's not been done. ... You looked."],
+   ["home_veloria", "Every gate on this lane says something different. That's Veloria's. Hear it? Fussy."]
+  ],
+  "end": "baobab_roots",
+  "arrive": [
+   "And here we are, back where we started. Sit. That's my walk.",
+   "\"You've not been anywhere,\" my husband used to say. I said, \"I've been OUT.\"",
+   "He came every day, mind. Grumbling. I still leave him the side by the wall."
+  ],
+  "again": [
+   "He'd have had something to say about that gate. ... There. He's said it."
+  ]
+ },
+ {
+  "id": "walk_granny_2",
+  "npc": "granny",
+  "level": 7,
+  "name": "One More Rock",
+  "zone": "overworld",
+  "hours": [5, 8],
+  "stops": [
+   ["home_boulder", "That's my Boulder's kettle. He thinks that nobody can hear him humming at it."],
+   ["dig_kopje", "Mind, there's a loose stone. It was loose when I was a girl. I'd miss it if they fixed it."]
+  ],
+  "end": "kopje_sunrock",
+  "arrive": [
+   "This one's my rock. That other one's only where I tell folk that I'll be.",
+   "Get your back against it. No, it's not warm yet. Wait.",
+   "... There. That's it coming through. I never could describe it to anybody."
+  ],
+  "again": [
+   "You went right to the warm bit. Somebody's been here without me. Good."
+  ]
+ },
+ {
+  "id": "walk_marlow_1",
+  "npc": "marlow",
+  "level": 4,
+  "name": "Round the Beds",
+  "zone": "sunken_garden",
+  "hours": [11, 18],
+  "stops": [
+   ["garden_bell", "I go round this on the left. I went on the right, once. I thought about it all day."],
+   ["kelp_wood", "One goes slowly through here. It's only that they've just got comfortable."]
+  ],
+  "end": "marlow_garden",
+  "arrive": [
+   "And this is me, more or less. People come in by the gate. You've seen it from the back.",
+   "It's, hm. It's where I keep the pots that didn't come out.",
+   "I never know what to do with them. They did try."
+  ],
+  "again": [
+   "I've put one of the pots round at the front. The worst one. It's had a visitor."
+  ]
+ },
+ {
+  "id": "walk_marlow_2",
+  "npc": "marlow",
+  "level": 7,
+  "name": "As Low as One Likes",
+  "zone": "sunken_garden",
+  "hours": [18, 20],
+  "stops": [
+   ["coral_terraces", "I go along the bottom, as a rule. One sees a great many ankles."],
+   ["kelp_wood", "There's room to stand up, in here, and there's nobody about. I generally don't."]
+  ],
+  "end": "wreck",
+  "arrive": [
+   "Would you mind if I put my neck up? All of it. It'd only be for a minute.",
+   "Oh. There's the light. It comes right down to one's nose.",
+   "I'd forgotten how far up I go."
+  ],
+  "again": [
+   "I put it up without asking, that time. I got nearly to the top before I noticed."
+  ]
+ },
+ {
+  "id": "walk_moss_1",
+  "npc": "moss",
+  "level": 4,
+  "name": "Water, Walking",
+  "zone": "overworld",
+  "hours": [6, 11],
+  "stops": [
+   ["ember_foot", "This water left the spring before we did. We shall not catch it. We need not try."],
+   ["vale_nest", "A stream does not look where it is going. I do. There is a root."]
+  ],
+  "end": "vale_falls",
+  "arrive": [
+   "Here it jumps. It has no choice, and it makes a very good show of it.",
+   "My first morning here, I came down to ask the water for advice. It was extremely loud.",
+   "I could not hear one of my own thoughts. I stayed until lunch."
+  ],
+  "again": [
+   "It is still falling. I admire anyone who can leave a thing unfinished for so long."
+  ]
+ },
+ {
+  "id": "walk_moss_2",
+  "npc": "moss",
+  "level": 7,
+  "name": "Nothing, With Pond",
+  "zone": "overworld",
+  "hours": [16, 18],
+  "stops": [
+   ["woods_hollow", "We are going to look at nothing. There is some here. The better nothing is further on."],
+   ["woods_glade", "That was a bench. We did not sit on it. I shall think of it later, with my knees."]
+  ],
+  "end": "woods_pond",
+  "arrive": [
+   "There. Nothing. With pond.",
+   "I had a room once with a window. I had put my chair with its back to it, for the light.",
+   "This is the same chair, more or less. I have only turned it round."
+  ],
+  "again": [
+   "The nothing has a duck in it today. We must be flexible."
+  ]
+ },
+ {
+  "id": "walk_nerida_1",
+  "npc": "nerida",
+  "level": 4,
+  "name": "Transect One",
+  "zone": "overworld",
+  "hours": [7, 10],
+  "stops": [
+   ["home_nerida", "Stop one. I've a whole year's readings of my own doorstep. It's mostly damp."],
+   ["dig_beach", "Stop two. Look down. What's the first thing you see? Don't tell me, it spoils the sample."]
+  ],
+  "end": "beach_towels",
+  "arrive": [
+   "One: eleven crabs. Two: four kinds of weed. Three: towels, which I'm calling background.",
+   "What did you get? ... I walked straight past that.",
+   "I've done this line four hundred times. I'd better do it again."
+  ],
+  "again": [
+   "Fewer crabs. More towels. I may have to stop calling them background."
+  ]
+ },
+ {
+  "id": "walk_nerida_2",
+  "npc": "nerida",
+  "level": 7,
+  "name": "Transect Two, for Fun",
+  "zone": "overworld",
+  "hours": [17, 19],
+  "stops": [
+   ["beach_towels", "There's no data on this one. I left the pencil at home. The other one's for emergencies."],
+   ["beach_fire", "One: it's warm here. I'm not doing a two."]
+  ],
+  "end": "dig_beach",
+  "arrive": [
+   "I've no idea how far that was. It's horrible. It's quite nice.",
+   "What does one do at the end, if there isn't a table to fill in?",
+   "Just this? For how long?"
+  ],
+  "again": [
+   "I did count, a bit. Only the gulls. Only the left-hand ones."
+  ]
+ },
+ {
+  "id": "walk_nibbles_1",
+  "npc": "nibbles",
+  "level": 4,
+  "name": "After Closing",
+  "zone": "overworld",
+  "hours": [20, 23],
+  "stops": [
+   ["door_general_store", "There she is! SHUT! I never see her from this side with the lights off! Hello, shop!"],
+   ["home_nibbles", "That's my place! One bed! One chair! Four hundred BUCKETS! I brought some work home!"]
+  ],
+  "end": "choir_rocks",
+  "arrive": [
+   "This is it! There's nothing to buy! I've CHECKED! There's a rock, and it's NOT for sale!",
+   "I come up here and I do the prices, very quietly. \"Nothing. Nothing. Nothing.\"",
+   "It's ever so restful! Have a go!"
+  ],
+  "again": [
+   "Nothing! Nothing! Nothing! That one's two pebbles! No! NO! Nothing!"
+  ]
+ },
+ {
+  "id": "walk_nibbles_2",
+  "npc": "nibbles",
+  "level": 7,
+  "name": "The Grand Tour, No Charge",
+  "zone": "overworld",
+  "hours": [20, 23],
+  "stops": [
+   ["market", "On your LEFT, the stall! That's where I started out! I was THIS high! I still am!"],
+   ["dock", "On your RIGHT, the sea! Nobody knows who owns it! I've put in an OFFER!"]
+  ],
+  "end": "dock_end",
+  "arrive": [
+   "And that's the tour! That's all of it! There isn't even a gift shop!",
+   "This is where folks give the guide a little something! Don't! DON'T! Put it AWAY!",
+   "Just say that it was good! ... Was it? Was it good?"
+  ],
+  "again": [
+   "Same tour! But I've added a bit! See that gull? That's the bit!"
+  ]
+ },
+ {
+  "id": "walk_parker_1",
+  "npc": "parker",
+  "level": 4,
+  "name": "Slower Than That",
+  "zone": "overworld",
+  "hours": [15, 18],
+  "stops": [
+   ["woods_pond", "We've got loads of time. I don't know what for. That's how you can tell it's loads."],
+   ["home_clementine", "You're still a bit quick. Try walking like you've forgotten what you came for."]
+  ],
+  "end": "baobab",
+  "arrive": [
+   "And here's the tree. How long did that take us? ... See, I don't know either.",
+   "I did it in ten minutes, one time. Somebody said there was cake. I don't remember a thing.",
+   "Cake was okay."
+  ],
+  "again": [
+   "Somewhere back there we got passed by a snail. Didn't even feel bad."
+  ]
+ },
+ {
+  "id": "walk_parker_2",
+  "npc": "parker",
+  "level": 7,
+  "name": "Follow the Low One",
+  "zone": "overworld",
+  "hours": [9, 12],
+  "stops": [
+   ["home_granny", "Granny's kettle's a G. She took the last one back to the shop 'cause it was an F."],
+   ["home_sunny", "That's Sunny's roof, humming. Sun gets on it, and it goes up a tone by lunch."]
+  ],
+  "end": "home_parker",
+  "arrive": [
+   "And this one's mine. Doesn't make a sound. Weird, right? I tried everything.",
+   "Then I figured, oh, okay. I'm the noise. It's waiting for me to come in.",
+   "Say something in the doorway. ... Yeah. It likes that one."
+  ],
+  "again": [
+   "Hear that? It did a little one by itself. I think it's been practising."
+  ]
+ },
+ {
+  "id": "walk_pip_1",
+  "npc": "pip",
+  "level": 4,
+  "name": "What Is That Called?",
+  "zone": "overworld",
+  "hours": [8, 11],
+  "stops": [
+   ["home_nerida", "What's THAT called? What's the thing next to it called? What's the bit in BETWEEN called?"],
+   ["beach_fire", "Who was the first person who sat down here? Did they know it was going to be the PLACE?"]
+  ],
+  "end": "surf_rock",
+  "arrive": [
+   "That's the rock! It hasn't got a name! I asked EVERYBODY! They just say \"the rock\"!",
+   "So I've been calling it something, but only in my head! Do you want to know what?",
+   "It's \"Rock\". I gave it a big letter."
+  ],
+  "again": [
+   "Hello, Rock! It knows it's got a big letter now! Look at how it's SITTING!"
+  ]
+ },
+ {
+  "id": "walk_pip_2",
+  "npc": "pip",
+  "level": 7,
+  "name": "As Far as I'm Allowed",
+  "zone": "overworld",
+  "hours": [15, 17],
+  "stops": [
+   ["home_granny", "This bit's allowed! It's allowed as far as the bench! WHICH END of the bench? Nobody SAID!"],
+   ["home_yowl", "If I hop, is it still walking? If I hop BACKWARDS, have I been?"]
+  ],
+  "end": "plaza",
+  "arrive": [
+   "There! I can HEAR it! By teatime, I've got to be where I can still hear the fountain!",
+   "Coralie made that up! She can hear it as well, from the dock! So we both hear it at ONCE!",
+   "What if I listened REALLY hard? How far would it go THEN?"
+  ],
+  "again": [
+   "I heard it from the BENCH! That's ten whole steps more! Do ears get LONGER?"
+  ],
+  "after_project": "fix_fountain"
+ },
+ {
+  "id": "walk_pterry_1",
+  "npc": "pterry",
+  "level": 4,
+  "name": "The Second Delivery",
+  "zone": "overworld",
+  "hours": [9, 11],
+  "stops": [
+   ["home_veloria", "She always opens the door before I've knocked. I've the knock all ready. It's very hard."],
+   ["home_dassington", "The Professor gets stones. People write on the stone. Technically, it's a postcard."]
+  ],
+  "end": "door_post_office",
+  "arrive": [
+   "There. That's the second delivery. The first one's the letters.",
+   "On the second, the bag's empty. I just go round and see who's got their curtains open.",
+   "It isn't in the regulations. I've looked. I suppose that somebody ought to write it down."
+  ],
+  "again": [
+   "All open but one. I'll go by again after lunch. Technically, that's a third delivery."
+  ]
+ },
+ {
+  "id": "walk_pterry_2",
+  "npc": "pterry",
+  "level": 7,
+  "name": "Off Duty, on Foot",
+  "zone": "overworld",
+  "hours": [19, 21],
+  "stops": [
+   ["door_sunken_garden", "I've left the bag at home. I keep walking in a circle. It's years of leaning."],
+   ["surf_rock", "What do people DO with their wings, without a strap? Do they fold? Do they dangle?"]
+  ],
+  "end": "beach_fire",
+  "arrive": [
+   "Now, wait. Watch them. They always look up when I come. It's the bag, you see.",
+   "... They looked up. Did you see that? I haven't GOT the bag."
+  ],
+  "again": [
+   "I brought a small bag this time. For the balance. It's got a bun in it."
+  ]
+ },
+ {
+  "id": "walk_rexford_1",
+  "npc": "rexford",
+  "level": 4,
+  "name": "A STROLL!",
+  "zone": "overworld",
+  "hours": [18, 20],
+  "stops": [
+   ["market", "We STROLL! Observe the heel! Then the TOE! I once strolled for TWO ACTS!"],
+   ["door_bakery", "My own window, from the CHEAP seats! ... It wants a bigger bun on the left."]
+  ],
+  "end": "home_rexford",
+  "arrive": [
+   "And here the hero comes to his own front door! Exit! APPLAUSE!",
+   "Nobody ever writes the next part. He goes in. He can't find the matches. He has a biscuit.",
+   "I have always thought it was the best scene. There is simply nowhere to put the audience."
+  ],
+  "again": [
+   "I FOUND the matches! They were behind the BISCUITS! It changes the whole ENDING!"
+  ]
+ },
+ {
+  "id": "walk_rexford_2",
+  "npc": "rexford",
+  "level": 7,
+  "name": "The Quiet Act",
+  "zone": "overworld",
+  "hours": [20, 22],
+  "stops": [
+   ["door_general_store", "I shall now be SILENT! From HERE! ... No! From HERE!"],
+   ["home_stig", "(I am NODDING. I believe that's allowed.)"]
+  ],
+  "end": "beehives",
+  "arrive": [
+   "I have said nothing since the shop! I NODDED! It is a personal BEST!",
+   "One hears the bees. One would not have guessed. I have been standing in front of them."
+  ],
+  "again": [
+   "(They do another piece, in the evenings. It's slower. I didn't like to cough.)"
+  ]
+ },
+ {
+  "id": "walk_saltwick_1",
+  "npc": "saltwick",
+  "level": 4,
+  "name": "Dry Land and Other Rumours",
+  "zone": "overworld",
+  "hours": [7, 12],
+  "stops": [
+   ["dock", "Mind yourself, it's about to stop moving! ... There. Horrible. Gets me every time."],
+   ["home_saltwick", "That's mine. I've got it tied to that birch. You can LAUGH! It's never once drifted!"]
+  ],
+  "end": "door_post_office",
+  "arrive": [
+   "This is as far in as I go. Any further, and I can't tell what the tide's up to.",
+   "I come up and post a card to the boat. Then I walk down, and wait for Pterry to bring it.",
+   "It's grand, getting post."
+  ],
+  "again": [
+   "I got my card! \"Wish you were here\"! And I WAS!"
+  ]
+ },
+ {
+  "id": "walk_saltwick_2",
+  "npc": "saltwick",
+  "level": 7,
+  "name": "Round the Horn, Nearly",
+  "zone": "overworld",
+  "hours": [19, 23],
+  "stops": [
+   ["dig_beach", "Rocks to port! REEF THE MAINSAIL! ... It's a palm tree. Reef it regardless."],
+   ["home_nerida", "We lost the cook just here. He went in for his cardigan. He'll be along."]
+  ],
+  "end": "tidepools",
+  "arrive": [
+   "And there she is! The HORN! ... Well. The pools. I never did get round the real one.",
+   "I saw it, once. Great grey shoulder of a thing. But we'd a lad poorly. I turned her about.",
+   "I tell folk that we made it. He was there. He always says, \"Oh, aye, Captain. We did.\""
+  ],
+  "again": [
+   "Round again! Not a sail torn, and nobody lost! Only the cook! He's STILL in there!"
+  ]
+ },
+ {
+  "id": "walk_selkie_1",
+  "npc": "selkie",
+  "level": 4,
+  "name": "Down to the Water",
+  "zone": "overworld",
+  "hours": [16, 19],
+  "stops": [
+   ["home_tilly", "This is the long way. The short way is for people who know what they're going to say."],
+   ["dig_meadow", "There was a sea here, once. It's why the grass leans. It's listening out."]
+  ],
+  "end": "lagoon_shore",
+  "arrive": [
+   "Here. This is where the land forgets what it was saying.",
+   "You never asked where we were going. Most people have asked by the farm.",
+   "And I'd made up such a good answer."
+  ],
+  "again": [
+   "Still no question? Oh, very well. It was going to be, \"Until it's wet.\""
+  ]
+ },
+ {
+  "id": "walk_selkie_2",
+  "npc": "selkie",
+  "level": 7,
+  "name": "What the Lagoon Keeps",
+  "zone": "overworld",
+  "hours": [19, 24],
+  "stops": [
+   ["home_selkie", "I leave that light on when I go out. I like to have something to be going away from."],
+   ["lagoon_isle", "Don't look straight at the water. It's like a cat. Look at something beside it."]
+  ],
+  "end": "lagoon_glow",
+  "arrive": [
+   "You know about the one thing I hid. So I thought that I'd show you the others.",
+   "An oar. Half a plate. Somebody's good shoe. They wash in, and I put them under this bush.",
+   "I don't sell these. Nobody's come with the right story. I'd know. It'd have a limp in it."
+  ],
+  "again": [
+   "There's a new one. It's a spoon. We'll give it a week, and see if it says anything."
+  ],
+  "after_quest": "the_tide_pearl"
+ },
+ {
+  "id": "walk_stig_1",
+  "npc": "stig",
+  "level": 4,
+  "name": "Loose Boards",
+  "zone": "overworld",
+  "hours": [18, 20],
+  "stops": [
+   ["door_workshop", "Forge door's on the latch. That's right. That's how I left it. ... Just looking."],
+   ["home_ankie", "That's Ankie's gutter. Only bad one she's done. She's always round at everybody else's."]
+  ],
+  "end": "dock",
+  "arrive": [
+   "Fourth board. Step on it. Hear that? Loose.",
+   "Went to fix it, once. Coralie had the hammer off me. She can tell who's coming by it.",
+   "You're a long one and a short one. Been meaning to say."
+  ],
+  "again": [
+   "Long one, short one. ... You've a stone in your boot."
+  ]
+ },
+ {
+  "id": "walk_stig_2",
+  "npc": "stig",
+  "level": 7,
+  "name": "Still Standing",
+  "zone": "overworld",
+  "hours": [20, 23],
+  "stops": [
+   ["door_sunken_garden", "Sand's bad for posts. Gets under them. You want to look at them now and again."],
+   ["door_lighthouse", "Did the hinges on that. Bristle opens it slower than he needs to. That's not the hinge."]
+  ],
+  "end": "lighthouse_point",
+  "arrive": [
+   "There. Still up.",
+   "That's all I come for. I look at it. It's up. I go home.",
+   "Thought you'd like to see one that's all right. You mostly get shown the broken ones."
+  ],
+  "again": [
+   "Still up. Nothing to do. ... You can stop as long as you like."
+  ],
+  "after_project": "relight_lighthouse"
+ },
+ {
+  "id": "walk_sunny_1",
+  "npc": "sunny",
+  "level": 4,
+  "name": "Cool-Down Lap",
+  "zone": "overworld",
+  "hours": [17, 19],
+  "stops": [
+   ["kopje_mine", "And we're WALKING! Slower! SLOWER! If you can hear your feet, you're SPRINTING!"],
+   ["home_granny", "Shake out those ears! Haven't you got ears like mine? Shake out whatever you've GOT!"]
+  ],
+  "end": "home_sunny",
+  "arrive": [
+   "And that's the lap! Nobody's out of breath! That's TERRIBLE! I'm so PROUD!",
+   "I generally do this one on my own, and then I say \"well done\" to the gatepost!",
+   "Well done, YOU! ... Sorry, gatepost. You did great as well."
+  ],
+  "again": [
+   "The gatepost asked who you were! I said, you're the new gatepost!"
+  ]
+ },
+ {
+  "id": "walk_sunny_2",
+  "npc": "sunny",
+  "level": 7,
+  "name": "Sunrise Set",
+  "zone": "overworld",
+  "hours": [5, 10],
+  "stops": [
+   ["dig_kopje", "First rep! We look at the FLOOR! Nice and low! We don't want to peak early!"],
+   ["kopje_sunrock2", "Second rep! Look at the next hill! Say hi to it! HI, HILL!"]
+  ],
+  "end": "kopje_top",
+  "arrive": [
+   "And LIFT! Chins UP! There's ALL of it! You can see where everybody LIVES!",
+   "That's Moss's steam! That's Rexford's chimney! They got UP! I didn't have to do ANYTHING!",
+   "I used to come up here to make sure it started. I don't think it ever saw me."
+  ],
+  "again": [
+   "We're LATE! It's been going for AGES! And look at it! It's FINE!"
+  ],
+  "after_quest": "sunny_2"
+ },
+ {
+  "id": "walk_tilly_1",
+  "npc": "tilly",
+  "level": 4,
+  "name": "Fence to Fence",
+  "zone": "overworld",
+  "hours": [11, 19],
+  "stops": [
+   ["farm_field", "I pace it out most days. It's always the same size. I find that a comfort."],
+   ["home_tilly", "That's the house. I'm told it's very nice. I'm only ever in it with my eyes shut."]
+  ],
+  "end": "orchard",
+  "arrive": [
+   "Right. This bit's the farm's as well. You'll be looking for the fence.",
+   "There was one. Pups climbed it for cherries and tore their trousers. I took it out.",
+   "Whatever's on a tree here, have it. Don't ask first. I can't be doing with being asked."
+  ],
+  "again": [
+   "Still no fence. Ankie's been round with a tape again. I've said I'll think about it."
+  ]
+ },
+ {
+  "id": "walk_tilly_2",
+  "npc": "tilly",
+  "level": 7,
+  "name": "Listen to It Grow",
+  "zone": "overworld",
+  "hours": [19, 20],
+  "stops": [
+   ["dig_meadow", "Mind how you put your feet. Nobody's asleep. It's only manners."],
+   ["farm_gate", "Shut it behind you. ... That. That click. Best noise in the world, is that."]
+  ],
+  "end": "farm_field",
+  "arrive": [
+   "Stand there. Now listen. Hear it growing?",
+   "No. Me neither. I've been stood here every night since I could stand.",
+   "Trent said that he could hear it. That's how we knew he'd be good at insurance."
+  ],
+  "again": [
+   "Nothing. Lovely. Same time tomorrow. ... I was talking to the field. You can come and all."
+  ]
+ },
+ {
+  "id": "walk_twitch_1",
+  "npc": "twitch",
+  "level": 4,
+  "name": "SIX LEGS EACH",
+  "zone": "overworld",
+  "hours": [7, 10],
+  "stops": [
+   ["orchard", "You can only look for things with SIX LEGS! We've only got TWO! They think we're BROKEN!"],
+   ["plaza", "Walk in STEP! Left, left, LEFT! We're one big BUG! DON'T LET GO!"]
+  ],
+  "end": "fountain",
+  "arrive": [
+   "It needs three people for a PROPER one! That's two legs each, and that's SIX!",
+   "I did it with Mum and Dad! I was the MIDDLE! You can't SEE, but you still get THERE!",
+   "So you're the front, and I'm the middle! And now we just need a BUM!"
+  ],
+  "again": [
+   "I asked Pip to be the bum! Pip said, \"Why am I ALWAYS the bum?\" So we're STILL LOOKING!"
+  ]
+ },
+ {
+  "id": "walk_twitch_2",
+  "npc": "twitch",
+  "level": 7,
+  "name": "The Very Small Door",
+  "zone": "overworld",
+  "hours": [10, 13],
+  "stops": [
+   ["woods_glade", "That stump's got a DOOR in it! No, LOWER! You've got to put your face in the MOSS!"],
+   ["woods_hollow", "That one's got a PORCH! And that one's got TWO doors! I think they had a ROW!"]
+  ],
+  "end": "woods_shrine",
+  "arrive": [
+   "And this one's the BEST! It's behind the stone, and it's THIS big, and it's got a DOORMAT!",
+   "It's a leaf! But it's always the right way UP! Who keeps TURNING it?",
+   "I knocked, once, with some grass. Then I ran away. Because what if they'd said, \"Come IN\"?"
+  ],
+  "again": [
+   "The doormat's been CHANGED! It's a new LEAF! That means they've got VISITORS!"
+  ]
+ },
+ {
+  "id": "walk_veloria_1",
+  "npc": "veloria",
+  "level": 4,
+  "name": "The Long Runway",
+  "zone": "overworld",
+  "hours": [7, 8],
+  "stops": [
+   ["home_parker", "Morning, shoulders down, chin up, never look at your feet, they know what they're doing."],
+   ["door_museum", "This is where I do the turn, nobody's ever seen it, watch, there! Wasted on a doorstep."]
+  ],
+  "end": "door_tailor",
+  "arrive": [
+   "And that's the end, darling, house to shop, every day, in whatever went wrong yesterday.",
+   "Oh yes, I wear them first, all the mistakes, right through town, with my head up.",
+   "If anybody says \"ooh\", it goes in the window. You'd be amazed what's a mistake."
+  ],
+  "again": [
+   "One \"ooh\" and one \"good heavens\", darling, that's practically a collection!"
+  ]
+ },
+ {
+  "id": "walk_veloria_2",
+  "npc": "veloria",
+  "level": 7,
+  "name": "Moonlight, Darling",
+  "zone": "overworld",
+  "hours": [19, 23],
+  "stops": [
+   ["door_bakery", "Everything's grey at this hour, darling, isn't it heaven? Nobody's got an advantage."],
+   ["home_parker", "Look at that hedge. That's velvet. By day it's a hedge. Don't tell it."]
+  ],
+  "end": "baobab",
+  "arrive": [
+   "Here. Look at her bark, darling, not the size of her, the bark. Look how it hangs.",
+   "That fold there, where she goes over the root. Years, I've been trying to cut that.",
+   "So I go home, and I cut it again, and it comes out like a tablecloth. Bliss."
+  ],
+  "again": [
+   "I got it, darling, last night, that fold, it was perfect. And then I ironed it."
+  ]
+ },
+ {
+  "id": "walk_yowl_1",
+  "npc": "yowl",
+  "level": 4,
+  "name": "Con Moto",
+  "zone": "overworld",
+  "hours": [19, 21],
+  "stops": [
+   ["home_granny", "(Allegro) One hundred and twenty to the MINUTE! That gate squeaks at bar NINE! ... THERE!"],
+   ["home_yowl", "My own HOUSE! We do NOT stop! One doesn't sit down in the middle of a MARCH!"]
+  ],
+  "end": "plaza_stage",
+  "arrive": [
+   "And HALT! Do you know, I walk that every night, and it has never once come OUT?",
+   "There was always half a bar left OVER! I tried a longer STRIDE! I tried a HAT!",
+   "(Mezzo piano) It wanted four feet."
+  ],
+  "again": [
+   "To the BAR! TWICE! I'm having it printed! \"For FOUR FEET!\" You're on the COVER!"
+  ]
+ },
+ {
+  "id": "walk_yowl_2",
+  "npc": "yowl",
+  "level": 7,
+  "name": "Rests",
+  "zone": "overworld",
+  "hours": [11, 13],
+  "stops": [
+   ["home_tilly", "This is a walk of RESTS! I shall begin with a small one! ... THAT was it! Any QUESTIONS?"],
+   ["beehives", "(Pianissimo) The bees have the tune here. I have it in writing that I'm not to help."]
+  ],
+  "end": "orchard",
+  "arrive": [
+   "And now the LONG one! Sixteen bars! I have never got past eleven! You count!",
+   "... A BIRD came in! At TWELVE! Did you HEAR? I'd have gone straight OVER it!",
+   "(Softly) What else have I been sitting on?"
+  ],
+  "again": [
+   "FOURTEEN bars! Then I sneezed! It was a very MUSICAL sneeze!"
+  ]
+ }
 ]

@@ -133,7 +133,13 @@ Moss does Nibbles' books. Pip and Twitch are best friends. Rexford and Stig swap
   use `bookshelf`, `potted` and `soft`.
 - **Wherever they are.** A neighbour says a favour's words wherever their day has taken them, indoors or out, and a returning line can come round a third time:
   no "up here", "in this building", "by lunchtime", "the old one" or "never before".
-- **Lines with `min_days: 40`** are for people who have been here a year: about things done together, never about the calendar, and true for anybody.
+- **Lines with `min_days: 40`** are for people who have been here a year, and `min_days: 80` for two: about things done together, never about the calendar, and true for anybody.
+- **Bubbles** (exchanges, tales, walks) hold 90 characters and four rows of 24, plain ASCII.
+- **Overheard** (`content/voices`): two neighbours, two to four lines, not for the player and never about them. Every player near must have reached what is said. It needs an hour in which both really are together:
+  in rain, storm and snow the `rainy_schedule` holds, and few pairs meet in it. Two good ones for a pair are better than three. Read a whole page of them at once: no two may stop on the same kind of last word.
+- **Tales** (`content/tales`): five or six lines by the fire, and one from the listener, who has understood something else. The past tense, no moral, and nothing in it that would have to stand on the map.
+- **Walks** (`content/walks`): a line at each of two stops about what is there, true in every state of the bay unless the walk has `after_project`, and an arrival that says one thing the neighbour would not say indoors.
+  `again` is shorter and has moved on. Not every walk may end in "I come here every day to see that it is all right".
 - **Encores.** From the bay's second year each festival has another description, more on the stall and a keepsake. A newcomer in year three reads
   the same words, so they never say "you remember"; they say "last year", which is true of the bay.
 - Quests never need a season unless the summary says so, and never need a region or gear the chain has not already opened.

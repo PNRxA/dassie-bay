@@ -72,6 +72,8 @@
    {"text": "You're in here so often the bell doesn't go \"ding\" for you! It goes \"oh, hello\"! It's a LOYALTY feature! It's not for sale!", "min_days": 40, "min_level": 3},
    {"text": "I saw you tell somebody where the string is! You know where my string is! I don't know where my string is! You're practically STAFF!", "min_days": 40, "min_level": 5},
    {"text": "I priced up the whole shop once, to see what it came to. Then I tried to do all our chats. I gave up! There's no TICKET for that!", "min_days": 40, "min_level": 7},
+   {"text": "You haggled me UP! You said it was worth MORE! I said LESS! And we SHOOK on it! What kind of a shop IS this?", "min_days": 80, "min_level": 3},
+   {"text": "NINE lines about soup, and not ONE got into the verse! So I've done a booklet! It's FREE! It comes with SOUP!", "after_quest": "a_verse_of_our_own"},
    {"text": "I did a whole orange last night, and I had a bit! ME! I've still got sticky ELBOWS! I'm not even sorry! It's a lifestyle!", "after_scene": ["scene_nibbles", 0]},
    {"text": "That bit of orange we left out? GONE by morning! And somebody'd left a button! It's a TERRIBLE price! I'm having it framed!", "after_scene": ["scene_nibbles", 1]},
    {"text": "I'm not working! I've left the patter at home! Lovely spoon! Is it, um. Is it anybody's? No! I'm not ASKING! It's just a SPOON!", "tea": ""},
