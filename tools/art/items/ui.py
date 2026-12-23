@@ -64,6 +64,13 @@ def panels():
         ...1gge1...
         ....111....
         """.replace("f", "h").replace("e", "h").replace("g", "i").replace("h", "g"), "wood wood white"))
+    # Talk that is not for you: a smaller bubble, and only a point for a tail
+    put("talk_bubble", box(16, 16, 4, [two("wood", 2), two("white", 3, 2), two("white", 3)]))
+    put("talk_tail", Px(7, 5).s("1ggggg1\n.1ggg1\n..1g1\n...1".replace("1", "2").replace("g", "n"), "wood wood wood white"))
+    put("song_bubble", box(24, 16, 5, [two("purple", 1), two("purple", 3, 2), two("white", 3)]))
+    for i, (r, rows) in enumerate((("teal", "...33\n...3.3\n...3\n...3\n.333\n3332\n.32"), ("purple", "..33333\n..3...3\n..3...3\n..3...3\n333.333\n332.332"),
+                                   ("orange", "...3\n...3\n...3\n...3\n.333\n3332\n.32"), ("pink", "...333\n...3\n...333\n...3\n.333\n3332\n.32"))):
+        put(f"song_note_{i}", Px(9, 9).s(rows.replace("3", "2").replace("2", "2"), r, 1, 1))
     put("nameplate", box(24, 12, 3, [two("wood", 0), two("wood", 2, 1), two("wood", 1)]))
     put("tooltip", box(24, 24, 3, [two("ink", 0), two("brown", 1, 0), two("brown", 0)]))
     put("tab", box(24, 24, 4, [two("wood", 0), two("wood", 3, 2), two("wood", 2)]))
@@ -1184,6 +1191,70 @@ def together():
         .hhg
         hg
         """, "wood stone pink")
+    # Two sets of prints, one beside the other
+    q = Px()
+    for x, y, r in ((0, 8, "wood"), (8, 0, "wood")):
+        q.s("..2.2..\n2.2.2.2\n2.....2\n..222..\n.22222.\n.22222.\n..2.2..".replace("2", "1"), r, x + 1, y + 1)
+        q.dots([(x + 3, y + 5), (x + 4, y + 5), (x + 3, y + 1), (x + 1, y + 2)], r, 2)
+    put("icon_walk", q)
+    # A log, a flame, and somebody's word going up from it
+    ic("icon_tale", """
+        ....g...www
+        ...gg..wwwww
+        ...ghg.wxwxw
+        ..ghhg.wwwww
+        ..ghhhg.www
+        .ghhnhhgw
+        .ghnnnhg
+        .ghnnnhg
+        ..ghnhg
+        22.ggg.33
+        12222333332
+        .1112222211
+        """, "wood white orange yellow")
+    # Fat, green and open at today
+    ic("icon_book", """
+        .cccc..cccc
+        cdddddddddcb
+        bdccddddccdb
+        bdddddddddddb
+        bdcccdddcccdb
+        bdddddddddddb
+        bdccddddccddb
+        bdddddddddddb
+        bccccccccccbb
+        3333333333332
+        .22222h22222
+        ......h
+        ......g
+        """.replace("d", "w").replace("c", "b"), "teal sand red")
+    # Everybody's paw on the one job
+    ic("icon_bay_task", """
+        .....33..33
+        ....3333333
+        .bb.33a3a33.gg
+        bbbb.33333.gggg
+        babab.....gagag
+        bbbbb.lll.ggggg
+        .bbb.lmnml.ggg
+        ....lmnmmml
+        ....lnmmmml
+        ....lmmmmll
+        .....lmmll
+        ......lll
+        """.replace("a", "x").replace("j", "k"), "orange pink teal yellow")
+    # Two hearts, the small one leaning on the big one
+    ic("icon_bond", """
+        .33.33
+        344333.
+        3433332
+        3333332.cc.cc
+        .33332.cccccc
+        ..332..cdcccb
+        ...2...cccccb
+        ........cccb
+        .........cb
+        """, "red pink")
     # Ink on paper: one colour each, with worn patches where the pad was dry
     marks = [("red", "paw"), ("water", "wave"), ("grass", "leaf"), ("orange", "sun"), ("purple", "star"), ("teal", "fish"), ("pink", "shell"), ("wood", "acorn")]
     art = {

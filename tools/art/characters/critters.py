@@ -686,6 +686,8 @@ class Baby:
     SBODY = [(8, 14), (7, 15), (6, 16), (6, 16), (6, 16), (7, 15)]
     top = 5
     feet = True
+    nod = 0         # the head, lower than it usually is
+    eyes = "open"   # or shut, happy
 
     def __init__(self, fur, belly, accent):
         self.fur, self.belly, self.accent = fur, belly, accent
@@ -694,12 +696,17 @@ class Baby:
         out = []
         for f in range(4):
             cv = Canvas(24)
-            self.f, self.bob = f, (0, -1, 0, -1)[f]
+            self.f, self.bob, self.view = f, (0, -1, 0, -1)[f], d
             getattr(self, d)(cv, 12, self.top + self.bob)
             out.append(cv.finish().image())
         return out
 
     def eye(self, cv, x, y):
+        if self.eyes != "open":
+            x -= x > 13 and self.view == "down"     # both lids lean towards the middle
+            y += 2 if self.eyes == "shut" else 1
+            cv.flat({(x, y), (x + 1, y - (self.eyes == "happy")), (x + 2, y)}, INK)
+            return
         cv.flat({(x + i, y + j) for i in (0, 1) for j in (0, 1, 2)}, INK)
         cv.dot(x, y, WHITE)
 
@@ -720,6 +727,7 @@ class Baby:
         self.paws(cv, (7, 13))
         b = cv.part(spans(x, y + 8, self.BODY), self.fur)
         cv.part(spans(x, y + 9, [4, 6, 6, 4]), self.belly, sep=False, clip=b)
+        y += self.nod
         self.head(cv, "down", x, y)
         cv.part(spans(x, y, self.HEAD), self.fur)
         self.face(cv, x, y)
@@ -747,6 +755,7 @@ class Baby:
         self.paws(cv, (7, 12))
         b = cv.part(rows(y + 8, self.SBODY), self.fur)
         cv.part(rows(y + 9, [(13, 16)] * 4), self.belly, sep=False, clip=b)
+        y += self.nod
         self.head(cv, "side", x, y)
         cv.part(rows(y, self.SIDE), self.fur)
         self.face_side(cv, x, y)

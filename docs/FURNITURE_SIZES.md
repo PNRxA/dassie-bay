@@ -157,3 +157,12 @@ Generated from `tools/art/items/sizes.py`; the sprites in the `furniture` atlas 
 | cloudy_cushion | 1 | 1 | floor | 1 | yes |  |  |  |
 | beetle_house | 1 | 1 | floor | 1 |  |  |  |  |
 | pin_cushion | 1 | 1 | surface | 1 |  |  |  |  |
+| baby_raptor_bed | 1 | 1 | floor | 1 |  |  |  |  |
+| baby_trike_bed | 1 | 1 | floor | 1 |  |  |  |  |
+| baby_ptero_bed | 1 | 1 | floor | 1 |  |  |  |  |
+| seal_pup_bed | 1 | 1 | floor | 1 |  |  |  |  |
+| snow_pup_bed | 1 | 1 | floor | 1 |  |  |  |  |
+| hyrax_pup_bed | 1 | 1 | floor | 1 |  |  |  |  |
+| ember_newt_bed | 1 | 1 | floor | 1 |  |  | 2 |  |
+| star_sprite_bed | 1 | 1 | floor | 1 |  |  | 3 |  |
+| verse_on_the_wall | 2 | 1 | wall | 1 |  |  | 2 |  |

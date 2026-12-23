@@ -148,6 +148,15 @@ small_drawer 1 1 surface 1
 cloudy_cushion 1 1 floor 1 s
 beetle_house 1 1 floor 1
 pin_cushion 1 1 surface 1
+baby_raptor_bed 1 1 floor 1
+baby_trike_bed 1 1 floor 1
+baby_ptero_bed 1 1 floor 1
+seal_pup_bed 1 1 floor 1
+snow_pup_bed 1 1 floor 1
+hyrax_pup_bed 1 1 floor 1
+ember_newt_bed 1 1 floor 1 l2
+star_sprite_bed 1 1 floor 1 l3
+verse_on_the_wall 2 1 wall 1 l2
 """
 SIZES = {}
 for _l in F.split("\n"):

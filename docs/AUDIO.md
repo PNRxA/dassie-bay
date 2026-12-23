@@ -12,13 +12,14 @@ Needs Python 3 with numpy (Pillow for `check.py sheet`) and ffmpeg with libvorbi
 ## Where sounds come from
 **Composed and synthesised here** (`tracks.py`, `sequencer.py`, `instruments.py`, `songs.py`, `sfx.py`): all music, the choir songs'
 accompaniment, all interface sounds, jingles, choir lane notes, coin, hearts, sparkle, lantern, poof, note, teleport, pickup, place,
-countdown, race_go, firework, mail, pot_plop, pot_serve, plank_creak, bell_deep, brush, stamp, knock, cup, page_turn, the three herd voices
-(`herd_tuftback`, `herd_quillhen`, `herd_dapplebill`), and the `crickets` and `underwater` ambiences.
+countdown, race_go, firework, mail, pot_plop, pot_serve, plank_creak, bell_deep, brush, stamp, knock, cup, page_turn, log_on_fire, book_open,
+trick, the three herd voices (`herd_tuftback`, `herd_quillhen`, `herd_dapplebill`), and the `crickets` and `underwater` ambiences.
 
 **From recordings generated with the ElevenLabs sound-effects model**, then trimmed, gated, filtered, shaped and level-matched here
 (some have synthesised layers added). The raw takes are in `tools/audio/samples/` and `manifest.json` lists prompt, model, length and credits:
 - animal voices: `chat_blip_dino`, `chat_blip_seal`, `chat_blip_hyrax`, and the singers in the choir songs (one hyrax yowl, one seal arf and one
   dinosaur hoot, flattened to a steady pitch, looped and re-pitched by `voices.py`)
+- `baobab_hum`, the tree at night: the lullaby's tune on the dinosaur singer, low and muffled, then nine beats of quiet; it goes round like an ambience
 - ambience: `waves`, `birds`, `rain`, `wind`, `cave`, `jungle`
 - tools and nature: `chop`, `tree_fall`, `mine`, `rock_break`, `dig`, `till`, `water`, `plant`, `harvest`, `splash`, `shake`, `swing`, `eat`,
   `swim`, `door`, `bite`, `reel`, `catch`, `escape`, `step_grass`, `step_sand`, `step_stone`, `step_wood`, `step_snow`
@@ -33,6 +34,9 @@ Notes, reverb, echo and chorus are all rendered circularly, so a loop's tail is 
 
 `low_tide_round` is a round: in `songs.py` the `ROUND` table lets other singers follow the lead at a distance. Its chart and score in `content/songs/`
 and `content/song_scores/` are written by `tools/audio/low_tide_round.py`: change that, not the JSON.
+
+`verse_of_our_own` is the lullaby's tune in another setting, written by `tools/audio/verse_of_our_own.py`, which also says what the other singers
+have (`PARTS`). The last time round nobody sings the tune (`EMPTY` in `songs.py`) and the chart has nothing to press there: that is meant.
 
 ## Levels
 Integrated loudness: music -18 LUFS (interiors -19 to -21), choir songs -17, ambience -26 to -31. Effects are set by their loudest 100 ms: jingles

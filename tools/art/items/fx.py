@@ -347,6 +347,69 @@ def firework():
     return fr, 10
 
 
+def firework_big():
+    """The one at the end of the year: a ring, a heart of gold, and a willow that hangs for a while."""
+    fr = []
+    for f in range(10):
+        p = Px(100, 100)
+        k = f / 9
+        r = 44 * (1 - (1 - min(1, k * 1.5)) ** 2.6)
+        for i in range(30):                                       # the willow
+            a, q = i * TAU / 30, .74 + .26 * ((i * 7) % 5) / 4
+            for j in range(0, 26, 2 if f > 6 else 1):
+                e = max(0, r * q - j)
+                if e < 4 or f > 6 and (i + j + f) % 3 == 0 or f > 8 and (i + j) % 2:
+                    continue
+                y = 46 + e * math.sin(a) + 17 * (e / 44) ** 2 * k ** 1.5
+                p.dot(round(50 + e * math.cos(a)), round(y), "white" if j < 2 and f < 8 else "yellow", 3 if j < 7 else 2 if j < 16 else 1)
+        for i in range(18):                                       # and the ring round its middle
+            a = (i + .5) * TAU / 18
+            e = r * .50
+            if 1 < f < 8 and not (f > 5 and (i + f) % 2):
+                q = Px(100, 100)
+                q.rect(round(50 + e * math.cos(a)) - 1, round(46 + e * math.sin(a) * .96 + 6 * k * k) - 1, 2, 2, ("pink", "teal", "purple")[i % 3], 3 if f < 8 else 2)
+                p.blit(q)
+        if f < 4:
+            star(p, 50, 46, (4, 11, 8, 4)[f])
+        fr.append(p)
+    return fr, 10
+
+
+def fish_leap():
+    """One of everybody's fish going home, by the high road: out, over and in again. The spray is where it lands."""
+    body = Px(17, 11).s("""
+        ......3333
+        ....33333333
+        3..3333333333
+        33.33333333x32
+        .3332222222222
+        33.w222222222
+        3...wwwwwww
+        ......22
+        """, "water", 1, 1).outline()
+    fr = []
+    for f in range(9):
+        p = Px(56, 48)
+        k = f / 8
+        x, y = 8 + 40 * k, 42 - 34 * 4 * k * (1 - k)
+        ang = math.atan2(-(1 - 2 * k) * 34 * 4, 40)
+        q = Px(56, 48)
+        ca, sa = math.cos(ang), math.sin(ang)
+        for v in range(-11, 12):
+            for u in range(-11, 12):
+                s = body.p.get((round(8 + u * ca + v * sa), round(5 - u * sa + v * ca)))
+                if s and y + v < 42:
+                    q.dot(round(x) + u, round(y) + v, *s[:2])
+        p.blit(q)
+        for g, x0 in ((f, 8), (f - 6, 48)):                       # drops where it went through the surface
+            if 0 <= g < 4:
+                ring(p, x0, 43, 3 + g * 2, 1.4 + g * .5, "ice", 3)
+                for i, a in enumerate((60, 90, 120)):
+                    p.dot(round(x0 + math.cos(math.radians(a)) * (3 + g * 2.5)), round(41 - math.sin(math.radians(a)) * (4 + g * 4 - g * g * .8)), "ice" if i % 2 else "white", 3)
+        fr.append(p)
+    return fr, 12
+
+
 def lantern():
     fr = []
     for f in range(4):
@@ -405,7 +468,7 @@ def teleport():
 
 
 FX = (chop, tree_fall, mine, rock_break, dig, till, water, plant, harvest, splash, shake, swing, pickup, place, eat,
-      hearts, sparkle, level_up, firework, lantern, poof, note, teleport)
+      hearts, sparkle, level_up, firework, firework_big, fish_leap, lantern, poof, note, teleport)
 
 
 # -- weather and light -----------------------------------------------------------------------------

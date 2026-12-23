@@ -12,9 +12,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import wear  # noqa: E402
 import critters  # noqa: E402
+import ghosts  # noqa: E402
 import herd  # noqa: E402
 import planned  # noqa: E402
 import swimmers  # noqa: E402
+import tricks  # noqa: E402
 from atlas import AtlasBuilder  # noqa: E402
 from kit import GAME  # noqa: E402
 from npcs import NPCS  # noqa: E402
@@ -45,6 +47,8 @@ def check(sheets):
     want |= {f"wear/{w}_{d}" for w in planned.WEAR for d in ("down", "up", "side")} | {f"critters/bug_{b}" for b in planned.DIVES}
     want |= {f"critters/{k}" for k in herd.sprites()}
     want |= {f"critters/{p}_{d}" for p in pets for d in ("down", "up", "side")}
+    want |= {f"critters/{p}_{k}" for p in pets for k in ("trick_1", "trick_2", "sleep")}
+    want |= {f"critters/{g}" for g in ghosts.table()}
     want |= {"critters/fish_shadow_small", "critters/fish_shadow_big", "critters/dig_spot"}
     have = {f"{a}/{k}" for a in ("wear", "portraits", "critters") for k in frames(a)}
     names = {f"npc_{n}" for n in npcs} | {f"player_{s}_{i}" for s in ("dinosaur", "seal", "hyrax") for i in range(8)}
@@ -87,6 +91,9 @@ def main():
     pets = {f"{n}_{d}": who.frames(d) for n, who in critters.COMPANIONS.items() for d in ("down", "up", "side")}
     for key, ims in pets.items():
         atlas.add(key, ims, 12, 21, 8)
+    acts = {**tricks.table(), **ghosts.table()}
+    for key, (ims, ox, oy, fps) in acts.items():
+        atlas.add(key, ims, ox, oy, fps)
     for key, size in (("fish_shadow_small", (14, 6)), ("fish_shadow_big", (24, 10))):
         atlas.add(key, critters.shadow(*size), size[0] // 2, size[1] // 2, 3)
     ims, ox, oy, _ = critters.dig_spot()
@@ -106,6 +113,7 @@ def main():
         contact([im for ims in faces.values() for im in ims], 12, 4, 3).save(shots / "art_portraits.png")
         small = [im for ims, *_ in world.values() for im in ims[:2]]
         contact([im for ims in animals.values() for im in ims[:2]], 24, 4, 2).save(shots / "art_herd.png")
+        contact([im for ims, *_ in acts.values() for im in ims], 10, 4, 2).save(shots / "art_tricks.png")
         contact([im for ims, *_ in swim.values() for im in ims], 12, 4, 2).save(shots / "art_swimmers.png")
         contact([im for ims in pets.values() for im in ims] + small, 24, 4, 2).save(shots / "art_critters.png")
 

@@ -6,6 +6,7 @@ import numpy as np
 
 import dsp
 import instruments as I
+import verse_of_our_own as ours
 from dsp import SR
 from sequencer import play, tilt_curve
 from voices import sing
@@ -22,9 +23,12 @@ ARRANGE = {
     "long_night_carol": (["seal", "hyrax", "dino"], "celesta", "felt", "bass", "hall", {}),
     "low_tide_round": (["hyrax"], "celesta", "ukulele", "bass", "hall", {36: "drum_lo", 42: "swish"}),
     "stampede_stomp": (["dino", "hyrax", "seal"], "reed", "ukulele", "bass", "room", {36: "drum_lo"}),
+    "verse_of_our_own": (["hyrax"], "celesta", "felt", "bass", "hall", {36: "drum_lo", 42: "swish"}),
 }
 # Rounds: the same tune again, `lag` beats behind, from beat a to beat b, by another singer standing elsewhere: (lag, a, b, singer, pan, gain)
 ROUND = {"low_tide_round": [(8, 40, 104, "seal", -.5, .8), (16, 72, 104, "dino", .5, .75)]}
+PARTS = {ours.NAME: ours.PARTS}         # written out: (beat, note, length, singer, pan, gain)
+EMPTY = {ours.NAME: (ours.EMPTY, ours.END)}     # from beat a to beat b the tune goes by with nobody singing it
 VOICE_LEAD = 2.0  # dB
 VOICE_PAN = {"hyrax": .12, "seal": -.14, "dino": 0.0}
 
@@ -78,11 +82,16 @@ def render(name):
         who = singers[k % len(singers)]
         prev = None
         for b, m, d in phrase:
+            a, z = EMPTY.get(name, (0, 0))
+            if a <= b < z:
+                put(play(double, m + 12, d * spb, .6, int(rng.integers(3))), b, .1, .8 * I.CHANNEL[double][0], .45)
+                prev = None
+                continue
             slide = prev[1] if prev and abs(prev[0] + prev[2] - b) < .02 and abs(prev[1] - m) <= 5 else None
             y = sing(who, m, max(.12, d * spb * .96 - .02), .8, rng, slide)
             put(y, b, VOICE_PAN[who], .95, .22, bus="voices")
             # In the last third the others join in, a little behind and to the sides.
-            if name not in ROUND and k >= len(phrases(lead)) * 2 / 3:
+            if name not in ROUND and name not in PARTS and k >= len(phrases(lead)) * 2 / 3:
                 for j, other in enumerate(s for s in ("hyrax", "seal", "dino") if s != who):
                     put(sing(other, m, max(.12, d * spb * .94 - .03), .8, rng, slide), b, (-.55, .55)[j], .36, .35, .012 + .01 * j, "voices")
             prev = (b, m, d)
@@ -91,6 +100,8 @@ def render(name):
         for b, m, d in lead:
             if a <= b + lag < z and b >= lag:
                 put(sing(who, m, max(.12, d * spb * .95 - .02), .8, rng), b + lag, pan, gain, .32, bus="voices")
+    for b, m, d, who, pan, gain in PARTS.get(name, []):
+        put(sing(who, m, max(.12, d * spb * .96 - .02), .75, rng), b, pan, gain, .34, .008, "voices")
     for b, m, d in parts.get("harmony", []):
         ring = d * spb * (1.6 if d <= .5 and harmony != "ukulele" else 1)
         put(play(harmony, m, ring, .5 + .08 * (b % 2 == 0), int(rng.integers(3))), b, float(np.clip(I.CHANNEL[harmony][1] + (m - 64) * .012, -.7, .7)),

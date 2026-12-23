@@ -3,7 +3,7 @@ import numpy as np
 
 import dsp
 from dsp import SR, TAU, add_at, bandpass, bell, chain, highpass, lowpass, noise, rng_for, shape
-from voices import SAMPLES
+from voices import SAMPLES, sing
 
 
 def seamless(x, fade=2.0):
@@ -109,8 +109,31 @@ def underwater():
     return out + dsp.reverb(out, "hall", True) * .5
 
 
+def baobab_hum():
+    """The tree, at night, once she has been given a fourth verse: the lullaby's tune on one low voice in the wood, and then a gap."""
+    from verse_of_our_own import verse
+    spb = 60 / 66
+    n = int((48 + 9) * spb * SR)
+    out, rng = np.zeros((2, n)), rng_for("baobab hum")
+    voice = np.zeros(n)
+    t0 = 1.5 * spb
+    prev = None
+    for b, m, d in verse():
+        slide = prev if prev and abs(prev - m) <= 5 else None
+        y = sing("dino", m - 12, d * spb * .97, .8, rng, slide)
+        k = min(int(.09 * SR), len(y) // 3)
+        y[:k] *= np.sin(np.linspace(0, np.pi / 2, k)) ** 2                    # she does not begin a note, it is there
+        t = np.arange(len(y)) / SR
+        y = y + .22 * np.sin(TAU * dsp.midi_hz(m - 24) * t) * np.interp(t, [0, .2, d * spb, d * spb + .16], [0, 1, 1, 0])
+        add_at(voice, y, int((t0 + b * spb) * SR), True)
+        prev = m
+    voice = shape(voice, chain(lowpass(620, 2), bell(210, 4, 1.2)), True)
+    out += dsp.pan(voice, 0)
+    return out * .7 + dsp.reverb(out, "hall", True) * .9
+
+
 AMBIENCE = {"waves": (waves, -26), "birds": (birds, -29), "crickets": (crickets, -31), "rain": (rain, -26), "wind": (wind, -29), "cave": (cave, -30),
-            "jungle": (jungle, -28), "underwater": (underwater, -28)}
+            "jungle": (jungle, -28), "underwater": (underwater, -28), "baobab_hum": (baobab_hum, -27)}
 
 
 def render(name):

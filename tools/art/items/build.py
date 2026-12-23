@@ -23,7 +23,7 @@ def main():
     ap.add_argument("atlases", nargs="*")
     a = ap.parse_args()
     for name in a.atlases or COLS:
-        b = AtlasBuilder(name)
+        b = AtlasBuilder(name, 1024 if name == "fx" else 512)
         importlib.import_module(name).build(b.add)
         b.save()
         print(name, len(b.items))

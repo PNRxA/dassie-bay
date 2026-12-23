@@ -1681,6 +1681,7 @@ def sprites():
     """id -> {rot: ([Px], fps)}"""
     if CACHE:
         return CACHE
+    import company  # noqa: F401
     import havens  # noqa: F401  its pieces register themselves above
     import keepsakes  # noqa: F401
     assert set(M) | set(P) | set(V) == set(SIZES), set(SIZES) ^ (set(M) | set(P) | set(V))

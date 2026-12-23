@@ -170,6 +170,22 @@ o("coral_tower", (2, 1), (36, 48), 2)
 o("anemone", (0, 0), (24, 20), 4, flags="A")
 o("sunken_arch", (0, 0), (64, 68), 8, note="3 tiles wide, walk through")
 o("bubble_vent", (0, 0), (20, 40), 2, flags="A")
+# --- in company: the town hall's book, and what a festival has when everybody has done a bit of it
+o("bay_book_obj", (1, 1), (16, 34), note="stands in a row of counter_obj")
+o("picnic_cloth_0 picnic_cloth_1 picnic_cloth_2 picnic_cloth_3", (0, 0), (80, 48), flags="F", note="5x3 tiles; empty to full")
+o("egg_basket egg_basket_open", (2, 1), (32, 30), note="covered, and opened")
+o("painted_egg_1 painted_egg_2 painted_egg_3 painted_egg_4 painted_egg_5 painted_egg_6", (0, 0), (16, 16), note="round the field when the basket is open")
+o("snowbank_0 snowbank_1 snowbank_2 snowbank_3", (5, 2), (80, 48), note="a heap, then somewhere to sit")
+o("long_table_1", (4, 1), (64, 44))
+o("long_table_2", (7, 1), (112, 44))
+o("long_table_3", (10, 1), (160, 44))
+o("long_table_side", (2, 5), (32, 92), note="end on, to turn a corner with")
+o("path_candle", (0, 0), (16, 24))
+o("path_candle_lit", (0, 0), (16, 24), flags="A", light=1.8)
+o("derby_scales derby_scales_level", (2, 1), (56, 52), 12)
+o("lantern_afloat", (0, 0), (20, 28), 2, flags="A", light=1.6, note="on water; the lowest 8 px are its reflection")
+o("lantern_far", (0, 0), (10, 14), flags="A", light=.8, note="the same, further out")
+o("big_rocket", (1, 1), (32, 72), 8)
 
 HEAD = """# Object sizes
 

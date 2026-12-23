@@ -515,6 +515,41 @@ def page_turn():
     return y
 
 
+@sfx(-22)
+def log_on_fire():
+    """Somebody puts a log on: it rolls into place, the fire thinks about it, and then takes it."""
+    rng = rng_for("log")
+    n = int(1.5 * SR)
+    t = np.arange(n) / SR
+    breath = noise(n, rng, bandpass(420, 1.6)) * np.interp(t, [0, .12, .42, 1.5], [0, .25, 1, 0]) ** 1.3
+    sparks = grains(1.35, 60, 1700, 5200, "log sparks", .014) * np.interp(np.arange(int(1.35 * SR)) / SR, [0, .15, .4, 1.35], [.1, 1, .7, .1])
+    log = mix(.6, (0, thud(104, .16, .5), 1), (0, tone("block", 45, .1), .5), (.13, thud(128, .1, .4), .5), (.13, tone("block", 48, .1), .28), (.21, thud(116, .07, .3), .22))
+    return hall(mix(1.75, (0, log, 1), (.08, breath / np.abs(breath).max(), .3), (.14, sparks, 1.1), (.62, thud(150, .05, .6), .18)), .16)
+
+
+@sfx(-22)
+def book_open():
+    """The thickest book in the bay: a board lifted, a spine that complains, and the pages coming down after it."""
+    n = int(.26 * SR)
+    t = np.arange(n) / SR
+    creak = np.where((np.cumsum(np.interp(t, [0, .26], [38, 74])) / SR) % 1 < .12, 1.0, 0.0)
+    creak = shape(np.diff(creak, prepend=0), bandpass(760, 1.1)) * np.sin(np.pi * t / .26)
+    pages = whoosh(.3, 3000, 900, "book pages", 2.4)
+    flutter = np.arange(len(pages)) / SR
+    pages = pages * (.65 + .35 * np.sin(TAU * (26 + 60 * flutter) * flutter))
+    return hall(mix(.95, (0, whoosh(.16, 700, 1500, "book lift"), .22), (.04, creak / np.abs(creak).max(), .16), (.3, thud(96, .15, .5), 1), (.3, tone("block", 47, .1), .25),
+                    (.27, pages / np.abs(pages).max(), .42), (.33, grains(.3, 18, 1800, 4600, "book creases", .008), .4), (.53, thud(170, .05, .3), .22)), .2)
+
+
+@sfx(-21)
+def trick():
+    """Look what I can do: a hop, a turn in the air, and a bow at the end."""
+    hop, t = sweep(330, 700, .1, .8)
+    hop = fade_edges(hop * env(t, .004, .16), .001, .015)
+    return hall(mix(.85, (0, hop, .5), (.1, tone("marimba", 74, .12), .7), (.18, tone("marimba", 78, .12), .7), (.26, tone("marimba", 83, .2), .8),
+                    (.42, tone("kalimba", 81, .15), .55), (.52, tone("kalimba", 86, .3), .75), (.1, whoosh(.3, 900, 2200, "trick"), .07)), .25)
+
+
 # --- Voices -----------------------------------------------------------------------------------------------------------------------
 # One syllable each: played per few letters, pitch varied by the client.
 

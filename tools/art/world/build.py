@@ -8,6 +8,7 @@ import fixtures
 import garden
 import interior
 import nature
+import party
 import sizes
 import terrain
 import together
@@ -15,8 +16,8 @@ from lib import ROOT, TILES
 from atlas import OUT, AtlasBuilder
 from sizes import OBJ, SEASONS
 
-DRAW = {**nature.D, **buildings.D, **fixtures.D, **interior.D, **together.D, **garden.D}
-FPS = {"plaza_fountain": 6, "campfire": 8, "furnace_obj": 8, "windmill": 5, "steam_vent": 5, "big_pot": 6, "bubble_vent": 5, "kelp_tall": 3, "anemone": 3}
+DRAW = {**nature.D, **buildings.D, **fixtures.D, **interior.D, **together.D, **garden.D, **party.D}
+FPS = {"plaza_fountain": 6, "campfire": 8, "furnace_obj": 8, "windmill": 5, "steam_vent": 5, "big_pot": 6, "bubble_vent": 5, "kelp_tall": 3, "anemone": 3, "path_candle_lit": 6, "lantern_afloat": 3, "lantern_far": 3}
 
 
 def objects():
