@@ -389,7 +389,7 @@ A bump costs nobody anything extra: the handshake already compares `content_fing
 ### Content (JSON only)
 ```rust
 VoiceDef { id, between: (Id, Id), lines: Vec<(u8, String)>, season, weather, hours, after_quest, until_quest, after_project }   // content/voices
-TaleDef  { id, teller: Id, name, lines: Vec<String>, listener: (Id, String), after_quest }                                       // content/tales
+TaleDef  { id, teller: Id, name, lines: Vec<String>, listener: (Id, String), from, after_quest }   // content/tales
 WalkDef  { id, npc: Id, level: u32, name, zone, hours, stops: Vec<(Id, String)>, end: Id, arrive: Vec<String>, again: Vec<String>, after_project, after_quest, until_quest }   // content/walks
 BayTaskDef { id, npc: Id, text, goal: Goal, season, requires }                                                                  // content/bay_tasks
 FestivalDef { cast: Vec<CastDef>, party: PartyDef, turns: Vec<TurnDef> }                                                          // optional
