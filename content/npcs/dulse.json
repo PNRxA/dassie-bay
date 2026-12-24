@@ -68,6 +68,7 @@
    {"text": "You've got your own mark on the rope, from always holding on in the same place. I could sand it off. I've put varnish on it.", "min_days": 40, "min_level": 5, "zone": "sunken_garden"},
    {"text": "I packed two toffees this morning without thinking. I'd put yours in the left pocket. You've got a pocket, love.", "min_days": 40, "min_level": 7},
    {"text": "You do the count under your breath, when you think I can't hear you. You miss out Flop. Everybody does, love. He's generally underneath.", "min_days": 80, "min_level": 5},
+   {"text": "\"One line for you, and one from me.\" I've started doing the toffees like that, love. It takes twice as long, and I'm twice as fond of it.", "after_quest": "a_verse_of_our_own"},
    {"text": "Marlow says you said my name, that night, and he says that I said \"present\". I never did. Did I? ... Well. I was, love.", "after_scene": ["scene_dulse", 0]},
    {"text": "I was one over in the morning, the night you did the count. I've ruled a line under it, and I've left it. It's the nicest mistake in the book.", "after_scene": ["scene_dulse", 1]},
    {"text": "I've counted the door, love. It's only the one. I went out and came in again, to be sure.", "tea": ""},

@@ -72,6 +72,7 @@
    {"text": "You've started looking at the sky before you say good morning. That's not a habit. That's a farmer.", "min_days": 40, "min_level": 5},
    {"text": "Caught myself saying \"we\" to a marrow. As in, \"we'll want you in before the frost\". You're in that \"we\".", "min_days": 40, "min_level": 7},
    {"text": "I can tell it's you by how you shut the gate. I don't look up. That's not rudeness. You look up for strangers.", "min_days": 80, "min_level": 3},
+   {"text": "I gave them a line. \"Shut the gate.\" It's not in. It's there, though. You can hear where it was.", "after_quest": "a_verse_of_our_own"},
    {"text": "Found a chair, for you to have by the tree. It's a bad one. You'll have to sit in it till you've brought a better.", "after_scene": ["scene_tilly", 0]},
    {"text": "Doris has put on another leaf. ... You're to blame for that. I'd never have said the name out loud.", "after_scene": ["scene_tilly", 1]},
    {"text": "Tucked the marrows in last night. Corners under. Don't tell anyone. They're only marrows.", "after_scene": ["scene_tree_blanket", 0]},

@@ -86,6 +86,7 @@
    {"text": "I've a pigeonhole with your name on. There's never anything left in it by lunchtime. I consider that our joint record.", "min_days": 40, "min_level": 5},
    {"text": "If there's good news in the bag, I do your door first. That's against the route. I wrote the route. I've amended the route.", "min_days": 40, "min_level": 7},
    {"text": "I made a chart of my round. It goes in a very nice circle, except where it bends. I only noticed afterwards what it bends round.", "min_days": 80, "min_level": 5},
+   {"text": "\"When you are late, we'll keep your tea.\" Do you know, I think that's the only regulation I've ever heard with a biscuit in it?", "after_quest": "a_verse_of_our_own"},
    {"text": "I saw you read that letter. New regulation: after delivery, the postman may stand there and take an interest in the sky.", "after_scene": ["scene_pterry", 0]},
    {"text": "Is it still shut, that letter? Oh, good. I think about it on the long routes. It's like knowing that there's a biscuit left.", "after_scene": ["scene_pterry", 1]},
    {"text": "I knocked, I waited, and I was let IN! Do you know what I generally see of a house? The letterbox! There's a whole BACK to it!", "tea": ""},
