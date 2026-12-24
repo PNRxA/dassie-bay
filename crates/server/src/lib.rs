@@ -14,6 +14,7 @@ mod net;
 mod porch;
 mod restore;
 mod server;
+pub mod sigpipe;
 pub mod social;
 pub mod systems;
 #[doc(hidden)]
