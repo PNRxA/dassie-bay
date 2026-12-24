@@ -119,7 +119,7 @@ pub fn tick(g: &mut Game) {
                     npc::say(g, teller, text, SayKind::Tale, HEARD, &[]);
                     if *line == e.def.lines.len() { e.to_the_end.extend(sitting); }
                     *line += 1;
-                    *next = now + (reading_time(text) * TICK_HZ as f32) as u64;
+                    *next = now + (reading_time(text) * TICK_HZ as f32) as u64 + voices::BREATH;
                 }
             }
         }

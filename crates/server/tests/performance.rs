@@ -158,6 +158,64 @@ fn a_day_with_sixteen_players() {
     assert!(at(all, 0.99) < 10.0 && at(all, 1.0) < 25.0, "over budget");
 }
 
+/// Eight neighbours lead a player each, and a friend of theirs, all at the same time.
+#[test]
+#[ignore = "a measurement; needs --release"]
+fn eight_walks_at_once() {
+    use dassie_server::social::{npc, walks};
+    const WALKS: usize = 8;
+    let c = content();
+    let mut world = WorldSave { seed: 21, bay_name: "Busy Bay".into(), time: 11.0 * 60.0, ..Default::default() };
+    for id in c.projects.keys() { world.projects.insert(id.clone(), ProjectState { done: true, ..Default::default() }); }
+    let mut g = Game::new(world);
+    g.world.weather = Weather::Sunny;
+    let mut bots: Vec<(PlayerId, Receiver<ServerMsg>)> = (0..BOTS).map(|i| {
+        let (p, rx) = join(&mut g, &format!("Bot {i}"));
+        let s = g.save_mut(p).unwrap();
+        for gear in ["flippers", "climbing_claws"] { s.gear.insert(gear.into()); }
+        for n in c.npcs.keys() { s.friends.insert(n.clone(), Friend { points: 800, met: true, ..Default::default() }); }
+        g.refresh_caps(p);
+        g.teleport_spot(p, "overworld", "plaza");
+        (p, rx)
+    }).collect();
+    let step_to = |g: &mut Game, p: PlayerId, x: f32, y: f32| { let b = &mut g.players.get_mut(&p).unwrap().body; (b.x, b.y) = (x, y); };
+    let mut led: Vec<Id> = vec![];
+    for _ in 0..10 * TICK_HZ { systems::tick(&mut g); }
+    for n in c.npcs.keys() {
+        if led.len() == WALKS { break; }
+        let Some(("overworld", x, y)) = npc::place(&g, n).as_ref().map(|(z, x, y)| (z.as_str(), *x, *y)) else { continue };
+        let (p, friend) = (bots[led.len()].0, bots[led.len() + WALKS].0);
+        for q in [p, friend] { step_to(&mut g, q, x, y); }
+        systems::tick(&mut g);
+        let Some(w) = walks::offered(&g, p, n) else { continue };
+        dispatch(&mut g, p, ClientMsg::Walk(WalkMsg::Ask(w)));
+        if walks::leads(&g, n) { led.push(n.clone()); }
+    }
+    assert_eq!(led.len(), WALKS, "not enough of them have time: {led:?}");
+    let (mut ticks, mut full) = (vec![], 0);
+    while led.iter().any(|n| walks::leads(&g, n)) {
+        assert!(ticks.len() < 10 * 60 * TICK_HZ as usize, "somebody never arrives");
+        // They keep beside whoever leads them.
+        for (i, n) in led.iter().enumerate() {
+            let Some((_, x, y)) = npc::place(&g, n).filter(|_| walks::leads(&g, n)) else { continue };
+            for q in [i, i + WALKS] { step_to(&mut g, bots[q].0, x, y); }
+        }
+        let all = led.iter().all(|n| walks::leads(&g, n));
+        let start = cpu();
+        systems::tick(&mut g);
+        ticks.push(cpu() - start);
+        full += all as usize;
+        for b in &mut bots { drain(&mut b.1); }
+    }
+    let done = bots.iter().filter(|b| !g.save(b.0).unwrap().walks.is_empty()).count();
+    let long = ticks.len();
+    ticks.sort();
+    println!("{done} players walked to the end in {long} ticks, all eight walks under way for {full}; ms per tick: p50 {:.3}, p99 {:.3}, max {:.3}", at(&ticks, 0.5), at(&ticks, 0.99), at(&ticks, 1.0));
+    assert!(done == BOTS && full > 10 * TICK_HZ as usize, "they were not out together");
+    if cfg!(debug_assertions) { return; }
+    assert!(at(&ticks, 0.99) < 10.0 && at(&ticks, 1.0) < 25.0, "over budget");
+}
+
 #[test]
 #[ignore = "a measurement; needs --release"]
 fn a_morning_in_a_crowded_garden() {

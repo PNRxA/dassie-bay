@@ -349,7 +349,7 @@ impl World {
             }
             ServerMsg::Dialogue(d) => {
                 // What they were saying to others is over: it would hang above the box.
-                if let Some(e) = s.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id, .. } if *id == d.npc)) { self.fx.bubbles.remove(&e.id); }
+                if let Some(e) = s.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id, .. } if *id == d.npc)) { self.fx.hush(e.id); }
                 if s.zone.zone.starts_with("home:") { self.audio.ui("cup"); }
             }
             ServerMsg::EntityLeave(id) => { self.tracks.remove(id); }
@@ -388,7 +388,14 @@ impl World {
             }
             // The words over a head that are nobody's chat; none at all of what somebody would rather not overhear.
             ServerMsg::Say { entity, text, kind } => if *kind != SayKind::Talk || self.settings.neighbours_talk {
-                self.fx.tell(*entity, text);
+                let talk = s.entities.get(entity).and_then(|e| if let EntityKind::Npc { id, .. } = &e.kind { conversation(*kind, id, text) } else { None });
+                let who = |npc: &Id| s.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id, .. } if id == npc)).map(|e| e.id);
+                match (kind, talk.and_then(who)) {
+                    (SayKind::Talk, Some(with)) => self.fx.converse(*entity, Some(with), (with.min(*entity), with.max(*entity)), text),
+                    // There is one fire.
+                    (SayKind::Tale, with) => self.fx.converse(*entity, with, (0, 0), text),
+                    _ => self.fx.tell(*entity, text),
+                }
                 let Some(e) = s.entities.get(entity) else { return };
                 let at = px(e.x, e.y);
                 if let EntityKind::Npc { id, .. } = &e.kind && let Some(n) = content().npcs.get(id) { self.audio.at(blip(n.species), at, 0.4); }
@@ -837,7 +844,7 @@ impl World {
     #[allow(clippy::too_many_arguments)]
     fn draw_entities(&mut self, map: &WorldMap, s: &ClientState, me: Vector2, t: f32, dt: f32, area: Rect2, list: &mut SortList) {
         let play = self.clock.play();
-        type Plate = (Vector2, String, Option<String>, u32, EntityId, Marker, bool);
+        type Plate = (Vector2, String, Option<String>, u32, EntityId, Marker, bool, Rect2);
         let mut plates: Vec<Plate> = vec![];
         for e in s.entities.values() {
             let mine = e.id == s.my_entity;
@@ -875,15 +882,16 @@ impl World {
                     let h = self.actors.draw(&mut self.art, &mut sub, pos, pose, &look, t);
                     if map.dark && !mine { self.lights.add(pos - v2(0.0, 9.0), 3.0, rgba(0xffe2b0, 0.7)); }
                     let head = pos - v2(0.0, h);
-                    if mine { plates.push((head, String::new(), None, 0, e.id, Marker::None, true)); }
-                    else { plates.push((head, name.clone(), title.clone(), 0xfff3d6, e.id, Marker::None, false)); }
+                    let body = figure(pos, h, afloat.map_or(0.0, |f| f.lift));
+                    if mine { plates.push((head, String::new(), None, 0, e.id, Marker::None, true, body)); }
+                    else { plates.push((head, name.clone(), title.clone(), 0xfff3d6, e.id, Marker::None, false, body)); }
                 }
                 EntityKind::Npc { id, marker } => {
                     let look = Look { sheet: format!("npc_{id}"), body: "", wearing: None, held: None, act: None, phase, color: WHITE, float: afloat };
                     let h = self.actors.draw(&mut self.art, &mut sub, pos, pose, &look, t);
                     if map.dark { self.lights.add(pos - v2(0.0, 9.0), 3.0, rgba(0xffe2b0, 0.7)); }
                     let name = if near { content().npcs.get(id).map_or(id.clone(), |n| n.name.clone()) } else { String::new() };
-                    plates.push((pos - v2(0.0, h), name, None, 0xffe08a, e.id, *marker, false));
+                    plates.push((pos - v2(0.0, h), name, None, 0xffe08a, e.id, *marker, false, figure(pos, h, afloat.map_or(0.0, |f| f.lift))));
                 }
                 EntityKind::Bug { item } => {
                     let fish = map.underwater;
@@ -918,7 +926,7 @@ impl World {
                     if let Some((f, i)) = self.company.antics(&mut self.art, e, pose, self.now) { sub.push(pos.y, sprite(f, i, pos, pose.facing == Facing::Left, WHITE)); }
                     else { self.actors.small(&mut self.art, &mut sub, pos, pose, id, flies, afloat, t + phase); }
                     if matches!(id.as_str(), "star_sprite" | "ember_newt") { self.lights.add(pos - v2(0.0, 8.0), 2.4, rgba(if id == "star_sprite" { 0xcfe0ff } else { 0xffa86b }, 0.8)); }
-                    plates.push((pos - v2(0.0, 18.0), if near && !name.is_empty() { name.clone() } else { String::new() }, None, 0xd9f0c8, e.id, Marker::None, false));
+                    plates.push((pos - v2(0.0, 18.0), if near && !name.is_empty() { name.clone() } else { String::new() }, None, 0xd9f0c8, e.id, Marker::None, false, figure(pos, 18.0, 0.0)));
                 }
                 EntityKind::Critter { kind } => {
                     let flies = matches!(kind.as_str(), "butterfly_critter" | "bee_critter") || matches!(kind.as_str(), "seagull" | "sparrow") && matches!(pose.anim, Anim::Walk | Anim::Run);
@@ -926,25 +934,25 @@ impl World {
                     if talks && let Some(f) = self.art.frame("critters", &format!("{kind}_wave")) { sub.push(pos.y, sprite(f, anim_i(f.1, t), pos, false, WHITE)); }
                     else { self.actors.small(&mut self.art, &mut sub, pos, pose, kind, flies, None, t + phase); }
                     // Some of them have something to say.
-                    if talks { plates.push((pos - v2(0.0, 40.0), String::new(), None, 0xffffff, e.id, Marker::None, false)); }
+                    if talks { plates.push((pos - v2(0.0, 40.0), String::new(), None, 0xffffff, e.id, Marker::None, false, figure(pos, 40.0, 0.0))); }
                 }
                 EntityKind::Herd { name, glowing, .. } => {
                     let h = herd::draw(&mut self.actors, &mut self.art, &mut sub, pos, pose, &e.kind, s.my_id, t + phase);
                     if *glowing { herd::glint(&mut self.p, self.above, pos, t + phase); }
-                    plates.push((pos - v2(0.0, h), if near { name.clone() } else { String::new() }, None, 0xf6dfb4, e.id, Marker::None, false));
+                    plates.push((pos - v2(0.0, h), if near { name.clone() } else { String::new() }, None, 0xf6dfb4, e.id, Marker::None, false, figure(pos, h, 0.0)));
                 }
             }
             sub.each(|y, q| list.push(if let Some(q) = plank { q.1 } else if lie { y + 20.0 } else { y }, q));
         }
         let icon_of = |m| match m { Marker::None => None, Marker::QuestOffer => Some("marker_quest"), Marker::QuestTurnIn => Some("marker_done"), Marker::Birthday => Some("marker_birthday") };
         let lh = self.p.line_h();
-        let tags: Vec<labels::Tag> = plates.iter().map(|(at, name, title, _, id, marker, mine)| {
+        let tags: Vec<labels::Tag> = plates.iter().map(|(at, name, title, _, id, marker, mine, body)| {
             let mut size = Vector2::ZERO;
             if !self.posing && self.kept.is_none() && !mine {
                 if !name.is_empty() { size = v2(self.p.text_w(name).max(title.as_ref().map_or(0.0, |t| self.p.text_w(t))) + 4.0, lh * if title.is_some() { 2.0 } else { 1.0 }); }
                 if let Some(f) = icon_of(*marker).and_then(|k| self.art.frame("ui", k)) { size = v2(size.x.max(f.1.w as f32), size.y + f.1.h as f32 + 2.0); }
             }
-            labels::Tag { id: *id, head: at.round() - v2(0.0, 2.0), name: size, bubble: self.fx.bubble_size(&self.p, &mut self.art, *id) }
+            labels::Tag { id: *id, head: at.round() - v2(0.0, 2.0), name: size, bubble: self.fx.bubble_size(&self.p, &mut self.art, *id), body: *body, with: self.fx.bubbles.get(id).and_then(|b| b.with), mine: *mine }
         }).collect();
         let mut places = labels::places(&tags, area, &self.keep.iter().map(|r| Rect2::new(r.position + area.position, r.size)).collect::<Vec<_>>());
         self.glide.ease(&tags, &mut places, dt);
@@ -953,9 +961,9 @@ impl World {
         order.sort_by(|a, b| places[*a].bubble.position.y.total_cmp(&places[*b].bubble.position.y));
         for i in order {
             let to = if tags[i].name.x > 0.0 { v2(tags[i].head.x, places[i].name.position.y) } else { tags[i].head };
-            self.fx.draw_bubble(&mut self.p, &mut self.art, self.over, tags[i].id, places[i].bubble, to);
+            self.fx.draw_bubble(&mut self.p, &mut self.art, self.over, tags[i].id, places[i].bubble, tags[i].body, to);
         }
-        for ((tag, place), (_, name, title, color, _, marker, mine)) in tags.iter().zip(&places).zip(plates) {
+        for ((tag, place), (_, name, title, color, _, marker, mine, _)) in tags.iter().zip(&places).zip(plates) {
             if mine {
                 let top = if tag.bubble.x > 0.0 { place.bubble.position.y } else { tag.head.y };
                 self.fx.draw_popups(&mut self.p, &mut self.art, self.over, v2(tag.head.x, top));
@@ -1110,6 +1118,20 @@ impl World {
 fn blip(s: Species) -> &'static str { match s { Species::Dinosaur => "chat_blip_dino", Species::Seal => "chat_blip_seal", Species::Hyrax => "chat_blip_hyrax" } }
 fn pose_of(e: &EntityInfo) -> Pose { Pose { x: e.x, y: e.y, facing: e.facing, anim: e.anim } }
 
+/// Where a figure is drawn whose feet are at `pos` and whose head is `h` above them: the big ones have big pictures.
+fn figure(pos: Vector2, h: f32, lift: f32) -> Rect2 {
+    let w = if h > 35.0 { 48.0 } else { 32.0 };
+    Rect2::new(pos - v2(w / 2.0, h + 3.0 + lift), v2(w, h + 4.0 + lift))
+}
+/// Whom a neighbour says this to, if it is one of the exchanges or the tales.
+fn conversation(kind: SayKind, npc: &Id, text: &str) -> Option<&'static Id> {
+    let c = content();
+    match kind {
+        SayKind::Talk => c.voices.values().filter(|v| v.lines.iter().any(|(_, t)| t == text)).find_map(|v| if v.between.0 == *npc { Some(&v.between.1) } else { (v.between.1 == *npc).then_some(&v.between.0) }),
+        SayKind::Tale => c.tales.values().find(|t| t.listener.0 == *npc && t.listener.1 == text).map(|t| &t.teller).or_else(|| c.tales.values().find(|t| t.teller == *npc).map(|t| &t.listener.0)),
+        _ => None,
+    }
+}
 /// Still in the same place? A burrow that has just been enlarged keeps its name but is a different map.
 fn same_place(was: Option<&WorldMap>, was_zone: &str, map: &WorldMap, zone: &str) -> bool { was_zone == zone && was.is_some_and(|m| std::ptr::eq(m, map)) }
 
