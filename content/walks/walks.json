@@ -17,7 +17,7 @@
    "TOCK! Did you HEAR? There's usually only the barrel to tell!"
   ],
   "again": [
-   "Tock! And I let you do the second one! I've never let ANYBODY do the second one!"
+   "Tock! There's a shiny patch on the post now! It's from TWO of us! I'm not sanding it!"
   ]
  },
  {
@@ -199,7 +199,7 @@
   ],
   "end": "home_clementine",
   "arrive": [
-   "I told them about you on your first day. We hadn't met. I'd only seen your boots.",
+   "I told them about you on your first day. We hadn't met. I'd only seen the back of you.",
    "I said, \"Somebody's come.\" And they all stopped. And then they went on again.",
    "They don't do that. With hats."
   ],
@@ -330,7 +330,7 @@
    "So somebody did this before me, love. All this time, I thought that it was only me."
   ],
   "again": [
-   "All ticked. I know they are. I like to see it."
+   "There's room at the bottom of that list, love. I'd never noticed. I'm only saying."
   ]
  },
  {
@@ -383,7 +383,7 @@
   "hours": [8, 13],
   "stops": [
    ["home_granny", "That's mine. Don't look at the step, it's not been done. ... You looked."],
-   ["home_veloria", "Every gate on this lane says something different. That's Veloria's. Hear it? Fussy."]
+   ["home_veloria", "Every door on this lane says something different. That's Veloria's. Hear it? Fussy."]
   ],
   "end": "baobab_roots",
   "arrive": [
@@ -392,7 +392,7 @@
    "He came every day, mind. Grumbling. I still leave him the side by the wall."
   ],
   "again": [
-   "He'd have had something to say about that gate. ... There. He's said it."
+   "He'd have had something to say about that door. ... There. He's said it."
   ]
  },
  {
@@ -875,7 +875,7 @@
    "Thought you'd like to see one that's all right. You mostly get shown the broken ones."
   ],
   "again": [
-   "Still up. Nothing to do. ... You can stop as long as you like."
+   "Still up. ... You've given over looking for what's wrong with it. That's right."
   ],
   "after_project": "relight_lighthouse"
  },
@@ -893,11 +893,11 @@
   "end": "home_sunny",
   "arrive": [
    "And that's the lap! Nobody's out of breath! That's TERRIBLE! I'm so PROUD!",
-   "I generally do this one on my own, and then I say \"well done\" to the gatepost!",
-   "Well done, YOU! ... Sorry, gatepost. You did great as well."
+   "I generally do this one on my own, and then I say \"well done\" to the mailbox!",
+   "Well done, YOU! ... Sorry, mailbox. You did great as well."
   ],
   "again": [
-   "The gatepost asked who you were! I said, you're the new gatepost!"
+   "The mailbox asked who you were! I said, that's the new MAILBOX!"
   ]
  },
  {
@@ -1036,7 +1036,7 @@
   "hours": [19, 23],
   "stops": [
    ["door_bakery", "Everything's grey at this hour, darling, isn't it heaven? Nobody's got an advantage."],
-   ["home_parker", "Look at that hedge. That's velvet. By day it's a hedge. Don't tell it."]
+   ["home_parker", "Look at that bush. That's velvet. By day it's a gooseberry. Don't tell it."]
   ],
   "end": "baobab",
   "arrive": [
@@ -1056,7 +1056,7 @@
   "zone": "overworld",
   "hours": [19, 21],
   "stops": [
-   ["home_granny", "(Allegro) One hundred and twenty to the MINUTE! That gate squeaks at bar NINE! ... THERE!"],
+   ["home_granny", "(Allegro) A hundred and twenty to the MINUTE! That shutter squeaks at bar NINE! ... THERE!"],
    ["home_yowl", "My own HOUSE! We do NOT stop! One doesn't sit down in the middle of a MARCH!"]
   ],
   "end": "plaza_stage",
@@ -1087,7 +1087,7 @@
    "(Softly) What else have I been sitting on?"
   ],
   "again": [
-   "FOURTEEN bars! Then I sneezed! It was a very MUSICAL sneeze!"
+   "FOURTEEN bars! And then I had to tell a BEE how well it was GOING!"
   ]
  }
 ]

@@ -181,10 +181,10 @@
   "id": "talk_clementine_twitch_1",
   "between": ["clementine", "twitch"],
   "lines": [
-   [1, "I can't FIND him! He was on a LEAF!"],
-   [0, "Um. Which leaf?"],
-   [1, "The GREEN one!"],
-   [0, "Oh, that one. He's gone round the back."]
+   [1, "What's that snail SAYING?"],
+   [0, "Um. Nothing."],
+   [1, "What's he saying nothing ABOUT?"],
+   [0, "... Lettuce, I think."]
   ]
  },
  {
