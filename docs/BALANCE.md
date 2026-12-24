@@ -27,9 +27,9 @@ the rest on neighbours, quests, decorating and lying on rocks.
 | Crops, after seeds | 99 | 236 | 518 | 854 |
 | Cooking | 0 | 27 | 93 | 192 |
 | Daily tasks | 148 | 148 | 148 | 148 |
-| A race and a song | 106 | 106 | 106 | 106 |
-| **Total** | **846** | **1226** | **2070** | **3539** |
-| Without crops or dailies | 599 | 815 | 1310 | 2346 |
+| A race and a song | 105 | 105 | 105 | 105 |
+| **Total** | **845** | **1225** | **2069** | **3538** |
+| Without crops or dailies | 598 | 814 | 1310 | 2345 |
 
 Racing and singing in full, gold and top scores every time: at most 528 a day, then 5 a go.
 
@@ -39,7 +39,7 @@ Racing and singing in full, gold and top scores every time: at most 528 a day, t
 | home tier 2 (3,000) | 3.5 | 2.4 | 1.4 | 0.8 |
 | a tier 3 tool (8,000) | 9.5 | 6.5 | 3.9 | 2.3 |
 | home tier 3 (12,000) | 14.2 | 9.8 | 5.8 | 3.4 |
-| home tier 4 (40,000) | 47.3 | 32.6 | 19.3 | 11.3 |
+| home tier 4 (40,000) | 47.3 | 32.7 | 19.3 | 11.3 |
 
 | Crop | Seed | Sells | Days | Again after | Profit per plot per day |
 |---|---:|---:|---:|---:|---:|

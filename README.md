@@ -27,6 +27,8 @@ you, tire you out or take your things away.
 - **Keep a small herd** of shaggy, knee-high beasts on a ranch of your own. They want brushing, and come in six colours.
 - **Do things together**: cook in one big pot, fish from both ends of a very long plank, dig up something large, join two halves of a map,
   sign each other's visitors' books. All of it works alone too, with a barrel or a neighbour for company.
+- **Keep company**: neighbours talk among themselves, tell tales by the fire and go for walks with you. Festivals can be finished together,
+  the whole bay shares a task, and an eighth song has a verse that everybody had a paw in.
 - **Stay**: neighbours who know you well have a moment to share, and from the second year the festivals have something new.
 
 One second is one minute in the bay, so a day lasts 24 minutes and a season ten days. Time waits while nobody is there.

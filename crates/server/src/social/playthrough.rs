@@ -133,10 +133,9 @@ impl Run {
     fn go_to(&mut self, npc: &str) -> Option<EntityId> {
         let (p, c) = (self.p, self.g.c);
         let home = format!("home:{p}");
-        let festive = |t: GameTime| c.festivals.values().any(|f| f.season == t.season() && f.day == t.day_of_season());
         for hour in [10, 13, 16, 19, 21, 23, 1, 7] {
             let mut day = (self.g.world.time / 1440.0).floor();
-            while self.day.is_none() && (festive(GameTime(day * 1440.0)) || festive(GameTime((day + 1.0) * 1440.0))) { day += 1.0; }
+            while self.day.is_none() && self.festive(day) { day += 1.0; }
             self.g.world.time = day * 1440.0 + hour as f64 * 60.0 + 5.0;
             self.g.world.weather = Weather::Cloudy;
             // Look away, so that everybody is where they should be when we get there.
@@ -273,7 +272,10 @@ impl Run {
                 if let Some(i) = items.iter().find(|i| !self.items.contains(*i)) { return Err(format!("no {i} for the album")); }
                 self.g.save_mut(p).expect("online").collection.found.extend(items.iter().map(|i| (i.clone(), (1, 0.0))));
             }
-            Goal::Albums { .. } | Goal::Favours { .. } | Goal::Hear { .. } | Goal::Tales { .. } | Goal::Walks { .. } | Goal::Bond { .. } | Goal::BayTasks { .. } => return Err("comes with the others".into()),
+            Goal::Hear { count } => while goals::standing(&self.g, p, goal) < *count { self.overhear()?; },
+            Goal::Tales { count } => while goals::standing(&self.g, p, goal) < *count { self.sit_by_the_fire()?; },
+            Goal::Walks { npc, count } => while goals::standing(&self.g, p, goal) < *count { self.walk_with(npc)?; },
+            Goal::Albums { .. } | Goal::Favours { .. } | Goal::Bond { .. } | Goal::BayTasks { .. } => return Err("comes with the others".into()),
             Goal::Stay { days } => self.wait(days.saturating_sub(self.g.days_here(p))),
             Goal::Friendship { .. } => return Err("needs more friendship".into()),
             Goal::Place { count } => { need(self.has("tag:furniture"), "nothing to place")?; many(*count, E::Placed { item: "x".into() }) }
@@ -287,6 +289,84 @@ impl Run {
         for e in events { self.g.emit(p, e); }
         pump(&mut self.g);
         Ok(())
+    }
+
+    /// Is there a festival on this day or the next?
+    fn festive(&self, day: f64) -> bool {
+        [day, day + 1.0].into_iter().any(|d| { let t = GameTime(d * 1440.0); self.g.c.festivals.values().any(|f| f.season == t.season() && f.day == t.day_of_season()) })
+    }
+    /// Tomorrow at this hour, or on the next ordinary day, and dry. From here on the bay runs by itself.
+    fn morrow(&mut self, hour: u32) {
+        let mut day = (self.g.world.time / 1440.0).floor() + 1.0;
+        while self.festive(day) { day += 1.0; }
+        self.g.world.time = day * 1440.0 + hour as f64 * 60.0 + 1.0;
+        self.g.world.weather = Weather::Sunny;
+        self.live(1);
+    }
+    /// The bay as it is for a player: everything ticks, and what is sent is read.
+    fn live(&mut self, ticks: u32) { run(&mut self.g, ticks); while self.rx.try_recv().is_ok() {} }
+    /// Goes to where a neighbour is now, if that can be walked to.
+    fn join_them(&mut self, npc: &str) -> bool {
+        let Some((zone, x, y)) = npc::place(&self.g, npc) else { return false };
+        if !self.reach.near(&zone, x as i32, y as i32, 3) { return false; }
+        self.g.teleport(self.p, &zone, x, y);
+        true
+    }
+
+    /// An evening on the beach, sitting down until the tale is over.
+    fn sit_by_the_fire(&mut self) -> Result<(), String> {
+        let (x, y) = self.g.spot("overworld", "beach_fire").ok_or("no fire")?;
+        let (x, y) = self.reach.tiles["overworld"].iter().map(|t| (t.0 as f32 + 0.5, t.1 as f32 + 0.5)).filter(|t| (3.0..6.0).contains(&(t.0 - x).hypot(t.1 - y)))
+            .min_by(|a, b| a.partial_cmp(b).unwrap()).ok_or("cannot get to the fire")?;
+        let known = |r: &Self| goals::standing(&r.g, r.p, &Goal::Tales { count: 0 });
+        let before = known(self);
+        // One of the two may be needed elsewhere, so not every evening has a tale.
+        for _ in 0..5 {
+            self.morrow(19);
+            self.g.teleport(self.p, "overworld", x, y);
+            dispatch(&mut self.g, self.p, ClientMsg::Emote(Emote::Sit));
+            while self.g.time().hour() >= 19 {
+                self.live(TICK_HZ);
+                if known(self) > before { return Ok(()); }
+            }
+        }
+        Err("nobody tells a tale".into())
+    }
+
+    /// Asks somebody who is fond enough of this player, and keeps at their heels to the end.
+    fn walk_with(&mut self, npc: &str) -> Result<(), String> {
+        let (p, c) = (self.p, self.g.c);
+        for w in c.walks.values().filter(|w| (npc.is_empty() || w.npc == npc) && !self.me().walks.contains_key(&w.id)).collect::<Vec<_>>() {
+            if self.me().friends.get(&w.npc).is_none_or(|f| f.level() < w.level) { continue; }
+            self.morrow(w.hours.0);
+            if !self.join_them(&w.npc) { continue; }
+            self.live(1);
+            if walks::offered(&self.g, p, &w.npc).as_ref() != Some(&w.id) { continue; }
+            dispatch(&mut self.g, p, ClientMsg::Walk(WalkMsg::Ask(w.id.clone())));
+            assert!(walks::leads(&self.g, &w.npc), "{} sets out", w.id);
+            while walks::leads(&self.g, &w.npc) {
+                let (_, x, y) = npc::place(&self.g, &w.npc).expect("on the way");
+                put(&mut self.g, p, x, y);
+                self.live(1);
+            }
+            assert_eq!(self.me().walks.get(&w.id), Some(&1), "{} walked to its end", w.id);
+            return Ok(());
+        }
+        Err("nobody to go for a walk with".into())
+    }
+
+    /// Stands by two neighbours who have something to say to each other that is new.
+    fn overhear(&mut self) -> Result<(), String> {
+        let c = self.g.c;
+        for v in c.voices.values().filter(|v| v.season.is_none() && v.weather.is_none()) {
+            if self.me().heard.contains(&v.id) { continue; }
+            let hours = v.hours.unwrap_or((8, 20));
+            self.morrow(hours.0);
+            if !self.join_them(&v.between.0) { continue; }
+            let before = self.me().heard.len();
+            for _ in 0..40 { self.live(TICK_HZ); if self.me().heard.len() > before { return Ok(()); } }
+        }
+        Err("nobody has anything new to say".into())
     }
 
     fn wait(&mut self, days: u32) { self.g.world.time += days as f64 * 1440.0; }
@@ -429,14 +509,35 @@ fn a_newcomer_to_a_finished_bay_misses_nothing() {
 /// Quests that happen once; favours come back.
 fn for_good(c: &Content) -> impl Iterator<Item = &QuestDef> { c.quests.values().filter(|q| q.kind != QuestKind::Favour) }
 
+/// What is in the bay for company, by the ways a player has.
+#[test]
+fn chats_tales_and_walks_can_be_had() {
+    let mut r = arrive(WorldSave::default());
+    assert!(r.attempt(&Goal::Walks { npc: "pip".into(), count: 1 }).is_err(), "a stranger");
+    r.g.tick += 200;
+    assert!(r.meet("pip") && r.talk("pip"));
+    dialogue::befriend(&mut r.g, r.p, "pip", 500);
+    for goal in [Goal::Walks { npc: "pip".into(), count: 1 }, Goal::Tales { count: 2 }, Goal::Hear { count: 2 }] {
+        r.attempt(&goal).unwrap_or_else(|why| panic!("{goal:?}: {why}"));
+        assert_eq!(goals::standing(&r.g, r.p, &goal), goals::target(&goal), "{goal:?}");
+    }
+}
+
+/// A new player in this bay.
+fn arrive(world: WorldSave) -> Run {
+    let c = content();
+    let mut g = Game::with_content(c, WorldSave { seed: 11, bay_name: "Test".into(), ..world });
+    let (p, rx) = join(&mut g, "Ada");
+    let reach = explore(&g, p);
+    Run { day: None, g, p, reach, items: BTreeSet::new(), rx }
+}
+
 /// One new player does every quest there is.
 fn play(world: WorldSave) -> Run {
     let c = content();
     let all = for_good(c).count();
-    let mut g = Game::with_content(c, WorldSave { seed: 11, bay_name: "Test".into(), ..world });
-    let (p, rx) = join(&mut g, "Ada");
-    let reach = explore(&g, p);
-    let mut r = Run { day: None, g, p, reach, items: BTreeSet::new(), rx };
+    let mut r = arrive(world);
+    let p = r.p;
     let mut stuck = BTreeMap::new();
     for round in 0.. {
         let moved = r.round(&mut stuck);
