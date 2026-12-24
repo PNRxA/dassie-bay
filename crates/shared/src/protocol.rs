@@ -261,8 +261,8 @@ pub enum ServerMsg {
     Scene(Id),
     /// Words over somebody's head that are not chat: never in the log.
     Say { entity: EntityId, text: String, kind: SayKind },
-    /// The whole Bay Book, oldest first.
-    BayBook(Vec<BookLine>),
+    /// The whole Bay Book, oldest first. `open`: they are standing at it, so show it.
+    BayBook { lines: Vec<BookLine>, open: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

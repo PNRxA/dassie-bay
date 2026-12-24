@@ -143,7 +143,7 @@ impl ClientState {
                 WorldUpdate::Party(p) => self.world.party = p.clone(),
                 WorldUpdate::Book(l) => self.book.push(l.clone()),
             },
-            ServerMsg::BayBook(b) => self.book = b.clone(),
+            ServerMsg::BayBook { lines, .. } => self.book = lines.clone(),
             ServerMsg::Coop(u) => match u {
                 CoopUpdate::PotGone(idx) | CoopUpdate::Seesaw { idx, seats: [None, None], .. } => { self.coop.remove(idx); }
                 CoopUpdate::Pot { idx, .. } | CoopUpdate::Seesaw { idx, .. } => { self.coop.insert(*idx, (u.clone(), std::time::Instant::now())); }
@@ -208,7 +208,7 @@ mod tests {
     #[test]
     fn what_is_new_in_company_is_mirrored() {
         let mut s = ClientState::default();
-        s.apply(&ServerMsg::BayBook(vec![BookLine::default()]));
+        s.apply(&ServerMsg::BayBook { lines: vec![BookLine::default()], open: true });
         s.apply(&ServerMsg::World(WorldUpdate::Book(BookLine { day: 3, ..Default::default() })));
         assert_eq!(s.book.iter().map(|l| l.day).collect::<Vec<_>>(), [0, 3]);
         s.apply(&ServerMsg::World(WorldUpdate::BayTask(BayTask { count: 2, ..Default::default() })));

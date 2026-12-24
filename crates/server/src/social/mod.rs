@@ -139,7 +139,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
         M::Walk(m) => walks::handle(g, p, m),
         M::Pace(pace) => races::choose_pace(g, p, pace),
         M::LanternFor(_) => party::handle(g, p, m),
-        M::OpenBayBook => book::handle(g, p),
+        M::OpenBayBook => book::show(g, p, false),
         M::PlayScene(_) | M::SceneDone { .. } => scenes::handle(g, p, m),
         _ => {}
     }
@@ -164,6 +164,7 @@ pub fn interact(g: &mut Game, p: PlayerId, i: &Interact, idx: ObjectIdx) {
         Interact::Ferry { project, spot } => travel::board(g, p, project, spot),
         Interact::Bed => sleep::lie_down(g, p),
         Interact::Pot | Interact::Seesaw | Interact::BigDig | Interact::Guestbook => coop::interact(g, p, i, idx),
+        Interact::BayBook => book::show(g, p, true),
         Interact::RanchShed | Interact::RanchNursery => ranch::interact(g, p, i),
         _ => {}
     }

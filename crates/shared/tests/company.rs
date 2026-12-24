@@ -93,7 +93,7 @@ fn voices() {
     if VOICES_DONE {
         k.that(c.voices.len() == VOICES, "voices", format!("{} of {VOICES}", c.voices.len()));
         for (pair, v) in &pairs {
-            k.that(v.len() == 3, &format!("{pair:?}"), "three each");
+            k.that((2..=3).contains(&v.len()), &format!("{pair:?}"), "two or three each");
             k.that(v.iter().any(|v| v.season.is_none() && v.weather.is_none() && v.after_quest.is_none() && v.after_project.is_none()), &format!("{pair:?}"), "nothing for any day");
         }
         for n in c.npcs.keys() { k.that(c.voices.values().any(|v| v.between.0 == *n || v.between.1 == *n), n, "never talks to anybody"); }

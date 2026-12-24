@@ -172,6 +172,8 @@ fn items_are_complete_and_individual() {
         p.need((1..=5).contains(&d.rarity), || format!("{}: rarity {}", d.id, d.rarity));
         p.need(d.stack >= 1, || format!("{}: stack 0", d.id));
         let keep = matches!(d.kind, ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Quest | ItemKind::Egg { .. } | ItemKind::HerdEgg { .. } | ItemKind::MapHalf { .. });
+        // Never in a shop and never given up: a companion's own bed, and the verse the poet wrote for you.
+        let keep = keep || d.id == "verse_on_the_wall" || c().companions.values().any(|x| x.bed.as_ref() == Some(&d.id));
         p.need(keep == (d.sell == 0), || format!("{}: sells for {}", d.id, d.sell));
         match &d.kind {
             ItemKind::Seed { crop } => p.need(c().crops.get(crop).is_some_and(|x| x.seed == d.id), || format!("{}: not the seed of {crop}", d.id)),

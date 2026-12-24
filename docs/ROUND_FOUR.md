@@ -377,7 +377,7 @@ party: Party,                              // { festival: Option<Id>, year, coun
 | `ClientMsg::Companion(CompanionMsg)`: `Treat { id, slot: SlotRef }`, `Play { id }` | bump |
 | `ClientMsg::Pace(Option<Pace>)`, before the flag; `ClientMsg::LanternFor(String)`, at most 60 characters, cleaned as chat is; `ClientMsg::OpenBayBook` | bump |
 | `ServerMsg::Say { entity, text, kind: SayKind }` (`Talk`, `Tale`, `Walk`, `Party`): a bubble that is not chat. The pot's and the tea table's words move to it too | bump |
-| `ServerMsg::BayBook(Vec<BookLine>)` | bump |
+| `ServerMsg::BayBook { lines, open }`; `open` when it is the answer to `Interact::BayBook` (`{"type": "bay_book"}`), the book on the counter | bump |
 | `SelfUpdate::{Heard(Id), Walk { id, times }, OnWalk(Option<OnWalk>), Around(Vec<BookLine>)}` | bump |
 | `WorldUpdate::{BayTask(BayTask), Party(Party), Book(BookLine)}`, and both states in `WorldInfo` | bump |
 | `Dialogue.walk: Option<Id>`: which walk may be asked for now; `RaceMsg` names a pace-setter; `EntityKind::Companion` gains `home: bool`; `Fx::Trick` | bump |

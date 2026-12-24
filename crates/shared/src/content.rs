@@ -931,6 +931,8 @@ pub enum Interact {
     BigDig,
     /// The visitors' book of the burrow it is in.
     Guestbook,
+    /// The Bay Book, on the counter of the town hall.
+    BayBook,
     RanchShed,
     RanchNursery,
 }
