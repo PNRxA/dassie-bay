@@ -127,6 +127,12 @@ impl Book {
     /// Under this code there used to be another host: the name of their bay. A code stays with its host for as long as it is
     /// any good, so whoever answers now may be somebody else, and must not get the password we have for it.
     pub fn other_host(&self, code: &str, host: &str) -> Option<&str> { self.servers.iter().find(|s| s.code && s.address == code && !s.host.is_empty() && s.host != host).map(|s| s.bay.as_str()) }
+    /// Whoever hosts under this code, if we know them, is not shown our address from now on.
+    pub fn hide_from(&mut self, code: &str) {
+        let Some(s) = self.servers.iter_mut().find(|s| s.code && s.address == code && !s.hidden) else { return };
+        s.hidden = true;
+        self.save();
+    }
     /// The player goes in all the same: from now on it is a code like any new one.
     pub fn forget_code(&mut self, code: &str) { self.servers.retain(|s| !s.code || s.address != code); self.save(); }
     pub fn played_bay(&mut self, name: &str, file: &str) {
