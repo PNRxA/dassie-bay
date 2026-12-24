@@ -68,6 +68,7 @@
    {"text": "Kettle goes on about when you turn up. Never planned that. Kettle's decided.", "min_days": 40, "min_level": 5},
    {"text": "Had a quiet day yesterday. Didn't like it. Used to like it. That's you, that is.", "min_days": 40, "min_level": 7},
    {"text": "You handed me a spanner, other day. Right one. Hadn't asked. Hadn't got as far as knowing I wanted it.", "min_days": 80, "min_level": 5},
+   {"text": "Told them I'd no line. Next thing, there's my stove in it. Well. The tea off it. ... It's a good stove.", "after_quest": "a_verse_of_our_own"},
    {"text": "Fitted a lock. So that your key does something. It doesn't lock it. It just goes \"click\". Good click.", "after_scene": ["scene_stig", 0]},
    {"text": "Been past your drawer. Didn't open it. Gave it a bit of a rattle. Key's in. Didn't open it.", "after_scene": ["scene_stig", 1]},
    {"text": "Props are in, under the baobab. Put my shoulder to one. Didn't budge. Told it so.", "after_project": "grand_baobab@1", "until_project": "grand_baobab"},

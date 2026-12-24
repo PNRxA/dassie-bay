@@ -75,6 +75,7 @@
    {"text": "I said sorry to you four times yesterday, and you said \"what for?\" four times! I'm down from eleven! It's working!", "min_days": 40, "min_level": 5},
    {"text": "I used to build a thing and run off before anyone leaned on it. Now I stay and watch you lean. It holds! It keeps on HOLDING!", "min_days": 40, "min_level": 7},
    {"text": "I've started saying \"measure twice\", and you say the other half! And then we BOTH forget what we were measuring!", "min_days": 80, "min_level": 5},
+   {"text": "They asked me for a line, and I said \"mind the tail!\" It's not IN it! But Clementine says you can hear it in the RHYTHM!", "after_quest": "a_verse_of_our_own"},
    {"text": "You can sit on your stool like a normal person now! It's fine! I test it every morning! I sit on it, and I pretend to be YOU!", "after_scene": ["scene_ankie", 0]},
    {"text": "There's three little dents in the grass by the barn, from the wobbling! They were growing out! So I've put a PEG by each one!", "after_scene": ["scene_ankie", 1]},
    {"text": "I can let go of things now! You showed me! I let go of a whole BOOKCASE on Tuesday! It wasn't finished, so that was a mistake! But STILL!", "after_scene": ["scene_tree_brace", 0]},

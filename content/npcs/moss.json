@@ -74,6 +74,7 @@
    {"text": "You and I have been in a great deal of hot water together. In my old profession that would have meant something else.", "min_days": 40, "min_level": 5},
    {"text": "I tried to work out what you owe the spring, and what the spring owes you. The columns would not stay apart. I closed the book.", "min_days": 40, "min_level": 7},
    {"text": "We have sat beside each other so often that I no longer know which of us I am waiting for. It has saved a great deal of time.", "min_days": 80, "min_level": 5},
+   {"text": "The last line of the verse comes out even. I have checked it in both directions. I gave no line. It appears that I was minuted.", "after_quest": "a_verse_of_our_own"},
    {"text": "The word for that morning has not come out from behind its rock. I go past the page now and then. It is in perfect order.", "after_scene": ["scene_moss", 0]},
    {"text": "You gave me the pencil back, that morning. I have not sharpened it since. This is either wisdom or a very hard pencil.", "after_scene": ["scene_moss", 1]},
    {"text": "There is a new pipe. It does not go anywhere yet. I have been sitting with it. We have a lot in common.", "after_project": "restore_springs@1", "until_project": "restore_springs"},

@@ -73,6 +73,7 @@
    {"text": "I started talking before I'd looked up. Because it was your step. I just, um. Started. I never do that.", "min_days": 40, "min_level": 5},
    {"text": "You've come this way so often that the path's got wider. The moss has gone round you. It doesn't do that for, um, just anyone.", "min_days": 40, "min_level": 7},
    {"text": "I know your, um. I know your sneeze. I say \"bless you\" before I've turned round. The ferns have started doing it, too.", "min_days": 80, "min_level": 3},
+   {"text": "I kept all the words that I took out. They're in a jar. They were good words. It's only, um. It's only that there were such a lot of them.", "after_quest": "a_verse_of_our_own"},
    {"text": "I've been counting, since you said. I did four whole days without a sorry. Then I leaned on a, um. A hedgehog. He was very nice about it.", "after_scene": ["scene_clementine", 0]},
    {"text": "The stump's got a green bit, on the north side. It's about as big as your thumb. I haven't told anybody else. I thought you'd want to be first.", "after_scene": ["scene_clementine", 1]},
    {"text": "I went by that old gate, and your footprint was in the step. Next to the, um. The other ones. They looked as if they knew each other.", "after_scene": ["scene_gate_ivy", 0]},
