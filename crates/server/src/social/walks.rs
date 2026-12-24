@@ -19,6 +19,9 @@ const JOIN: f32 = 9.0;
 const BEHIND: (f32, f32) = (9.0, 6.0);
 /// As far off in any direction is lost, and not just ahead.
 const LOST: f32 = 20.0;
+/// At the end they wait until whoever asked stands beside them, but not for ever if it is only a few steps more.
+const BESIDE: f32 = 4.0;
+const PATIENCE: u64 = 20 * SECOND;
 const HEARD: f32 = 12.0;
 const ALONE: u64 = 60 * SECOND;
 /// No step nearer for so long: this is far enough, and as good a place as any.
@@ -47,6 +50,8 @@ struct Walk {
     seen: u64,
     /// Stands and looks round for them.
     waiting: bool,
+    /// Since when they stand at the end of it.
+    ended: Option<u64>,
     /// Where they last got on, and when.
     moved: (f32, f32, u64),
 }
@@ -135,7 +140,7 @@ fn ask(g: &mut Game, p: PlayerId, id: &Id) {
     let caps = movement::caps_of(g, p);
     npc::release(g, &def.npc, p);
     npc::let_go(g, &def.npc);
-    g.social.walks.on.insert(def.npc.clone(), Walk { def, asker: p, caps, with: [p].into(), stop: 0, stage: Stage::Going, begun: now, company: now, seen: now, waiting: false, moved: (x, y, now) });
+    g.social.walks.on.insert(def.npc.clone(), Walk { def, asker: p, caps, with: [p].into(), stop: 0, stage: Stage::Going, begun: now, company: now, seen: now, waiting: false, ended: None, moved: (x, y, now) });
     npc::say(g, &def.npc, SET_OUT, SayKind::Walk, HEARD, &[]);
     tell(g, &def.npc);
 }
@@ -222,6 +227,8 @@ fn step(g: &mut Game, npc: &str, w: &mut Walk) -> bool {
     let limit = if w.waiting { BEHIND.1 } else { BEHIND.0 };
     // What is said at the end is for whoever asked, as long as they are to be had.
     let need: Vec<PlayerId> = if last && arrived && w.with.contains(&w.asker) && g.present(w.asker) && now - w.seen < ALONE { vec![w.asker] } else { w.with.iter().copied().collect() };
+    let patient = last && arrived && now - *w.ended.get_or_insert(now) < PATIENCE;
+    let limit = if !last || !arrived { limit } else if patient && need == [w.asker] { BESIDE } else { BEHIND.0 };
     w.waiting = need.iter().all(|p| behind(*p, limit));
     if w.waiting {
         if let Some(at) = at { npc::turn_to(g, npc, at, false, 1.0); }
@@ -258,6 +265,8 @@ fn arrive(g: &mut Game, npc: &str, w: &mut Walk, (x, y): (f32, f32)) -> bool {
     if let Some(p) = host {
         let pages = if new(g, p) { &w.def.arrive } else { &w.def.again };
         dialogue::tell(g, p, npc, pages);
+        // Even if there were still a few steps between them.
+        if let Some(b) = g.players.get(&p).map(|pl| (pl.body.x, pl.body.y)) { npc::turn_to(g, npc, b, false, 6.0 * pages.len() as f32); }
         if let Some(s) = g.save_mut(p) { s.walked_day = Some(today); }
     }
     for p in std::mem::take(&mut w.with) { g.send(p, ServerMsg::Me(SelfUpdate::OnWalk(None))); }
@@ -413,6 +422,24 @@ mod tests {
         run(&mut g, S);
         beside(&mut g, p);
         assert!(g.save(p).unwrap().walks.is_empty() && offered(&g, p, "tilly").is_some());
+    }
+
+    #[test]
+    fn the_end_is_said_side_by_side() {
+        for comes in [true, false] {
+            let mut g = bay();
+            let (p, mut rx) = friend(&mut g, "Ada");
+            set_out(&mut g, p);
+            while !npc::reached(&g, "tilly", "walk:walk_tilly_1:2") { let (_, x, y) = npc::place(&g, "tilly").unwrap(); put(&mut g, p, x - 6.5, y); run(&mut g, 1); assert!(g.tick < 9000); }
+            let said = |rx: &mut Receiver<ServerMsg>| drain(rx).iter().any(|m| matches!(m, ServerMsg::Dialogue(_)));
+            run(&mut g, 10 * S);
+            assert!(!said(&mut rx) && leads(&g, "tilly"), "she waits a moment");
+            if comes { beside(&mut g, p); run(&mut g, S); } else { run(&mut g, 12 * S); }
+            assert!(said(&mut rx) && !leads(&g, "tilly"));
+            let was = npc::place(&g, "tilly").unwrap();
+            run(&mut g, 8 * S);
+            assert_eq!(npc::place(&g, "tilly").unwrap(), was, "she does not walk off in the middle of it");
+        }
     }
 
     #[test]
