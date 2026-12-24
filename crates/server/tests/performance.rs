@@ -5,7 +5,8 @@
 //! cargo test --release -p dassie-server --test performance -- --ignored --nocapture
 //! ```
 //!
-//! The second measurement puts all sixteen into the Sunken Garden for a morning, netting whatever drifts by.
+//! The others: all sixteen in the Sunken Garden for a morning, netting whatever drifts by; eight walks with eight burrows full of
+//! companions; all sixteen at a festival with every neighbour; and eight who never stop moving their furniture about.
 //!
 //! Times are CPU time of the game's own thread, so a busy machine hardly disturbs them. A tick has
 //! 33 ms; the budget is p99 under 10 ms and never more than 25 ms.
@@ -198,6 +199,131 @@ fn a_morning_in_a_crowded_garden() {
     assert!(swum / BOTS as f32 > 300.0 && caught > 10, "they got about, and caught something");
     if cfg!(debug_assertions) { return; }
     assert!(at(&ticks, 0.99) < 10.0 && at(&ticks, 1.0) < 25.0, "over budget");
+}
+
+/// A game with everything restored, at this time, and sixteen who can go anywhere and are everybody's friend.
+fn old_friends(time: f64) -> (Game, Vec<(PlayerId, Receiver<ServerMsg>)>) {
+    let c = content();
+    let mut world = WorldSave { seed: 21, bay_name: "Busy Bay".into(), time, ..Default::default() };
+    for id in c.projects.keys() { world.projects.insert(id.clone(), ProjectState { done: true, ..Default::default() }); }
+    let mut g = Game::new(world);
+    let bots = (0..BOTS).map(|i| {
+        let (p, rx) = join(&mut g, &format!("Bot {i}"));
+        let s = g.save_mut(p).unwrap();
+        s.gear.extend(["flippers".into(), "climbing_claws".into()]);
+        s.quests.active.clear();
+        s.quests.done = c.quests.keys().cloned().collect();
+        for n in c.npcs.keys() { s.friends.insert(n.clone(), Friend { points: 1000, met: true, rewards_claimed: (1..=10).collect(), ..Default::default() }); }
+        for d in c.companions.keys().take(7) { s.nest.companions.insert(d.clone(), String::new()); }
+        g.refresh_caps(p);
+        (p, rx)
+    }).collect();
+    (g, bots)
+}
+
+/// Runs the bay for so many ticks, and says how long they took.
+fn measured(what: &str, g: &mut Game, bots: &mut [(PlayerId, Receiver<ServerMsg>)], ticks: usize, mut act: impl FnMut(&mut Game, usize)) {
+    g.profile = Some(Profile { clock: cpu, spent: vec![] });
+    let mut by: BTreeMap<&str, Vec<Duration>> = BTreeMap::new();
+    for t in 0..ticks {
+        let start = cpu();
+        act(g, t);
+        systems::tick(g);
+        by.entry("WHOLE TICK").or_default().push(cpu() - start);
+        for (name, d) in std::mem::take(&mut g.profile.as_mut().unwrap().spent) { by.entry(name).or_default().push(d); }
+        for (_, rx) in bots.iter_mut() { drain(rx); }
+    }
+    println!("{what}, {ticks} ticks\n{:26} {:>8} {:>8} {:>8}", "ms of CPU", "p50", "p99", "max");
+    for v in by.values_mut() { v.sort(); }
+    let mut rows: Vec<_> = by.iter().collect();
+    rows.sort_by(|a, b| at(b.1, 0.99).total_cmp(&at(a.1, 0.99)));
+    for (name, v) in rows.iter().take(8) { println!("{name:26} {:8.3} {:8.3} {:8.3}", at(v, 0.5), at(v, 0.99), at(v, 1.0)); }
+    if cfg!(debug_assertions) { return; }
+    let all = &by["WHOLE TICK"];
+    assert!(at(all, 0.99) < 10.0 && at(all, 1.0) < 25.0, "{what}: over budget");
+}
+
+/// Eight are led about by a neighbour each, and at home with the other eight are seven companions each.
+#[test]
+#[ignore = "a measurement; needs --release"]
+fn eight_walks_and_eight_full_burrows() {
+    let c = content();
+    // An ordinary dry morning.
+    let (mut g, mut bots) = old_friends(1440.0 + 9.0 * 60.0);
+    g.world.weather = Weather::Sunny;
+    let who: Vec<PlayerId> = bots.iter().map(|b| b.0).collect();
+    let (walkers, at_home) = who.split_at(BOTS / 2);
+    for p in at_home { g.teleport_spot(*p, &format!("home:{p}"), "entry"); }
+    let mut led: BTreeMap<PlayerId, Id> = BTreeMap::new();
+    let (mut most, mut sum) = (0, 0);
+    let ticks = 6 * 60 * TICK_HZ as usize;
+    measured("eight walks, eight full burrows", &mut g, &mut bots, ticks, |g, t| {
+        led.retain(|_, n| dassie_server::social::walks::leads(g, n));
+        for (i, p) in walkers.iter().enumerate() {
+            if let Some((_, x, y)) = led.get(p).and_then(|n| dassie_server::social::npc::place(g, n)) {
+                let b = g.players[p].body;
+                let d = (x - b.x).hypot(y - b.y);
+                if d > 6.0 { dassie_server::testkit::put(g, *p, x, y); }
+                let push = if d > 1.5 { 127.0 / d } else { 0.0 };
+                dispatch(g, *p, ClientMsg::Input(MoveInput { seq: t as u32 + 1, dx: ((x - b.x) * push) as i8, dy: ((y - b.y) * push) as i8, run: false }));
+            } else if t % 30 == i {
+                // As if it were another day for them.
+                g.save_mut(*p).unwrap().walked_day = None;
+                for n in c.npcs.keys() {
+                    let Some((zone, x, y)) = dassie_server::social::npc::place(g, n) else { continue };
+                    if zone != "overworld" || led.values().any(|l| l == n) { continue; }
+                    if g.players[p].save.zone == zone { dassie_server::testkit::put(g, *p, x, y); } else { g.teleport(*p, &zone, x, y); }
+                    let Some(w) = dassie_server::social::walks::offered(g, *p, n) else { continue };
+                    dispatch(g, *p, ClientMsg::Walk(WalkMsg::Ask(w)));
+                    if dassie_server::social::walks::leads(g, n) { led.insert(*p, n.clone()); break; }
+                }
+            }
+        }
+        for (i, p) in at_home.iter().enumerate() {
+            let a = (t as f32 / 40.0 + i as f32).sin_cos();
+            dispatch(g, *p, ClientMsg::Input(MoveInput { seq: t as u32 + 1, dx: (a.0 * 127.0) as i8, dy: (a.1 * 127.0) as i8, run: false }));
+        }
+        most = most.max(led.len());
+        sum += led.len();
+    });
+    let homes: usize = at_home.iter().map(|p| g.zones[&format!("home:{p}")].entities.len()).sum();
+    println!("up to {most} walks at once, {:.1} on average; {homes} about in eight burrows", sum as f32 / ticks as f32);
+    assert!(most >= 7 && sum > ticks * 5, "they went for walks");
+    assert!(homes >= 8 * 8, "seven companions and their friend in each");
+}
+
+/// All sixteen among all the neighbours, at the table and then at the fireworks, dancing about and waving.
+#[test]
+#[ignore = "a measurement; needs --release"]
+fn everybody_at_a_festival() {
+    let c = content();
+    for id in ["harvest_potluck", "long_night_choir"] {
+        let f = &c.festivals[id];
+        let day = Season::ALL.iter().position(|s| *s == f.season).unwrap() as u32 * DAYS_PER_SEASON + f.day - 1;
+        let (mut g, mut bots) = old_friends((day * 1440 + f.hours.0 * 60 - 20) as f64);
+        g.world.weather = Weather::Sunny;
+        for (i, (p, _)) in bots.iter().enumerate() {
+            let (x, y) = g.spot("overworld", &f.spot).unwrap();
+            let a = i as f32 * 0.39;
+            g.teleport(*p, "overworld", x + 4.0 * a.cos(), y + 4.0 * a.sin());
+        }
+        let who: Vec<PlayerId> = bots.iter().map(|b| b.0).collect();
+        // An hour and a half of the bay's time, or more.
+        measured(id, &mut g, &mut bots, 4 * 60 * TICK_HZ as usize, |g, t| for (i, p) in who.iter().enumerate() {
+            let a = ((t / 45 * 7 + i * 5) as f32).sin_cos();
+            dispatch(g, *p, ClientMsg::Input(MoveInput { seq: t as u32 + 1, dx: (a.0 * 127.0) as i8, dy: (a.1 * 127.0) as i8, run: t % 200 < 100 }));
+            if (t + i * 11).is_multiple_of(150) { dispatch(g, *p, ClientMsg::Emote(Emote::Wave)); }
+            if (t + i * 7).is_multiple_of(100) {
+                let b = g.players[p].body;
+                let near = g.zones["overworld"].entities.values().find(|e| matches!(e.kind, EntityKind::Npc { .. }) && (e.x - b.x).hypot(e.y - b.y) < 2.0).map(|e| e.id);
+                if let Some(e) = near { dispatch(g, *p, ClientMsg::Interact(Target::Entity(e))); }
+            }
+        });
+        let there = c.npcs.keys().filter(|n| dassie_server::social::npc::place(&g, n).is_some_and(|(z, x, y)| z == "overworld" && g.spot("overworld", &f.spot).is_some_and(|s| (s.0 - x).hypot(s.1 - y) < 16.0))).count();
+        println!("{there} of {} neighbours are there", c.npcs.len());
+        assert_eq!(dassie_server::social::festivals::current(&g).as_deref(), Some(id));
+        assert!(there * 4 >= c.npcs.len() * 3, "the neighbours came");
+    }
 }
 
 /// Eight players with everything outside that is allowed, who never stop moving it about.
