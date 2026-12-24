@@ -17,6 +17,8 @@ const HEARD: f32 = 12.0;
 /// Nobody hears two of these begin within so long.
 const QUIET: u64 = 90 * SECOND;
 const POINTS: u32 = 2;
+/// Between one line and the next, so that the first has closed before the other opens.
+pub const BREATH: u64 = 8;
 
 #[derive(Default)]
 pub struct State {
@@ -80,7 +82,7 @@ fn speak(g: &mut Game, t: &mut Talk, zone: &str, at: [(f32, f32); 2]) {
     npc::say(g, speaker, text, SayKind::Talk, HEARD + EARSHOT, &g.player_ids().into_iter().filter(|p| !there.contains(p)).collect::<Vec<_>>());
     for p in &there { g.social.voices.quiet.insert(*p, g.tick + QUIET); }
     t.line += 1;
-    t.next = g.tick + (takes * TICK_HZ as f32) as u64;
+    t.next = g.tick + (takes * TICK_HZ as f32) as u64 + BREATH;
     if t.line < t.def.lines.len() { return; }
     g.social.voices.last.insert(&t.def.id, g.tick);
     for p in there {
@@ -183,7 +185,7 @@ pub mod tests {
         let face = |g: &Game, n: &str| { let (z, e, ..) = npc::whereabouts(g, n).unwrap(); g.entity(&z, e).unwrap().facing };
         assert_eq!((face(&g, "stig"), face(&g, "tilly")), (Facing::Right, Facing::Left), "eye to eye");
         assert!(g.save(p).unwrap().heard.is_empty(), "there is more to come");
-        run(&mut g, (reading_time("First of 1.") * S as f32) as u32 + 5);
+        run(&mut g, (reading_time("First of 1.") * S as f32) as u32 + BREATH as u32 + 5);
         let sent = drain(&mut rx);
         assert!(sent.iter().any(|m| matches!(m, ServerMsg::Say { text, .. } if text == "Last of 1.")));
         assert!(sent.contains(&ServerMsg::Me(SelfUpdate::Heard("talk_stig_tilly_1".into()))) && !sent.iter().any(|m| matches!(m, ServerMsg::Chat { .. })));

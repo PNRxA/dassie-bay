@@ -9,11 +9,13 @@ struct Once { key: &'static str, pos: Vector2, t: f32, y: f32 }
 struct Popup { item: Option<Id>, text: String, t: f32, color: Color, slot: i32 }
 struct Shell { pos: Vector2, t: f32, hue: u32, rise: f32 }
 struct LanternUp { pos: Vector2, t: f32, seed: f32, on_water: bool }
-pub struct Bubble { pub emote: Option<Emote>, pub lines: Vec<String>, pub t: f32, pub max: f32, /** Long enough for everybody to have read it. */ pub read: f32 }
+pub struct Bubble { pub emote: Option<Emote>, pub lines: Vec<String>, pub t: f32, pub max: f32, /** Long enough for everybody to have read it. */ pub read: f32, /** Whom it is said to. */ pub with: Option<EntityId>, /** The exchange or the tale it belongs to. */ talk: Option<(EntityId, EntityId)> }
 
 pub struct Effects {
     rng: Rng, parts: Vec<Particle>, once: Vec<Once>, popups: Vec<Popup>, shells: Vec<Shell>, lanterns: Vec<LanternUp>,
     pub bubbles: std::collections::HashMap<EntityId, Bubble>,
+    /// The next words of those who talk to each other, until the last ones have been read and are gone.
+    next: Vec<(EntityId, Bubble)>,
     /// Nothing lights up or goes dark all at once.
     pub calm: bool,
 }
@@ -37,10 +39,15 @@ pub fn emote_name(e: Emote) -> &'static str {
         Emote::Sing => "sing", Emote::Sit => "sit", Emote::Cheer => "cheer", Emote::Surprise => "surprise", Emote::Bellyflop => "bellyflop", Emote::Roar => "roar",
     }
 }
+fn rows(text: &str) -> Vec<String> {
+    let mut lines = bubble_rows(text);
+    if lines.len() > BUBBLE.0 { lines.truncate(BUBBLE.0); lines[BUBBLE.0 - 1].push('…'); }
+    lines
+}
 const BURST: [u32; 6] = [0xff9eb5, 0xffd27a, 0x9fe0c4, 0xa9c8ff, 0xd9b3ff, 0xfff3c4];
 
 impl Effects {
-    pub fn new() -> Effects { Effects { rng: Rng(0x5eed_1234), parts: vec![], once: vec![], popups: vec![], shells: vec![], lanterns: vec![], bubbles: Default::default(), calm: false } }
+    pub fn new() -> Effects { Effects { rng: Rng(0x5eed_1234), parts: vec![], once: vec![], popups: vec![], shells: vec![], lanterns: vec![], bubbles: Default::default(), next: vec![], calm: false } }
     pub fn clear(&mut self) { *self = Effects { rng: Rng(self.rng.0), calm: self.calm, ..Effects::new() }; }
 
     #[allow(clippy::too_many_arguments)]
@@ -119,6 +126,7 @@ impl Effects {
         self.popups.retain(|p| p.t < 2.2);
         for b in self.bubbles.values_mut() { b.t += dt; }
         self.bubbles.retain(|_, b| b.t < b.max);
+        self.take_turns();
         for l in &mut self.lanterns { l.t += dt; }
         self.lanterns.retain(|l| l.t < 45.0);
         let mut pops = vec![];
@@ -192,7 +200,7 @@ impl Effects {
         }
     }
 
-    pub fn emote(&mut self, e: EntityId, emote: Emote) { self.bubbles.insert(e, Bubble { emote: Some(emote), lines: vec![], t: 0.0, max: 2.6, read: 2.6 }); }
+    pub fn emote(&mut self, e: EntityId, emote: Emote) { self.bubbles.insert(e, Bubble { emote: Some(emote), lines: vec![], t: 0.0, max: 2.6, read: 2.6, with: None, talk: None }); }
     pub fn say(&mut self, e: EntityId, text: &str) { self.speak(e, text, 9.0, (2.5 + text.chars().count() as f32 * 0.06).min(9.0)); }
     /// Words of a neighbour, there a little longer than anybody waits before the next ones.
     /// What was said before it makes room, if there was time to read it.
@@ -201,10 +209,30 @@ impl Effects {
         let read = reading_time(text);
         self.speak(e, text, read, read + 1.5);
     }
+    /// A line of an exchange or a tale: only the newest is there to be seen, and it opens when the one before has closed.
+    pub fn converse(&mut self, e: EntityId, with: Option<EntityId>, talk: (EntityId, EntityId), text: &str) {
+        let read = reading_time(text);
+        self.next.push((e, Bubble { emote: None, lines: rows(text), t: 0.0, max: read + 1.5, read, with, talk: Some(talk) }));
+        self.take_turns();
+    }
+    fn take_turns(&mut self) {
+        let mut i = 0;
+        while i < self.next.len() {
+            let talk = self.next[i].1.talk;
+            if self.next[..i].iter().any(|n| n.1.talk == talk) { i += 1; continue; }
+            if let Some(b) = self.bubbles.values_mut().find(|b| b.talk == talk) {
+                if b.t >= b.read { b.max = b.max.min(b.t + 0.2); }
+                i += 1;
+            } else {
+                let (e, b) = self.next.remove(i);
+                self.bubbles.insert(e, b);
+            }
+        }
+    }
+    /// They have something else to say now.
+    pub fn hush(&mut self, e: EntityId) { self.bubbles.remove(&e); self.next.retain(|n| n.0 != e); }
     fn speak(&mut self, e: EntityId, text: &str, read: f32, max: f32) {
-        let mut lines = bubble_rows(text);
-        if lines.len() > BUBBLE.0 { lines.truncate(BUBBLE.0); lines[BUBBLE.0 - 1].push('…'); }
-        self.bubbles.insert(e, Bubble { emote: None, lines, t: 0.0, max, read });
+        self.bubbles.insert(e, Bubble { emote: None, lines: rows(text), t: 0.0, max, read, with: None, talk: None });
     }
 
     /// Room the bubble over this head needs, without its tail; zero if there is none.
@@ -213,14 +241,14 @@ impl Effects {
         if let Some(e) = b.emote { return art.frame("ui", &format!("emote_{}", emote_name(e))).map_or(v2(24.0, 24.0), |f| v2(f.1.w as f32 + 8.0, f.1.h as f32 + 8.0)); }
         v2(b.lines.iter().map(|s| p.text_w(s)).fold(0.0, f32::max) + 12.0, p.line_h() * b.lines.len() as f32 + 7.0).round()
     }
-    /// Speech or emote bubble at `r`, its tail pointing down to `to`.
-    pub fn draw_bubble(&self, p: &mut Painter, art: &mut Art, l: Layer, id: EntityId, r: Rect2, to: Vector2) {
+    /// Speech or emote bubble at `r`, its tail pointing to whoever has this `body`: down to `to`, over their name, if it is above them.
+    pub fn draw_bubble(&self, p: &mut Painter, art: &mut Art, l: Layer, id: EntityId, r: Rect2, body: Rect2, to: Vector2) {
         let Some(b) = self.bubbles.get(&id) else { return };
         let pop = (b.t / 0.12).min(1.0);
         let a = ((b.max - b.t) / 0.25).min(1.0) * pop;
         let c = Color { a, ..WHITE };
         let r = Rect2::new((r.position + v2(0.0, if self.calm { 0.0 } else { (1.0 - pop) * 5.0 })).round(), r.size);
-        self.panel(p, l, r, to, a);
+        self.panel(p, l, r, body, to, a);
         if let Some(e) = b.emote {
             let icon = art.frame("ui", &format!("emote_{}", emote_name(e)));
             let bob = if self.calm || b.t % 0.6 < 0.3 { 0.0 } else { 1.0 };
@@ -231,7 +259,7 @@ impl Effects {
         }
     }
 
-    fn panel(&self, p: &mut Painter, l: Layer, r: Rect2, to: Vector2, a: f32) {
+    fn panel(&self, p: &mut Painter, l: Layer, r: Rect2, body: Rect2, to: Vector2, a: f32) {
         // Hand-drawn round corners: works at any size and always matches the tail.
         let (x, y, w, h) = (r.position.x, r.position.y, r.size.x, r.size.y);
         let (ink, paper) = (rgba(0x6d5468, a), rgba(0xfff8ea, a));
@@ -241,9 +269,20 @@ impl Effects {
         p.rect(l, x + 2.0, y, w - 4.0, h, paper);
         p.rect(l, x, y + 2.0, w, h - 4.0, paper);
         p.rect(l, x + 1.0, y + 1.0, w - 2.0, h - 2.0, paper);
+        let under = y + h <= to.y + 2.0;
+        // Beside them.
+        if !under && (x >= body.end().x || x + w <= body.position.x) {
+            let ty = (body.position.y + super::labels::MOUTH).round().clamp(y + 5.0, (y + h - 5.0).max(y + 5.0));
+            let (edge, out) = if x >= body.end().x { (x, -1.0) } else { (x + w - 1.0, 1.0) };
+            p.rect(l, edge + out, ty - 3.0, 1.0, 6.0, paper);
+            for i in 0..3 { let i = i as f32; let tx = edge + out * (1.0 + i); p.rect(l, tx, ty - 3.0 + i, 1.0, 1.0, ink); p.rect(l, tx, ty + 2.0 - i, 1.0, 1.0, ink); p.rect(l, tx, ty - 2.0 + i, 1.0, (4.0 - 2.0 * i).max(0.0), paper); }
+            return;
+        }
         // Their owner is above: the tail is on the other side.
-        if to.y < y {
+        if !under {
             let tx = to.x.round().clamp(x + 6.0, (x + w - 6.0).max(x + 6.0));
+            let feet = body.end().y.round() + 2.0;
+            if y - 4.0 > feet && (tx - to.x).abs() < 8.0 { p.rect(l, tx - 1.0, feet, 2.0, y - 4.0 - feet, Color { a: a * 0.75, ..ink }); }
             p.rect(l, tx - 3.0, y - 1.0, 6.0, 1.0, paper);
             for i in 0..3 { let i = i as f32; p.rect(l, tx - 3.0 + i, y - 1.0 - i, 1.0, 1.0, ink); p.rect(l, tx + 2.0 - i, y - 1.0 - i, 1.0, 1.0, ink); p.rect(l, tx - 2.0 + i, y - 1.0 - i, (4.0 - 2.0 * i).max(0.0), 1.0, paper); }
             return;
@@ -251,7 +290,7 @@ impl Effects {
         let tx = to.x.round().clamp(x + 6.0, (x + w - 6.0).max(x + 6.0));
         // Pushed up by somebody else's words: a stem as far as our own head.
         let reach = to.y.round() - 2.0;
-        if reach > y + h + 4.0 { p.rect(l, tx - 1.0, y + h + 2.0, 2.0, reach - y - h - 2.0, Color { a: a * 0.75, ..ink }); }
+        if reach > y + h + 4.0 && (tx - to.x).abs() < 8.0 { p.rect(l, tx - 1.0, y + h + 2.0, 2.0, reach - y - h - 2.0, Color { a: a * 0.75, ..ink }); }
         p.rect(l, tx - 3.0, y + h, 6.0, 1.0, paper);
         for i in 0..3 { let i = i as f32; p.rect(l, tx - 3.0 + i, y + h + i, 1.0, 1.0, ink); p.rect(l, tx + 2.0 - i, y + h + i, 1.0, 1.0, ink); p.rect(l, tx - 2.0 + i, y + h + i, (4.0 - 2.0 * i).max(0.0), 1.0, paper); }
     }
@@ -260,6 +299,29 @@ impl Effects {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Two of them take turns, and each line stays until it has been read, however the network bunches them up.
+    #[test]
+    fn one_line_at_a_time() {
+        for early in [0.0, 0.5, 2.0] {
+            let mut f = Effects::new();
+            let said = ["What do I owe you for the string?", "It's FREE! No! WAIT!", "Oh, well PLAYED!", "Another one, from me again."];
+            let (mut sent, mut due, mut seen) = (0, 0.0, std::collections::HashMap::<String, f32>::new());
+            for i in 0..1500 {
+                let now = i as f32 * 0.02;
+                if sent < said.len() && now >= due {
+                    let e = [7, 9, 7, 7][sent];
+                    f.converse(e, Some(16 - e), (7, 9), said[sent]);
+                    due = now + (reading_time(said[sent]) + 0.27 - early).max(0.0);
+                    sent += 1;
+                }
+                assert!(f.bubbles.len() <= 1, "two at once");
+                for b in f.bubbles.values() { *seen.entry(b.lines.join(" ")).or_default() += 0.02; }
+                f.update(0.02);
+            }
+            assert!(f.bubbles.is_empty() && f.next.is_empty());
+            for s in said { assert!(seen[s] >= reading_time(s) - 0.03, "{s}: {}", seen[s]); }
+        }
+    }
     /// The most the light of a firework jumps from one frame to the next.
     fn jump(calm: bool) -> f32 { (0..120).map(|i| i as f32 / 60.0).fold((0.0f32, 0.0f32), |(most, was), t| { let l = burst_light(t, calm); (most.max(l - was), l) }).0 }
     #[test]
