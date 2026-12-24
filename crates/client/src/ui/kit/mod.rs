@@ -174,8 +174,10 @@ impl Core {
         self.retry = Some(a.clone());
         self.actions.push(a);
     }
+    /// The host with this code, however it is typed, hides everybody's address.
+    pub fn host_hides(&self, typed: &str) -> bool { self.online.host_hides.as_ref().is_some_and(|c| crate::online::read_code(typed).as_ref() == Ok(c)) }
     /// Whether the page for joining says that our address is hidden. A bay we tried to get back into hidden is still on it.
-    pub fn hides_joining(&self) -> bool { self.online.host_hides || self.book.hide_joining || self.tried.as_ref().is_some_and(|t| t.hidden) }
+    pub fn hides_joining(&self) -> bool { self.book.hide_joining || self.tried.as_ref().is_some_and(|t| t.hidden) }
     /// The last attempt once more, never less hidden than it was or than the switch says by now.
     pub fn again(&self) -> Option<UiAction> {
         let mut a = self.retry.clone()?;

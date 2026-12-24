@@ -19,6 +19,7 @@ pub fn state_word(h: &Host, by_address: bool) -> (&'static str, Color) {
         State::Failed(_) => ("Not online", col::RED),
     }
 }
+pub const HOST_HIDES: &str = "This host hides everyone's IP address.";
 /// The same words wherever one hosts or joins; each is a choice of its own.
 fn hide_ip<S: Screen>(on: bool, locked: bool, more: &str, flip: impl Fn(&mut S, &mut Cx) + 'static) -> Gd<Control> {
     let mut switch = toggle(on, flip).key("hide").mid().off(locked);
@@ -31,13 +32,15 @@ fn hide_ip<S: Screen>(on: bool, locked: bool, more: &str, flip: impl Fn(&mut S, 
 /// Where one hosts: from guests, the next time we go online.
 pub fn hide_hosting<S: Screen>(cx: &Cx) -> Gd<Control> {
     let on = cx.book.hide_hosting;
-    let more = if crate::online::GUESTS_HIDDEN_TOO { "Your friends' addresses are hidden too." } else { "Your friends choose for themselves when they join." };
+    // True as soon as it is on: without a server that sees to it nobody gets in.
+    let more = if on { "Your friends' addresses are hidden too." } else { "That hides your friends' addresses too." };
     hide_ip::<S>(on, false, more, move |_, cx| { cx.book.hide_hosting = !on; cx.book.save(); cx.sfx("ui_click"); cx.dirty = true; })
 }
-/// Where one joins: from the host.
-pub fn hide_joining<S: Screen>(cx: &Cx) -> Gd<Control> {
-    let locked = cx.online.host_hides;
-    hide_ip::<S>(cx.hides_joining(), locked, if locked { "This host hides everyone's IP address." } else { "" }, |_, cx| { cx.flip_joining(); cx.book.save(); cx.sfx("ui_click"); cx.dirty = true; })
+/// Where one joins: from the host. `code` is the one in the field; if its host hides everybody there is nothing to choose, and
+/// what the player has chosen stays as it is.
+pub fn hide_joining<S: Screen>(code: &str, cx: &Cx) -> Gd<Control> {
+    let locked = cx.host_hides(code);
+    hide_ip::<S>(locked || cx.hides_joining(), locked, if locked { HOST_HIDES } else { "" }, |_, cx| { cx.flip_joining(); cx.book.save(); cx.sfx("ui_click"); cx.dirty = true; })
 }
 /// A code as it may be seen on this screen.
 pub fn shown_code(code: &str, s: &crate::ui::Settings) -> String { if s.hide_codes { "Hidden".into() } else { code.into() } }
@@ -88,7 +91,10 @@ impl Screen for OnlineScreen {
             _ if !h.note.is_empty() => rows.push(para_c(&h.note, w, col::INK)),
             State::Online if !h.open && by_address => rows.push(para_c("Nobody new comes in with the code. Friends who have the address still can.", w, col::SOFT)),
             State::Online if !h.open => rows.push(para_c("Whoever is here can stay.", w, col::SOFT)),
-            State::Online if h.guests.is_empty() => rows.push(para_c("Tell a friend the code. They choose “Join friends” and type it in. It works until you stop or leave, and the next one is another.", w, col::SOFT)),
+            State::Online if h.guests.is_empty() => {
+                rows.push(para_c("Tell a friend the code. They choose “Join friends” and type it in. It works until you stop or leave, and the next one is another.", w, col::SOFT));
+                if h.hidden { rows.push(para_c("Everyone's IP address is hidden.", w, col::SOFT)); }
+            }
             _ => {}
         }
         if !h.guests.is_empty() {
@@ -103,7 +109,7 @@ impl Screen for OnlineScreen {
                 row_of(4, vec![guest_line(name, how, c), button("Send away", away).key(&format!("away {}", g.id)).mid()])
             }).collect();
             rows.push(scroll("guests", col_of(1, list)));
-            if !big() && h.state == State::Online && h.open && h.note.is_empty() && h.guests.iter().any(|g| !g.line.direct) { rows.push(para("Relayed: by way of the online server, which is slower.", w, col::SOFT)); }
+            if !big() && h.state == State::Online && h.open && h.note.is_empty() && h.guests.iter().any(|g| !g.line.direct) { rows.push(para(if h.hidden { "Relayed: slower, and nobody sees anyone's IP address." } else { "Relayed: by way of the online server, which is slower." }, w, col::SOFT)); }
         }
         let stop = |cx: &mut Cx, guests: bool| {
             if !guests { return cx.act(UiAction::StopOnline); }

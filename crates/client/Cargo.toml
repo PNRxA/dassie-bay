@@ -24,6 +24,9 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 
 [dev-dependencies]
 lilypad-server.workspace = true
+# The last ones that cannot hide everybody's address: what players see who meet them. They stay as they are.
+lilypad-old = { package = "lilypad", git = "https://github.com/PNRxA/lilypad", tag = "v0.1.4" }
+lilypad-server-old = { package = "lilypad-server", git = "https://github.com/PNRxA/lilypad", tag = "v0.1.4" }
 iroh-base = { version = "1.7", default-features = false, features = ["key"] }
 tokio = { version = "1", features = ["rt-multi-thread", "net"] }
 tokio-tungstenite = "0.30"

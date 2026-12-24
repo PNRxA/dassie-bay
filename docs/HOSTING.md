@@ -63,7 +63,9 @@ has a copy of that file can answer under your code, so keep it as private as the
 - The two computers learn each other's internet addresses, those of their home networks included. Players can hide
   theirs with the switch *Hide my IP address (slower)* below the field for the code, before they join, and then go by way of the Lilypad
   server. A bay from the list where theirs was hidden stays that way with the switch off, until they type its code. Whoever hosts from the
-  game has the same switch for hosting, which hides the host's address and not those of the guests. There is no such switch for a server.
+  game has the same switch for hosting, which hides everybody's address, the guests' too. It takes a Lilypad server of version 0.1.5 or
+  later: with an older one there is no code while the switch is on. There is no such switch for a server.
+- The Lilypad server itself sees everybody's address in any case.
 - Use the option, not Lilypad's own `lilypad host`, for this server: with that, everybody with a code would look like
   someone at the bay's own computer, so the bay refuses them.
 - The code of a server can't be changed while it runs. To keep someone out, set a password, and a long one: whoever knows

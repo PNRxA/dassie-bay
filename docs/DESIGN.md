@@ -88,7 +88,9 @@ tools/          Python generators for art, audio and maps (outputs are committed
   only where one does it. The one for joining goes with the code (`To::Code`): another try, the question before a strange bay and the list
   of bays visited (`Server::hidden`) are never less hidden than the attempt before, and the switch alone hides as well. The list names bays
   that stay hidden although the switch is off. Only typing the code with the switch off shows the address there again.
-  A game that reconnects does so over the line it has. For Lilypad 0.1.5 there are `GUESTS_HIDDEN_TOO` and `View::host_hides`, both off.
+  A game that reconnects does so over the line it has. A host who hides
+  hides their guests too: Lilypad sees to it, tells the guest's game before it connects (`Joining::relay_only`), and gives no code if its
+  server is too old (`Error::ServerCannotHide`). For that code the switch is shown on and locked (`View::host_hides`), and nothing is saved.
 - Lilypad may still be busy when the game ends. It keeps the game's library loaded for that (`scripts/quit.sh` tries it), which would stop the
   editor from reloading it: never make a `Lilypad` in editor code.
 - A friend whose game has crashed comes back before anybody notices that their old line is dead. So Lilypad lets in more than the bay has
