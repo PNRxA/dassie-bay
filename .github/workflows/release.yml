@@ -5,6 +5,7 @@
 # - Pushing such a tag: the same, and the release is made as well.
 # Windows and Linux do not wait for a Mac, which GitHub is often short of: the files for the Mac are added to the same release once
 # they are built and the tests on macOS have passed. If something fails on the way, use "Re-run failed jobs".
+# A small update of an older version, while main is busy with the next one: the same, on a branch named after it, such as release/0.2.1.
 # "Run workflow" without "publish" is a rehearsal: it builds everything, publishes nothing, and leaves the files on the run's page.
 # So is a change to the release notes or this file on main, but without the Mac.
 name: Release
@@ -57,6 +58,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.read.outputs.version }}
           TAG: v${{ steps.read.outputs.version }}
           WANTED: ${{ inputs.publish }}
           MAIN: ${{ github.event.repository.default_branch }}
@@ -66,7 +68,10 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             publish=true
           elif [ "$WANTED" = true ]; then
-            [ "$GITHUB_REF" = "refs/heads/$MAIN" ] || fail "Releases are made from $MAIN, not from $GITHUB_REF."
+            case "$GITHUB_REF" in
+              "refs/heads/$MAIN" | "refs/heads/release/$VERSION") ;;
+              *) fail "Releases are made from $MAIN or release/$VERSION, not from $GITHUB_REF." ;;
+            esac
             # Lists: empty when there is nothing, so that an error is always a real one.
             found=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == env.TAG) | .id') || fail "Could not look up the releases."
             [ -z "$found" ] || fail "There is a release $TAG already. Raise the version."

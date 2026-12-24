@@ -643,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "dassie-client"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "dassie-server",
@@ -667,7 +667,7 @@ dependencies = [
 
 [[package]]
 name = "dassie-server"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -692,7 +692,7 @@ dependencies = [
 
 [[package]]
 name = "dassie-shared"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ed25519-dalek 2.2.0",
  "getrandom 0.3.4",

@@ -31,7 +31,7 @@ you, tire you out or take your things away.
 
 One second is one minute in the bay, so a day lasts 24 minutes and a season ten days. Time waits while nobody is there.
 
-This page describes version 0.2.0, which is still being built; joining with a code is new in it. If the repository's Releases page has a build for your computer, unpack it and run it;
+This page describes version 0.2.1. If the repository's Releases page has a build for your computer, unpack it and run it;
 otherwise start from source as below.
 
 ## Run it from source
