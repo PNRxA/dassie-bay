@@ -12,6 +12,11 @@ use std::time::{Duration, Instant};
 /// The bay's own words of farewell come by another thread. They say more than ours, so they get this long.
 const LAST_WORDS: Duration = Duration::from_millis(600);
 
+/// Whether a host who hides their address hides those of their guests as well, and the screens may say so. That takes
+/// Lilypad 0.1.5: with 0.1.4 a guest's address is the guest's own business. Turn this on together with the new version,
+/// once a test has shown that it is true.
+pub const GUESTS_HIDDEN_TOO: bool = false;
+
 /// What there is to show. Nothing in here is an address.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct View {
@@ -22,6 +27,9 @@ pub struct View {
     pub host: Option<Host>,
     /// The code we came with, and how it goes.
     pub joined: Option<(String, Line)>,
+    /// The host of the bay we are about to join hides everybody's address, so there is nothing to choose. For Lilypad 0.1.5:
+    /// 0.1.4 cannot tell, so nothing sets this yet but the gallery.
+    pub host_hides: bool,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Host {
@@ -67,8 +75,6 @@ pub struct Online {
     lily: Option<Lilypad>,
     host: Option<Result<Hosted, String>>,
     joined: Option<Joined>,
-    /// Never connect directly, so that nobody at the other end sees our internet address. From the next time on.
-    pub hide: bool,
     /// Whether our router may be asked for a port, which only happens when we don't hide. From the next time on.
     pub ports: bool,
 }
@@ -114,7 +120,7 @@ impl Online {
     pub fn new() -> Online { Online::at(server_address()) }
     fn at(address: Option<String>) -> Online {
         let server = address.ok_or("Playing online with a code is not set up in this build.".to_string()).and_then(|a| a.parse().map_err(|e: Error| e.to_string()));
-        Online { server, lily: None, host: None, joined: None, hide: false, ports: !cfg!(test) }
+        Online { server, lily: None, host: None, joined: None, ports: !cfg!(test) }
     }
 
     /// Kept for the rest of the program once there is one.
@@ -128,14 +134,13 @@ impl Online {
         Ok(lily)
     }
 
-    /// Put our bay online. `open` opens a door for guests in it, and only that one is passed on.
-    pub fn host(&mut self, open: impl FnOnce(Who) -> Result<GuestDoor, String>) {
+    /// Put our bay online; `hidden`: never connect directly, so that no guest sees our internet address. `open` opens a door for guests in it, and only that one is passed on.
+    pub fn host(&mut self, hidden: bool, open: impl FnOnce(Who) -> Result<GuestDoor, String>) {
         self.stop_hosting();
-        let relay_only = self.hide;
         self.host = Some(self.lily().and_then(|lily| {
             let peers = lily.peers();
             let door = open(Arc::new(move |addr| peers.guest_ip(addr)))?;
-            let hosting = Arc::new(lily.host(door.addr(), HostOptions { max_guests: places(), relay_only, ..Default::default() }));
+            let hosting = Arc::new(lily.host(door.addr(), HostOptions { max_guests: places(), relay_only: hidden, ..Default::default() }));
             let own = Arc::downgrade(&hosting);
             door.host_from(move || Some(*own.upgrade()?.host_id()?.as_bytes()));
             Ok(Hosted { hosting, door, note: String::new(), gone: vec![] })
@@ -187,11 +192,11 @@ impl Online {
     pub fn set_open(&mut self, open: bool) { if let Some(Ok(h)) = &mut self.host { h.hosting.set_open(open); h.note.clear(); } }
 
     /// Look for the bay with this code. `arrived` tells when it is there, `ended` when it is not, or no longer.
-    pub fn join(&mut self, typed: &str) -> Result<(), String> {
+    /// `hidden`: never connect directly, so that the host does not see our internet address.
+    pub fn join(&mut self, typed: &str, hidden: bool) -> Result<(), String> {
         self.joined = None;
         let code = typed.parse::<Code>().map_err(|e| e.to_string())?;
-        let relay_only = self.hide;
-        let joining = self.lily()?.join(&code.to_string(), JoinOptions { relay_only }).map_err(|e| e.to_string())?;
+        let joining = self.lily()?.join(&code.to_string(), JoinOptions { relay_only: hidden }).map_err(|e| e.to_string())?;
         self.joined = Some(Joined { joining, code, told: false, over: None });
         Ok(())
     }
@@ -233,7 +238,7 @@ impl Online {
             }
         });
         let joined = self.joined.as_ref().and_then(|j| match j.joining.status() { JoinStatus::Connected { route, ping, .. } => Some((j.code.to_string(), Line::new(route, ping))), _ => None });
-        View { off: self.server.as_ref().err().cloned(), own, host, joined }
+        View { off: self.server.as_ref().err().cloned(), own, host, joined, host_hides: false }
     }
 }
 
@@ -278,8 +283,8 @@ mod tests {
         assert_eq!(pick(Some(" now:1/x\n".into()), Some("built:1/x")).as_deref(), Some("now:1/x"));
         let mut o = Online::at(None);
         assert!(o.view(true).off.is_some_and(|w| w.contains("not set up")));
-        assert!(o.join("7K3M-QX9D").is_err() && o.lily.is_none());
-        o.host(|_| panic!("no door for nothing"));
+        assert!(o.join("7K3M-QX9D", false).is_err() && o.lily.is_none());
+        o.host(false, |_| panic!("no door for nothing"));
         assert!(matches!(o.view(true).host, Some(Host { state: State::Failed(_), code: None, .. })));
         assert!(Online::at(Some("nonsense at all".into())).view(true).off.is_some());
     }
@@ -341,7 +346,7 @@ mod tests {
         };
         let mut ours = Online::at(Some(address));
         let mut go = |known: Known| {
-            ours.join(&code.to_lowercase()).unwrap();
+            ours.join(&code.to_lowercase(), false).unwrap();
             let way = until(|| ours.arrived());
             assert_eq!(way.place(), by_code(hosting.host_id().unwrap().as_bytes()));
             assert!(ours.arrived().is_none(), "once");
@@ -376,11 +381,11 @@ mod tests {
         let (_rt, address) = pond();
         let bay = bay();
         let mut real = Online::at(Some(address.clone()));
-        real.host(|who| bay.open_door(who).map_err(|e| e.to_string()));
+        real.host(false, |who| bay.open_door(who).map_err(|e| e.to_string()));
         let code = until(|| real.view(true).host.filter(|h| h.state == State::Online)?.code);
         let mut ours = Online::at(Some(address.clone()));
         let mut visit = |code: &str, known: &Known| {
-            ours.join(code).unwrap();
+            ours.join(code, false).unwrap();
             let way = until(|| ours.arrived());
             let place = way.place();
             let net = Net::connect(way, crate::net::Hello { known: known.clone(), ..hello("") });
@@ -415,7 +420,7 @@ mod tests {
         drop(guest);
         // Our friend is online again, as somebody else for all that Lilypad knows: no question, and our own place.
         real.stop_hosting();
-        real.host(|who| bay.open_door(who).map_err(|e| e.to_string()));
+        real.host(false, |who| bay.open_door(who).map_err(|e| e.to_string()));
         let new = until(|| real.view(true).host.filter(|h| h.state == State::Online)?.code);
         let (again, _, elsewhere) = visit(&new, &known);
         assert_eq!(again, me);
@@ -429,12 +434,12 @@ mod tests {
         let bay = bay();
         let online = || Online::at(Some(address.clone()));
         let (mut host, mut bob, mut eve) = (online(), online(), online());
-        host.host(|who| bay.open_door(who).map_err(|e| e.to_string()));
+        host.host(false, |who| bay.open_door(who).map_err(|e| e.to_string()));
         let now = |host: &Online| until(|| host.view(true).host.filter(|h| h.state == State::Online)?.code);
         let code = now(&host);
         let as_ = |name: &str| crate::net::Hello { identity: Identity::from_secret([name.as_bytes()[0]; 32]), name: name.into(), ..hello("") };
         let enter = |o: &mut Online, code: &str, name: &str| {
-            o.join(code).unwrap();
+            o.join(code, false).unwrap();
             let net = Net::connect(until(|| o.arrived()), as_(name));
             until(|| matches!(net.poll()?, NetEvent::Msg(m) if matches!(*m, ServerMsg::Welcome { .. })).then_some(()));
             net
@@ -447,13 +452,13 @@ mod tests {
         assert!(why.contains("removed you") && !again, "{why}");
         let new = now(&host);
         assert_ne!(new, code);
-        eve.join(&code).unwrap();
+        eve.join(&code, false).unwrap();
         assert!(until(|| eve.ended()).0.contains("No bay is open under that code"));
         assert!(bob.ended().is_none() && host.view(true).host.unwrap().guests.iter().any(|g| g.name == "Bob"), "the others stay");
 
         host.set_open(false);
         assert!(!host.view(true).host.unwrap().open);
-        eve.join(&new).unwrap();
+        eve.join(&new, false).unwrap();
         assert!(until(|| eve.ended()).0.contains("not letting anybody new in"));
         assert!(bob.ended().is_none());
         host.set_open(true);
@@ -471,7 +476,7 @@ mod tests {
         // The same with her at the door: she has the line, but has not signed in.
         let new = now(&host);
         assert_ne!(new, code);
-        eve.join(&new).unwrap();
+        eve.join(&new, false).unwrap();
         let way = until(|| eve.arrived());
         until(|| host.view(true).host?.guests.into_iter().find(|g| g.name.is_empty()));
         host.remove(&second);
@@ -497,29 +502,96 @@ mod tests {
         let online = || Online::at(Some(address.clone()));
         let (mut host, mut asked, mut player, mut stuck) = (online(), online(), online(), online());
         host.lily().unwrap().set_patience(1, 3);
-        host.host(|who| bay.open_door(who).map_err(|e| e.to_string()));
+        host.host(false, |who| bay.open_door(who).map_err(|e| e.to_string()));
         let code = until(|| host.view(true).host.filter(|h| h.state == State::Online)?.code);
         let lines = |host: &Online| host.view(true).host.unwrap().guests.len();
         // As the game does before it asks "Is this the right bay?", and when a visit is over.
-        asked.join(&code).unwrap();
+        asked.join(&code, false).unwrap();
         until(|| asked.arrived());
         until(|| (lines(&host) == 1).then_some(()));
         asked.leave();
         until(|| (lines(&host) == 0).then_some(()));
         assert!(asked.ended().is_none());
 
-        player.join(&code).unwrap();
+        player.join(&code, false).unwrap();
         let net = Net::connect(until(|| player.arrived()), hello(""));
         until(|| matches!(net.poll()?, NetEvent::Msg(m) if matches!(*m, ServerMsg::Welcome { .. })).then_some(()));
-        stuck.join(&code).unwrap();
+        stuck.join(&code, false).unwrap();
         until(|| stuck.arrived());
         let (why, again) = until(|| stuck.ended());
         assert!(again && why.contains("quiet for too long"), "{why}");
         until(|| (lines(&host) == 1).then_some(()));
         assert!(player.ended().is_none(), "whoever plays stays");
         // The answer to the question was yes.
-        asked.join(&code).unwrap();
+        asked.join(&code, false).unwrap();
         until(|| asked.arrived());
+    }
+
+    /// Relayed, and staying so although nothing else is in the way, or direct before long.
+    fn goes(line: impl Fn() -> Option<Line>, hidden: bool, what: &str) {
+        if !hidden { until(|| line().filter(|l| l.direct)); return; }
+        until(&line);
+        let end = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < end { assert!(line().is_none_or(|l| !l.direct), "{what}: the address got out"); std::thread::sleep(Duration::from_millis(20)); }
+    }
+
+    /// With one of the two choices, one goes by way of the server when joining and not when hosting afterwards, or the reverse.
+    #[test]
+    fn hosting_and_joining_hide_each_for_itself() {
+        let (_rt, address) = pond();
+        for (joining, hosting) in [(true, false), (false, true)] {
+            let (our_bay, their_bay) = (bay(), bay());
+            let (mut us, mut them) = (Online::at(Some(address.clone())), Online::at(Some(address.clone())));
+            let online = |o: &Online| until(|| o.view(true).host.filter(|h| h.state == State::Online)?.code);
+            let guest = |o: &Online| o.view(true).host?.guests.first().map(|g| g.line);
+
+            them.host(false, |who| their_bay.open_door(who).map_err(|e| e.to_string()));
+            us.join(&online(&them), joining).unwrap();
+            until(|| us.arrived());
+            goes(|| us.view(false).joined.map(|j| j.1), joining, "joining");
+            goes(|| guest(&them), joining, "joining, as the host sees it");
+            us.leave();
+            them.leave();
+
+            us.host(hosting, |who| our_bay.open_door(who).map_err(|e| e.to_string()));
+            them.join(&online(&us), false).unwrap();
+            until(|| them.arrived());
+            goes(|| guest(&us), hosting, "hosting");
+            goes(|| them.view(false).joined.map(|j| j.1), hosting, "hosting, as the guest sees it");
+        }
+    }
+
+    /// The game comes back by itself over the line it has, and that one stays as hidden as it was.
+    #[test]
+    fn coming_back_is_as_hidden_as_before() {
+        let (_rt, address) = pond();
+        for hidden in [true, false] {
+            // A bay that drops us once we are in, and takes us again.
+            let ear = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let theirs = plain(&address);
+            let hosting = theirs.host(ear.local_addr().unwrap(), HostOptions::default());
+            let code = until(|| hosting.code().filter(|_| hosting.status() == HostStatus::Online)).to_string();
+            let let_in = || {
+                let mut ws = tungstenite::accept(ear.accept().unwrap().0).unwrap();
+                ws.send(Message::Binary(Greeting::new([7; 16]).encode().into())).unwrap();
+                ws.read().unwrap();
+                ws.send(Message::Binary(encode(&ServerMsg::Welcome { you: 1, entity: 1, bay: "b".into(), save: Box::default(), world: Box::default() }).into())).unwrap();
+                ws
+            };
+            let mut ours = Online::at(Some(address.clone()));
+            ours.join(&code, hidden).unwrap();
+            let net = Net::connect(until(|| ours.arrived()), hello(""));
+            let welcome = || until(|| matches!(net.poll()?, NetEvent::Msg(m) if matches!(*m, ServerMsg::Welcome { .. })).then_some(()));
+            let ws = let_in();
+            welcome();
+            goes(|| ours.view(false).joined.map(|j| j.1), hidden, "the first time");
+            drop(ws);
+            until(|| matches!(net.poll()?, NetEvent::Reconnecting(_)).then_some(()));
+            let _ws = let_in();
+            welcome();
+            goes(|| ours.view(false).joined.map(|j| j.1), hidden, "back again");
+            assert!(hosting.peers().iter().all(|p| (p.route == Route::Direct) != hidden));
+        }
     }
 
     /// Both ends as the game has them: names, ways, a goodbye, and what is said when there is nobody.
@@ -528,10 +600,10 @@ mod tests {
         let (_rt, address) = pond();
         let bay = bay();
         let (mut host, mut guest) = (Online::at(Some(address.clone())), Online::at(Some(address)));
-        host.host(|who| bay.open_door(who).map_err(|e| e.to_string()));
+        host.host(false, |who| bay.open_door(who).map_err(|e| e.to_string()));
         assert_eq!(host.view(true).host.unwrap().state, State::Starting);
         let code = until(|| host.view(true).host.filter(|h| h.state == State::Online)?.code);
-        guest.join(&code).unwrap();
+        guest.join(&code, false).unwrap();
         let net = Net::connect(until(|| guest.arrived()), hello(""));
         until(|| matches!(net.poll()?, NetEvent::Msg(m) if matches!(*m, ServerMsg::Welcome { .. })).then_some(()));
         let there = until(|| host.view(true).host?.guests.into_iter().find(|g| !g.name.is_empty()));
@@ -543,7 +615,7 @@ mod tests {
         assert!(last.contains("closed the bay to visitors"), "{last}");
         assert!(until(|| guest.ended()).0.contains("host has closed"));
         // The code is good for nothing now, and that has words of its own.
-        guest.join(&code).unwrap();
+        guest.join(&code, false).unwrap();
         assert!(until(|| guest.ended()).0.contains("No bay is open under that code"));
         host.close();
         guest.close();

@@ -60,8 +60,10 @@ has a copy of that file can answer under your code, so keep it as private as the
   then go by way of the Lilypad server, which is slower. The players' games ask their routers as well, unless they hide their address.
 - Guests with a code are told apart, and [limited](#who-may-come-in), one by one, for as long as they are connected. Being carried in by a program on the bay's own computer
   gives them none of the rights of someone who sits there, and `--trusted-proxy` does not count for them.
-- The two computers learn each other's internet addresses, those of their home networks included. Players can hide theirs with a switch
-  below the field for the code, before they join, and then go by way of the Lilypad server. There is no such switch for a server.
+- The two computers learn each other's internet addresses, those of their home networks included. Players can hide
+  theirs with the switch *Hide my IP address (slower)* below the field for the code, before they join, and then go by way of the Lilypad
+  server. A bay they come back to from the list keeps what they chose for it; to choose again, they type the code. Whoever hosts from the
+  game has the same switch for hosting, which hides the host's address and not those of the guests. There is no such switch for a server.
 - Use the option, not Lilypad's own `lilypad host`, for this server: with that, everybody with a code would look like
   someone at the bay's own computer, so the bay refuses them.
 - The code of a server can't be changed while it runs. To keep someone out, set a password, and a long one: whoever knows

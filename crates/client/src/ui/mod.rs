@@ -40,7 +40,7 @@ pub enum UiAction {
     JoinAnyway { to: To, password: String, profile: Profile, place: String, bay: BayId },
     /// Into the bay with this code, although it is not where the code led before. Whoever is there does not get the password
     /// that was saved with it.
-    JoinNewHost { code: String, profile: Profile },
+    JoinNewHost { code: String, hidden: bool, profile: Profile },
     /// Give friends a code for the bay we are in, which is ours; and take it back.
     HostOnline,
     StopOnline,
@@ -63,7 +63,7 @@ pub enum UiAction {
 
 /// A friend's bay, as they told us.
 #[derive(Clone, Debug, PartialEq)]
-pub enum To { Address(String), Code(String) }
+pub enum To { Address(String), Code { code: String, /** Without the host seeing our internet address, now and whenever we try again. */ hidden: bool } }
 impl Default for To { fn default() -> To { To::Address(String::new()) } }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -210,14 +210,15 @@ impl Ui {
     }
     /// We have just opened our bay to friends far away, and they are waiting for the code.
     pub fn show_code(&mut self) { self.core.nav.push(Nav::Open(Box::new(screens::OnlineScreen))); }
-    pub fn hides_address(&self) -> bool { self.core.book.hide_address }
+    /// Whether to hide our internet address when we host, and when we join.
+    pub fn hides(&self) -> (bool, bool) { (self.core.book.hide_hosting, self.core.book.hide_joining) }
     /// We were sent away.
     pub fn no_retry(&mut self) { (self.core.retry, self.core.tried) = (None, None); }
     /// A bay let us in by this code, which may be good for another time.
-    pub fn came_by_code(&mut self, code: &str, password: &str, bay: &str, host: &str) { self.core.tried = None; self.core.book.joined_by_code(code, password, bay, host); }
+    pub fn came_by_code(&mut self, code: &str, password: &str, bay: &str, host: &str, hidden: bool) { self.core.tried = None; self.core.book.joined_by_code(code, password, bay, host, hidden); }
     /// `Book::other_host`
     pub fn other_host(&self, code: &str, host: &str) -> Option<String> { self.core.book.other_host(code, host).map(String::from) }
-    pub fn forget_code(&mut self, code: &str) { self.core.book.forget_code(code); (self.core.retry, self.core.tried) = (None, Some((code.into(), String::new()))); }
+    pub fn forget_code(&mut self, code: &str, hidden: bool) { self.core.book.forget_code(code); (self.core.retry, self.core.tried) = (None, Some(kit::Tried { code: code.into(), password: String::new(), hidden })); }
 
     /// News from the app itself, over whatever is open.
     pub fn tell(&mut self, title: &str, text: String) { self.core.nav.push(Nav::Over(Box::new(screens::Note { title: title.into(), text }))); }

@@ -135,10 +135,10 @@ impl Title {
         cx.attempt(a);
     }
 
-    fn join_code(&mut self, typed: &str, password: String, cx: &mut Cx) {
+    fn join_code(&mut self, typed: &str, password: String, hidden: bool, cx: &mut Cx) {
         if typed.trim().is_empty() { self.error = "Ask your friend for their code, then type it here.".into(); return; }
         let code = match crate::online::read_code(typed) { Ok(c) => c, Err(e) => { self.error = e; return; } };
-        let a = UiAction::Join { to: To::Code(code), password, profile: cx.book.profile.clone() };
+        let a = UiAction::Join { to: To::Code { code, hidden }, password, profile: cx.book.profile.clone() };
         cx.attempt(a);
     }
     /// The password to visit with: what was typed on this page, or what we have for the code or address in the field.
@@ -230,11 +230,12 @@ impl Title {
         let mut rows = self.ways(code, cx);
         rows.push(label_row("Bay", entry(&self.bay, "Bay name", 24, |s: &mut Title, v| s.bay = v).first()));
         if code {
-            rows.push(card(col_of(5, vec![
-                para("Friends come in from anywhere with a short code. Your router may be asked to let them in.", wide(270.0), col::INK),
-                para("The code is a new one each time, and works while you play. You find it under Visitors.", wide(270.0), col::SOFT),
-            ])));
-            rows.push(screens::hide_address::<Title>("Friends who join can", cx));
+            let mut about = vec![para("Friends come in from anywhere with a short code. Your router may be asked to let them in.", wide(270.0), col::INK)];
+            // Large lettering has room for one line, and with a complaint for none.
+            if !big() { about.push(para("The code is a new one each time, and works while you play. You find it under Visitors.", wide(270.0), col::SOFT)); }
+            else if self.error.is_empty() { about.push(para("A new code each time. Find it under Visitors.", wide(270.0), col::SOFT)); }
+            rows.push(card(col_of(5, about)));
+            rows.push(screens::hide_hosting::<Title>(cx));
             rows.push(screens::hide_codes::<Title>(cx));
         } else {
             let port = self.port.clone().unwrap_or_else(|| cx.book.host_port.to_string());
@@ -262,17 +263,19 @@ impl Title {
         let recent = cx.book.servers.clone();
         // As the last time.
         let code = cx.online.off.is_none() && self.by_code.unwrap_or(cx.tried.is_some() || recent.first().is_none_or(|s| s.code));
-        if code && self.code.is_none() && let Some((c, _)) = &cx.tried { self.code = Some(c.clone()); }
+        if code && self.code.is_none() && let Some(t) = &cx.tried { self.code = Some(t.code.clone()); }
         let recent: Vec<_> = recent.into_iter().filter(|s| s.code == code).collect();
         let empty = recent.is_empty();
         let mut rows: Kids = vec![];
         for (i, b) in recent.iter().cloned().enumerate() {
             let (name, ago) = (if code { let c = screens::shown_code(&b.address, &cx.settings); if b.bay.is_empty() { c } else if cx.settings.hide_codes { b.bay.clone() } else { format!("{}, {c}", b.bay) } } else { b.address.clone() }, book::ago(now_, b.played));
+            // Going back is as it was then, whatever the switch above says now.
+            let ago = match (code && !cx.online.host_hides && b.hidden != cx.hides_joining(), b.hidden) { (false, _) => ago, (_, true) => format!("IP hidden, {ago}"), (_, false) => format!("IP not hidden, {ago}") };
             rows.push(line(18.0, false, move |p| {
                 let w = p.size.x;
                 p.text_fit(7.0, 6.0, w - 20.0 - width(&ago), &name, col::INK);
                 p.text_r(w - 7.0, 6.0, &ago, col::SOFT);
-            }, None, move |s: &mut Title, cx| if code { s.join_code(&b.address, b.password.clone(), cx) } else { s.join(b.address.clone(), b.password.clone(), cx) }).key(&format!("server {i}")));
+            }, None, move |s: &mut Title, cx| if code { s.join_code(&b.address, b.password.clone(), b.hidden, cx) } else { s.join(b.address.clone(), b.password.clone(), cx) }).key(&format!("server {i}")));
         }
         let mut body = self.ways(code, cx);
         let password: Gd<Control>;
@@ -282,14 +285,14 @@ impl Title {
             let go = |s: &mut Title, cx: &mut Cx| {
                 let p = s.visit_password(true, cx);
                 let c = s.code.clone().unwrap_or_default();
-                s.join_code(&c, p, cx);
+                s.join_code(&c, p, cx.hides_joining(), cx);
             };
             // There is no typing on a gamepad, and codes come by message anyway.
             let paste = button("Paste", |s: &mut Title, cx| { let all = godot::classes::DisplayServer::singleton().clipboard_get().to_string(); s.paste(&all, cx); cx.sfx("ui_click"); });
             body.push(label_row("Code", row_of(3, vec![entry_with(self.code.as_deref().unwrap_or(""), "7K3M-QX9D", 40, cx.settings.hide_codes, |s: &mut Title, cx, v| s.set_place(true, v, cx), go).key("code").first().grow(), paste]).grow()));
             password = entry_with(&self.visit_password(true, cx), "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go);
             visit = primary("Visit", go);
-            hide = Some(screens::hide_address::<Title>("The host can", cx));
+            hide = Some(screens::hide_joining::<Title>(cx));
         } else {
             if self.address.is_none() { self.address = Some(recent.first().map_or(String::new(), |s| s.address.clone())); }
             let addr = self.address.clone().unwrap_or_default();
@@ -477,14 +480,14 @@ mod tests {
         Core::new(Default::default(), Book { servers: vec![saved("bay.example.org", "turnip", false), saved(EVES, "acorn", true)], fake: true, ..Default::default() })
     }
     fn sent(core: &mut Core) -> (String, String) {
-        match core.actions.pop() { Some(UiAction::Join { to: To::Code(c), password, .. }) => (c, password), _ => panic!("no visit by code") }
+        match core.actions.pop() { Some(UiAction::Join { to: To::Code { code, .. }, password, .. }) => (code, password), _ => panic!("no visit by code") }
     }
 
     #[test]
     fn a_password_that_did_not_help_stays_with_its_code() {
         let (s, mut core) = (Default::default(), core());
         let mut cx = Cx { s: &s, core: &mut core };
-        Title::default().join_code(PIPS, "pond".into(), &mut cx);
+        Title::default().join_code(PIPS, "pond".into(), false, &mut cx);
         assert_eq!(sent(cx.core), (PIPS.into(), "pond".into()));
         // Back on the page, with what was typed.
         let mut t = Title { code: Some(PIPS.into()), ..Default::default() };
@@ -527,11 +530,43 @@ mod tests {
         let open = |public| UiAction::StartLocal { bay: "Ours".into(), file: String::new(), public, port: 7345, password: "p".into(), profile: Default::default(), online: false };
         let join = |to| UiAction::Join { to, password: String::new(), profile: Default::default() };
         for (next, hosting) in [(open(true), Some((7345, "p".to_string()))), (open(false), None), (join(To::Address("bay.example.org".into())), None)] {
-            Title::default().join_code(PIPS, String::new(), &mut cx);
+            Title::default().join_code(PIPS, String::new(), false, &mut cx);
             assert!(cx.tried.is_some() && cx.retry.is_some() && cx.hosting.is_none());
             cx.attempt(next);
             assert!(cx.tried.is_none() && cx.retry.is_some() && cx.hosting == hosting);
         }
+    }
+    /// The switch is for whoever types a code. A bay from the list, another try and a code to be put right keep what they had.
+    #[test]
+    fn going_back_is_as_hidden_as_the_last_time() {
+        let (s, mut core) = (Default::default(), core());
+        let mut cx = Cx { s: &s, core: &mut core };
+        let hidden = |a: Option<UiAction>| match a { Some(UiAction::Join { to: To::Code { hidden, .. }, .. }) => hidden, _ => panic!("no visit by code") };
+        for (was, now) in [(true, false), (false, true)] {
+            cx.tried = None;
+            cx.book.hide_joining = was;
+            let choice = cx.hides_joining();
+            Title::default().join_code(PIPS, String::new(), choice, &mut cx);
+            assert_eq!(hidden(cx.actions.pop()), was);
+            cx.book.joined_by_code(PIPS, "", "Pip's", "aa", was);
+            cx.tried = None;
+            cx.book.hide_joining = now;
+            let b = cx.book.servers[0].clone();
+            assert_eq!((b.address.as_str(), b.hidden), (PIPS, was));
+            Title::default().join_code(&b.address, b.password, b.hidden, &mut cx);
+            assert_eq!(hidden(cx.actions.pop()), was);
+            assert_eq!(hidden(cx.retry.clone()), was, "Try again");
+            assert!(!cx.book.hide_hosting, "the other one is left alone");
+        }
+        // It did not work: the page for another try never shows less than was asked for, and one press changes it.
+        cx.tried = None;
+        cx.book.hide_joining = false;
+        Title::default().join_code(PIPS, String::new(), true, &mut cx);
+        assert!(cx.hides_joining() && !cx.book.hide_joining);
+        cx.flip_joining();
+        assert!(!cx.hides_joining() && !cx.book.hide_joining);
+        cx.flip_joining();
+        assert!(cx.hides_joining() && cx.book.hide_joining && !cx.book.hide_hosting);
     }
     #[test]
     fn the_server_grants_every_hat_on_offer() {
