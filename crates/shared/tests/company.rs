@@ -4,7 +4,7 @@ use dassie_shared::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 /// Writers: turn yours to `true` with the last of it.
-const VOICES_DONE: bool = false;
+const VOICES_DONE: bool = true;
 const TALES_DONE: bool = true;
 const WALKS_DONE: bool = true;
 const BAY_TASKS_DONE: bool = true;
