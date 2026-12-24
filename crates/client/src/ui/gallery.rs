@@ -68,6 +68,7 @@ impl INode for UiGallery {
             ui.line.clear();
             ui.core.nav.push(Nav::CloseAll);
             ui.core.hosting = None;
+            ui.core.trade_asks.clear();
             ui.core.online = online(None, vec![]);
             (ui.core.book.hide_hosting, ui.core.book.hide_joining) = (false, false);
             (ui.core.retry, ui.core.tried, ui.core.settings.hide_codes) = (None, None, false);
@@ -284,7 +285,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("lantern", |u, _| open(u, Lantern::default())),
     ("festival_stall", |u, s| { party(s, "harvest_potluck", 9, false); open(u, Shop::new("harvest_potluck".into(), stock("general_store"))); }),
     ("festival_stall_full", |u, s| { party(s, "belly_slide_cup", 12, true); open(u, Shop::new("belly_slide_cup".into(), stock("general_store"))); }),
-    ("hud_party", |_, s| party(s, "blossom_picnic", 7, false)),
+    ("hud_party", |_, s| party(s, "long_night_choir", 7, false)),
     ("hud_party_full", |_, s| party(s, "harvest_potluck", 12, true)),
     ("flag", |u, _| open(u, Flag::new(0, "village_dash".into()))),
     ("mail", |u, _| open(u, MailBox::on(3))),
