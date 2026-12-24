@@ -78,7 +78,7 @@ fn today(cx: &Cx) -> Gd<Control> {
         let mut kids = vec![read_para(&d.text, w - 4.0, if t.claimed { col::FAINT.darkened(0.1) } else { col::INK })];
         kids.push(if t.claimed { row_of(3, vec![ui_icon("check_on"), dim("Thank you!")]) }
             else if have == n { primary("Collect", move |_: &mut Journal, cx| { cx.send(ClientMsg::ClaimDaily(id.clone())); cx.sfx("coin"); }).key(&format!("claim {}", t.id)) }
-            else { row_of(5, vec![progress(have as f32 / n as f32, 90.0, 7.0, col::LEAF), dim(&format!("{}/{}", text::commas(have), text::commas(n)))]) });
+            else { row_of(5, vec![progress_together(t.count, t.company, n, 90.0), dim(&format!("{}/{}", text::commas(have), text::commas(n)))]) });
         tinted_card(if t.claimed { hex(0xf1e2bb) } else { col::CREAM }, hex(0xe2c796), col_of(3, kids))
     }).collect();
     let mut right = vec![dim("Odd jobs")];

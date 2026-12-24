@@ -1,6 +1,6 @@
 # In company
 
-The plan of the fourth round, for 0.3.0. Built so far: the contract (part 7), which nobody notices while playing. Where something was built differently, the text says so ("As built"). It was written against 0.2.0 (commit 3a7b314), with every count taken again from `content/` and `crates/`, not from older documents.
+The plan of the fourth round, for 0.3.0. Built so far: the contract (part 7), which nobody notices while playing, and many paws (4.1). Where something was built differently, the text says so ("As built"). It was written against 0.2.0 (commit 3a7b314), with every count taken again from `content/` and `crates/`, not from older documents.
 [ROUND_THREE.md](ROUND_THREE.md) is the round before this one; [DESIGN.md](DESIGN.md) has the rules, [STORY.md](STORY.md) the voices, [BALANCE.md](BALANCE.md) the numbers.
 
 **The finding.** The bay is full of things and full of people, and the people never have anything to do with each other. Twenty-six neighbours stand side by side at the beach fire and nobody says a word. A
@@ -246,7 +246,8 @@ was paid. Risk: it becomes a duty. It is a sight and 100 pebbles, about forty mi
 ### 4.1 Many paws
 While a friend is within **16 tiles, in the same zone**, what they do counts for you too, and the other way round, for the steps you have open and your daily tasks: catch, gather, harvest, plant, water, chop, mine, dig, tend. Not: having, handing over, crafting,
 gifts, talking, donations, skill, achievements, albums, finds, or a festival. Nobody is given an item; the fish is theirs. The bar over the task shows a small second colour for what came from company.
-In code: `goals::advance` is called for those near with the event marked `shared`, and `quests`/`dailies` accept a shared event for the goals in that list. One line in the Visitors page explains it, and the first time it happens a notice says "Dig along together, and it counts for you both."
+In code (`social/paws.rs`): once everything that counts for whoever did it has had an event, `share` hands the same event to `quests::beside` and `dailies::beside` of everybody near, and to nothing else. It is never passed on again, so one deed counts once for each, however many stand together. One line in the Visitors page explains it, and the first time it happens a notice says "Many paws! Dig along together, and it counts for you both."
+**As built.** `QuestProgress.company` and `DailyTask.company` keep how much of the count came from friends, for the second colour. What a festival has hidden is not shared: everybody finds their own. Nobody is company who has neither moved nor done anything for five minutes, or whose connection is down, so a second player left standing in the field earns nothing. Thirsty plants of a friend (`help_water`) stay one's own good deed.
 That makes a quest in company up to n times quicker and never pays more. The six acts can be done together from the first hour: every project part has always been for the whole bay.
 
 ### 4.2 One for the bay
