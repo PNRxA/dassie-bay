@@ -199,4 +199,24 @@ mod tests {
         let got: Vec<_> = drain(&mut ra).into_iter().filter_map(|m| if let ServerMsg::BayBook { lines, open } = m { Some((lines.len(), open)) } else { None }).collect();
         assert_eq!(got, [(1, false), (1, true)]);
     }
+
+    /// The one on the real counter, from where one can stand.
+    #[test]
+    fn the_book_on_the_counter_opens() {
+        let c = content();
+        let mut g = Game::with_content(c, WorldSave::default());
+        let (a, mut ra) = join(&mut g, "Ada");
+        let m = c.map("town_hall").unwrap();
+        let (o, idx) = m.objects.iter().zip(0..).find(|(o, _)| c.objects.get(&o.kind).is_some_and(|d| d.interact == Interact::BayBook)).expect("a book in the town hall");
+        let caps = crate::systems::movement::caps_of(&g, a);
+        let blocked = Blocked::build(c, m, &|_| false, &|_| false, []);
+        let at = (-2..=2).flat_map(|dx| (-1..=3).map(move |dy| (o.x + dx, o.y + dy))).filter(|(x, y)| passable(m, &blocked, &caps, *x, *y));
+        let opened = at.into_iter().any(|(x, y)| {
+            g.teleport(a, "town_hall", x as f32 + 0.5, y as f32 + 0.5);
+            drain(&mut ra);
+            dispatch(&mut g, a, ClientMsg::Interact(Target::Object(idx)));
+            drain(&mut ra).iter().any(|m| matches!(m, ServerMsg::BayBook { open: true, .. }))
+        });
+        assert!(opened, "nobody can reach it");
+    }
 }
