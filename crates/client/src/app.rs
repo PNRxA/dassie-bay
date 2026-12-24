@@ -118,6 +118,8 @@ impl INode for App {
         self.world = Some(world);
         let state = std::mem::take(&mut self.state);
         self.ui().update(&state, dt);
+        let kept = self.ui().kept();
+        if let Some(w) = &mut self.world { w.keep = kept; }
         self.state = state;
         for a in self.ui().take_actions() { self.act(a); }
         self.take_shots();

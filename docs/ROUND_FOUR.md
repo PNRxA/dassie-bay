@@ -410,6 +410,12 @@ The same commit has empty modules (`voices`, `tales`, `walks`, `party`, `baytask
 - *Lending a neighbour.* `npc::{at_leisure, stand, dismiss, around}` let festivals, races and the stage move one without touching `npc.rs`. Who is not told again within two seconds goes back to their day.
 - *Bubbles.* `bubble_rows` and `bubbles` in `protocol.rs` are used by the client, the server and the checks: a line has to fit 4 rows of 24, and a page of a walk's end is cut into several for friends who listen.
 - *Checks.* They are in `crates/shared/tests/company.rs` and not in `story.rs`. They hold for whatever is there; the numbers (78, 26, 52, 36) are asked for once a writer sets `VOICES_DONE` and its like at the top of the file to `true`.
+- *Voices.* A line stays as long as `reading_time` in `protocol.rs` says (1.8 s + 0.065 s a character) and its bubble 1.5 s longer, which is slower than the plan and lets slow readers finish. A pair that was interrupted may begin again the same day, after the 90 s of quiet.
+  Bubbles stay in the picture and off the clock, the quest, the prompt and the hotbar; if there is no room over a head they go below the feet. `social/voices.rs` tries every exchange on the real map.
+- *Tales.* Teller and listener are called with `Call::Round`, which holds only as long as `tales::calls` asks for it. The tale waits up to 45 s for the listener, and goes on without them. It begins with "I'll tell you one."; whoever talks to the teller hears the last line again afterwards.
+  A tale that nobody stayed for has not been told: the deck does not move on, and it may be begun again that evening.
+- *Walks.* There is no `Call::Walk`: `npc::plan` asks `walks::plan`, a stop at a time, and the way is found with the gear of whoever asked, so nobody is led through water they cannot cross. A walk that somebody could not follow is not offered. A friend may leave a walk, which goes on without them; if the one who asked
+  leaves the game, it goes on with the friends. `social/walks.rs` walks all 52 on the real map, in the first and the last of their hours.
 - *The fixture* `bay_v0_2_0.sql` was written by the released 0.2.0 server, with two friends playing on it.
 
 ---

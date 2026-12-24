@@ -108,6 +108,8 @@ fn a_day_with_sixteen_players() {
         s.gear.insert("flippers".into());
         s.gear.insert("climbing_claws".into());
         for q in c.quests.keys().skip(i * 7).take(10) { s.quests.active.insert(q.clone(), Default::default()); }
+        // Half of them are everybody's friend and have nothing to do, so that there is time for walks and talks.
+        if i % 2 == 0 { s.quests.active.clear(); for n in c.npcs.keys() { s.friends.insert(n.clone(), Friend { points: 800, met: true, ..Default::default() }); } }
         g.refresh_caps(p);
         let start = pick(&mut rng, &fields);
         g.teleport_spot(p, "overworld", &start);
@@ -118,10 +120,18 @@ fn a_day_with_sixteen_players() {
     let ticks = (1440.0 / GAME_MINUTES_PER_SECOND) as usize * TICK_HZ as usize;
     let mut by: BTreeMap<&str, Vec<Duration>> = BTreeMap::new();
     let mut whole = Vec::with_capacity(ticks);
-    let (mut worst, mut walked, mut inside) = (vec![], 0.0, 0);
+    let (mut worst, mut walked, mut inside, mut walks) = (vec![], 0.0, 0, 0);
     for t in 0..ticks {
         let start = cpu();
         for b in &mut bots { b.act(&mut g, &mut rng, &fields); }
+        if t % 20 == 0 && let Some(b) = bots.get(t / 20 % BOTS) {
+            let body = g.players[&b.p].body;
+            for n in dassie_server::social::npc::around(&g, "overworld", body.x, body.y, 4.0) {
+                let Some(w) = dassie_server::social::walks::offered(&g, b.p, &n) else { continue };
+                dispatch(&mut g, b.p, ClientMsg::Walk(WalkMsg::Ask(w)));
+                walks += 1;
+            }
+        }
         let messages = cpu() - start;
         let start = cpu();
         systems::tick(&mut g);
@@ -133,7 +143,7 @@ fn a_day_with_sixteen_players() {
         for (name, d) in spent { by.entry(name).or_default().push(d); }
         for b in &mut bots { let v = g.players[&b.p].body; walked += v.vx.hypot(v.vy) * TICK_DT; inside += (g.players[&b.p].save.zone != "overworld") as usize; drain(&mut b.rx); }
     }
-    println!("{ticks} ticks, {} tiles walked per bot, {}% of the time indoors", walked as usize / BOTS, inside * 100 / BOTS / ticks);
+    println!("{ticks} ticks, {} tiles walked per bot, {}% of the time indoors, {walks} walks asked for", walked as usize / BOTS, inside * 100 / BOTS / ticks);
     println!("{:26} {:>8} {:>8} {:>8} {:>10}", "ms of CPU", "p50", "p99", "max", "total");
     by.insert("WHOLE TICK", whole);
     for (name, v) in &mut by {

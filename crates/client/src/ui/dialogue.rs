@@ -49,13 +49,13 @@ impl Talk {
 
 enum Stage { Talking, Choosing, /** Reading an offer, then deciding */ Offer(Id), Decide(Id) }
 
-pub struct DialogueBox { d: Dialogue, talk: Rc<RefCell<Talk>>, stage: Stage, /** Offers answered already */ done: Vec<Id>, mood: Rc<RefCell<u8>> }
+pub struct DialogueBox { d: Dialogue, talk: Rc<RefCell<Talk>>, stage: Stage, /** Offers answered already */ done: Vec<Id>, mood: Rc<RefCell<u8>>, /** We are on a walk with them. */ led: bool }
 
 impl DialogueBox {
     pub fn new(d: Dialogue) -> DialogueBox {
         let talk = Talk::new(&d.pages, TEXT_W, &read_width);
         let mood = Rc::new(RefCell::new(d.mood));
-        DialogueBox { d, talk: Rc::new(RefCell::new(talk)), stage: Stage::Talking, done: vec![], mood }
+        DialogueBox { d, talk: Rc::new(RefCell::new(talk)), stage: Stage::Talking, done: vec![], mood, led: false }
     }
     /// Skip ahead to the choices, or to an offer's.
     #[cfg(debug_assertions)]
@@ -64,9 +64,10 @@ impl DialogueBox {
         while !self.talk.borrow().last() || !self.talk.borrow().typed() { self.talk.borrow_mut().next(); }
         self
     }
+    fn leads(&self, s: &crate::state::ClientState) -> bool { s.walk.as_ref().and_then(|w| content().walks.get(&w.id)).is_some_and(|w| w.npc == self.d.npc) }
     fn say(&mut self, pages: &[String]) { *self.talk.borrow_mut() = Talk::new(pages, TEXT_W, &read_width); }
     fn waiting(&self) -> bool { matches!(self.stage, Stage::Talking | Stage::Offer(_)) }
-    fn has_choices(&self) -> bool { self.d.tea || self.d.scene.is_some() || self.d.can_gift || self.d.shop.is_some() || self.offers().next().is_some() }
+    fn has_choices(&self) -> bool { self.led || self.d.tea || self.d.walk.is_some() || self.d.scene.is_some() || self.d.can_gift || self.d.shop.is_some() || self.offers().next().is_some() }
     fn offers(&self) -> impl Iterator<Item = &Id> { self.d.offers.iter().filter(|o| !self.done.contains(o)) }
 
     fn advance(&mut self, cx: &mut Cx) {
@@ -100,6 +101,12 @@ impl DialogueBox {
                     let npc = self.d.npc.clone();
                     v.push(choice("icon_tea", "Come to tea?", move |_: &mut DialogueBox, cx| { cx.send(ClientMsg::Home(HomeMsg::Invite(npc.clone()))); cx.close(); }));
                 }
+                if let Some(walk) = self.d.walk.clone() {
+                    v.push(choice("icon_walk", "Fancy a walk?", move |_: &mut DialogueBox, cx| { cx.send(ClientMsg::Walk(WalkMsg::Ask(walk.clone()))); cx.close(); }));
+                }
+                if self.led {
+                    v.push(choice("icon_walk", "Another time, perhaps", |_: &mut DialogueBox, cx| { cx.send(ClientMsg::Walk(WalkMsg::Enough)); cx.close(); }));
+                }
                 if let Some(shop) = self.d.shop.clone() {
                     v.push(choice("icon_buy", "Browse the shop", move |_: &mut DialogueBox, cx| { cx.send(ClientMsg::OpenShop(shop.clone())); cx.close(); }));
                 }
@@ -109,7 +116,7 @@ impl DialogueBox {
                 }
                 let bye = choice("", "See you later", |_: &mut DialogueBox, cx| cx.close());
                 // Tapping through a chat should end it, not hand over a turnip.
-                v.push(if self.d.scene.is_none() && !self.d.tea && self.d.shop.is_none() && self.offers().next().is_none() { bye.first() } else { bye });
+                v.push(if self.d.scene.is_none() && !self.d.tea && !self.led && self.d.walk.is_none() && self.d.shop.is_none() && self.offers().next().is_none() { bye.first() } else { bye });
             }
             Stage::Decide(q) => {
                 let (yes, no) = (q.clone(), q.clone());
@@ -205,7 +212,8 @@ fn speech(npc: Id, name: String, talk: Rc<RefCell<Talk>>, mood: Rc<RefCell<u8>>,
 
 impl Screen for DialogueBox {
     fn window(&self) -> Window { Window::Dialogue }
-    fn build(&mut self, _cx: &mut Cx) -> Gd<Control> {
+    fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
+        self.led = self.leads(cx.s);
         let (npc, name) = (self.d.npc.clone(), text::npc_name(&self.d.npc));
         let (talk, mood) = (self.talk.clone(), self.mood.clone());
         let waiting = self.waiting();
@@ -218,7 +226,7 @@ impl Screen for DialogueBox {
         root
     }
     fn msg(&mut self, m: &ServerMsg, _: &mut Cx) -> bool { let _ = m; false }
-    fn tick(&mut self, cx: &mut Cx, dt: f64) { if self.talk.borrow_mut().advance(dt as f32) { cx.sfx(blip(&self.d.npc)); } }
+    fn tick(&mut self, cx: &mut Cx, dt: f64) { self.led = self.leads(cx.s); if self.talk.borrow_mut().advance(dt as f32) { cx.sfx(blip(&self.d.npc)); } }
     fn input(&mut self, e: &Gd<InputEvent>, cx: &mut Cx) -> bool {
         let click = e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed() && b.get_button_index() == godot::global::MouseButton::LEFT);
         let go = click || e.is_action_pressed("ui_accept");

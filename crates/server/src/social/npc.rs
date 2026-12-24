@@ -2,7 +2,7 @@
 //!
 //! Every neighbour always has a place, whether or not anybody is there to see it. Out of sight they
 //! simply turn up where they should be; in sight they walk there, through doors and all.
-use super::{coop::tea, dialogue, festivals, quests};
+use super::{coop::tea, dialogue, festivals, quests, tales, walks};
 use crate::game::*;
 use crate::systems::zones;
 use dassie_shared::*;
@@ -50,7 +50,7 @@ const LENT: u64 = 2 * TICK_HZ as u64;
 
 /// Keep this neighbour company, or take the nth place round this spot in the overworld.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Call { Beside(Id), At(Id, usize), /** Not to bed yet: here instead */ Up(Id) }
+pub enum Call { Beside(Id), At(Id, usize), /** As `At`, but no longer than somebody asks for it */ Round(Id, usize), /** Not to bed yet: here instead */ Up(Id) }
 /// From how far away a gathering is seen to: out of sight, so that everybody is there already.
 pub const GATHER: f32 = SIGHT + 20.0;
 /// Seconds a gathering lasts once it has done what it came for: the last words are still being read.
@@ -71,6 +71,8 @@ struct Actor {
     arrived: bool,
     /// In conversation until this tick.
     busy: Option<(PlayerId, u64)>,
+    /// Stands or sits still and looks at this until then: at another neighbour, or at whoever they go for a walk with.
+    turned: Option<Turned>,
     /// Won't stop again for someone they have business with until this tick.
     waited: u64,
     /// Earliest tick to think again (next stroll, or retry after finding no way).
@@ -78,6 +80,8 @@ struct Actor {
     /// A long way still being worked out.
     search: Option<Box<Search>>,
 }
+
+struct Turned { at: (f32, f32), sit: bool, until: u64 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Plan { zone: Id, spot: Id, x: f32, y: f32, activity: NpcActivity, /** Guests of a festival, or at a table, look at this. */ look: Option<(f32, f32)> }
@@ -129,7 +133,7 @@ pub fn around(g: &Game, zone: &str, x: f32, y: f32, dist: f32) -> Vec<Id> {
 
 /// May they be asked to do something else for a while (`stand`)? Not while they are talked to, needed by a quest or at tea.
 pub fn at_leisure(g: &Game, npc: &str) -> bool {
-    is_about(g, npc) && !listening(g, npc) && !g.social.npc.called.contains_key(npc) && !g.social.npc.lent.contains_key(npc) && tea::plan(g, npc).is_none()
+    is_about(g, npc) && !listening(g, npc) && !g.social.npc.called.contains_key(npc) && !lent(g, npc) && !walks::leads(g, npc) && tea::plan(g, npc).is_none()
 }
 
 /// Puts a neighbour exactly there and keeps them for two seconds, so call it at least that often, and every tick to move them.
@@ -160,6 +164,43 @@ fn stand_in(g: &mut Game, id: &str) -> bool {
         a.search = None;
     }
     true
+}
+
+/// Where a neighbour is who has got to where they mean to be and has nothing else to do.
+pub fn settled(g: &Game, npc: &str) -> Option<(&'static Id, f32, f32)> {
+    let a = g.social.npc.actors.get(npc).filter(|a| a.arrived && !a.hidden() && a.entity.is_some())?;
+    let (zone, _) = g.c.maps.get_key_value(&a.zone)?;
+    at_leisure(g, npc).then_some((zone, a.x, a.y))
+}
+/// Have they got to the place that a `Call::Round` or a walk gave them?
+pub fn reached(g: &Game, npc: &str, spot: &str) -> bool { g.social.npc.actors.get(npc).is_some_and(|a| a.arrived && a.plan.spot == spot) }
+/// Is somebody's quest or the fire waiting for them?
+pub fn called(g: &Game, npc: &str) -> bool { g.social.npc.called.contains_key(npc) }
+pub fn lent(g: &Game, npc: &str) -> bool { g.social.npc.lent.contains_key(npc) }
+/// Is there a way from here to there for somebody with this gear?
+pub fn connected(g: &Game, zone: &str, from: (f32, f32), to: (f32, f32), caps: &MoveCaps) -> bool {
+    let ground = |(x, y): (f32, f32)| { let (x, y) = zones::safe_pos(g, zone, caps, x, y); tile(x, y) };
+    find_path(g, zone, ground(from), ground(to), MAX_VISITS, caps).is_some()
+}
+/// Players whom a neighbour is listening to.
+pub fn in_talks(g: &Game) -> HashSet<PlayerId> { g.social.npc.actors.values().filter_map(|a| a.busy).map(|b| b.0).collect() }
+/// Has one of these a quest for this player, or waits for them with one, or has nobody looked yet?
+pub fn has_business(g: &Game, p: PlayerId, npcs: [&str; 2]) -> bool {
+    npcs.iter().filter_map(|n| g.social.npc.actors.get(*n)?.entity).any(|e| !matches!(g.social.npc.markers.get(&(p, e)), Some(Marker::None | Marker::Birthday)))
+}
+/// Leave whatever they do for so long and look there. A player who talks to them comes first.
+pub fn turn_to(g: &mut Game, npc: &str, at: (f32, f32), sit: bool, seconds: f32) {
+    let until = g.tick + (seconds * TICK_HZ as f32) as u64;
+    if let Some(a) = g.social.npc.actors.get_mut(npc) { a.turned = Some(Turned { at, sit, until }); }
+}
+pub fn turned(g: &Game, npc: &str) -> bool { g.social.npc.actors.get(npc).is_some_and(|a| a.turned.is_some()) }
+pub fn let_go(g: &mut Game, npc: &str) { if let Some(t) = g.social.npc.actors.get_mut(npc).and_then(|a| a.turned.as_mut()) { t.until = 0; } }
+/// Words over a neighbour's head for the players within `dist`, less those in `but`. Returns who that was.
+pub fn say(g: &Game, npc: &str, text: &str, kind: SayKind, dist: f32, but: &[PlayerId]) -> Vec<PlayerId> {
+    let Some((zone, entity, x, y)) = whereabouts(g, npc) else { return vec![] };
+    let to: Vec<PlayerId> = g.player_ids().into_iter().filter(|p| !but.contains(p) && g.is_near(*p, &zone, x, y, dist)).collect();
+    for p in &to { g.send(*p, ServerMsg::Say { entity, text: text.into(), kind }); }
+    to
 }
 
 /// Is this neighbour where the schedule, the weather and the day want them?
@@ -254,7 +295,7 @@ fn plan(g: &Game, id: &str) -> Option<Plan> {
         let (x, y) = g.spot(&e.zone, &e.spot)?;
         return Some(Plan { zone: e.zone.clone(), spot: e.spot.clone(), x, y, activity: NpcActivity::Sleep, look: None });
     }
-    if let Some((Call::At(spot, k), _)) = g.social.npc.called.get(id) && let Some((x, y)) = g.spot(OVERWORLD, spot) {
+    if let Some((Call::At(spot, k) | Call::Round(spot, k), _)) = g.social.npc.called.get(id) && let Some((x, y)) = g.spot(OVERWORLD, spot) {
         // In front of it, whatever it is, and not behind.
         let at = crowd(g, x, y).filter(|at| at.1 > y - 1.0).nth(*k).unwrap_or((x, y));
         return Some(Plan { zone: OVERWORLD.into(), spot: format!("meet:{spot}"), x: at.0, y: at.1, activity: NpcActivity::Idle, look: Some((x, y)) });
@@ -274,6 +315,7 @@ fn plan(g: &Game, id: &str) -> Option<Plan> {
         host.activity = NpcActivity::Idle;
         return Some(host);
     }
+    if let Some((zone, spot, x, y)) = walks::plan(g, id) { return Some(Plan { zone, spot, x, y, activity: NpcActivity::Idle, look: None }); }
     if let Some(t) = tea::plan(g, id) {
         return Some(Plan { activity: if t.table.is_some() { NpcActivity::Sit } else { NpcActivity::Idle }, zone: t.zone, spot: t.spot, x: t.x, y: t.y, look: t.table });
     }
@@ -323,7 +365,7 @@ fn cast(g: &mut Game) {
         let plan = settle_in(g, id, plan);
         let mut a = Actor {
             zone: plan.zone.clone(), x: plan.x, y: plan.y, facing: Facing::Down, anim: Anim::Idle, entity: None, path: vec![],
-            plan, arrived: true, busy: None, waited: 0, think_at: 0, search: None,
+            plan, arrived: true, busy: None, turned: None, waited: 0, think_at: 0, search: None,
         };
         a.facing = a.resting_face();
         g.social.npc.actors.insert(id.clone(), a);
@@ -364,6 +406,8 @@ pub fn tick(g: &mut Game) {
             // Whoever still lingers at a gathering is not called away by anything smaller.
             if matches!(c, Call::At(..)) { g.social.npc.called.insert(id, (c, now + LINGER * TICK_HZ as u64)); } else { g.social.npc.called.entry(id).or_insert((c, 0)); }
         }
+        // Quests first, the fire after.
+        for (id, c) in tales::calls(g) { g.social.npc.called.entry(id).or_insert((c, 0)); }
     }
     for (i, id) in g.c.npcs.keys().enumerate() {
         // Plans are looked at twice a second, everyone at a different moment.
@@ -413,6 +457,16 @@ fn travel(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, visits:
             _ => { a.busy = None; a.facing = a.resting_face(); }
         }
     }
+    if let Some(a) = g.social.npc.actors.get_mut(id) && let Some(t) = &a.turned {
+        if now < t.until {
+            a.facing = towards(t.at.0 - a.x, t.at.1 - a.y);
+            a.anim = if t.sit || a.arrived && a.plan.activity == NpcActivity::Sit { Anim::Sit } else { Anim::Idle };
+            return;
+        }
+        a.turned = None;
+        a.anim = Anim::Idle;
+        if a.arrived { a.facing = a.resting_face(); }
+    }
     let Some(a) = g.social.npc.actors.get(id) else { return };
     if !a.path.is_empty() { return walk(g, id); }
     if a.arrived { return potter(g, id, seen, visits); }
@@ -443,7 +497,7 @@ fn travel(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, visits:
     let (x, y) = zones::safe_pos(g, &zone, &CAPS, x, y);
     let trip = (from, tile(x, y));
     let begun = g.social.npc.actors.get_mut(id).and_then(|a| a.search.take()).filter(|s| s.zone == zone && s.trip == trip);
-    let path = match begun.or_else(|| Search::new(g, &zone, trip.0, trip.1).map(Box::new)) {
+    let path = match begun.or_else(|| Search::new(g, &zone, trip.0, trip.1, walks::caps(g, id).unwrap_or(CAPS)).map(Box::new)) {
         None => None,
         Some(mut s) => match s.resume(g, visits) {
             Some(found) => found,
@@ -491,12 +545,13 @@ fn walk(g: &mut Game, id: &str) {
     let Some(&(nx, ny)) = a.path.last() else { return };
     let (tx, ty) = tile(nx, ny);
     // Somebody put a sofa in the way: find another.
+    let leads = walks::leads(g, id);
     let blocked = a.tile() != (tx, ty) && !zones::walkable(g, &a.zone, &CAPS, tx, ty);
     let (here, swims) = g.zones.get(&a.zone).map_or((Terrain::Void, false), |z| (z.template.terrain(a.tile().0, a.tile().1), z.template.swims(a.tile().0, a.tile().1)));
     let Some(a) = g.social.npc.actors.get_mut(id) else { return };
     if blocked { a.path.clear(); return; }
-    let hurry = a.path.len() > FAR;
-    let mut left = TICK_DT * if here == Terrain::Vines { 1.8 } else if swims { 2.6 } else if hurry { HURRY } else { STROLL };
+    let hurry = a.path.len() > FAR && !leads;
+    let mut left = TICK_DT * if here == Terrain::Vines { 1.8 } else if swims { 2.6 } else if leads { walks::PACE } else if hurry { HURRY } else { STROLL };
     let (x0, y0) = (a.x, a.y);
     while left > 0.0 && let Some(&(nx, ny)) = a.path.last() {
         let (dx, dy) = (nx - a.x, ny - a.y);
@@ -524,7 +579,7 @@ fn potter(g: &mut Game, id: &str, seen: &dyn Fn(&str, f32, f32) -> bool, visits:
             let (zone, from) = (a.zone.clone(), a.tile());
             let dry = g.zones.get(&zone).is_some_and(|z| !z.template.terrain(goal.0, goal.1).is_swim());
             // Never far out of their way, whatever the paths look like.
-            let path = if dry { find_path(g, &zone, from, goal, STROLL_VISITS).filter(|p| p.len() <= 12) } else { None };
+            let path = if dry { find_path(g, &zone, from, goal, STROLL_VISITS, &CAPS).filter(|p| p.len() <= 12) } else { None };
             let wait = if path.is_some() { g.rng.random_range(4 * TICK_HZ as u64..11 * TICK_HZ as u64) } else { TICK_HZ as u64 };
             let Some(a) = g.social.npc.actors.get_mut(id) else { return };
             a.anim = Anim::Idle;
@@ -587,7 +642,7 @@ fn refresh_markers(g: &mut Game) {
             // Entering clients got the marker with the entity itself; saying it twice does no harm.
             if told.get(&(*p, e)) != Some(&m) { g.entity_changed_for(*p, e); }
             let business = matches!(m, Marker::QuestOffer | Marker::QuestTurnIn);
-            if business && !a.path.is_empty() && a.busy.is_none() && a.waited <= g.tick && pl.lingering.is_none() && (pl.body.x - a.x).hypot(pl.body.y - a.y) <= REACH { waits.push((id.clone(), *p)); }
+            if business && !a.path.is_empty() && a.busy.is_none() && a.waited <= g.tick && pl.lingering.is_none() && !walks::together(g, id, *p) && (pl.body.x - a.x).hypot(pl.body.y - a.y) <= REACH { waits.push((id.clone(), *p)); }
             now.insert((*p, e), m);
         }
     }
@@ -612,14 +667,15 @@ fn cost(t: Terrain) -> u32 {
 }
 
 /// The way from one tile to another, all at once. Waypoints are returned last first, without the start tile.
-fn find_path(g: &Game, zone: &str, from: Tile, to: Tile, max: usize) -> Option<Vec<(f32, f32)>> {
+fn find_path(g: &Game, zone: &str, from: Tile, to: Tile, max: usize, caps: &MoveCaps) -> Option<Vec<(f32, f32)>> {
     let mut budget = max;
-    Search::new(g, zone, from, to)?.resume(g, &mut budget).flatten()
+    Search::new(g, zone, from, to, *caps)?.resume(g, &mut budget).flatten()
 }
 
 /// A* over tiles, liking paths and dry feet. Can be put down and picked up again on a later tick.
 struct Search {
     zone: Id,
+    caps: MoveCaps,
     /// What was asked for.
     trip: (Tile, Tile),
     /// The end to begin at, and the end to look for.
@@ -633,17 +689,17 @@ struct Search {
 
 impl Search {
     /// `None` if there is certainly no way.
-    fn new(g: &Game, zone: &str, from: Tile, to: Tile) -> Option<Search> {
+    fn new(g: &Game, zone: &str, from: Tile, to: Tile, caps: MoveCaps) -> Option<Search> {
         let z = g.zones.get(zone)?;
         let (w, h) = (z.template.width, z.template.height);
         let inside = |t: Tile| t.0 >= 0 && t.1 >= 0 && t.0 < w && t.1 < h;
-        let open = |t: Tile| inside(t) && passable(z.template, &z.blocked, &CAPS, t.0, t.1);
+        let open = |t: Tile| inside(t) && passable(z.template, &z.blocked, &caps, t.0, t.1);
         if !inside(from) || from != to && !open(to) { return None; }
         let wet = |t: Tile| z.template.terrain(t.0, t.1).is_swim();
         // Out into the water, begin there: otherwise all the dry land gets a look before the first wet step.
         let (a, b) = if wet(to) && !wet(from) && open(from) { (to, from) } else { (from, to) };
         let mut s = Search {
-            zone: zone.into(), trip: (from, to), from: a, to: b, best: vec![u32::MAX; (w * h) as usize], came: vec![u32::MAX; (w * h) as usize],
+            zone: zone.into(), caps, trip: (from, to), from: a, to: b, best: vec![u32::MAX; (w * h) as usize], came: vec![u32::MAX; (w * h) as usize],
             heap: BinaryHeap::new(), visits: 0,
         };
         s.best[(a.1 * w + a.0) as usize] = 0;
@@ -662,7 +718,7 @@ impl Search {
         let Some(z) = g.zones.get(&self.zone) else { return Some(None) };
         let (w, h) = (z.template.width, z.template.height);
         let inside = |t: Tile| t.0 >= 0 && t.1 >= 0 && t.0 < w && t.1 < h;
-        let open = |t: Tile| inside(t) && passable(z.template, &z.blocked, &CAPS, t.0, t.1);
+        let open = |t: Tile| inside(t) && passable(z.template, &z.blocked, &self.caps, t.0, t.1);
         let at = |t: Tile| (t.1 * w + t.0) as usize;
         while *budget > 0 {
             let Some((std::cmp::Reverse(f), t)) = self.heap.pop() else { return Some(None) };
@@ -1049,7 +1105,7 @@ pub mod tests {
             // Finding the way right across the bay, the longest search there is.
             let t = std::time::Instant::now();
             let (a, b) = (g.spot("overworld", "ember_rim").unwrap(), g.spot("overworld", "lagoon_shore").unwrap());
-            let path = find_path(&g, "overworld", tile(a.0, a.1), tile(b.0, b.1), MAX_VISITS);
+            let path = find_path(&g, "overworld", tile(a.0, a.1), tile(b.0, b.1), MAX_VISITS, &CAPS);
             println!("  {:?} steps in {:?}", path.map(|p| p.len()), t.elapsed());
         }
     }
@@ -1086,10 +1142,10 @@ pub mod tests {
         let (_p, _rx) = join(&mut g, "Ada");
         for (a, b) in [("plaza", "surf_rock"), ("surf_rock", "plaza"), ("plaza", "swim_2"), ("plaza", "market")] {
             let [a, b] = [a, b].map(|s| { let (x, y) = g.spot("overworld", s).unwrap(); zones::safe_pos(&g, "overworld", &CAPS, x, y) }).map(|(x, y)| tile(x, y));
-            let path = find_path(&g, "overworld", a, b, MAX_VISITS).unwrap();
+            let path = find_path(&g, "overworld", a, b, MAX_VISITS, &CAPS).unwrap();
             assert_eq!(path[0], centre(b));
             // Bit by bit comes to the same thing.
-            let mut slow = Search::new(&g, "overworld", a, b).unwrap();
+            let mut slow = Search::new(&g, "overworld", a, b, CAPS).unwrap();
             let bits = (0..).find_map(|_| slow.resume(&g, &mut 100)).unwrap();
             assert_eq!(bits.as_ref(), Some(&path));
             let mut at = a;

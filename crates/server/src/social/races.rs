@@ -154,6 +154,9 @@ pub fn renamed(g: &mut Game, old: &str, new: &str) {
     for (course, board) in changed { g.send_all(ServerMsg::World(WorldUpdate::RaceBoard(course, board))); }
 }
 
+/// On a course, or lined up for one?
+pub fn taken_up(g: &Game, p: PlayerId) -> bool { seat(g, p).is_some() }
+
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 pub fn on_join(g: &mut Game, p: PlayerId) { if let Some(i) = seat(g, p) { retire(g, i, p); } }
 pub fn on_leave(g: &mut Game, p: PlayerId) { if let Some(i) = seat(g, p) { retire(g, i, p); } }

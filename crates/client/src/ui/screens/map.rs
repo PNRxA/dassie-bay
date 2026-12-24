@@ -52,7 +52,7 @@ use crate::state::ClientState;
 #[derive(Clone)]
 struct Pin { x: f32, y: f32, what: What }
 #[derive(Clone)]
-enum What { Me(Appearance), Friend(Appearance, String), Post(bool), Quest(String), Shop(&'static str) }
+enum What { Me(Appearance), Friend(Appearance, String), Post(bool), Quest(String), Shop(&'static str), /** A stop of the walk one is on: is it still to come, and is it the end? */ Stop(bool, bool) }
 
 fn region_centres(m: &WorldMap) -> Vec<(Id, f32, f32)> {
     let mut sum: Vec<(f64, f64, f64)> = vec![(0.0, 0.0, 0.0); m.region_ids.len() + 1];
@@ -152,7 +152,7 @@ fn chart_view(cx: &Cx, w: f32, h: f32, scale: f32, middle: (f32, f32), pins: Vec
             let clear = |py: f32| pins.iter().all(|q| {
                 let (x, y) = at(q.x, q.y);
                 let hits = |hw: f32, top: f32, bottom: f32| (x - px).abs() < half + hw && py + 9.0 > y + top && py < y + bottom;
-                match &q.what { What::Friend(_, who) => !hits(14.0, -30.0, 6.0) && !hits(width(who).min(60.0) / 2.0 + 2.0, -32.0, -19.0), What::Me(_) => !hits(14.0, -26.0, 6.0), What::Post(_) => !hits(6.0, -6.0, 6.0), What::Quest(who) => !hits(width(who) / 2.0 + 2.0, -18.0, 22.0), What::Shop(_) => true }
+                match &q.what { What::Friend(_, who) => !hits(14.0, -30.0, 6.0) && !hits(width(who).min(60.0) / 2.0 + 2.0, -32.0, -19.0), What::Me(_) => !hits(14.0, -26.0, 6.0), What::Post(_) => !hits(6.0, -6.0, 6.0), What::Quest(who) => !hits(width(who) / 2.0 + 2.0, -18.0, 22.0), What::Shop(_) | What::Stop(..) => true }
             });
             let Some(d) = [0.0, 12.0, -12.0, 24.0, -24.0, 36.0].into_iter().find(|d| clear(py + d)) else { continue };
             py += d;
@@ -172,6 +172,8 @@ fn chart_view(cx: &Cx, w: f32, h: f32, scale: f32, middle: (f32, f32), pins: Vec
             match &pin.what {
                 What::Post(open) => { p.disc(x, y, 5.0, col::DARK); p.disc(x, y, 4.0, if *open { col::GOLD } else { col::GREY }); p.rect(r(x - 1.0, y - 2.0, 2.0, 4.0), if *open { col::WOOD } else { col::CREAM }); }
                 What::Shop(icon) => { p.ui_c(icon, x, y); }
+                What::Stop(ahead, true) => { p.disc(x, y, 9.0, col::DARK); p.disc(x, y, 8.0, if *ahead { col::GOLD } else { col::GREY }); p.ui_c("icon_walk", x, y); }
+                What::Stop(ahead, false) => { p.disc(x, y, 4.0, col::DARK); p.disc(x, y, 3.0, if *ahead { col::GOLD } else { col::GREY }); }
                 What::Quest(n) => { let b = ((now() * 3.0).sin() * 2.0).round() as f32; p.ui_c("marker_quest", x, y - 9.0 + b);
                     // Written below the player's feet when they are standing in the way.
                     let ny = me.filter(|m| (m.0 - x).abs() < width(n) / 2.0 + 14.0 && y + 11.0 > m.1 - 26.0 && y < m.1 + 6.0).map_or(y + 2.0, |m| m.1 + 7.0);
@@ -216,6 +218,12 @@ fn my_place(s: &ClientState) -> Option<(f32, f32)> {
     let m = content().maps.get("overworld")?;
     let spot = if s.zone.zone.starts_with("home:") { "baobab".to_string() } else if s.zone.zone.starts_with("ranch:") { "door_ranch".to_string() } else { format!("door_{}", s.zone.zone) };
     m.spots.get(&spot).map(|p| (p.x, p.y))
+}
+
+/// The stops of a walk and its end, for the map of the bay. A walk in the sea below has none on it.
+fn way_of(d: &WalkDef, stop: usize) -> Vec<Pin> {
+    let Some(m) = content().maps.get("overworld").filter(|_| d.zone == "overworld") else { return vec![] };
+    d.stops.iter().map(|s| &s.0).chain([&d.end]).enumerate().filter_map(|(i, s)| m.spots.get(s).map(|q| Pin { x: q.x, y: q.y, what: What::Stop(i >= stop, i == d.stops.len()) })).collect()
 }
 
 /// Where the board of something to build together stands.
@@ -264,6 +272,10 @@ impl Screen for MapScreen {
                 if let Some((px, py)) = npc_spot(&x.npc, s) { pins.push(Pin { x: px, y: py, what: What::Quest(text::npc_name(&x.npc)) }); }
             }
             if let Some((x, y)) = map_board(&d.id) { pins.push(Pin { x, y, what: What::Quest(d.name.clone()) }); }
+        }
+        if let Some((on, d)) = s.walk.as_ref().and_then(|w| Some((w, content().walks.get(&w.id)?))) {
+            note = format!("Out for a walk with {}: {}.", text::npc_name(&d.npc), d.name);
+            pins.extend(way_of(d, on.stop as usize));
         }
         let me = my_place(s);
         if let Some((x, y)) = me { pins.push(Pin { x, y, what: What::Me(s.me.appearance.clone()) }); }

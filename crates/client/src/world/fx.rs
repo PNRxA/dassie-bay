@@ -9,7 +9,7 @@ struct Once { key: &'static str, pos: Vector2, t: f32, y: f32 }
 struct Popup { item: Option<Id>, text: String, t: f32, color: Color, slot: i32 }
 struct Shell { pos: Vector2, t: f32, hue: u32, rise: f32 }
 struct LanternUp { pos: Vector2, t: f32, seed: f32, on_water: bool }
-pub struct Bubble { pub emote: Option<Emote>, pub lines: Vec<String>, pub t: f32, pub max: f32 }
+pub struct Bubble { pub emote: Option<Emote>, pub lines: Vec<String>, pub t: f32, pub max: f32, /** Long enough for everybody to have read it. */ pub read: f32 }
 
 pub struct Effects {
     rng: Rng, parts: Vec<Particle>, once: Vec<Once>, popups: Vec<Popup>, shells: Vec<Shell>, lanterns: Vec<LanternUp>,
@@ -187,12 +187,19 @@ impl Effects {
         }
     }
 
-    pub fn emote(&mut self, e: EntityId, emote: Emote) { self.bubbles.insert(e, Bubble { emote: Some(emote), lines: vec![], t: 0.0, max: 2.6 }); }
-    pub fn say(&mut self, e: EntityId, text: &str) {
+    pub fn emote(&mut self, e: EntityId, emote: Emote) { self.bubbles.insert(e, Bubble { emote: Some(emote), lines: vec![], t: 0.0, max: 2.6, read: 2.6 }); }
+    pub fn say(&mut self, e: EntityId, text: &str) { self.speak(e, text, 9.0, (2.5 + text.chars().count() as f32 * 0.06).min(9.0)); }
+    /// Words of a neighbour, there a little longer than anybody waits before the next ones.
+    /// What was said before it makes room, if there was time to read it.
+    pub fn tell(&mut self, e: EntityId, text: &str) {
+        for b in self.bubbles.values_mut().filter(|b| b.t + 0.4 >= b.read) { b.max = b.max.min(b.t + 0.25); }
+        let read = reading_time(text);
+        self.speak(e, text, read, read + 1.5);
+    }
+    fn speak(&mut self, e: EntityId, text: &str, read: f32, max: f32) {
         let mut lines = bubble_rows(text);
         if lines.len() > BUBBLE.0 { lines.truncate(BUBBLE.0); lines[BUBBLE.0 - 1].push('…'); }
-        let max = 2.5 + text.chars().count() as f32 * 0.06;
-        self.bubbles.insert(e, Bubble { emote: None, lines, t: 0.0, max: max.min(9.0) });
+        self.bubbles.insert(e, Bubble { emote: None, lines, t: 0.0, max, read });
     }
 
     /// Room the bubble over this head needs, without its tail; zero if there is none.
@@ -229,6 +236,13 @@ impl Effects {
         p.rect(l, x + 2.0, y, w - 4.0, h, paper);
         p.rect(l, x, y + 2.0, w, h - 4.0, paper);
         p.rect(l, x + 1.0, y + 1.0, w - 2.0, h - 2.0, paper);
+        // Their owner is above: the tail is on the other side.
+        if to.y < y {
+            let tx = to.x.round().clamp(x + 6.0, (x + w - 6.0).max(x + 6.0));
+            p.rect(l, tx - 3.0, y - 1.0, 6.0, 1.0, paper);
+            for i in 0..3 { let i = i as f32; p.rect(l, tx - 3.0 + i, y - 1.0 - i, 1.0, 1.0, ink); p.rect(l, tx + 2.0 - i, y - 1.0 - i, 1.0, 1.0, ink); p.rect(l, tx - 2.0 + i, y - 1.0 - i, (4.0 - 2.0 * i).max(0.0), 1.0, paper); }
+            return;
+        }
         let tx = to.x.round().clamp(x + 6.0, (x + w - 6.0).max(x + 6.0));
         // Pushed up by somebody else's words: a stem as far as our own head.
         let reach = to.y.round() - 2.0;

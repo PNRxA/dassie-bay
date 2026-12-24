@@ -81,6 +81,15 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
 }
 
 
+/// These words for this player, and nothing to choose: the end of a walk.
+pub fn tell(g: &mut Game, p: PlayerId, npc: &str, pages: &[String]) {
+    let Some((_, entity, ..)) = npc::whereabouts(g, npc) else { return };
+    let pages: Vec<String> = pages.iter().map(|t| fill(g, p, t)).collect();
+    npc::attend(g, npc, p, 10.0 + 6.0 * pages.len() as f32);
+    g.social.dialogue.partner.insert(p, npc.into());
+    g.send(p, ServerMsg::Dialogue(Dialogue { npc: npc.into(), entity: Some(entity), pages, mood: 1, offers: vec![], shop: None, can_gift: false, scene: None, tea: false, walk: None }));
+}
+
 /// `p` has just finished a quest: whoever has something to say about it will want to.
 pub fn heard_news(g: &mut Game, p: PlayerId, quest: &str) {
     let c = g.c;

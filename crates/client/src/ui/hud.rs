@@ -46,6 +46,8 @@ struct Shown {
     /// The very first steps in the bay: which keys walk.
     lost: bool,
     feet: f32,
+    /// Where the clock, the quest, the prompt and the hotbar were last drawn.
+    kept: RefCell<Vec<Rect2>>,
     hover_slot: Option<usize>,
 }
 
@@ -77,7 +79,7 @@ impl Hud {
     pub fn new(root: &mut Gd<Control>) -> Hud {
         let st = Rc::new(RefCell::new(Shown {
             s: Default::default(), toasts: vec![], fanfares: VecDeque::new(), fanfare_at: 0.0, gains: vec![], region: None, race: None, sleeping: None,
-            chat_at: -99.0, chat_open: false, casting: false, held_at: -99.0, stalled: false, lost: false, feet: 0.0, hover_slot: None,
+            chat_at: -99.0, chat_open: false, casting: false, held_at: -99.0, stalled: false, lost: false, feet: 0.0, kept: Default::default(), hover_slot: None,
         }));
         let me = st.clone();
         let mut face = full(paint(0.0, 0.0, move |p| draw(p, &me.borrow())));
@@ -125,6 +127,8 @@ impl Hud {
         self.entry.release_focus();
         self.entry.set_visible(false);
     }
+    /// The parts of the screen that no bubble may cover, while they are there.
+    pub fn kept(&self) -> Vec<Rect2> { if self.face.is_visible() && self.face.get_modulate().a > 0.0 { self.st.borrow().kept.borrow().clone() } else { vec![] } }
     pub fn chatting(&self) -> bool { self.st.borrow().chat_open }
     /// A window opens over the chat box: put it away and keep the words for next time.
     pub fn hush(&mut self) {
@@ -375,8 +379,10 @@ fn glass(p: &mut Painter, q: Rect2, a: f32) { p.boxed(q, fade(GLASS, a), fade(GL
 
 fn draw(p: &mut Painter, st: &Shown) {
     let (w, h) = (p.size.x, p.size.y);
+    let (x, y) = hotbar_origin(p.size);
+    *st.kept.borrow_mut() = vec![r(5.0, 5.0, clock_right() - 5.0, 55.0), r(x, y, 10.0 * (SLOT + 1.0) + 7.0, SLOT + 8.0)];
     clock(p, st);
-    if let Some(q) = &st.s.quest && st.race.is_none() && st.fanfares.is_empty() { quest(p, w, q); }
+    if let Some(q) = &st.s.quest && st.race.is_none() && st.fanfares.is_empty() { st.kept.borrow_mut().push(quest(p, w, q)); }
     if let Some(r) = &st.race { race(p, w, h, r); }
     chat(p, st, h);
     hotbar(p, st, w, h);
@@ -394,13 +400,14 @@ fn draw(p: &mut Painter, st: &Shown) {
     }
 }
 
+/// Room for the longest season and weather in either lettering.
+fn clock_right() -> f32 { if big() { 144.0 } else { 109.0 } }
 fn clock(p: &mut Painter, st: &Shown) {
     let t = GameTime(st.s.time);
     let (icon, weather) = text::weather_info(st.s.weather);
     // A clear night has a moon, not a sun.
     let weather = if st.s.weather == Weather::Sunny && !(360..1170).contains(&t.minute_of_day()) { "Clear" } else { weather };
-    // Room for the longest season and weather in either lettering.
-    let right = if big() { 144.0 } else { 109.0 };
+    let right = clock_right();
     p.nine("panel", r(5.0, 5.0, right - 5.0, 36.0));
     p.ui(text::season_key(t.season()), 11.0, 11.0);
     let time = text::clock(t.minute_of_day() / 10 * 10);
@@ -463,7 +470,7 @@ fn quest_width() -> f32 { if big() { 180.0 } else { 150.0 } }
 fn quest_lines((_, step, ..): &Tracked, w: f32, wide: &dyn Fn(&str) -> f32) -> Vec<String> { text::wrap(step, w - 14.0, wide) }
 fn quest_height(lines: usize, count: bool) -> f32 { 20.0 + (lines + count as usize) as f32 * read_line() }
 
-fn quest(p: &mut Painter, w: f32, q: &Tracked) {
+fn quest(p: &mut Painter, w: f32, q: &Tracked) -> Rect2 {
     let (name, _, n, ready) = q;
     let (bw, lh) = (quest_width(), read_line());
     let x = w - bw - 5.0;
@@ -480,6 +487,7 @@ fn quest(p: &mut Painter, w: f32, q: &Tracked) {
         p.bar(r(x + 7.0, y, bw - 21.0 - cw, 6.0), *a as f32 / (*b).max(1) as f32, col::LEAF);
         p.text_r(x + bw - 6.0, y - 1.0, &c, col::CREAM);
     }
+    r(x, 5.0, bw, bh)
 }
 
 fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
@@ -514,6 +522,7 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
         let mut py = (h * 0.72).min(line - 8.0 - more).floor();
         // Hop over the player when a small room puts them behind it.
         if (py - 2.0..py + 44.0 + more).contains(&st.feet) { py = (st.feet - 58.0 - more).floor(); }
+        st.kept.borrow_mut().push(r(px - 2.0, py - 2.0, tw + 4.0, 23.0 + more));
         glass(p, r(px, py, tw, 19.0), 1.0);
         p.key(px + 4.0, py + 3.0, &k);
         p.read(px + kw + 8.0, py + if big() { 4.0 } else { 6.0 }, s, col::CREAM);

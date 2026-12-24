@@ -5,7 +5,7 @@
 //! guest should be, so whatever ends a visit only has to forget about it.
 use super::visits;
 use crate::game::*;
-use crate::social::{dialogue, festivals, npc, rewards};
+use crate::social::{dialogue, festivals, npc, rewards, walks};
 use crate::systems::{clock, zones};
 use dassie_shared::*;
 use rand::{Rng, seq::IndexedRandom};
@@ -70,7 +70,7 @@ pub fn plan(g: &Game, npc: &str) -> Option<Place> {
 /// Is "Come to tea?" worth asking? Not at somebody else's table; whoever is only promised elsewhere says so when asked.
 pub fn offered(g: &Game, p: PlayerId, npc: &str) -> bool {
     g.save(p).and_then(|s| s.friends.get(npc)).is_some_and(|f| f.level() >= HEARTS) && hour_in(HOURS, g.time().hour()) && !feast_day(g)
-        && npc::is_about(g, npc) && comes_up(g, p, npc) && rewards::turns(g, p, TURN) == 0 && !g.social.coop.tea.teas.contains_key(&p)
+        && npc::is_about(g, npc) && !walks::leads(g, npc) && comes_up(g, p, npc) && rewards::turns(g, p, TURN) == 0 && !g.social.coop.tea.teas.contains_key(&p)
         && host_of(g, npc).is_none_or(|(_, t)| !matches!(t.stage, Stage::Here(_)))
 }
 
@@ -78,7 +78,7 @@ pub fn offered(g: &Game, p: PlayerId, npc: &str) -> bool {
 fn comes_up(g: &Game, p: PlayerId, npc: &str) -> bool { g.c.npcs.get(npc).and_then(|n| n.tea_after.as_ref()).is_none_or(|q| g.save(p).is_some_and(|s| s.quests.done.contains(q))) }
 
 /// Nobody has time for tea on the day of a festival.
-fn feast_day(g: &Game) -> bool { let t = g.time(); g.c.festivals.values().any(|f| (f.season, f.day) == (t.season(), t.day_of_season())) }
+pub fn feast_day(g: &Game) -> bool { let t = g.time(); g.c.festivals.values().any(|f| (f.season, f.day) == (t.season(), t.day_of_season())) }
 
 /// "Come to tea?"
 pub fn invite(g: &mut Game, p: PlayerId, npc: &str) {

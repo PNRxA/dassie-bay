@@ -93,6 +93,10 @@ pub struct World {
     pred: Predictor,
     clock: ServerClock,
     now: f64,
+    /// When somebody last told a bit of a tale.
+    tale_at: f64,
+    /// The parts of the screen where bubbles would be in the way, or hidden.
+    pub keep: Vec<Rect2>,
     acc: f32,
     facing: Facing,
     running: bool,
@@ -202,7 +206,7 @@ impl World {
         World {
             root, p, art, actors: Actors::default(), terrain, ground, sorted, above, glow, over, iris, cams: [cam_a, cam_b],
             iris_m, lights, sky, sea, audio, fx, map: None, zone: String::new(), props: vec![], seated: HashMap::new(), cells: HashMap::new(), season: None, awake: false,
-            blocked: Blocked::default(), stale: false, tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, acc: 0.0,
+            blocked: Blocked::default(), stale: false, tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, tale_at: -99.0, keep: vec![], acc: 0.0,
             facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cost: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
             fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
             want_slot: None, walk_to: None, legs: Legs::default(), cast: None, extras: None, company: Default::default(), race: None, glide: Default::default(), leaving: None, song: false, settings: settings.clone(), script: Script::default(), posing: false,
@@ -340,7 +344,11 @@ impl World {
                 let t = self.clock.stamp(self.now);
                 self.tracks.entry(e.id).or_insert_with(|| Track::new(t, pose_of(e)));
             }
-            ServerMsg::Dialogue(_) if s.zone.zone.starts_with("home:") => self.audio.ui("cup"),
+            ServerMsg::Dialogue(d) => {
+                // What they were saying to others is over: it would hang above the box.
+                if let Some(e) = s.entities.values().find(|e| matches!(&e.kind, EntityKind::Npc { id, .. } if *id == d.npc)) { self.fx.bubbles.remove(&e.id); }
+                if s.zone.zone.starts_with("home:") { self.audio.ui("cup"); }
+            }
             ServerMsg::EntityLeave(id) => { self.tracks.remove(id); }
             ServerMsg::Object { idx, state } => {
                 let i = *idx as usize;
@@ -375,8 +383,15 @@ impl World {
                 self.fx.say(*e, text);
                 if let Some(e) = s.entities.get(e) && let EntityKind::Player { appearance, .. } = &e.kind { let (n, at) = (blip(appearance.species), px(e.x, e.y)); self.audio.at(n, at, 0.8); }
             }
-            // The words over a head that are nobody's chat: no sound, and none at all of what somebody would rather not overhear.
-            ServerMsg::Say { entity, text, kind } => if *kind != SayKind::Talk || self.settings.neighbours_talk { self.fx.say(*entity, text); },
+            // The words over a head that are nobody's chat; none at all of what somebody would rather not overhear.
+            ServerMsg::Say { entity, text, kind } => if *kind != SayKind::Talk || self.settings.neighbours_talk {
+                self.fx.tell(*entity, text);
+                let Some(e) = s.entities.get(entity) else { return };
+                let at = px(e.x, e.y);
+                if let EntityKind::Npc { id, .. } = &e.kind && let Some(n) = content().npcs.get(id) { self.audio.at(blip(n.species), at, 0.4); }
+                // Somebody puts a log on before a tale begins.
+                if *kind == SayKind::Tale && self.now - std::mem::replace(&mut self.tale_at, self.now) > 60.0 { self.audio.at("log_on_fire", at, 0.8); }
+            },
             ServerMsg::Gained(items) => self.fx.gained(items),
             ServerMsg::FishCast { x, y } => { self.cast = Some(px(*x, *y)); self.fx.play(Fx::Splash, px(*x, *y)); self.audio.at("splash", px(*x, *y), 0.7); }
             ServerMsg::Bite { .. } => if let Some(c) = self.cast { self.fx.play(Fx::Splash, c); },
@@ -924,7 +939,7 @@ impl World {
             }
             labels::Tag { id: *id, head: at.round() - v2(0.0, 2.0), name: size, bubble: self.fx.bubble_size(&self.p, &mut self.art, *id) }
         }).collect();
-        let mut places = labels::places(&tags, area);
+        let mut places = labels::places(&tags, area, &self.keep.iter().map(|r| Rect2::new(r.position + area.position, r.size)).collect::<Vec<_>>());
         self.glide.ease(&tags, &mut places, dt);
         // The highest first, so that a long stem passes behind the words below it.
         let mut order: Vec<usize> = (0..tags.len()).filter(|i| tags[*i].bubble.x > 0.0).collect();

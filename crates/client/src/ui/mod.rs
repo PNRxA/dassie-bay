@@ -620,6 +620,7 @@ impl Ui {
     pub fn pinned(&self, npc: &str, s: &ClientState) -> String { screens::pinned(npc, s).map_or("nowhere".into(), |((x, y), w)| format!("{x:.1}@{y:.1} {w}")) }
 
     /// While true the world ignores movement and tools.
+    pub fn kept(&self) -> Vec<Rect2> { self.hud.kept() }
     pub fn captures_input(&self) -> bool { !self.stack.is_empty() || self.deaf > 0.0 || self.hud.captures() || self.phase != Phase::Playing }
     pub fn take_actions(&mut self) -> Vec<UiAction> { std::mem::take(&mut self.core.actions) }
 }

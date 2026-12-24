@@ -81,6 +81,9 @@ pub fn tick(g: &mut Game) {
     }
 }
 
+/// Watching a scene for the first time?
+pub fn taken_up(g: &Game, p: PlayerId) -> bool { g.social.scenes.on.contains_key(&p) }
+
 pub fn on_event(_g: &mut Game, _p: PlayerId, _e: &GameEvent) {}
 /// A game that starts over, or is shown another place, has put the scene away. It is offered again.
 pub fn cut_short(g: &mut Game, p: PlayerId) {
