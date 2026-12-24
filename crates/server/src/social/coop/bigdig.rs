@@ -1,6 +1,6 @@
 //! Something large below: one roped-off dig at a time that the whole bay works on, a few spadefuls each a day.
 use crate::game::*;
-use crate::social::{dailies, quests, rewards};
+use crate::social::{dailies, paws, quests, rewards};
 use crate::systems::{clock::dawn_index, spawning, zones::OVERWORLD};
 use dassie_shared::*;
 use rand::seq::IndexedRandom;
@@ -93,6 +93,7 @@ pub fn spade(g: &mut Game, p: PlayerId, zone: &str, x: i32, y: i32) -> bool {
     let spadeful = GameEvent::Dug { item: String::new() };
     quests::on_event(g, p, &spadeful);
     dailies::on_event(g, p, &spadeful);
+    paws::share(g, p, &spadeful);
     if done >= BIG_DIG { finish(g, o); return true; }
     tell(g);
     if new {
