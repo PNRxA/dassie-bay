@@ -62,7 +62,7 @@ has a copy of that file can answer under your code, so keep it as private as the
   gives them none of the rights of someone who sits there, and `--trusted-proxy` does not count for them.
 - The two computers learn each other's internet addresses, those of their home networks included. Players can hide
   theirs with the switch *Hide my IP address (slower)* below the field for the code, before they join, and then go by way of the Lilypad
-  server. A bay they come back to from the list keeps what they chose for it; to choose again, they type the code. Whoever hosts from the
+  server. A bay from the list where theirs was hidden stays that way with the switch off, until they type its code. Whoever hosts from the
   game has the same switch for hosting, which hides the host's address and not those of the guests. There is no such switch for a server.
 - Use the option, not Lilypad's own `lilypad host`, for this server: with that, everybody with a code would look like
   someone at the bay's own computer, so the bay refuses them.

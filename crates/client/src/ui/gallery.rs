@@ -70,6 +70,7 @@ impl INode for UiGallery {
             ui.core.hosting = None;
             ui.core.online = online(None, vec![]);
             (ui.core.book.hide_hosting, ui.core.book.hide_joining) = (false, false);
+            for s in &mut ui.core.book.servers { s.hidden = false; }
             (ui.core.retry, ui.core.tried, ui.core.settings.hide_codes) = (None, None, false);
             ui.core.settings.text_size = u8::from(large);
             ui.core.ping = Some(24);
@@ -192,6 +193,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("title_join_hidden", |u, _| { u.core.book.hide_joining = true; u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("", "")); }),
     // For Lilypad 0.1.5: `View::host_hides`.
     ("title_join_host_hides", |u, _| { u.core.online.host_hides = true; u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("7K3M-QX9D", "")); }),
+    ("title_join_was_hidden", |u, _| { for s in &mut u.core.book.servers { s.hidden = s.code; } u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("", "")); }),
     ("title_join_again", |u, _| { u.core.tried = Some(super::kit::Tried { code: "7K3M-QX9E".into(), password: "sunbeam".into(), hidden: false }); u.set_phase(super::Phase::Failed(crate::online::words(&lilypad::Error::CodeNotFound))); }),
     ("title_join_no_address", |u, _| { u.phase = super::Phase::Title; let t = title::Title::at(title::Mode::Join).misplaced("7K3M-QX9D", &mut u.core); open(u, t); }),
     ("title_join_code_wrong", |u, _| { u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("turnip", &crate::online::read_code("turnip").unwrap_err())); }),

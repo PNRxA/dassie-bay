@@ -86,7 +86,8 @@ tools/          Python generators for art, audio and maps (outputs are committed
 - `online.rs` holds all of Lilypad in the client.
 - Hiding one's internet address is two choices, for hosting and for joining (`Book::hide_hosting`, `hide_joining`), each shown and changed
   only where one does it. The one for joining goes with the code (`To::Code`): another try, the question before a strange bay and the list
-  of bays visited (`Server::hidden`) go back as they came, whatever the switch says by then, and the list says so where the two differ.
+  of bays visited (`Server::hidden`) are never less hidden than the attempt before, and the switch alone hides as well. The list names bays
+  that stay hidden although the switch is off. Only typing the code with the switch off shows the address there again.
   A game that reconnects does so over the line it has. For Lilypad 0.1.5 there are `GUESTS_HIDDEN_TOO` and `View::host_hides`, both off.
 - Lilypad may still be busy when the game ends. It keeps the game's library loaded for that (`scripts/quit.sh` tries it), which would stop the
   editor from reloading it: never make a `Lilypad` in editor code.

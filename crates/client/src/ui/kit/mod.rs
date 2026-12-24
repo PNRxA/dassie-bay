@@ -176,6 +176,12 @@ impl Core {
     }
     /// Whether the page for joining says that our address is hidden. A bay we tried to get back into hidden is still on it.
     pub fn hides_joining(&self) -> bool { self.online.host_hides || self.book.hide_joining || self.tried.as_ref().is_some_and(|t| t.hidden) }
+    /// The last attempt once more, never less hidden than it was or than the switch says by now.
+    pub fn again(&self) -> Option<UiAction> {
+        let mut a = self.retry.clone()?;
+        if let UiAction::Join { to: To::Code { hidden, .. }, .. } = &mut a { *hidden |= self.hides_joining(); }
+        Some(a)
+    }
     pub fn flip_joining(&mut self) {
         self.book.hide_joining = !self.hides_joining();
         if let Some(t) = &mut self.tried { t.hidden = self.book.hide_joining; }

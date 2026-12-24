@@ -135,9 +135,12 @@ impl Title {
         cx.attempt(a);
     }
 
+    /// `hidden`: as we remember the bay, if we have been there. The switch alone is enough as well.
     fn join_code(&mut self, typed: &str, password: String, hidden: bool, cx: &mut Cx) {
         if typed.trim().is_empty() { self.error = "Ask your friend for their code, then type it here.".into(); return; }
         let code = match crate::online::read_code(typed) { Ok(c) => c, Err(e) => { self.error = e; return; } };
+        let hidden = hidden || cx.hides_joining();
+        if hidden { cx.book.hide_from(&code); }
         let a = UiAction::Join { to: To::Code { code, hidden }, password, profile: cx.book.profile.clone() };
         cx.attempt(a);
     }
@@ -269,8 +272,8 @@ impl Title {
         let mut rows: Kids = vec![];
         for (i, b) in recent.iter().cloned().enumerate() {
             let (name, ago) = (if code { let c = screens::shown_code(&b.address, &cx.settings); if b.bay.is_empty() { c } else if cx.settings.hide_codes { b.bay.clone() } else { format!("{}, {c}", b.bay) } } else { b.address.clone() }, book::ago(now_, b.played));
-            // Going back is as it was then, whatever the switch above says now.
-            let ago = match (code && !cx.online.host_hides && b.hidden != cx.hides_joining(), b.hidden) { (false, _) => ago, (_, true) => format!("IP hidden, {ago}"), (_, false) => format!("IP not hidden, {ago}") };
+            // Where we were hidden we are again, although the switch above is off.
+            let ago = if b.hidden && !cx.hides_joining() { format!("IP hidden, {ago}") } else { ago };
             rows.push(line(18.0, false, move |p| {
                 let w = p.size.x;
                 p.text_fit(7.0, 6.0, w - 20.0 - width(&ago), &name, col::INK);
@@ -285,7 +288,7 @@ impl Title {
             let go = |s: &mut Title, cx: &mut Cx| {
                 let p = s.visit_password(true, cx);
                 let c = s.code.clone().unwrap_or_default();
-                s.join_code(&c, p, cx.hides_joining(), cx);
+                s.join_code(&c, p, false, cx);
             };
             // There is no typing on a gamepad, and codes come by message anyway.
             let paste = button("Paste", |s: &mut Title, cx| { let all = godot::classes::DisplayServer::singleton().clipboard_get().to_string(); s.paste(&all, cx); cx.sfx("ui_click"); });
@@ -457,7 +460,7 @@ impl Screen for Failed {
     fn window(&self) -> Window { Window::Failed }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let mut b: Kids = vec![];
-        if cx.retry.is_some() { b.push(primary("Try again", |_: &mut Failed, cx| if let Some(a) = cx.retry.clone() { cx.act(a); }).grow().first()); }
+        if cx.retry.is_some() { b.push(primary("Try again", |_: &mut Failed, cx| if let Some(a) = cx.again() { cx.act(a); }).grow().first()); }
         if cx.tried.is_some() { b.push(button("Change the code", |s: &mut Failed, cx| { cx.to_code = true; s.back(cx); }).grow()); }
         b.push(button("Back to the title", |s: &mut Failed, cx| s.back(cx)).grow());
         let body = col_of(8, vec![hc("The ferry turned back", col::WOOD).center(), para_c(&self.why, wide(230.0), col::INK).center(), row_of(4, b)]);
@@ -536,31 +539,42 @@ mod tests {
             assert!(cx.tried.is_none() && cx.retry.is_some() && cx.hosting == hosting);
         }
     }
-    /// The switch is for whoever types a code. A bay from the list, another try and a code to be put right keep what they had.
+    /// Either the switch or what we remember of the bay is enough to hide, and nothing makes another attempt show more.
     #[test]
-    fn going_back_is_as_hidden_as_the_last_time() {
+    fn going_back_is_never_less_hidden() {
         let (s, mut core) = (Default::default(), core());
         let mut cx = Cx { s: &s, core: &mut core };
         let hidden = |a: Option<UiAction>| match a { Some(UiAction::Join { to: To::Code { hidden, .. }, .. }) => hidden, _ => panic!("no visit by code") };
-        for (was, now) in [(true, false), (false, true)] {
+        for (switch, bay) in [(false, false), (false, true), (true, false), (true, true)] {
+            let what = format!("switch {switch}, bay {bay}");
             cx.tried = None;
-            cx.book.hide_joining = was;
-            let choice = cx.hides_joining();
-            Title::default().join_code(PIPS, String::new(), choice, &mut cx);
-            assert_eq!(hidden(cx.actions.pop()), was);
-            cx.book.joined_by_code(PIPS, "", "Pip's", "aa", was);
-            cx.tried = None;
-            cx.book.hide_joining = now;
+            cx.book.hide_joining = switch;
+            cx.book.joined_by_code(PIPS, "", "Pip's", "aa", bay);
             let b = cx.book.servers[0].clone();
-            assert_eq!((b.address.as_str(), b.hidden), (PIPS, was));
+            assert_eq!(b.hidden, bay);
             Title::default().join_code(&b.address, b.password, b.hidden, &mut cx);
-            assert_eq!(hidden(cx.actions.pop()), was);
-            assert_eq!(hidden(cx.retry.clone()), was, "Try again");
-            assert!(!cx.book.hide_hosting, "the other one is left alone");
+            assert_eq!(hidden(cx.actions.pop()), switch || bay, "{what}");
+            assert_eq!(cx.book.servers[0].hidden, switch || bay, "{what}: remembered, even if nobody answers");
+            assert_eq!(hidden(cx.again()), switch || bay, "{what}: Try again");
+            assert_eq!((cx.book.hide_joining, cx.book.hide_hosting), (switch, false), "{what}: the switches stay");
         }
-        // It did not work: the page for another try never shows less than was asked for, and one press changes it.
+        // Another try after one that showed us, with the switch on by now, and off again.
         cx.tried = None;
         cx.book.hide_joining = false;
+        cx.book.forget_code(PIPS);
+        Title::default().join_code(PIPS, String::new(), false, &mut cx);
+        assert!(!hidden(cx.actions.pop()) && !hidden(cx.again()));
+        cx.book.hide_joining = true;
+        assert!(hidden(cx.again()));
+        // Typing the code with the switch off is the way to be seen again.
+        cx.book.joined_by_code(PIPS, "", "Pip's", "aa", true);
+        cx.tried = None;
+        cx.book.hide_joining = false;
+        Title::default().join_code(PIPS, String::new(), false, &mut cx);
+        assert!(!hidden(cx.actions.pop()));
+        cx.book.joined_by_code(PIPS, "", "Pip's", "aa", false);
+        assert!(!cx.book.servers[0].hidden);
+        // It did not work: the page for another try never shows less than was asked for, and one press changes it.
         Title::default().join_code(PIPS, String::new(), true, &mut cx);
         assert!(cx.hides_joining() && !cx.book.hide_joining);
         cx.flip_joining();
