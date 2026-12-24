@@ -106,7 +106,10 @@ impl ClientState {
             ServerMsg::EntityLeave(id) => { self.entities.remove(id); }
             ServerMsg::Caps(c) => self.caps = *c,
             ServerMsg::Clock { time, weather, festival } => {
+                let day = self.today();
                 self.world.time = *time;
+                // News for a day.
+                if self.today() != day { self.around.clear(); }
                 self.world.weather = *weather;
                 self.world.festival = festival.clone();
             }
@@ -141,7 +144,7 @@ impl ClientState {
                 WorldUpdate::SongBoard(id, b) => { self.world.song_board.insert(id.clone(), b.clone()); }
                 WorldUpdate::BayTask(t) => self.world.bay_task = t.clone(),
                 WorldUpdate::Party(p) => self.world.party = p.clone(),
-                WorldUpdate::Book(l) => self.book.push(l.clone()),
+                WorldUpdate::Book(l) => l.clone().enter(&mut self.book),
             },
             ServerMsg::BayBook { lines, .. } => self.book = lines.clone(),
             ServerMsg::Coop(u) => match u {

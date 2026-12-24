@@ -1,5 +1,5 @@
 //! Donations.
-use super::{bag, dialogue, letters};
+use super::{bag, book, dialogue, letters};
 use crate::game::*;
 use dassie_shared::*;
 
@@ -39,6 +39,7 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     g.notice(p, NoticeKind::Good, format!("{name} is on display, with your name on the card."));
     for o in g.player_ids() { if o != p { g.notice(o, NoticeKind::Social, format!("{by} gave the museum its first {name}.")); } }
     dialogue::befriend(g, p, CURATOR, 5);
+    book::exhibit(g, &item, &by);
     g.emit(p, GameEvent::Donated { item });
     let total = g.world.museum.len();
     if let Some((n, present)) = MILESTONES.iter().find(|m| m.0 == total) { celebrate(g, *n, present); }

@@ -286,6 +286,8 @@ pub struct PlayerSave {
     pub walked_day: Option<u32>,
     /// The bay's day when last here, for what the Bay Book has to tell since. 0: not known, so nothing is said.
     pub book_day: u32,
+    /// How many lines that day had when they last looked.
+    pub book_lines: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -306,7 +308,7 @@ impl Default for PlayerSave {
             regions_seen: Default::default(), contributed: Default::default(), project_rewards: Default::default(),
             festival_done: Default::default(), gear: Default::default(), play_seconds: 0.0, donated: Default::default(),
             ranch: Default::default(), treasure: None, scenes: Default::default(), keepsakes: Default::default(), arrived_day: None, visits_due: 0, favours: Default::default(),
-            heard: Default::default(), walks: Default::default(), walked_day: None, book_day: 0,
+            heard: Default::default(), walks: Default::default(), walked_day: None, book_day: 0, book_lines: 0,
         }
     }
 }
@@ -433,6 +435,23 @@ pub struct BookLine {
     pub n: u32,
 }
 
+/// The Bay Book holds this many lines. The oldest make room, but never the first page, a project or a newcomer.
+pub const BOOK_LINES: usize = 400;
+impl BookLine {
+    /// Into the book, in place of what the same day says of the same thing: a record broken twice, a day of giving to the museum,
+    /// a quarter of what is finished now. Server and clients do this alike.
+    pub fn enter(self, book: &mut Vec<BookLine>) {
+        use BookKind::*;
+        book.retain(|o| o.day != self.day || !match (o.kind, self.kind) {
+            (Quarter, Project | Quarter) | (Course, Course) | (Song, Song) => o.what == self.what,
+            (Museum, Museum) => o.who == self.who,
+            (a, b) => a == b && o.what == self.what && o.who == self.who,
+        });
+        book.push(self);
+        while book.len() > BOOK_LINES { let i = book.iter().position(|o| !matches!(o.kind, Opening | Project | Newcomer)).unwrap_or(0); book.remove(i); }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BookKind {
@@ -451,4 +470,26 @@ pub enum BookKind {
     Festival,
     BayTask,
     Hatched,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_book_keeps_what_matters() {
+        use BookKind::*;
+        let line = |day, kind, what: &str, who: &str| BookLine { day, kind, what: what.into(), who: who.into(), n: 1 };
+        let mut b = vec![];
+        for (kind, what, who) in [(Quarter, "barn", ""), (Course, "dash", "Ada"), (Course, "dash", "Bo"), (Museum, "conch", "Ada"), (Museum, "cowrie", "Ada"), (Museum, "cowrie", "Bo"),
+            (Hatched, "x", "Ada"), (Hatched, "x", "Bo"), (Project, "barn", ""), (Quarter, "pier", "")] { line(1, kind, what, who).enter(&mut b); }
+        assert_eq!(b.iter().map(|l| (l.kind, l.what.as_str(), l.who.as_str())).collect::<Vec<_>>(),
+            [(Course, "dash", "Bo"), (Museum, "cowrie", "Ada"), (Museum, "cowrie", "Bo"), (Hatched, "x", "Ada"), (Hatched, "x", "Bo"), (Project, "barn", ""), (Quarter, "pier", "")]);
+        // Heard of twice, written once.
+        line(1, Quarter, "pier", "").enter(&mut b);
+        assert_eq!(b.len(), 7);
+        line(2, Newcomer, "", "Cy").enter(&mut b);
+        for day in 3..1000 { line(day, BayTask, "bay_wood", "").enter(&mut b); }
+        assert_eq!((b.len(), b[0].kind, b[1].kind, b[2].day), (BOOK_LINES, Project, Newcomer, 602));
+    }
 }

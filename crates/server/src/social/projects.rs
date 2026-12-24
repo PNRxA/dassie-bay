@@ -1,7 +1,7 @@
 //! Bay restoration projects. The dear ones have `helpers`: when a quarter, a half and three quarters of the pebbles are
 //! there, a neighbour puts something in as well, more in a small bay. How many live there is settled by the first gift and
 //! stays that way, so nobody can make it dearer by moving in, nor cheaper by moving out.
-use super::{bag, rewards, shops};
+use super::{bag, book, rewards, shops};
 use crate::game::*;
 use crate::systems::clock::today;
 use dassie_shared::*;
@@ -102,6 +102,7 @@ fn further(g: &mut Game, def: &ProjectDef, before: u8) {
     if now <= before { return; }
     for k in before + 1..=now { crate::systems::placement::make_room(g, &format!("{}@{k}", def.id)); }
     g.projects_changed();
+    book::write(g, BookKind::Quarter, &def.id, "", now as u32);
     // What was already waiting for somebody is no news.
     let new: Vec<&SceneDef> = g.c.scenes.values().filter(|d| d.project.as_ref().and_then(|x| x.strip_prefix(def.id.as_str())?.strip_prefix('@')?.parse::<u8>().ok()).is_some_and(|k| k > before && k <= now)).collect();
     let far = QUARTERS[now as usize - 1];
@@ -119,6 +120,7 @@ fn finish(g: &mut Game, def: &ProjectDef, state: &ProjectState) {
     crate::systems::placement::make_room(g, &def.id);
     g.projects_changed();
     g.send_all(ServerMsg::ProjectDone(def.id.clone()));
+    book::write(g, BookKind::Project, &def.id, "", state.helped().count() as u32);
     for p in g.player_ids() { g.fx_on(p, Fx::Firework); super::travel::unlock_built(g, p); }
     let from = g.c.npcs.get("bronwyn").map_or("The Mayor", |n| n.name.as_str());
     for p in state.helped() {
@@ -126,7 +128,7 @@ fn finish(g: &mut Game, def: &ProjectDef, state: &ProjectState) {
         if !s.project_rewards.insert(def.id.clone()) { continue; }
         if g.players.contains_key(&p) { rewards::grant(g, p, &def.reward); continue; }
         rewards::grant_by_post(g, p, &def.reward, from, &format!("We did it: {}", def.name),
-            "You were away when the last piece went in, but we all said your name when it did. Thank you. Your share is with this letter, and the pebbles are already in your purse. Come and see!");
+            "The last piece has gone in, and we all said your name when it did. Thank you. Your share is with this letter, and the pebbles are already in your purse. Come and see!");
     }
 }
 

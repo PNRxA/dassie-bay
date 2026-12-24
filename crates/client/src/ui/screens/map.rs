@@ -350,6 +350,39 @@ impl Screen for TravelScreen {
 }
 fn go(i: u32, ok: bool, cx: &mut Cx) { if ok { cx.send(ClientMsg::Travel(i)); cx.close(); } else { cx.sfx("ui_error"); cx.keep(); } }
 
+/// A neighbour's way, as the journal draws it: what they stop for, and where it ends. Nothing if it is not in the bay itself.
+pub fn way_chart(d: &WalkDef, cx: &Cx, w: f32, h: f32) -> Option<Gd<Control>> {
+    let m = content().maps.get("overworld").filter(|_| d.zone == "overworld")?;
+    let way: Vec<(f32, f32)> = d.stops.iter().map(|s| &s.0).chain([&d.end]).filter_map(|s| m.spots.get(s)).map(|p| (p.x, p.y)).collect();
+    let tex = chart(cx.s)?;
+    let span = |v: fn(&(f32, f32)) -> f32| { let (a, b) = way.iter().map(v).fold((f32::MAX, f32::MIN), |q, x| (q.0.min(x), q.1.max(x))); ((a + b) / 2.0, b - a + 14.0) };
+    let ((cx_, sx), (cy, sy)) = (span(|p| p.0), span(|p| p.1));
+    let scale = (w / sx).min(h / sy).clamp(0.5, 3.0);
+    let scale = if scale >= 1.0 { scale.floor() } else { scale };
+    let (vw, vh) = ((w / scale).min(m.width as f32), (h / scale).min(m.height as f32));
+    let (ox, oy) = ((cx_ - vw / 2.0).clamp(0.0, m.width as f32 - vw).round(), (cy - vh / 2.0).clamp(0.0, m.height as f32 - vh).round());
+    let mut c = paint(vw * scale, vh * scale, move |p| {
+        p.tex(&tex.clone().upcast(), r(0.0, 0.0, vw * scale, vh * scale), r(ox, oy, vw, vh), Color::WHITE);
+        let at: Vec<(f32, f32)> = way.iter().map(|(x, y)| (((x - ox) * scale).round(), ((y - oy) * scale).round())).collect();
+        for q in at.windows(2) {
+            let (a, b) = (q[0], q[1]);
+            let n = ((b.0 - a.0).hypot(b.1 - a.1) / 5.0).floor().max(1.0) as i32;
+            for i in 1..n { let k = i as f32 / n as f32; p.rect(r((a.0 + (b.0 - a.0) * k).round() - 1.0, (a.1 + (b.1 - a.1) * k).round() - 1.0, 2.0, 2.0), col::DARK); }
+        }
+        for (i, (x, y)) in at.iter().enumerate() {
+            let last = i + 1 == at.len();
+            p.disc(*x, *y, if last { 5.0 } else { 4.0 }, col::DARK);
+            p.disc(*x, *y, if last { 4.0 } else { 3.0 }, if last { col::ORANGE } else { col::CREAM });
+        }
+    });
+    c.set_clip_contents(true);
+    let mut f = godot::classes::PanelContainer::new_alloc();
+    f.add_theme_stylebox_override("panel", &flat(col::NAVY, hex(0x75463a), [2; 4], 3, (2.0, 2.0)));
+    f.add_child(&c);
+    f.set_h_size_flags(godot::classes::control::SizeFlags::SHRINK_CENTER);
+    Some(f.upcast())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

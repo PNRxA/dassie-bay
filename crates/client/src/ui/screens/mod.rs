@@ -9,6 +9,7 @@ mod map;
 mod misc;
 mod museum;
 mod online;
+mod pages;
 mod people;
 mod pot;
 mod quests;
@@ -121,6 +122,7 @@ pub fn on_msg(m: &ServerMsg, cx: &mut Cx, here: &[Window]) {
         ServerMsg::OpenHomes(v) => cx.open(Homes { list: v.clone() }),
         ServerMsg::OpenHomeUpgrade { next_tier, pebbles, items } => cx.open(Upgrade { tier: *next_tier, pebbles: *pebbles, items: items.clone() }),
         ServerMsg::OpenGuestbook { owner, name, entries, may_sign } => cx.open(Guestbook::new(*owner, name.clone(), entries.clone(), *may_sign)),
+        ServerMsg::BayBook { open: true, .. } => { cx.sfx("book_open"); cx.open(Journal::album(pages::BAY_BOOK)); }
         ServerMsg::Me(SelfUpdate::Treasure(Some(_))) => cx.open(TreasureMap),
         ServerMsg::OpenRanches(v) => cx.open(Ranches { list: v.clone() }),
         ServerMsg::OpenShed { next_tier, pebbles, items } => cx.open(Shed::new(*next_tier, *pebbles, items.clone())),

@@ -1,12 +1,14 @@
 //! Today, skills, achievements, albums, titles, the calendar and record boards.
-use super::*;
+use super::{pages, *};
 use crate::ui::text;
 
-/// `album`: the one that lies open.
+/// `album`: the one that lies open, or one of `pages`. `of`: what is chosen there.
 #[derive(Default)]
-pub struct Journal { tab: usize, album: Option<Id>, last: Pick<Id>, season: Option<Season>, day: Pick<u32> }
+pub struct Journal { tab: usize, album: Option<Id>, pub(super) of: Pick<Id>, last: Pick<Id>, season: Option<Season>, day: Pick<u32> }
 impl Journal { pub fn at(tab: usize) -> Journal { Journal { tab, ..Default::default() } }
     pub fn album(id: &str) -> Journal { Journal { tab: ALBUMS, album: Some(id.into()), ..Default::default() } }
+    pub(super) fn turn_to(&mut self, page: &str) { (self.album, self.of) = (Some(page.into()), Pick::default()); }
+    pub(super) fn shut_album(&mut self) { self.album = None; }
 }
 const TABS: [&str; 6] = ["Today", "Skills", "Achievements", "Albums", "Calendar", "Records"];
 const ALBUMS: usize = 3;
@@ -71,6 +73,7 @@ fn today(cx: &Cx) -> Gd<Control> {
         let far = if s.zone.zone == "overworld" { format!(", {}", text::way((at.x - s.pos.0, at.y - s.pos.1))) } else { String::new() };
         left.push(note(ui_icon("icon_fossil"), &format!("Something large lies under {}{far}.", c.dig_place(&dig.site)), col::INK));
     }
+    left.splice(2..2, pages::around(cx, w));
     if left.len() == 2 { left.push(para("Nothing in particular. The best sort of day.", w, col::SOFT)); }
     let jobs: Kids = s.me.dailies.iter().filter_map(|t| Some((t, c.dailies.get(&t.id)?))).map(|(t, d)| {
         let n = text::goal_count(&d.goal).max(1);
@@ -81,7 +84,9 @@ fn today(cx: &Cx) -> Gd<Control> {
             else { row_of(5, vec![progress_together(t.count, t.company, n, 90.0), dim(&format!("{}/{}", text::commas(have), text::commas(n)))]) });
         tinted_card(if t.claimed { hex(0xf1e2bb) } else { col::CREAM }, hex(0xe2c796), col_of(3, kids))
     }).collect();
-    let mut right = vec![dim("Odd jobs")];
+    let mut right = vec![];
+    if let Some(all) = pages::bay_task(cx, w) { right.extend([dim("One for the bay"), all]); }
+    right.push(dim("Odd jobs"));
     right.extend(jobs);
     row_of(8, vec![card(scroll("now", col_of(4, left))).grow(), scroll("jobs", col_of(4, right)).grow()])
 }
@@ -148,6 +153,7 @@ fn pages(d: &AchievementDef) -> Option<&Vec<Id>> { match &d.goal { Goal::Album {
 
 impl Journal {
     fn albums(&mut self, cx: &Cx) -> Gd<Control> {
+        if let Some(p) = self.album.as_ref().and_then(|a| pages::page(a, &mut self.of, cx)) { return p; }
         let me = &cx.s.me.collection;
         let has = |i: &Id| me.found.get(i).is_some_and(|f| f.0 > 0);
         let mut all: Vec<(&AchievementDef, &Vec<Id>)> = content().achievements.values().filter_map(|d| Some((d, pages(d)?))).collect();
@@ -165,9 +171,9 @@ impl Journal {
                 p.text_fit(if got { 22.0 } else { 7.0 }, 5.0, w - 60.0, &name, if got { col::WOOD } else { col::INK });
                 p.text_r(w - 7.0, 5.0, &format!("{have}/{}", shown.len()), if got { col::GREEN } else { col::SOFT });
                 for (i, (item, has)) in shown.iter().enumerate() { let x = 6.0 + i as f32 * 20.0; if *has { p.item(item, x, 18.0) } else { p.item_shadow(item, x, 18.0, 1.0, hex(0xcfae7c)) } }
-            }, Some(looks(|s: &mut Journal| &mut s.last, id)), move |s: &mut Journal, _| { s.last.press(id2.clone()); s.album = Some(id2.clone()); }).min(w, 38.0).key(&format!("album {}", d.id))
+            }, Some(looks(|s: &mut Journal| &mut s.last, id)), move |s: &mut Journal, cx| { cx.sfx("page_turn"); s.last.press(id2.clone()); s.album = Some(id2.clone()); }).min(w, 38.0).key(&format!("album {}", d.id))
         }).collect();
-        col_of(4, vec![dim(&if done == 0 { "Everything you ever found has its place in one of these.".to_string() } else { format!("{done} of {} full", all.len()) }), scroll("albums", grid(2, 5, cells))])
+        col_of(4, vec![pages::shelf(), dim(&if done == 0 { "Everything you ever found has its place in one of these.".to_string() } else { format!("{done} of {} full", all.len()) }), scroll("albums", grid(2, 5, cells))])
     }
 
     fn open_album(&self, d: &AchievementDef, items: &[Id], cx: &Cx) -> Gd<Control> {

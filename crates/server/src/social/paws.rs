@@ -118,6 +118,42 @@ mod tests {
         }
     }
 
+    /// Every step in the bay that can be done side by side, done by one while the other only stands there: one deed, one more, and
+    /// nothing in the bag or the purse for it.
+    #[test]
+    fn every_countable_step_goes_quicker_by_two() {
+        let c = content();
+        let mut g = Game::with_content(c, WorldSave { seed: 3, ..Default::default() });
+        let (a, _ra) = join(&mut g, "Ada");
+        let (b, _rb) = join(&mut g, "Bo");
+        for p in [a, b] { put(&mut g, p, 60.5, 60.5); }
+        let thing = |what: &str| c.items.keys().find(|i| c.matches(what, i)).cloned().unwrap_or_default();
+        let mut done = 0;
+        for q in c.quests.values() {
+            for (step, s) in q.steps.iter().enumerate().filter(|s| counts(&s.1.goal)) {
+                let e = match &s.goal {
+                    Goal::Catch { what, .. } => GameEvent::Caught { item: thing(what), size: 1.0 },
+                    Goal::Gather { what, .. } => GameEvent::Gathered { item: thing(what), count: 1 },
+                    Goal::Harvest { what, .. } => GameEvent::Harvested { item: thing(what), count: 1 },
+                    Goal::Plant { what, .. } => GameEvent::Planted { crop: c.crops.keys().find(|i| what.is_empty() || *i == what).cloned().unwrap_or_default() },
+                    Goal::Water { .. } => GameEvent::Watered { helped: false },
+                    Goal::Chop { .. } => GameEvent::Chopped,
+                    Goal::Mine { .. } => GameEvent::Mined,
+                    Goal::Dig { .. } => GameEvent::Dug { item: "clay".into() },
+                    _ => GameEvent::Tended,
+                };
+                let had = { let s = g.save_mut(b).unwrap(); s.quests.active = [(q.id.clone(), QuestProgress { step, ..Default::default() })].into(); (s.inventory.clone(), s.pebbles) };
+                share(&mut g, a, &e);
+                let s = g.save(b).unwrap();
+                let now = &s.quests.active[&q.id];
+                assert!(now.step == step && now.count == 1 && now.company == 1 || now.step > step && super::super::goals::target(&q.steps[step].goal) == 1, "{} {step}: {now:?}", q.id);
+                assert_eq!((s.inventory.clone(), s.pebbles), had, "{} {step}", q.id);
+                done += 1;
+            }
+        }
+        assert!(done > 30, "{done}");
+    }
+
     /// A daily task in company pays each of them what it always did, once.
     #[test]
     fn tasks_go_quicker_and_pay_the_same() {

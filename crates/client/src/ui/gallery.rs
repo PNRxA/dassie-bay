@@ -127,6 +127,20 @@ fn digging(s: &mut ClientState) {
 }
 fn at_home(s: &mut ClientState) { (s.zone.zone, s.zone.template, s.zone.owned) = (format!("home:{}", s.my_id), "home_3".into(), true); }
 /// A morning with everything at once: a festival, something ripe, somebody for tea, and favours, one of them taken on for the second time.
+fn together(s: &mut ClientState) {
+    let (c, day) = (content(), s.today());
+    // The longest, which has to fit as well.
+    if let Some(d) = c.bay_tasks.values().max_by_key(|d| d.text.len()) { s.world.bay_task = BayTask { id: Some(d.id.clone()), day, count: 9, needed: 17, here: [1, 2].into(), by: [1, 2].into(), done: false }; }
+    s.me.heard = c.voices.keys().chain(c.tales.keys()).cloned().collect();
+    s.me.walks = c.walks.keys().cloned().zip((1..).map(|n| n % 4)).collect();
+    let first = |v: Option<&Id>| v.cloned().unwrap_or_default();
+    let line = |kind, what: Id, who: &str, n| BookLine { kind, what, who: who.into(), n, ..Default::default() };
+    let all = [line(BookKind::Newcomer, String::new(), "Maximilian", 0), line(BookKind::Museum, first(c.items.values().find(|d| c.wing(&d.id).is_some()).map(|d| &d.id)), "Juniper", 4), line(BookKind::Quarter, "moon_gate".into(), "", 2),
+        line(BookKind::Hatched, first(c.companions.keys().next()), "Nia", 0), line(BookKind::Course, first(c.courses.keys().next()), "Maximilian", 421), line(BookKind::Song, first(c.songs.keys().next()), "Nia", 97),
+        line(BookKind::BigDig, "dig_kopje".into(), "", 3), line(BookKind::Festival, first(c.festivals.keys().next()), "", 3), line(BookKind::Project, "moon_gate".into(), "", 12), line(BookKind::Wing, "fish".into(), "", 0), line(BookKind::BayTask, first(c.bay_tasks.keys().next()), "", 2)];
+    s.book = (0..BOOK_LINES).map(|i| BookLine { day: i as u32 / 3, ..all[i % all.len()].clone() }).collect();
+    s.around = all[8..].iter().map(|l| BookLine { day, ..l.clone() }).collect();
+}
 fn someday(s: &mut ClientState) {
     let c = content();
     if let Some(f) = c.festivals.values().find(|f| f.season == Season::Summer) { s.world.time = ((10 + f.day - 1) * MINUTES_PER_DAY + 500) as f64; }
@@ -301,6 +315,18 @@ const SHOTS: &[(&str, Setup)] = &[
     ("journal_today_tea", |u, s| { someday(s); s.visiting.insert("granny".into(), s.my_id); open(u, Journal::at(0)); }),
     ("journal_album_garden", |u, _| open(u, Journal::album("album_pretends"))),
     ("journal_today_quiet", |u, s| { s.world.big_dig.finished = true; open(u, Journal::at(0)); }),
+    ("journal_today_back", |u, s| { someday(s); together(s); open(u, Journal::at(0)); }),
+    ("journal_today_done", |u, s| { someday(s); together(s); s.around.truncate(1); let t = &mut s.world.bay_task; (t.count, t.done) = (t.needed, true); open(u, Journal::at(0)); }),
+    ("journal_book", |u, s| { together(s); open(u, Journal::album("@book")); }),
+    ("journal_book_first", |u, s| { s.book = vec![BookLine::default()]; open(u, Journal::album("@book")); }),
+    ("journal_book_empty", |u, _| open(u, Journal::album("@book"))),
+    ("journal_overheard", |u, s| { together(s); open(u, Journal::album("@heard")); }),
+    ("journal_overheard_empty", |u, _| open(u, Journal::album("@heard"))),
+    ("journal_tales", |u, s| { together(s); open(u, Journal::album("@tales")); }),
+    ("journal_tales_empty", |u, _| open(u, Journal::album("@tales"))),
+    ("journal_walks", |u, s| { together(s); open(u, Journal::album("@walks")); }),
+    ("journal_walks_one", |u, s| { s.me.walks = content().walks.values().rev().take(1).map(|w| (w.id.clone(), 1)).collect(); open(u, Journal::album("@walks")); }),
+    ("journal_walks_empty", |u, _| open(u, Journal::album("@walks"))),
     ("journal_skills", |u, _| open(u, Journal::at(1))),
     ("journal_achievements", |u, _| open(u, Journal::at(2))),
     ("journal_albums", |u, _| open(u, Journal::at(3))),

@@ -44,6 +44,10 @@ pub enum Station { Hand, Workbench, Kitchen, Campfire, Loom, Furnace }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MuseumWing { Fish, Bugs, Fossils, Shells, Minerals, Relics }
+impl MuseumWing {
+    /// As in JSON.
+    pub fn id(self) -> &'static str { match self { Self::Fish => "fish", Self::Bugs => "bugs", Self::Fossils => "fossils", Self::Shells => "shells", Self::Minerals => "minerals", Self::Relics => "relics" } }
+}
 
 /// JSON: `"kind": {"type": "furniture", "placement": "floor", "size": [2, 1]}`
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
