@@ -205,7 +205,7 @@ impl Ui {
         self.core.online = v;
         if news.is_some() { self.said_code = news.clone(); }
         let top = self.stack.last().map(|o| o.screen.window());
-        if matches!(top, Some(Window::Online)) || !only_guests && matches!(top, Some(Window::Players | Window::Pause | Window::Title)) { self.core.dirty = true; }
+        if matches!(top, Some(Window::Online)) || !only_guests && matches!(top, Some(Window::Players | Window::Pause | Window::Title | Window::Connecting)) { self.core.dirty = true; }
         else if let Some(c) = news { let c = if self.core.settings.hide_codes { "your code".to_string() } else { format!("the code {c}") }; self.hud.on_msg(&ServerMsg::Notice { kind: NoticeKind::Good, text: format!("Friends can join with {c}"), icon: Some("icon_friends".into()) }, s); }
     }
     /// We have just opened our bay to friends far away, and they are waiting for the code.

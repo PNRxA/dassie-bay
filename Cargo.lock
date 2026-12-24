@@ -650,8 +650,10 @@ dependencies = [
  "dassie-shared",
  "godot",
  "iroh-base",
- "lilypad",
- "lilypad-server",
+ "lilypad 0.1.4",
+ "lilypad 0.1.5",
+ "lilypad-server 0.1.4",
+ "lilypad-server 0.1.5",
  "postcard",
  "rustls",
  "serde",
@@ -673,8 +675,8 @@ dependencies = [
  "futures-util",
  "iroh-base",
  "libc",
- "lilypad",
- "lilypad-server",
+ "lilypad 0.1.5",
+ "lilypad-server 0.1.5",
  "postcard",
  "rand 0.9.5",
  "rusqlite",
@@ -2058,6 +2060,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "lilypad"
+version = "0.1.5"
+source = "git+https://github.com/PNRxA/lilypad?tag=v0.1.5#c61c6a784b52e1d5a5f39a6f9d58db87bb4e3362"
+dependencies = [
+ "data-encoding",
+ "iroh",
+ "iroh-relay",
+ "libc",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "lilypad-server"
 version = "0.1.4"
 source = "git+https://github.com/PNRxA/lilypad?tag=v0.1.4#763495e687a12f7cbc32eff968d8061d64d0e8d2"
@@ -2072,7 +2093,35 @@ dependencies = [
  "hyper-util",
  "iroh",
  "iroh-relay",
- "lilypad",
+ "lilypad 0.1.4",
+ "noq",
+ "rcgen",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "lilypad-server"
+version = "0.1.5"
+source = "git+https://github.com/PNRxA/lilypad?tag=v0.1.5#c61c6a784b52e1d5a5f39a6f9d58db87bb4e3362"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "bytes",
+ "clap",
+ "futures-util",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "iroh",
+ "iroh-relay",
+ "lilypad 0.1.5",
  "noq",
  "rcgen",
  "rustls",
@@ -3804,7 +3853,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.4",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

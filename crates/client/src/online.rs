@@ -12,11 +12,6 @@ use std::time::{Duration, Instant};
 /// The bay's own words of farewell come by another thread. They say more than ours, so they get this long.
 const LAST_WORDS: Duration = Duration::from_millis(600);
 
-/// Whether a host who hides their address hides those of their guests as well, and the screens may say so. That takes
-/// Lilypad 0.1.5: with 0.1.4 a guest's address is the guest's own business. Turn this on together with the new version,
-/// once a test has shown that it is true.
-pub const GUESTS_HIDDEN_TOO: bool = false;
-
 /// What there is to show. Nothing in here is an address.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct View {
@@ -27,15 +22,16 @@ pub struct View {
     pub host: Option<Host>,
     /// The code we came with, and how it goes.
     pub joined: Option<(String, Line)>,
-    /// The host of the bay we are about to join hides everybody's address, so there is nothing to choose. For Lilypad 0.1.5:
-    /// 0.1.4 cannot tell, so nothing sets this yet but the gallery.
-    pub host_hides: bool,
+    /// The last code we came with, if its host hides everybody's address: with that one there is nothing to choose.
+    pub host_hides: Option<String>,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Host {
     pub code: Option<String>, pub state: State, pub guests: Vec<Guest>,
     /// Newcomers may come in.
     pub open: bool,
+    /// Hosted without anybody seeing anybody's address. Only a server that sees to it lets us get `Online`.
+    pub hidden: bool,
     /// What came of the last thing the player did here.
     pub note: String,
 }
@@ -66,7 +62,7 @@ impl View {
 }
 
 /// `gone`: who was sent away, with the lines that nobody had signed in over yet just then.
-struct Hosted { hosting: Arc<Hosting>, door: GuestDoor, note: String, gone: Vec<(String, Vec<PeerId>)> }
+struct Hosted { hosting: Arc<Hosting>, hidden: bool, door: GuestDoor, note: String, gone: Vec<(String, Vec<PeerId>)> }
 struct Joined { joining: Joining, code: Code, told: bool, over: Option<Instant> }
 
 pub struct Online {
@@ -75,6 +71,8 @@ pub struct Online {
     lily: Option<Lilypad>,
     host: Option<Result<Hosted, String>>,
     joined: Option<Joined>,
+    /// The last code whose host hides everybody, as far as we have heard.
+    hiding: Option<Code>,
     /// Whether our router may be asked for a port, which only happens when we don't hide. From the next time on.
     pub ports: bool,
 }
@@ -111,7 +109,10 @@ pub fn words(e: &Error) -> String {
     match e {
         Error::CodeNotFound => "No bay is open under that code. Whoever hosts from the game has a new one each time, and may change it, so ask your friend for the latest. If it's that one, check the spelling.".into(),
         Error::NotUsed => "The bay gave your place away because your game had been quiet for too long. You can come back in with the same code.".into(),
-        Error::VersionMismatch { host } => match host.parse::<u32>() { Ok(v) if v > PROTOCOL_VERSION => NEWER.into(), Ok(v) if v < PROTOCOL_VERSION => OLDER.into(), _ => e.to_string() },
+        Error::VersionMismatch { host } => match host.parse::<u32>() { Ok(v) if v > PROTOCOL_VERSION => NEWER.into(), Ok(v) if v < PROTOCOL_VERSION => OLDER.into(),
+            // What a server says of a host who hides everybody, to games that could not.
+            _ if host.starts_with("newer") => NEWER.into(), _ => e.to_string() },
+        Error::ServerCannotHide => "The online server needs an update before it can hide everyone's IP address, so there is no code yet and nobody can join with one. Your bay goes on as before, and the game keeps trying.".into(),
         _ => e.to_string(),
     }
 }
@@ -120,7 +121,7 @@ impl Online {
     pub fn new() -> Online { Online::at(server_address()) }
     fn at(address: Option<String>) -> Online {
         let server = address.ok_or("Playing online with a code is not set up in this build.".to_string()).and_then(|a| a.parse().map_err(|e: Error| e.to_string()));
-        Online { server, lily: None, host: None, joined: None, ports: !cfg!(test) }
+        Online { server, lily: None, host: None, joined: None, hiding: None, ports: !cfg!(test) }
     }
 
     /// Kept for the rest of the program once there is one.
@@ -134,7 +135,7 @@ impl Online {
         Ok(lily)
     }
 
-    /// Put our bay online; `hidden`: never connect directly, so that no guest sees our internet address. `open` opens a door for guests in it, and only that one is passed on.
+    /// Put our bay online; `hidden`: nobody sees anybody's internet address, guests' included. `open` opens a door for guests in it, and only that one is passed on.
     pub fn host(&mut self, hidden: bool, open: impl FnOnce(Who) -> Result<GuestDoor, String>) {
         self.stop_hosting();
         self.host = Some(self.lily().and_then(|lily| {
@@ -143,7 +144,7 @@ impl Online {
             let hosting = Arc::new(lily.host(door.addr(), HostOptions { max_guests: places(), relay_only: hidden, ..Default::default() }));
             let own = Arc::downgrade(&hosting);
             door.host_from(move || Some(*own.upgrade()?.host_id()?.as_bytes()));
-            Ok(Hosted { hosting, door, note: String::new(), gone: vec![] })
+            Ok(Hosted { hosting, hidden, door, note: String::new(), gone: vec![] })
         }));
     }
     /// The door goes first, and guests with it, so that the bay's words to them still get through.
@@ -192,20 +193,28 @@ impl Online {
     pub fn set_open(&mut self, open: bool) { if let Some(Ok(h)) = &mut self.host { h.hosting.set_open(open); h.note.clear(); } }
 
     /// Look for the bay with this code. `arrived` tells when it is there, `ended` when it is not, or no longer.
-    /// `hidden`: never connect directly, so that the host does not see our internet address.
+    /// `hidden`: never connect directly, so that the host does not see our internet address. If the host hides everybody we
+    /// don't either, whatever we say here.
     pub fn join(&mut self, typed: &str, hidden: bool) -> Result<(), String> {
         self.joined = None;
         let code = typed.parse::<Code>().map_err(|e| e.to_string())?;
+        // The page has said so, and it stays true should the host have changed their mind since.
+        let hidden = hidden || self.hiding == Some(code);
         let joining = self.lily()?.join(&code.to_string(), JoinOptions { relay_only: hidden }).map_err(|e| e.to_string())?;
         self.joined = Some(Joined { joining, code, told: false, over: None });
         Ok(())
     }
     /// Once, as soon as there is a way.
     pub fn arrived(&mut self) -> Option<Way> {
+        self.hear();
         let j = self.joined.as_mut().filter(|j| !j.told)?;
         let (url, host) = (j.joining.url()?, j.joining.host_id()?);
         j.told = true;
         Some(Way::Code { host: *host.as_bytes(), url })
+    }
+    /// Whether the host hides everybody, which is known before there is a way, and remembered after it is over.
+    fn hear(&mut self) {
+        if let Some((j, yes)) = self.joined.as_ref().and_then(|j| Some((j, j.joining.relay_only()?))) { self.hiding = yes.then_some(j.code); }
     }
     /// It did not work, or it is over: why, and whether to offer another try. Whoever was sent away should not knock again.
     pub fn ended(&mut self) -> Option<(String, bool)> {
@@ -216,7 +225,7 @@ impl Online {
     }
 
     /// We have left the bay, and ours, if it was ours, has said its goodbyes.
-    pub fn leave(&mut self) { self.stop_hosting(); self.joined = None; }
+    pub fn leave(&mut self) { self.hear(); self.stop_hosting(); self.joined = None; }
     /// The program ends. Whoever is still connected to us learns of it now and not half a minute later.
     pub fn close(&mut self) {
         self.leave();
@@ -225,20 +234,20 @@ impl Online {
 
     pub fn view(&self, own: bool) -> View {
         let host = self.host.as_ref().map(|h| match h {
-            Err(why) => Host { code: None, state: State::Failed(why.clone()), guests: vec![], open: true, note: String::new() },
-            Ok(Hosted { hosting, door, note, .. }) => {
+            Err(why) => Host { code: None, state: State::Failed(why.clone()), guests: vec![], open: true, hidden: false, note: String::new() },
+            Ok(Hosted { hosting, hidden, door, note, .. }) => {
                 let players = door.players();
                 let mut guests: Vec<Guest> = hosting.peers().into_iter().map(|p| {
                     let (who, name) = players.iter().find(|i| i.from == p.stand_in_ip()).map_or_else(Default::default, |i| (i.key.clone(), i.name.clone()));
                     Guest { id: p.id.to_string(), who, name, line: Line::new(p.route, p.ping) }
                 }).collect();
                 guests.sort_by(|a, b| (a.name.is_empty(), &a.name).cmp(&(b.name.is_empty(), &b.name)));
-                let state = match hosting.status() { HostStatus::Starting => State::Starting, HostStatus::Online => State::Online, HostStatus::Retrying(e) => State::Retrying(e.to_string()), HostStatus::Failed(e) => State::Failed(e.to_string()) };
-                Host { code: hosting.code().map(|c| c.to_string()), state, guests, open: hosting.is_open(), note: note.clone() }
+                let state = match hosting.status() { HostStatus::Starting => State::Starting, HostStatus::Online => State::Online, HostStatus::Retrying(e) => State::Retrying(words(&e)), HostStatus::Failed(e) => State::Failed(words(&e)) };
+                Host { code: hosting.code().map(|c| c.to_string()), state, guests, open: hosting.is_open(), hidden: *hidden, note: note.clone() }
             }
         });
         let joined = self.joined.as_ref().and_then(|j| match j.joining.status() { JoinStatus::Connected { route, ping, .. } => Some((j.code.to_string(), Line::new(route, ping))), _ => None });
-        View { off: self.server.as_ref().err().cloned(), own, host, joined, host_hides: false }
+        View { off: self.server.as_ref().err().cloned(), own, host, joined, host_hides: self.hiding.map(|c| c.to_string()) }
     }
 }
 
@@ -316,12 +325,15 @@ mod tests {
         assert!(words(&Error::CodeNotFound).contains("new one each time"));
         assert!(words(&Error::NotUsed).contains("come back in"));
         assert_eq!(words(&Error::HostFull), Error::HostFull.to_string());
+        // Word for word what the server tells old games.
+        assert_eq!(words(&Error::VersionMismatch { host: "newer, please update yours".into() }), NEWER);
+        assert!(words(&Error::ServerCannotHide).contains("no code yet"));
     }
 
     #[test]
     fn a_trembling_ping_is_no_news() {
         let v = |ping, other, n: usize| View {
-            host: Some(Host { code: None, state: State::Online, open: true, note: String::new(), guests: [("a", ping), ("b", other)][..n].iter().map(|(i, p)| Guest { id: i.to_string(), who: String::new(), name: String::new(), line: Line { direct: true, ping: *p } }).collect() }),
+            host: Some(Host { code: None, state: State::Online, open: true, hidden: false, note: String::new(), guests: [("a", ping), ("b", other)][..n].iter().map(|(i, p)| Guest { id: i.to_string(), who: String::new(), name: String::new(), line: Line { direct: true, ping: *p } }).collect() }),
             joined: Some(("7K3M-QX9D".into(), Line { direct: false, ping })), ..Default::default()
         };
         assert_eq!(v(29, 95, 2).steadied(&v(23, 100, 2)), v(23, 100, 2));
@@ -549,6 +561,7 @@ mod tests {
             us.join(&online(&them), joining).unwrap();
             until(|| us.arrived());
             goes(|| us.view(false).joined.map(|j| j.1), joining, "joining");
+            assert_eq!(us.view(false).host_hides, None, "our own choice is not the host's");
             goes(|| guest(&them), joining, "joining, as the host sees it");
             us.leave();
             them.leave();
@@ -558,6 +571,78 @@ mod tests {
             until(|| them.arrived());
             goes(|| guest(&us), hosting, "hosting");
             goes(|| them.view(false).joined.map(|j| j.1), hosting, "hosting, as the guest sees it");
+            assert_eq!(us.view(true).host.unwrap().hidden, hosting);
+        }
+    }
+
+    /// A host who hides takes their guests along, who learn it before they are there and still know it afterwards.
+    #[test]
+    fn a_hiding_host_hides_the_guests() {
+        let (_rt, address) = pond();
+        let bay = bay();
+        let (mut host, mut guest) = (Online::at(Some(address.clone())), Online::at(Some(address)));
+        let online = |o: &Online| until(|| o.view(true).host.filter(|h| h.state == State::Online)?.code);
+        host.host(true, |who| bay.open_door(who).map_err(|e| e.to_string()));
+        let code = online(&host);
+        guest.join(&code.to_lowercase(), false).unwrap();
+        assert_eq!(guest.view(false).host_hides, None);
+        until(|| { guest.hear(); guest.view(false).host_hides.filter(|c| *c == code) });
+        until(|| guest.arrived());
+        goes(|| guest.view(false).joined.map(|j| j.1), true, "as the guest sees it");
+        goes(|| host.view(true).host?.guests.first().map(|g| g.line), true, "as the host sees it");
+        guest.leave();
+        assert_eq!(guest.view(false).host_hides, Some(code), "for the page for joining");
+        // Another host has nothing to do with it.
+        host.leave();
+        host.host(false, |who| bay.open_door(who).map_err(|e| e.to_string()));
+        guest.join(&online(&host), false).unwrap();
+        until(|| guest.arrived());
+        goes(|| guest.view(false).joined.map(|j| j.1), false, "");
+        assert_eq!(guest.view(false).host_hides, None);
+    }
+
+    /// With a server from before, hiding means no code rather than less hiding; and without hiding all is as it was.
+    #[test]
+    fn an_old_server_cannot_hide() {
+        let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap();
+        let old = rt.block_on(async {
+            for _ in 0..20 {
+                let c = lilypad_server_old::Config::new("127.0.0.1:0".parse().unwrap(), iroh_base::SecretKey::from_bytes(&[5; 32]));
+                if let Ok(s) = lilypad_server_old::Server::start(c).await { let a = s.address("127.0.0.1").to_string(); std::mem::forget(s); return a; }
+            }
+            panic!("no port is free")
+        });
+        let bay = bay();
+        let (mut host, mut guest) = (Online::at(Some(old.clone())), Online::at(Some(old)));
+        host.host(true, |who| bay.open_door(who).map_err(|e| e.to_string()));
+        let why = until(|| match host.view(true).host?.state { State::Retrying(why) => Some(why), _ => None });
+        assert_eq!(why, words(&Error::ServerCannotHide));
+        let end = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < end {
+            let h = host.view(true).host.unwrap();
+            assert!(h.code.is_none() && h.state != State::Online);
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(bay.is_running());
+        host.host(false, |who| bay.open_door(who).map_err(|e| e.to_string()));
+        guest.join(&until(|| host.view(true).host.filter(|h| h.state == State::Online)?.code), false).unwrap();
+        until(|| guest.arrived());
+    }
+
+    /// Games from before are not let in by a host who hides, and hear that they need an update; others take them as ever.
+    #[test]
+    fn an_old_guest_is_told_to_update() {
+        let (_rt, address) = pond();
+        let bay = bay();
+        let mut host = Online::at(Some(address.clone()));
+        let old = lilypad_old::Lilypad::new(lilypad_old::Config { server: address.parse().unwrap(), game: LILYPAD_GAME.into(), version: PROTOCOL_VERSION.to_string() }).unwrap();
+        old.set_port_mapping(false);
+        for hidden in [true, false] {
+            host.host(hidden, |who| bay.open_door(who).map_err(|e| e.to_string()));
+            let code = until(|| host.view(true).host.filter(|h| h.state == State::Online)?.code);
+            let joining = old.join(&code, lilypad_old::JoinOptions { relay_only: true }).unwrap();
+            let end = until(|| match joining.status() { lilypad_old::JoinStatus::Ended(e) => Some(Err(e.to_string())), lilypad_old::JoinStatus::Connected { .. } => Some(Ok(())), _ => None });
+            match end { Err(why) => assert!(hidden && why.contains("newer, please update yours"), "{why}"), Ok(()) => assert!(!hidden) }
         }
     }
 
@@ -575,7 +660,7 @@ mod tests {
                 let mut ws = tungstenite::accept(ear.accept().unwrap().0).unwrap();
                 ws.send(Message::Binary(Greeting::new([7; 16]).encode().into())).unwrap();
                 ws.read().unwrap();
-                ws.send(Message::Binary(encode(&ServerMsg::Welcome { you: 1, entity: 1, bay: "b".into(), save: Box::default(), world: Box::default() }).into())).unwrap();
+                ws.send(Message::Binary(encode(&ServerMsg::Welcome { you: 1, entity: 1, bay: "b".into(), save: Default::default(), world: Default::default() }).into())).unwrap();
                 ws
             };
             let mut ours = Online::at(Some(address.clone()));

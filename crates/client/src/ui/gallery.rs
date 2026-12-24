@@ -191,8 +191,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("title_join_code", |u, _| { u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("", "")); }),
     ("title_host_hidden", |u, _| { u.core.book.hide_hosting = true; at_title(u, title::Mode::Host); }),
     ("title_join_hidden", |u, _| { u.core.book.hide_joining = true; u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("", "")); }),
-    // For Lilypad 0.1.5: `View::host_hides`.
-    ("title_join_host_hides", |u, _| { u.core.online.host_hides = true; u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("7K3M-QX9D", "")); }),
+    ("title_join_host_hides", |u, _| { u.core.online.host_hides = Some("7K3M-QX9D".into()); u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("7K3M-QX9D", "")); }),
     ("title_join_was_hidden", |u, _| { for s in &mut u.core.book.servers { s.hidden = s.code; } u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("", "")); }),
     ("title_join_again", |u, _| { u.core.tried = Some(super::kit::Tried { code: "7K3M-QX9E".into(), password: "sunbeam".into(), hidden: false }); u.set_phase(super::Phase::Failed(crate::online::words(&lilypad::Error::CodeNotFound))); }),
     ("title_join_no_address", |u, _| { u.phase = super::Phase::Title; let t = title::Title::at(title::Mode::Join).misplaced("7K3M-QX9D", &mut u.core); open(u, t); }),
@@ -201,6 +200,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("title_creator", |u, _| at_title(u, title::Mode::Creator)),
     ("connecting", |u, _| { u.phase = super::Phase::Title; open(u, title::Connecting { what: "Rowing across to Dassie Bay".into() }); }),
     ("connecting_code", |u, _| { u.phase = super::Phase::Title; open(u, title::Connecting { what: "Looking for the bay with that code...".into() }); }),
+    ("connecting_hidden", |u, _| { u.phase = super::Phase::Title; u.core.online.host_hides = Some("7K3M-QX9D".into()); u.core.tried = Some(super::kit::Tried { code: "7K3M-QX9D".into(), password: String::new(), hidden: false }); open(u, title::Connecting { what: "Crossing the water...".into() }); }),
     ("failed_code", |u, _| { u.phase = super::Phase::Title; (u.core.retry, u.core.tried) = (Some(super::UiAction::Leave), Some(super::kit::Tried { code: "7K3M-QX9D".into(), password: String::new(), hidden: false })); open(u, title::Failed { why: crate::online::words(&lilypad::Error::CodeNotFound) }); }),
     ("failed_version", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: crate::online::words(&lilypad::Error::VersionMismatch { host: "7".into() }) }); }),
     ("reconnecting", |u, _| open(u, title::Reconnecting { attempt: 3 })),
@@ -271,6 +271,10 @@ const SHOTS: &[(&str, Setup)] = &[
     ("title_join_secret", |u, _| { u.core.settings.hide_codes = true; u.phase = super::Phase::Title; open(u, title::Title::at(title::Mode::Join).typed("7K3M-QX9D", "")); }),
     ("online_hidden", |u, _| { u.core.online.own = true; u.core.book.hide_hosting = true; open(u, OnlineScreen); }),
     ("failed_sent_away", |u, _| { u.phase = super::Phase::Title; open(u, title::Failed { why: lilypad::Error::Kicked.to_string() }); }),
+    ("online_hidden_alone", |u, _| { let mut v = online(Some(State::Online), vec![]); if let Some(h) = &mut v.host { h.hidden = true; } u.core.online = v; open(u, OnlineScreen); }),
+    ("online_hidden_guests", |u, _| { let mut v = online(Some(State::Online), sample_guests(3)); if let Some(h) = &mut v.host { h.hidden = true; for g in &mut h.guests { g.line.direct = false; } } u.core.online = v; open(u, OnlineScreen); }),
+    ("online_cannot_hide", |u, _| { let mut v = online(Some(State::Retrying(crate::online::words(&lilypad::Error::ServerCannotHide))), vec![]); if let Some(h) = &mut v.host { (h.code, h.hidden) = (None, true); } u.core.online = v; open(u, OnlineScreen); }),
+    ("players_cannot_hide", |u, _| { let mut v = online(Some(State::Retrying(crate::online::words(&lilypad::Error::ServerCannotHide))), vec![]); if let Some(h) = &mut v.host { (h.code, h.hidden) = (None, true); } u.core.online = v; open(u, Players); }),
     ("online_retrying", |u, _| { u.core.online = online(Some(State::Retrying(lilypad::Error::ServerUnreachable.to_string())), sample_guests(2)); open(u, OnlineScreen); }),
     ("online_failed", |u, _| { u.core.online = online(Some(State::Failed(lilypad::Error::ServerNotTrusted.to_string())), vec![]); open(u, OnlineScreen); }),
     ("hud_code", |u, s| { u.said_code = None; u.set_online(online(Some(State::Online), vec![]), s); }),
@@ -423,7 +427,7 @@ fn focused(u: &Ui) -> String { u.root.get_viewport().and_then(|v| v.gui_get_focu
 
 fn online(state: Option<State>, guests: Vec<Guest>) -> View {
     let code = !matches!(state, None | Some(State::Starting | State::Failed(_)));
-    View { off: None, own: state.is_some(), host: state.map(|state| Host { code: code.then(|| "7K3M-QX9D".into()), state, guests, open: true, note: String::new() }), joined: None, host_hides: false }
+    View { off: None, own: state.is_some(), host: state.map(|state| Host { code: code.then(|| "7K3M-QX9D".into()), state, guests, open: true, hidden: false, note: String::new() }), joined: None, host_hides: None }
 }
 fn offline(u: &mut Ui) { u.core.online = View { off: Some("Playing online with a code is not set up in this build.".into()), ..Default::default() }; }
 fn sample_guests(n: u32) -> Vec<Guest> { (0..n).map(|i| Guest { id: i.to_string(), who: String::new(), name: ["Maximilian", "Nia", ""][i as usize % 3].into(), line: Line { direct: i % 3 != 1, ping: 23 + i * 61 } }).collect() }

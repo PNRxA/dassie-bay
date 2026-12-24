@@ -87,7 +87,8 @@ was built with the address of a [Lilypad](https://github.com/PNRxA/lilypad) serv
 The same window sends a guest away for good, changes the code and closes the bay to newcomers. The code is a new one each time you host.
 If others can watch your screen, *Hide code* keeps it out of sight there; *Copy code* still works.
 You and your friends' computers see each other's internet addresses, and your games may ask your routers to open a port for this. The switch
-*Hide my IP address (slower)* prevents both on your side. There is one for hosting and one for joining, and each remembers what you chose.
+*Hide my IP address (slower)* prevents both on your side. There is one for hosting and one for joining, and each remembers what you chose. The one for
+hosting hides your friends' addresses as well, and friends whose game is older than 0.2.1 then have to update before they can join.
 Set it before you open the bay, or before you join; to change it later, stop hosting and start again.
 
 **Host by address.** Choose *Host with friends* and *By address*, pick a port and, if you like, a password. The screen shows the address for friends on

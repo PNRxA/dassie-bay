@@ -150,9 +150,10 @@ impl Title {
     }
     /// Another code or address. The dots below belong to the one they were kept with, and go when it does.
     fn set_place(&mut self, code: bool, to: String, cx: &mut Cx) {
-        let old = self.visit_password(code, cx);
+        let hides = |s: &Title, cx: &Cx| code && cx.host_hides(s.code.as_deref().unwrap_or(""));
+        let old = (self.visit_password(code, cx), hides(self, cx));
         *(if code { &mut self.code } else { &mut self.address }) = Some(to);
-        if old != self.visit_password(code, cx) { cx.dirty = true; }
+        if old != (self.visit_password(code, cx), hides(self, cx)) { cx.dirty = true; }
     }
     /// All of what was copied; the code may be somewhere in it.
     fn paste(&mut self, all: &str, cx: &mut Cx) {
@@ -295,7 +296,7 @@ impl Title {
             body.push(label_row("Code", row_of(3, vec![entry_with(self.code.as_deref().unwrap_or(""), "7K3M-QX9D", 40, cx.settings.hide_codes, |s: &mut Title, cx, v| s.set_place(true, v, cx), go).key("code").first().grow(), paste]).grow()));
             password = entry_with(&self.visit_password(true, cx), "If they set one", 32, true, |s: &mut Title, _, v| s.join_password = Some(v), go);
             visit = primary("Visit", go);
-            hide = Some(screens::hide_joining::<Title>(cx));
+            hide = Some(screens::hide_joining::<Title>(self.code.as_deref().unwrap_or(""), cx));
         } else {
             if self.address.is_none() { self.address = Some(recent.first().map_or(String::new(), |s| s.address.clone())); }
             let addr = self.address.clone().unwrap_or_default();
@@ -431,7 +432,9 @@ pub struct Connecting { pub what: String }
 impl Screen for Connecting {
     fn window(&self) -> Window { Window::Connecting }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
-        let body = col_of(8, vec![hc(&self.what, col::WOOD).center(), swimmer(180.0).center(), button("Never mind", |s: &mut Connecting, cx| s.back(cx)).center()]);
+        let mut body = vec![hc(&self.what, col::WOOD).center(), swimmer(180.0).center(), button("Never mind", |s: &mut Connecting, cx| s.back(cx)).center()];
+        if cx.tried.as_ref().is_some_and(|t| cx.host_hides(&t.code)) { body.insert(1, para_c(screens::HOST_HIDES, wide(230.0), col::INK).center()); }
+        let body = col_of(8, body);
         overlay(scene::starter_cast(cx.book.created.then_some(&cx.book.profile.appearance)), vec![centred(boxed("panel", margin(10, 6, body)))])
     }
     fn back(&mut self, cx: &mut Cx) { cx.act(UiAction::Leave); }
@@ -581,6 +584,23 @@ mod tests {
         assert!(!cx.hides_joining() && !cx.book.hide_joining);
         cx.flip_joining();
         assert!(cx.hides_joining() && cx.book.hide_joining && !cx.book.hide_hosting);
+    }
+    /// A host who hides everybody decides for their own code, and nothing of it is taken for our choice.
+    #[test]
+    fn what_the_host_hides_is_not_our_choice() {
+        let (s, mut core) = (Default::default(), core());
+        let mut cx = Cx { s: &s, core: &mut core };
+        cx.book.joined_by_code(PIPS, "", "Pip's", "aa", false);
+        cx.online.host_hides = Some(PIPS.into());
+        let mut t = Title::default();
+        t.set_place(true, " 7k3mqx9d".into(), &mut cx);
+        assert!(cx.host_hides(t.code.as_deref().unwrap()) && cx.dirty, "the box is locked at once");
+        cx.dirty = false;
+        t.join_code(PIPS, String::new(), false, &mut cx);
+        assert!(matches!(cx.actions.pop(), Some(UiAction::Join { to: To::Code { hidden: false, .. }, .. })));
+        assert!(!cx.hides_joining() && !cx.book.hide_joining && !cx.book.hide_hosting && !cx.book.servers[0].hidden);
+        t.set_place(true, "7K3M-QX9E".into(), &mut cx);
+        assert!(!cx.host_hides("7K3M-QX9E") && cx.dirty, "and free again for another code");
     }
     #[test]
     fn the_server_grants_every_hat_on_offer() {
