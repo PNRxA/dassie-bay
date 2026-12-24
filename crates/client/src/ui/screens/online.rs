@@ -19,12 +19,25 @@ pub fn state_word(h: &Host, by_address: bool) -> (&'static str, Color) {
         State::Failed(_) => ("Not online", col::RED),
     }
 }
-/// "The host can see your internet address", and what to do about it.
-pub fn hide_address<S: Screen>(who: &str, cx: &Cx) -> Gd<Control> {
-    let on = cx.book.hide_address;
-    let flip = move |_: &mut S, cx: &mut Cx| { cx.book.hide_address = !on; cx.book.save(); cx.sfx("ui_click"); cx.dirty = true; };
-    let words = if on { "Your internet address stays hidden. It can be slower.".to_string() } else { format!("{who} see your internet address. Hide it?") };
-    row_of(6, vec![toggle(on, flip).key("hide").mid(), t(&words).mid()])
+/// The same words wherever one hosts or joins; each is a choice of its own.
+fn hide_ip<S: Screen>(on: bool, locked: bool, more: &str, flip: impl Fn(&mut S, &mut Cx) + 'static) -> Gd<Control> {
+    let mut switch = toggle(on, flip).key("hide").mid().off(locked);
+    // It cannot be moved, but one still sees which way it is.
+    if locked { switch.add_theme_stylebox_override("disabled", &flat(col::LEAF, col::FAINT, [1; 4], 4, (0.0, 0.0))); }
+    let mut rows = vec![row_of(6, vec![switch, t("Hide my IP address (slower)").mid()])];
+    if !more.is_empty() { rows.push(para(more, wide(270.0), col::SOFT)); }
+    col_of(2, rows)
+}
+/// Where one hosts: from guests, the next time we go online.
+pub fn hide_hosting<S: Screen>(cx: &Cx) -> Gd<Control> {
+    let on = cx.book.hide_hosting;
+    let more = if crate::online::GUESTS_HIDDEN_TOO { "Your friends' addresses are hidden too." } else { "Your friends choose for themselves when they join." };
+    hide_ip::<S>(on, false, more, move |_, cx| { cx.book.hide_hosting = !on; cx.book.save(); cx.sfx("ui_click"); cx.dirty = true; })
+}
+/// Where one joins: from the host.
+pub fn hide_joining<S: Screen>(cx: &Cx) -> Gd<Control> {
+    let locked = cx.online.host_hides;
+    hide_ip::<S>(cx.hides_joining(), locked, if locked { "This host hides everyone's IP address." } else { "" }, |_, cx| { cx.flip_joining(); cx.book.save(); cx.sfx("ui_click"); cx.dirty = true; })
 }
 /// A code as it may be seen on this screen.
 pub fn shown_code(code: &str, s: &crate::ui::Settings) -> String { if s.hide_codes { "Hidden".into() } else { code.into() } }
@@ -48,7 +61,7 @@ impl Screen for OnlineScreen {
         let Some(h) = cx.online.host.clone() else {
             rows.push(para("Friends can join you here with a short code, from wherever they are. The game may ask your router to let them in.", w, col::INK));
             if let Some(why) = &cx.online.off { rows.push(para(why, w, col::SOFT)); }
-            else { rows.push(hide_address::<OnlineScreen>("Friends who join can", cx)); rows.push(hide_codes::<OnlineScreen>(cx)); }
+            else { rows.push(hide_hosting::<OnlineScreen>(cx)); rows.push(hide_codes::<OnlineScreen>(cx)); }
             rows.push(row_of(4, vec![primary("Host online", |_: &mut OnlineScreen, cx| { cx.act(UiAction::HostOnline); }).key("go").first().grow().off(cx.online.off.is_some()), close()]));
             return centred(window::<OnlineScreen>(300.0, 0.0, "icon_friends", "Playing online", vec![], col_of(7, rows)));
         };

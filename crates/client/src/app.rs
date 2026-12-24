@@ -172,7 +172,7 @@ impl App {
                         // Each bay of ours has an entry of its own.
                         let at = if self.visit.place == HERE { format!("{HERE} ({bay})") } else { self.visit.place.clone() };
                         self.known.remember(&at, id, bay);
-                        if let (To::Code(code), true) = (&self.visit.to, self.phase != Phase::Playing) { let (c, w, h) = (code.clone(), self.visit.password.clone(), self.visit.host.clone()); self.ui.as_mut().expect("ready ran").came_by_code(&c, &w, bay, &h); }
+                        if let (To::Code { code, hidden }, true) = (&self.visit.to, self.phase != Phase::Playing) { let (c, w, h, hidden) = (code.clone(), self.visit.password.clone(), self.visit.host.clone(), *hidden); self.ui.as_mut().expect("ready ran").came_by_code(&c, &w, bay, &h, hidden); }
                     }
                     self.state.apply(&m);
                     #[cfg(debug_assertions)]
@@ -195,7 +195,7 @@ impl App {
                 NetEvent::Failed(reason) => { self.leave_and_tell(); self.set_phase(Phase::Failed(reason)); }
                 NetEvent::Met(bay) => self.visit.bay = Some(bay),
                 NetEvent::Doubt(bay, d) => {
-                    let words = d.words(matches!(self.visit.to, To::Code(_)));
+                    let words = d.words(matches!(self.visit.to, To::Code { .. }));
                     let then = UiAction::JoinAnyway { to: self.visit.to.clone(), password: self.visit.password.clone(), profile: self.profile.clone(), place: self.visit.place.clone(), bay };
                     self.leave_and_tell();
                     self.set_phase(Phase::Title);
@@ -212,7 +212,7 @@ impl App {
             UiAction::StartLocal { bay, file, public, port, password, profile, online } => { self.start_local(bay, file, public, port, password, profile); self.go_online = online && self.local.is_some(); }
             UiAction::Join { to, password, profile } => self.join(to, password, profile),
             UiAction::JoinAnyway { to, password, profile, place, bay } => { self.known.remember(&place, &bay, ""); self.join(to, password, profile); }
-            UiAction::JoinNewHost { code, profile } => { self.ui().forget_code(&code); self.join(To::Code(code), String::new(), profile); }
+            UiAction::JoinNewHost { code, hidden, profile } => { self.ui().forget_code(&code, hidden); self.join(To::Code { code, hidden }, String::new(), profile); }
             UiAction::HostOnline => self.host_online(),
             UiAction::StopOnline => { self.online.stop_hosting(); self.glance = 0.0; }
             UiAction::SendAway(g) => { self.online.remove(&g); self.glance = 0.0; }
@@ -251,13 +251,12 @@ impl App {
     fn join(&mut self, to: To, password: String, profile: Profile) {
         self.leave_and_tell();
         self.visit.to = to.clone();
-        self.online.hide = self.ui().hides_address();
         let sorry = match to {
             To::Address(a) => match parse_address(&a) {
                 Ok(url) => { self.set_phase(Phase::Connecting("Crossing the water...".into())); return self.connect(Way::Address(url), password, profile); }
                 Err(e) => e,
             },
-            To::Code(c) => match self.online.join(&c) {
+            To::Code { code, hidden } => match self.online.join(&code, hidden) {
                 // On to `pump_online`.
                 Ok(()) => { self.set_phase(Phase::Connecting("Looking for the bay with that code...".into())); self.knocking = Some((password, profile)); return; }
                 Err(e) => e,
@@ -282,13 +281,13 @@ impl App {
     fn pump_online(&mut self, dt: f64) {
         if let Some(way) = self.online.arrived() && let Some((password, profile)) = self.knocking.take() {
             if let Way::Code { host, .. } = &way { self.visit.host = to_hex(host); }
-            let known = if let To::Code(code) = &self.visit.to { let c = code.clone(); let h = self.visit.host.clone(); self.ui().other_host(&c, &h).map(|was| (c, was)) } else { None };
-            if let Some((code, was)) = known {
+            let known = if let To::Code { code, hidden } = &self.visit.to { let (c, hidden) = (code.clone(), *hidden); let h = self.visit.host.clone(); self.ui().other_host(&c, &h).map(|was| (c, hidden, was)) } else { None };
+            if let Some((code, hidden, was)) = known {
                 let words = online::other_host_words(&was);
                 self.leave_and_tell();
                 self.set_phase(Phase::Title);
                 if self.script.on { self.script.failed = true; godot_error!("script: not in the bay: {words}"); }
-                self.ui().ask("Is this the right bay?", &words, "Go in", UiAction::JoinNewHost { code, profile });
+                self.ui().ask("Is this the right bay?", &words, "Go in", UiAction::JoinNewHost { code, hidden, profile });
             } else {
                 self.set_phase(Phase::Connecting("Crossing the water...".into()));
                 self.connect(way, password, profile);
@@ -311,9 +310,9 @@ impl App {
     }
     /// Friends get a door of their own; the one we came in by is never passed on.
     fn host_online(&mut self) {
-        self.online.hide = self.ui().hides_address();
+        let hidden = self.ui().hides().0;
         let Some(l) = &self.local else { return };
-        self.online.host(|who| l.open_door(who));
+        self.online.host(hidden, |who| l.open_door(who));
         self.glance = 0.0;
     }
 
@@ -357,7 +356,7 @@ impl App {
             if let Some(w) = &mut self.world { w.preview(&mut self.state, &c.over, &p); }
             self.set_phase(Phase::Playing);
         } else if let Some(a) = c.join { self.join(To::Address(a), c.password, p); }
-        else if let Some(a) = c.join_code { match online::read_code(&a) { Ok(a) => self.join(To::Code(a), c.password, p), Err(e) => self.set_phase(Phase::Failed(e)) } }
+        else if let Some(a) = c.join_code { match online::read_code(&a) { Ok(code) => { let hidden = self.ui().hides().1; self.join(To::Code { code, hidden }, c.password, p) }, Err(e) => self.set_phase(Phase::Failed(e)) } }
         else if c.solo { let bay = c.save.unwrap_or_else(|| "Dassie Bay".into()); let file = crate::local::file_of(&bay); self.start_local(bay, file, c.host, 0, c.password, p); self.go_online = c.host_online && self.local.is_some(); }
     }
 }

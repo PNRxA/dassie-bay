@@ -4,7 +4,7 @@
 use super::Profile;
 use crate::config::real;
 use crate::disk::{self, Read};
-use godot::classes::{Os, Time};
+use godot::classes::Os;
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +19,8 @@ pub struct Server {
     pub address: String, pub password: String, pub played: u64,
     /// `address` is a code, and this was the bay's name, and the public key of whoever hosted it.
     pub code: bool, pub bay: String, pub host: String,
+    /// With a code: we came with our internet address hidden, and will again.
+    pub hidden: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -33,7 +35,12 @@ pub struct Book {
     pub host_password: String,
     /// The last time we hosted it was by address, although a code would have been possible.
     pub host_by_address: bool,
-    /// Playing with a code: go by way of the online server only, so that nobody sees our internet address.
+    /// Playing with a code, each for itself: go by way of the online server only, so that nobody at the other end sees our
+    /// internet address.
+    pub hide_hosting: bool,
+    pub hide_joining: bool,
+    /// Both of them in one, up to 0.2.0. Only read, never written.
+    #[serde(skip_serializing)]
     pub hide_address: bool,
     /// 0: from before the usual port changed, when 7777 stood in the field unasked.
     #[serde(default)]
@@ -44,7 +51,7 @@ pub struct Book {
 }
 impl Default for Book {
     fn default() -> Self {
-        Book { profile: Default::default(), created: false, bays: vec![], servers: vec![], host_port: dassie_shared::DEFAULT_PORT, host_password: String::new(), host_by_address: false, hide_address: false, edition: EDITION, fake: false }
+        Book { profile: Default::default(), created: false, bays: vec![], servers: vec![], host_port: dassie_shared::DEFAULT_PORT, host_password: String::new(), host_by_address: false, hide_hosting: false, hide_joining: false, hide_address: false, edition: EDITION, fake: false }
     }
 }
 const EDITION: u8 = 1;
@@ -54,7 +61,7 @@ const CODES: usize = 3;
 /// The usual port, once.
 pub const OLD_PORT: u16 = 7777;
 
-pub fn unix_now() -> u64 { Time::singleton().get_unix_time_from_system() as u64 }
+pub fn unix_now() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
 
 impl Book {
     /// Bring a book from an earlier version up to date.
@@ -62,18 +69,24 @@ impl Book {
         // Nobody typed that: it was what the field said by itself. Addresses of friends were typed; `net.rs` finds those that moved.
         if self.edition == 0 && self.host_port == OLD_PORT { self.host_port = dassie_shared::DEFAULT_PORT; }
         self.edition = EDITION;
+        // Whoever was hidden stays hidden, whatever they do next.
+        if std::mem::take(&mut self.hide_address) {
+            (self.hide_hosting, self.hide_joining) = (true, true);
+            for s in self.servers.iter_mut().filter(|s| s.code) { s.hidden = true; }
+        }
         self
     }
+    fn whole(t: &str) -> Option<Book> { serde_json::from_str(t).ok() }
+    /// One bad entry must not cost the others.
+    fn pieces(t: &str) -> Option<Book> {
+        let v: serde_json::Value = serde_json::from_str(t).ok()?;
+        fn field<T: serde::de::DeserializeOwned>(v: &serde_json::Value) -> Option<T> { serde_json::from_value(v.clone()).ok() }
+        fn list<T: serde::de::DeserializeOwned>(v: &serde_json::Value) -> Vec<T> { v.as_array().into_iter().flatten().filter_map(field).collect() }
+        let yes = |name: &str| field(&v[name]).unwrap_or_default();
+        Some(Book { created: field(&v["created"])?, hide_hosting: yes("hide_hosting"), hide_joining: yes("hide_joining"), hide_address: yes("hide_address"), profile: field(&v["profile"]).unwrap_or_default(), bays: list(&v["bays"]), servers: list(&v["servers"]), edition: field(&v["edition"]).unwrap_or_default(), ..Default::default() })
+    }
     pub fn load() -> Book {
-        let whole = |t: &str| serde_json::from_str::<Book>(t).ok();
-        // One bad entry must not cost the others.
-        let pieces = |t: &str| {
-            let v: serde_json::Value = serde_json::from_str(t).ok()?;
-            fn field<T: serde::de::DeserializeOwned>(v: &serde_json::Value) -> Option<T> { serde_json::from_value(v.clone()).ok() }
-            fn list<T: serde::de::DeserializeOwned>(v: &serde_json::Value) -> Vec<T> { v.as_array().into_iter().flatten().filter_map(field).collect() }
-            Some(Book { created: field(&v["created"])?, profile: field(&v["profile"]).unwrap_or_default(), bays: list(&v["bays"]), servers: list(&v["servers"]), edition: field(&v["edition"]).unwrap_or_default(), ..Default::default() })
-        };
-        let mut book = match disk::read(&real(PATH), whole, pieces) {
+        let mut book = match disk::read(&real(PATH), Book::whole, Book::pieces) {
             Ok(Read::Good(b) | Read::Rescued(b)) => b.renewed(),
             Ok(_) => Book::default(),
             Err(e) => { godot_warn!("{PATH}: {e}"); Book { fake: true, ..Default::default() } }
@@ -126,8 +139,8 @@ impl Book {
         self.save();
     }
     /// Once we were let in: a code that was typed wrong, or is of no use any more, is not worth keeping.
-    pub fn joined_by_code(&mut self, code: &str, password: &str, bay: &str, host: &str) {
-        self.note(Server { address: code.into(), password: password.into(), played: unix_now(), code: true, bay: bay.into(), host: host.into() });
+    pub fn joined_by_code(&mut self, code: &str, password: &str, bay: &str, host: &str, hidden: bool) {
+        self.note(Server { address: code.into(), password: password.into(), played: unix_now(), code: true, bay: bay.into(), host: host.into(), hidden });
         self.save();
     }
     fn note(&mut self, new: Server) {
@@ -190,6 +203,31 @@ mod tests {
         // From now on 7777 is there because somebody wanted it.
         let chosen = serde_json::to_string(&Book { host_port: 7777, ..old }).unwrap();
         assert_eq!(read(&chosen).host_port, 7777);
+    }
+    /// `testdata/address_book_0.2.0.json` is what 0.2.0 wrote.
+    #[test]
+    fn whoever_hid_stays_hidden() {
+        const OLD: &str = include_str!("testdata/address_book_0.2.0.json");
+        let choices = |b: &Book| (b.hide_hosting, b.hide_joining, b.servers.iter().map(|s| s.hidden).collect::<Vec<_>>());
+        assert!(OLD.contains(r#""hide_address": true"#));
+        let hidden = Book::whole(OLD).unwrap().renewed();
+        assert_eq!(choices(&hidden), (true, true, vec![true, false]), "both, and the bay behind the code; an address hides nothing");
+        assert_eq!((hidden.servers[0].bay.as_str(), hidden.host_password.as_str(), hidden.created), ("Turnip Cove", "pond", true), "the rest is as it was");
+        // The same from a damaged file, which is read piece by piece.
+        let damaged = OLD.replace(r#""host_password": "pond""#, r#""host_password": 5"#);
+        assert!(damaged != OLD && Book::whole(&damaged).is_none());
+        assert_eq!(choices(&Book::pieces(&damaged).unwrap().renewed()), (true, true, vec![true, false]));
+        // Off, or never asked.
+        for t in [OLD.replace(r#""hide_address": true"#, r#""hide_address": false"#), "{}".into()] {
+            let b = Book::whole(&t).unwrap().renewed();
+            assert!(!b.hide_hosting && !b.hide_joining && b.servers.iter().all(|s| !s.hidden));
+        }
+        // Once only: from now on each goes its own way, over any number of starts.
+        for (hosting, joining) in [(true, false), (false, true), (false, false)] {
+            let text = serde_json::to_string(&Book { hide_hosting: hosting, hide_joining: joining, ..hidden.clone() }).unwrap();
+            assert!(!text.contains("hide_address"));
+            for b in [Book::whole(&text), Book::pieces(&text)] { assert_eq!(choices(&b.unwrap().renewed()), (hosting, joining, vec![true, false])); }
+        }
     }
     #[test]
     fn codes_come_and_go_and_addresses_stay() {

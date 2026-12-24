@@ -148,8 +148,8 @@ pub struct Core {
     pub online: crate::online::View,
     /// The last way we tried to get into a bay.
     pub retry: Option<UiAction>,
-    /// The code and password we last tried in vain, to be put right.
-    pub tried: Option<(String, String)>,
+    /// What we last tried in vain, to be put right.
+    pub tried: Option<Tried>,
     /// The title screen opens where they are typed.
     pub to_code: bool,
     /// Players who asked to trade and have not been answered.
@@ -168,22 +168,32 @@ impl Core {
     pub fn attempt(&mut self, a: UiAction) {
         (self.hosting, self.tried) = match &a {
             UiAction::StartLocal { public: true, port, password, .. } => (Some((*port, password.clone())), None),
-            UiAction::Join { to: To::Code(code), password, .. } => (None, Some((code.clone(), password.clone()))),
+            UiAction::Join { to: To::Code { code, hidden }, password, .. } => (None, Some(Tried { code: code.clone(), password: password.clone(), hidden: *hidden })),
             _ => (None, None),
         };
         self.retry = Some(a.clone());
         self.actions.push(a);
+    }
+    /// Whether the page for joining says that our address is hidden. A bay we tried to get back into hidden is still on it.
+    pub fn hides_joining(&self) -> bool { self.online.host_hides || self.book.hide_joining || self.tried.as_ref().is_some_and(|t| t.hidden) }
+    pub fn flip_joining(&mut self) {
+        self.book.hide_joining = !self.hides_joining();
+        if let Some(t) = &mut self.tried { t.hidden = self.book.hide_joining; }
     }
     /// The password we have for exactly this code or address, however it is typed. For a code we just tried in vain it is the
     /// one we tried it with.
     pub fn password_for(&self, code: bool, typed: &str) -> String {
         if !code { return self.book.password_for(typed); }
         match &self.tried {
-            Some((c, p)) if crate::online::read_code(typed).as_ref() == Ok(c) => p.clone(),
+            Some(t) if crate::online::read_code(typed).as_ref() == Ok(&t.code) => t.password.clone(),
             _ => self.book.password_for_code(typed),
         }
     }
 }
+
+/// A code that did not get us in, with what we tried it with.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tried { pub code: String, pub password: String, pub hidden: bool }
 
 /// Somebody would like to trade.
 pub struct Ask { pub from: PlayerId, pub name: String, pub until: f64 }

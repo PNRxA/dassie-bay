@@ -1,0 +1,43 @@
+{
+  "profile": {
+    "name": "Pebble",
+    "appearance": {
+      "species": "dinosaur",
+      "palette": 0,
+      "wearing": {}
+    },
+    "key": "",
+    "token": ""
+  },
+  "created": true,
+  "bays": [
+    {
+      "name": "Dassie Bay",
+      "played": 1766000000,
+      "file": "dassie-bay.db"
+    }
+  ],
+  "servers": [
+    {
+      "address": "7K3M-QX9D",
+      "password": "sunbeam",
+      "played": 1766000000,
+      "code": true,
+      "bay": "Turnip Cove",
+      "host": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+    },
+    {
+      "address": "play.example.org",
+      "password": "",
+      "played": 1765000000,
+      "code": false,
+      "bay": "",
+      "host": ""
+    }
+  ],
+  "host_port": 7345,
+  "host_password": "pond",
+  "host_by_address": false,
+  "hide_address": true,
+  "edition": 1
+}
