@@ -173,6 +173,7 @@ impl Screen for SettingsScreen {
                 flip("Tap to run", &format!("{} once to run, once more to walk", { let k = keys::cap("run", false); if k.is_empty() { "press".into() } else { k } }), s.tap_run, |s| s.tap_run = !s.tap_run),
                 flip("Always run", "the run key then walks", s.always_run, |s| s.always_run = !s.always_run),
                 flip("Gentle minigames", "slower fish, kinder songs", s.gentle_minigames, |s| s.gentle_minigames = !s.gentle_minigames),
+                flip("Neighbours talk among themselves", "words over their heads", s.neighbours_talk, |s| s.neighbours_talk = !s.neighbours_talk),
                 flip("Hide codes", "when others can watch your screen", s.hide_codes, |s| s.hide_codes = !s.hide_codes),
             ]),
             Tab::Controls => {
