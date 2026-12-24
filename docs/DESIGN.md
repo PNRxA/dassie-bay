@@ -125,16 +125,18 @@ tile** (object footprint goes right and up).
   frames by exchanging the colours that are the piece's paint (`tools/art/items/furniture_paint.py`); same size, same anchor.
 - `crops`: `<crop id>_<stage>` 16x24 (stage 0 = sprout seeds .. last ripe), `soil_dry`, `soil_wet`.
 - `critters`: bugs in world `bug_<id>` (n=2, fps 6), critters `<id>` (n=2..4), companions `<id>_down|_up|_side`
-  (n=4, side faces right), `fish_shadow_small|big`, `dig_spot`.
+  (n=4, side faces right), `<id>_trick_1|_2` (n=4, 40x32) and `<id>_sleep` (n=2); the ghosts of the kopje `ghost_stig|ghost_third_<down|up|side>` and `ghost_third_wave`,
+  `fish_shadow_small|big`, `dig_spot`.
   Fish that drift under water are `bug_<id>` too. The herd: `herd_<kind>_<coat>_<down|up|side>` and `herd_<kind>_<coat>_baby_<dir>`, coat 0..5 as in `content/herd`
   (n=4, side faces right).
   Here `ox,oy` = where the creature touches the ground (fliers have `oy` below the sprite, so they hover); draw at the entity's position.
 - `ui`: 9-slice panels and widgets: `panel` (24x24, 8 px corners), `panel_dark`, `button`, `button_hover`,
   `button_pressed`, `slot`, `slot_selected`, `bubble` (dialogue), `nameplate`, `bar_bg`, `bar_fill`, `heart_full|half|empty`, `star`,
   `cursor`, `icon_<bag|quest|map|craft|friends|museum|mail|settings|camera|chat|emote|home|clock|pebble|sunstone|fish|bug|fossil|shell|mineral|relic>`,
-  `weather_<weather>`, `season_<season>`, `buff_<kind>`, `skill_<skill>`, `emote_<emote>`, `icon_ranch`, `icon_treasure`, `icon_<favour|album|today|tea|paint>`, `stamp_0..7` (visitors' book), `marker_quest|marker_done|marker_birthday`,
+  `weather_<weather>`, `season_<season>`, `buff_<kind>`, `skill_<skill>`, `emote_<emote>`, `icon_ranch`, `icon_treasure`, `icon_<favour|album|today|tea|paint|walk|tale|book|bay_task|bond>`,
+  `talk_bubble` and `talk_tail` (what neighbours say to each other), `song_bubble` and `song_note_0..3` (over everybody who sings), `stamp_0..7` (visitors' book), `marker_quest|marker_done|marker_birthday`,
   `note_0..3` (choir lanes), `medal_gold|silver|bronze`, `logo` (title, ~240x90).
-- `fx`: `<fx snake_case>` animations (chop, tree_fall, mine, ... every `Fx`), `bubble`, `bubble_helmet`, `caustics`, `rain`, `snow`, `leaf`, `petal`, `ember`, `firefly_glow`, `shadow`, `light` (64x64 radial).
+- `fx`: `<fx snake_case>` animations (chop, tree_fall, mine, ... every `Fx`), `firework_big`, `fish_leap`, `bubble`, `bubble_helmet`, `caustics`, `rain`, `snow`, `leaf`, `petal`, `ember`, `firefly_glow`, `shadow`, `light` (64x64 radial).
 - `portraits`: npc id, 48x48, n=3: neutral, happy, sad.
 
 **Terrain** `game/assets/tiles/<terrain>.png`: *dual-grid* 16-mask sheet, 64x64: tile index = TL*1 + TR*2 + BL*4 + BR*8
@@ -174,7 +176,7 @@ Wear order: back item first when facing down, else after the body; then neck, th
 **Audio** `game/assets/audio/`: `music/<region music>_day.ogg|_night.ogg`, `music/<interior music>.ogg`, `music/title.ogg`,
 `music/festival.ogg`, `songs/<track>.ogg`, `sfx/<name>.wav` (each Fx name, ui_click, ui_open, ui_close, ui_hover, ui_error, coin, bite, reel, catch, escape,
 quest_new, quest_done, level_up, achievement, chat_blip_dino, chat_blip_seal, chat_blip_hyrax, step_grass, step_sand, step_stone, step_wood, step_snow, swim, door, note_0..3, countdown,
-race_go, mail), `ambience/<waves|birds|crickets|rain|wind|cave|jungle|underwater>.ogg`. Loops are seamless.
-The herd has a voice each, `sfx/herd_<kind>.wav`, and the visitors' book `sfx/stamp.wav`; `knock` and `cup` are for tea, `page_turn` for the albums. The Sunken Garden and the ranch have `music/garden.ogg` and `music/ranch.ogg` by day, without a
+race_go, mail), `ambience/<waves|birds|crickets|rain|wind|cave|jungle|underwater|baobab_hum>.ogg`. Loops are seamless.
+The herd has a voice each, `sfx/herd_<kind>.wav`, and the visitors' book `sfx/stamp.wav`; `knock` and `cup` are for tea, `page_turn` for the albums, `book_open` for the Bay Book, `log_on_fire` for a tale, `trick` for companions. The Sunken Garden and the ranch have `music/garden.ogg` and `music/ranch.ogg` by day, without a
 suffix so that a map can name them, and `garden_night`, `ranch_night`.
 Region music stems: village (pebble_village, burrow_lane), beach (sunrise_beach, open_sea), meadow, kopje, jungle, woods, ice, ember, lagoon. Interior stems: shop, museum, home, cave, hall, spa.

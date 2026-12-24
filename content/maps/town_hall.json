@@ -48,7 +48,7 @@
   {"kind": "counter_obj", "x": 11, "y": 7},
   {"kind": "counter_obj", "x": 12, "y": 7},
   {"kind": "counter_obj", "x": 13, "y": 7},
-  {"kind": "counter_obj", "x": 14, "y": 7},
+  {"kind": "bay_book_obj", "x": 14, "y": 7},
   {"kind": "lamp_obj", "x": 1, "y": 9},
   {"kind": "lamp_obj", "x": 23, "y": 9},
   {"kind": "bench", "x": 3, "y": 10},

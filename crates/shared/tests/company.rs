@@ -11,7 +11,7 @@ const BAY_TASKS_DONE: bool = true;
 /// Cast, party and two turns for every festival.
 const FESTIVALS_DONE: bool = true;
 /// Treat, tricks, letter and bed for every companion, with the pictures.
-const COMPANIONS_DONE: bool = false;
+const COMPANIONS_DONE: bool = true;
 const PACERS_DONE: bool = true;
 
 const VOICES: usize = 78;

@@ -85,8 +85,8 @@ Racing and singing in full, gold and top scores every time: at most 528 a day, t
 |---|---:|---:|---:|---:|
 | A task for the bay, one of 36 | 60 | 60 | 60 | 60 |
 | Festivals finished together, over the year | 22 | 22 | 22 | 22 |
-| The dearest thing that a companion brings | 0 | 0 | 0 | 0 |
-| **In all**, at most | **82**, 10% | **82**, 7% | **82**, 4% | **82**, 2% |
+| The dearest thing that a companion brings | 10 | 10 | 10 | 10 |
+| **In all**, at most | **92**, 11% | **92**, 8% | **92**, 4% | **92**, 3% |
 
 | Ten hearts with one neighbour, on day | Before walks | With a walk a day |
 |---|---:|---:|

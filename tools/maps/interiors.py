@@ -82,7 +82,7 @@ def post_office():
 def town_hall():
     m = Room("town_hall", "Town Hall", 25, 18, [(1, 3, 23, 15), (11, 16, 13, 16)], (12, 16), "hall")
     m.row("bookshelf_obj", (1, 3, 5, 18, 20, 22), 3); m.many(("lamp_obj", 8, 3), ("lamp_obj", 16, 3), ("plant_pot_obj", 7, 3), ("plant_pot_obj", 17, 3))
-    m.shop_counter(9, 14, 7, 12)
+    m.shop_counter(9, 13, 7, 12); m.put("bay_book_obj", 14, 7)      # the Bay Book lies at the open end, for whoever comes in
     m.put("rug_obj", 11, 5); m.put("rug_obj", 11, 11); m.put("rug_obj", 11, 13); m.put("rug_obj", 11, 15)
     for y in (10, 12, 14):
         m.row("bench", (3, 6, 16, 19), y)
