@@ -102,6 +102,10 @@ POST_HALVES = 2 / 10  # one in days 1-5 and one in days 6-10 of a season
 
 # Small paws, from systems/gathering.rs: one more, one time in four, of what a hyrax picks by hand (never rarity 4 and 5, never from what is hit).
 SMALL_PAWS = .25
+# In company (docs/ROUND_FOUR.md): what the bay's task pays everybody who had a paw in it, and a festival finished together, once a year each.
+BAY_TASK, PARTY = 60, 100
+# Friendship: a chat and a present a day (dialogue.rs), a walk a day from four hearts on, and the task for the bay with whoever asked.
+CHAT, LOVED, LIKED, WALK, WALK_FROM = 10, 50, 25, 25, 4
 # Favours come once a season each; a day is this share of one.
 SEASON_DAYS = 10
 SEASONS = ["spring", "summer", "autumn", "winter"]
@@ -136,6 +140,42 @@ def favours():
         left = paid - sum(worth)
         for k, v in zip(rows, (paid, sum(worth), left / max(1, len(of)), left / SEASON_DAYS, max(worth, default=0))): rows[k].append(v)
     return L + [f"| {k} | " + " | ".join(f"{v:,.0f}" for v in r) + " |" for k, r in rows.items()]
+
+
+def company(totals):
+    """What 0.3.0 adds to a day, and how soon a neighbour can be a friend for life."""
+    if not (tasks := load("bay_tasks")): return []
+    brings = max((SELL[d["brings"]] for d in load("companions") if d.get("brings")), default=0)
+    party = PARTY * sum(1 for f in load("festivals") if f.get("party")) / (SEASON_DAYS * len(SEASONS))
+    day = BAY_TASK + party + brings
+    row = lambda name, v: f"| {name} | " + " | ".join(v) + " |"
+    L = ["", row("In company, pebbles per day", [s["name"].split(":")[0] for s in STAGES]), "|---|" + "---:|" * len(STAGES)]
+    for name, v in ((f"A task for the bay, one of {len(tasks)}", BAY_TASK), ("Festivals finished together, over the year", party), ("The dearest thing that a companion brings", brings)):
+        L.append(row(name, [f"{v:.0f}"] * len(STAGES)))
+    L.append(row("**In all**, at most", [f"**{day:.0f}**, {day / t:.0%}" for t in totals]))
+    own = [q for q in load("quests") if q["kind"] == "friendship"]
+    # The three quests of the average neighbour, by the hearts that they need.
+    steps = {}
+    for q in own:
+        for r in q["requires"]:
+            if r["type"] == "friendship": steps.setdefault(r["level"], []).append(dict(q["reward"]["friendship"]).get(q["giver"], 0))
+    quests = {n: mean(v) for n, v in steps.items() if len(v) > len(own) / 6}
+
+    def ten(gift, walk, quests):
+        points, day, done = 0, 0, set()
+        while points < 1000:
+            day += 1
+            points += CHAT + gift + (walk if points >= 100 * WALK_FROM else 0)
+            for hearts in sorted(quests):
+                if points >= 100 * hearts and hearts not in done:
+                    done.add(hearts)
+                    points += quests[hearts]
+        return day
+    L += ["", "| Ten hearts with one neighbour, on day | Before walks | With a walk a day |", "|---|---:|---:|"]
+    for name, gift, q in (("A chat and a present they like, daily", LIKED, {}), ("A chat and a present they love, daily", LOVED, {}),
+                          ("The same, and their three quests the moment they may be", LOVED, quests)):
+        L.append(f"| {name} | {ten(gift, 0, q)} | {ten(gift, WALK, q)} |")
+    return L
 
 
 def places(totals):
@@ -280,6 +320,7 @@ def main():
     paws = [SMALL_PAWS * by_hand(st, nodes) for st in STAGES]
     L += ["", "| Small paws, pebbles per day | " + " | ".join(s["name"].split(":")[0] for s in STAGES) + " |", "|---|" + "---:|" * len(STAGES)]
     L.append("| One more, one time in four | " + " | ".join(str(round(x)) for x in paws) + " |")
+    L += company(totals)
     L += bills(totals)
     L += places(totals)
     L += extras(res)

@@ -96,6 +96,9 @@ About a project on its way, for whoever sees it before it is finished: scene_gat
 ## Songs
 sunrise_yowl, pebble_shuffle, kelp_lullaby, tiny_arms_blues, long_night_carol, stampede_stomp, low_tide_round
 
+## Tasks for the bay
+bay_full_nets, bay_gentle_census, bay_wings_only, bay_beetle_parade, bay_small_fry, bay_deep_dozen, bay_one_big_bunch, bay_shell_mosaic, bay_jam_day, bay_woodpile, bay_good_stones, bay_wool_for_granny, bay_green_tide, bay_fruit_for_the_boat, bay_glass_on_the_sand, bay_mushroom_supper, bay_first_flowers, bay_water_the_lot, bay_everybody_plant, bay_bring_it_in, bay_clear_the_path, bay_ring_the_rocks, bay_holes_on_purpose, bay_dust_and_bones, bay_tidy_woods, bay_warm_forge, bay_copper_day, bay_clean_plates, bay_one_wave_each, bay_long_lie_down, bay_everybody_sing, bay_round_we_go, bay_one_pot, bay_brush_the_herd, bay_something_nice, bay_make_it_pretty
+
 ## Companions
 baby_raptor (mossy_egg), baby_trike (speckled_egg), baby_ptero (sandy_egg), seal_pup (coral_egg), snow_pup (frosty_egg), hyrax_pup (golden_egg), ember_newt (ember_egg), star_sprite (starry_egg)
 

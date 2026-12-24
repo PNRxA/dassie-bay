@@ -81,6 +81,19 @@ Racing and singing in full, gold and top scores every time: at most 528 a day, t
 |---|---:|---:|---:|---:|
 | One more, one time in four | 45 | 36 | 29 | 29 |
 
+| In company, pebbles per day | Week 1 | Weeks 2-3 | Weeks 4-7 | Week 8 on |
+|---|---:|---:|---:|---:|
+| A task for the bay, one of 36 | 60 | 60 | 60 | 60 |
+| Festivals finished together, over the year | 22 | 22 | 22 | 22 |
+| The dearest thing that a companion brings | 0 | 0 | 0 | 0 |
+| **In all**, at most | **82**, 10% | **82**, 7% | **82**, 4% | **82**, 2% |
+
+| Ten hearts with one neighbour, on day | Before walks | With a walk a day |
+|---|---:|---:|
+| A chat and a present they like, daily | 29 | 22 |
+| A chat and a present they love, daily | 17 | 14 |
+| The same, and their three quests the moment they may be | 13 | 11 |
+
 | With the neighbours' help, pebbles | Price | Asked of one | Asked of 2 | Asked of 3 | Asked of 6 | Days for one player | For three |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | The Hot Springs | 9,000 | 5,640 | 7,320 | 7,890 | 8,460 | 1.6 | 0.7 |
@@ -132,6 +145,11 @@ settled when somebody next comes by (who only counts if they live there), and ge
 what they want and bringing it is a kindness to yourself and not a trade: about 57 is left of each, and at most 150 a day for somebody who misses nobody. No hand-in sells for more
 than 290, and each can be found, grown or made in the season that asks for it (tested). **Small paws**, the hyraxes' one more in four, are worth 25 to 45 a day, most in the first week.
 It pays in what is lying about, which is why it does not grow with better tools. **The three places** are counted with what their materials would sell for.
+**In company** pays little on purpose. The task for the bay is 60 for everybody who had a paw in it, and no sunstones; a festival finished together is 100, once a year each; what a companion brings
+sells for 10 at most. Together that is below 100 a day. Exchanges, tales, walks, pace-setters and working side by side pay nothing: many paws make a step quicker, never dearer. The beds of the
+companions and the verse on the wall cannot be bought, and are worth nothing in a shop.
+**Friendship** comes sooner with a walk a day, which is 25 beside a chat and a present, with one neighbour a day. By chats, loved presents and walks alone the first ten hearts are not before day 14.
+Whoever also does the neighbour's three quests the moment they may be is there on day 11, where it was 13; most of those quests wait for the main story, so that is the very edge and not the rule.
 
 Assumed: a net lands four times in five, and swimming from one fish to the next takes twice as long as running.
 
