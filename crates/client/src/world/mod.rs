@@ -34,6 +34,7 @@ use light::Lights;
 use paint::*;
 use predict::{Env, Pose, Predictor, ServerClock, Track};
 use sea::{Float, Sea};
+pub use festival::{lanterns, shared};
 pub use stage::{Act as StageAct, Now, OnStage, set as set_stage};
 #[cfg(debug_assertions)]
 pub use stage::rehearsed;
@@ -127,6 +128,8 @@ pub struct World {
     cast: Option<Vector2>,
     /// What a festival has set out since its second year: which one, the year, and where.
     extras: Option<(&'static str, u32, Vec<festival::Extra>)>,
+    /// Where the lights of a festival go: along the path, or out over the water.
+    lights_at: Option<(&'static str, Vec<Vector2>)>,
     company: festival::Company,
     race: Option<(Id, usize)>,
     glide: labels::Glide,
@@ -209,7 +212,7 @@ impl World {
             blocked: Blocked::default(), stale: false, tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, tale_at: -99.0, keep: vec![], acc: 0.0,
             facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cost: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
             fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
-            want_slot: None, walk_to: None, legs: Legs::default(), cast: None, extras: None, company: Default::default(), race: None, glide: Default::default(), leaving: None, song: false, settings: settings.clone(), script: Script::default(), posing: false,
+            want_slot: None, walk_to: None, legs: Legs::default(), cast: None, extras: None, lights_at: None, company: Default::default(), race: None, glide: Default::default(), leaving: None, song: false, settings: settings.clone(), script: Script::default(), posing: false,
             #[cfg(debug_assertions)]
             route: Default::default(),
             #[cfg(debug_assertions)]
@@ -300,7 +303,7 @@ impl World {
         for (p, o) in self.props.iter_mut().zip(&map.objects) { p.present = object_present(o, &done); p.state = ObjectState::Ready; }
         for (i, st) in &s.zone.objects { if let Some(p) = self.props.get_mut(*i as usize) { p.state = *st; } }
         self.stale = true;
-        self.extras = None;
+        (self.extras, self.lights_at) = (None, None);
     }
 
     /// Bring the collision set up to date: once for everything that changed since anyone last moved.
@@ -496,7 +499,7 @@ impl World {
     }
 
     fn audio_title(&mut self, dt: f32) {
-        let m = Mood { music: Some("title".into()), region: "", weather: Weather::Sunny, hour: 12.0, season: Season::Spring, outdoors: false, cave: false, underwater: false, shore: 0.0 };
+        let m = Mood { music: Some("title".into()), region: "", weather: Weather::Sunny, hour: 12.0, season: Season::Spring, outdoors: false, cave: false, underwater: false, shore: 0.0, hum: 0.0 };
         self.audio.update(&m, Vector2::ZERO, dt);
     }
 
@@ -919,7 +922,11 @@ impl World {
                 }
                 EntityKind::Critter { kind } => {
                     let flies = matches!(kind.as_str(), "butterfly_critter" | "bee_critter") || matches!(kind.as_str(), "seagull" | "sparrow") && matches!(pose.anim, Anim::Walk | Anim::Run);
-                    self.actors.small(&mut self.art, &mut sub, pos, pose, kind, flies, None, t + phase);
+                    let talks = self.fx.bubble_size(&self.p, &mut self.art, e.id).x > 0.0;
+                    if talks && let Some(f) = self.art.frame("critters", &format!("{kind}_wave")) { sub.push(pos.y, sprite(f, anim_i(f.1, t), pos, false, WHITE)); }
+                    else { self.actors.small(&mut self.art, &mut sub, pos, pose, kind, flies, None, t + phase); }
+                    // Some of them have something to say.
+                    if talks { plates.push((pos - v2(0.0, 40.0), String::new(), None, 0xffffff, e.id, Marker::None, false)); }
                 }
                 EntityKind::Herd { name, glowing, .. } => {
                     let h = herd::draw(&mut self.actors, &mut self.art, &mut sub, pos, pose, &e.kind, s.my_id, t + phase);
@@ -1062,6 +1069,7 @@ impl World {
         let Some(spot) = map.spots.get(&f.spot) else { return };
         let at = v2(spot.x * PX, spot.y * PX);
         if !area.grow(260.0).contains_point(at) { return; }
+        self.festival_air(map, s, f, at, dt);
         match f.activity {
             FestivalActivity::Fireworks if self.rng.f() < 1.08 * dt => {
                 let q = at + v2(self.rng.range(-170.0, 170.0), self.rng.range(-40.0, 60.0));
@@ -1093,7 +1101,8 @@ impl World {
                 if matches!(map.terrain((q.x / PX) as i32, (q.y / PX) as i32), Terrain::Deep | Terrain::Water) { sea += 1; }
             }
         }
-        let mood = Mood { music, region, weather: s.world.weather, hour: s.time().minute_of_day() as f32 / 60.0, season: s.time().season(), outdoors: map.sky(), cave, underwater: map.underwater, shore: (sea as f32 / 14.0).min(1.0) };
+        let hum = if outdoors && s.me.quests.done.contains("a_verse_of_our_own") { map.spots.get("baobab").map_or(0.0, |q| (1.0 - ((q.x - s.pos.0).hypot(q.y - s.pos.1) - 4.0) / 14.0).clamp(0.0, 1.0)) } else { 0.0 };
+        let mood = Mood { music, region, weather: s.world.weather, hour: s.time().minute_of_day() as f32 / 60.0, season: s.time().season(), outdoors: map.sky(), cave, underwater: map.underwater, shore: (sea as f32 / 14.0).min(1.0), hum };
         self.audio.update(&mood, self.cam, dt);
     }
 }

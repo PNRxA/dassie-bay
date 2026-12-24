@@ -28,7 +28,7 @@ pub fn fx_name(f: Fx) -> &'static str {
         Fx::Firework => "firework", Fx::Lantern => "lantern", Fx::Poof => "poof", Fx::Note => "note", Fx::Teleport => "teleport",
         Fx::Brush => "brush", Fx::PotPlop => "pot_plop", Fx::PotServe => "pot_serve", Fx::PlankCreak => "plank_creak", Fx::BellDeep => "bell_deep",
         // They have pictures of their own, in the strips of the companions.
-        Fx::Trick | Fx::SecondTrick => "sparkle",
+        Fx::Trick | Fx::SecondTrick => "trick",
     }
 }
 pub fn emote_name(e: Emote) -> &'static str {
@@ -87,6 +87,11 @@ impl Effects {
             Fx::Swing | Fx::PlankCreak | Fx::BellDeep | Fx::Trick | Fx::SecondTrick => {}
         }
     }
+
+    /// A fish that is glad to be going home.
+    pub fn leap(&mut self, pos: Vector2) { self.once.push(Once { key: "fish_leap", pos: pos - v2(0.0, 10.0), t: 0.0, y: pos.y }); self.play(Fx::Splash, pos); }
+    /// The big one.
+    pub fn big_one(&mut self, pos: Vector2) { self.once.push(Once { key: "firework_big", pos, t: 0.0, y: pos.y }); }
 
     pub fn dust(&mut self, pos: Vector2, colors: &[u32]) { self.burst(pos, 2, colors, 12.0, 7.0, 0.0, 0.35, false); }
     pub fn ripple(&mut self, pos: Vector2) { self.burst(pos, 2, &[0xdff4fb], 14.0, 2.0, 0.0, 0.5, false); }

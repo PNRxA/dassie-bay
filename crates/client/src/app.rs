@@ -112,7 +112,11 @@ impl INode for App {
         world.frame(&mut self.state, dt, input, live);
         for m in world.take_out() {
             // The pot is a panel of our own; the server only hears about what goes in.
-            if let ClientMsg::Interact(Target::Object(i)) = m && world.is_pot(i) { self.ui().open_pot(i); } else { self.send(m); }
+            // So is the choice of who runs along.
+            if let ClientMsg::Interact(Target::Object(i)) = m && world.is_pot(i) { self.ui().open_pot(i); }
+            else if let ClientMsg::Interact(Target::Object(i)) = m && let Some(course) = world.flag(i) { self.ui().open_flag(i, course); }
+            else if matches!(m, ClientMsg::FestivalJoin { .. }) && crate::world::lanterns(&self.state) { self.ui().open_lantern(); }
+            else { self.send(m); }
         }
         if let Some(slot) = world.take_slot() { self.state.held_slot = slot; self.send(ClientMsg::Hold(slot)); }
         self.world = Some(world);

@@ -210,7 +210,7 @@ fn near(g: &Game, p: PlayerId, x: i32, y: i32) -> bool {
 }
 
 /// The stack furniture is taken from. The chest is at hand in one's own burrow only.
-fn stack_at(g: &Game, p: PlayerId, from: SlotRef) -> Option<&Stack> {
+pub fn stack_at(g: &Game, p: PlayerId, from: SlotRef) -> Option<&Stack> {
     match from {
         SlotRef::Bag(i) => g.slot(p, i),
         SlotRef::Storage(_) if !super::homes::at_home(g, p) => None,
@@ -218,7 +218,7 @@ fn stack_at(g: &Game, p: PlayerId, from: SlotRef) -> Option<&Stack> {
     }
 }
 
-fn take_one(g: &mut Game, p: PlayerId, from: SlotRef) -> bool {
+pub fn take_one(g: &mut Game, p: PlayerId, from: SlotRef) -> bool {
     match from {
         SlotRef::Bag(i) => g.take_slot(p, i, 1),
         SlotRef::Storage(i) => {

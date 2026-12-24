@@ -60,6 +60,12 @@ impl World {
     /// The big pot has a panel of its own, which opens without asking the server.
     pub fn is_pot(&self, i: ObjectIdx) -> bool { self.props.get(i as usize).is_some_and(|p| p.def.is_some_and(|d| d.interact == Interact::Pot)) }
 
+    /// The course of this flag, if there is somebody to run along. In a race the flag is for giving up.
+    pub fn flag(&self, i: ObjectIdx) -> Option<Id> {
+        let Interact::RaceFlag { course } = &self.props.get(i as usize)?.def?.interact else { return None };
+        content().courses.get(course).filter(|c| c.pacer.is_some() && self.race.is_none()).map(|c| c.id.clone())
+    }
+
     pub fn begin_place(&mut self, from: SlotRef, s: &ClientState) {
         let Some(st) = stack_at(s, from) else { return };
         if !matches!(content().item(&st.item).map(|d| &d.kind), Some(ItemKind::Furniture { .. })) { return; }
@@ -253,7 +259,8 @@ impl World {
                 EntityKind::DigSpot => match tool_slot(s, ToolKind::Shovel) { Some(t) => add(q, at, 0.4, 2.0, "Dig here".into(), Act::Tool(t, tile.0, tile.1)), None => add(q, at, 0.2, 2.0, "Look at the wobbly ground".into(), talk) },
                 EntityKind::Bug { item } => match tool_slot(s, ToolKind::Net) { Some(t) => add(q, at, 0.8, 2.3, format!("Net the {}", name_of(item).to_lowercase()), Act::Tool(t, tile.0, tile.1)), None => add(q, at, 0.1, 2.0, format!("Look at the {}", name_of(item).to_lowercase()), talk) },
                 EntityKind::FishShadow { .. } => if let Some(t) = tool_slot(s, ToolKind::FishingRod) { add(q, at, 1.2, 4.2, "Cast a line".into(), Act::Tool(t, tile.0, tile.1)); },
-                EntityKind::Companion { id, name, .. } => add(q, at, -0.9, 1.5, format!("Pet {}", if name.is_empty() { c.companions.get(id).map_or(id.as_str(), |d| &d.name) } else { name }), talk),
+                // At home there are several, and doors, beds and chests come first.
+                EntityKind::Companion { id, name, home, .. } => add(q, at, if *home { -1.3 } else { -0.9 }, 1.5, format!("Pet {}", if name.is_empty() { c.companions.get(id).map_or(id.as_str(), |d| &d.name) } else { name }), talk),
                 EntityKind::Player { name, .. } => add(q, at, -1.4, 1.6, format!("Say hello to {name}"), talk),
                 EntityKind::Critter { .. } => {}
                 EntityKind::Herd { kind, name, .. } => if let Some((verb, treat, bonus)) = super::herd::offer(&s.me, s.held().map(|h| h.item.as_str()), &e.kind) {

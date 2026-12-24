@@ -215,7 +215,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("hud_achievement", |u, s| msg(u, s, ServerMsg::Achievement("hooked".into()))),
     ("hud_race", |u, s| { msg(u, s, ServerMsg::Race(RaceMsg::Go { course: "belly_slide".into() })); msg(u, s, ServerMsg::Race(RaceMsg::Checkpoint { index: 3, total: 8, seconds: 21.4 })); }),
     ("hud_race_finish", |u, s| msg(u, s, ServerMsg::Race(RaceMsg::Finish { course: "belly_slide".into(), seconds: 41.27, place: 1, medal: 3, best: true }))),
-    ("hud_race_count", |u, s| msg(u, s, ServerMsg::Race(RaceMsg::Countdown { course: "belly_slide".into(), seconds: 3, racers: vec!["Juniper".into(), "Nia".into()], pacer: None }))),
+    ("hud_race_count", |u, s| msg(u, s, ServerMsg::Race(RaceMsg::Countdown { course: "belly_slide".into(), seconds: 3, racers: vec!["Juniper".into(), "Nia".into()], pacer: Some(("flop".into(), Pace::Steady)) }))),
     ("hud_storm", |u, s| { s.world.weather = Weather::Storm; msg(u, s, ServerMsg::Sleeping { asleep: 1, total: 3 }); }),
     ("bag", |u, _| open(u, Bag::on(12))),
     ("bag_carry", |u, _| open(u, Bag::holding(16, 6))),
@@ -281,6 +281,12 @@ const SHOTS: &[(&str, Setup)] = &[
     ("map_close", |u, _| open(u, MapScreen::close_up())),
     ("map_dig", |u, s| { digging(s); open(u, MapScreen::default()); }),
     ("travel", |u, _| open(u, TravelScreen::default())),
+    ("lantern", |u, _| open(u, Lantern::default())),
+    ("festival_stall", |u, s| { party(s, "harvest_potluck", 9, false); open(u, Shop::new("harvest_potluck".into(), stock("general_store"))); }),
+    ("festival_stall_full", |u, s| { party(s, "belly_slide_cup", 12, true); open(u, Shop::new("belly_slide_cup".into(), stock("general_store"))); }),
+    ("hud_party", |_, s| party(s, "blossom_picnic", 7, false)),
+    ("hud_party_full", |_, s| party(s, "harvest_potluck", 12, true)),
+    ("flag", |u, _| open(u, Flag::new(0, "village_dash".into()))),
     ("mail", |u, _| open(u, MailBox::on(3))),
     ("mail_write", |u, _| open(u, Compose::staged())),
     ("homes", |u, _| open(u, Homes { list: vec![home(1, "Juniper", true, true), home(2, "Maximilian", true, true), home(3, "Nia", false, true), home(4, "Bo", false, false)] })),
@@ -297,6 +303,7 @@ const SHOTS: &[(&str, Setup)] = &[
     ("treasure_shared", |u, s| { s.me.treasure = Some(cross(s, "plaza", Some("Maximilian"))); open(u, TreasureMap); }),
     ("map_treasure", |u, s| { s.me.treasure = Some(cross(s, "beach_fire", None)); open(u, MapScreen::default()); }),
     ("nest", |u, _| open(u, NestScreen::default())),
+    ("nest_friend", |u, s| { s.me.nest.bonds = [("seal_pup".to_string(), Bond { points: 50, ..Default::default() })].into(); s.me.inventory.slots[9] = Some(Stack { item: "sardine".into(), count: 3 }); open(u, NestScreen::about("seal_pup")); }),
     ("nest_empty", |u, s| { s.me.nest = Nest::default(); open(u, NestScreen::default()); }),
     ("ranches", |u, s| { s.me.ranch = sample_ranch(); open(u, Ranches { list: vec![home(1, "Juniper", true, true), home(2, "Maximilian", true, true), home(3, "Nia", false, true), home(4, "Bo", false, false)] }); }),
     ("ranch_herd", |u, s| { s.me.ranch = sample_ranch(); open(u, shed().at(0, 1)); }),
@@ -466,6 +473,16 @@ fn sample_book() -> book::Book {
     }
 }
 fn look(species: Species, palette: u8, wear: &[(WearSlot, &str)]) -> Appearance { Appearance { species, palette, wearing: wear.iter().map(|(s, i)| (*s, i.to_string())).collect() } }
+
+/// In the middle of a festival in its third year, so far along.
+fn party(s: &mut ClientState, id: &str, count: u32, full: bool) {
+    let f = &content().festivals[id];
+    s.world.time = (((2 * 4 + f.season as u32) * DAYS_PER_SEASON + f.day - 1) * MINUTES_PER_DAY + (f.hours.0 + 2) * 60) as f64;
+    s.world.festival = Some(id.into());
+    s.world.party = Party { festival: Some(id.into()), year: 3, count, cast: count.min(6), here: [1].into(), by: [1].into(), full };
+    let q = &content().maps["overworld"].spots[&f.spot];
+    s.pos = (q.x, q.y);
+}
 
 /// A bay in full swing, a few weeks in.
 fn sample() -> ClientState {

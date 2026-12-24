@@ -77,7 +77,64 @@ impl Screen for Upgrade {
 }
 
 #[derive(Default)]
-pub struct NestScreen { naming: Option<(Id, String)> }
+pub struct NestScreen { naming: Option<(Id, String)>, /** Whose page is open. */ about: Option<Id> }
+impl NestScreen {
+    #[cfg(debug_assertions)]
+    pub fn about(id: &str) -> NestScreen { NestScreen { about: Some(id.into()), ..Default::default() } }
+}
+
+/// How well they know each other (`Bond::stage`).
+const KNOWN: [&str; 5] = ["Finding their feet", "Yours, probably", "Knows your step", "Thick as thieves", "Family"];
+
+/// Everything about one companion: what it is to you, a treat, a game, and its name.
+fn page(id: &Id, cx: &Cx) -> Gd<Control> {
+    let (c, me) = (content(), &cx.s.me);
+    let Some(d) = c.companions.get(id) else { return nothing("Nobody here by that name.", 180.0) };
+    let nick = me.nest.companions.get(id).cloned().unwrap_or_default();
+    let name = if nick.is_empty() { d.name.clone() } else { nick.clone() };
+    let bond = me.nest.bonds.get(id).copied().unwrap_or_default();
+    let on = me.nest.following.as_ref() == Some(id);
+    let (a, b, e, f) = (id.clone(), id.clone(), id.clone(), id.clone());
+    let w = wide(208.0);
+    let trick = match bond.stage() { 0 => "down", 1 | 2 => "trick_1", _ => "trick_2" };
+    let keys = [format!("{id}_down"), format!("{id}_{trick}")];
+    let view = anim(54.0, 50.0, move |p| {
+        p.disc(27.0, 25.0, 24.0, hex(0xf6dfa8));
+        let Some(a) = crate::atlas::atlas("critters") else { return };
+        // Now and then the best thing it can do.
+        let t = now() % 5.0;
+        let showing = !calm() && t > 3.0;
+        let key = &keys[showing as usize];
+        let Some(f) = a.frame(key).or_else(|| a.frame(&keys[0])) else { return };
+        let i = if showing { ((t - 3.0) * f.fps.max(4.0) as f64) as i32 % f.n } else { (now() * 3.0) as i32 % f.n };
+        p.sprite("critters", key, i, 27.0 - (f.w / 2) as f32, 43.0 - f.h as f32, 1.0, Color::WHITE);
+    });
+    let (icon, _, does) = text::buff_info(d.perk);
+    let mut lines: Kids = vec![
+        row_of(8, vec![view, col_of(3, vec![cut_title(&name, col::WOOD).min(w - 64.0, line_h() + 3.0), row_of(4, vec![ui_icon("icon_bond"), tc(KNOWN[bond.stage() as usize], col::ORANGE).mid()]), row_of(4, vec![ui_icon(icon), para(does, w - 84.0, col::SOFT).mid()])]).mid()]),
+    ];
+    for (i, k) in d.tricks.iter().enumerate().filter(|(i, _)| bond.stage() > *i as u32 * 2) { lines.push(row_of(4, vec![ui_icon(if i == 0 { "star" } else { "icon_party" }), para(&k.does, w - 21.0, col::INK).mid()])); }
+    if !d.treat.is_empty() {
+        let full = bond.treated == Some(cx.s.today());
+        let likes = text::what_name(&d.treat, 1).to_lowercase();
+        let chest = me.home.storage.slots.iter().enumerate().map(|(i, s)| (SlotRef::Storage(i as u8), s)).filter(|_| cx.s.zone.owned);
+        let treats: Kids = me.inventory.slots.iter().enumerate().map(|(i, s)| (SlotRef::Bag(i as u8), s)).chain(chest).filter_map(|(at, s)| s.as_ref().filter(|s| c.pays_for(&d.treat, &s.item)).map(|s| (at, s))).take(7).map(|(at, s)| {
+            let id = e.clone();
+            slot(Look::stack(Some(s)), None, move |_: &mut NestScreen, cx| { cx.send(ClientMsg::Companion(CompanionMsg::Treat { id: id.clone(), slot: at })); cx.sfx("eat"); }).tip(&format!("Give {}", text::item_name(&s.item).to_lowercase())).key(&format!("treat {at:?}"))
+        }).collect();
+        lines.push(if full { para(&format!("{name} has had a treat today, and is very pleased with you."), w, col::SOFT) }
+            else if treats.is_empty() { para(&format!("Would like {likes}."), w, col::SOFT) }
+            else { row_of(6, vec![dim("A treat?").mid(), row_of(1, treats)]) });
+    }
+    let game = d.tricks.get(1).and_then(|k| k.emote).is_some();
+    let mut buttons: Kids = vec![];
+    if game { buttons.push(primary("Play", move |_: &mut NestScreen, cx| { cx.send(ClientMsg::Companion(CompanionMsg::Play { id: f.clone() })); cx.close(); }).key("play").first().grow()); }
+    buttons.push(if on { button("Rest", |_: &mut NestScreen, cx| cx.send(ClientMsg::Follow(None))) } else { button("Come", move |_: &mut NestScreen, cx| cx.send(ClientMsg::Follow(Some(b.clone())))) }.key("follow").grow());
+    buttons.push(button("Name", move |s: &mut NestScreen, cx| { s.naming = Some((a.clone(), nick.clone())); cx.write_in("name"); }).key("name it").grow());
+    buttons.push(button("Back", |s: &mut NestScreen, _| s.about = None).key("back").grow());
+    lines.push(plain().tall());
+    col_of(5, vec![scroll("about", col_of(5, lines)), row_of(3, buttons)])
+}
 impl Screen for NestScreen {
     fn window(&self) -> Window { Window::Nest }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
@@ -106,36 +163,38 @@ impl Screen for NestScreen {
             None => {
                 let eggs: Kids = me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().filter(|s| matches!(c.item(&s.item).map(|d| &d.kind), Some(ItemKind::Egg { .. }))).map(|s| (i as u8, s)))
                     .map(|(i, s)| slot(Look::stack(Some(s)), None, move |_: &mut NestScreen, cx| cx.send(ClientMsg::LayEgg { slot: i })).tip(&format!("Tuck in the {}", text::item_name(&s.item).to_lowercase())).key(&format!("e{i}"))).collect();
-                let none = eggs.is_empty();
-                col_of(6, vec![para_c("The nest is empty and very cosy.", lw, col::INK), para_c(if none { "Eggs turn up in odd places: buried, traded, or given by friends." } else { "Pick an egg to tuck in." }, lw, col::SOFT), grid(6, 1, eggs).center()])
+                let kinds: Vec<&Id> = me.inventory.slots.iter().flatten().filter_map(|s| match c.item(&s.item).map(|d| &d.kind) { Some(ItemKind::Egg { companion, .. }) => Some(companion), _ => None }).collect();
+                let known = |k: &&Id| me.nest.companions.contains_key(*k);
+                let words = if eggs.is_empty() { "Eggs turn up in odd places: buried, traded, or given by friends." } else if kinds.iter().all(known) { "You've already hatched one of these. A friend might love the egg!" } else if kinds.iter().any(known) { "Pick an egg to tuck in. One is of a kind you know: a friend might love it." } else { "Pick an egg to tuck in." };
+                col_of(6, vec![para_c("The nest is empty and very cosy.", lw, col::INK), para_c(words, lw, col::SOFT), grid(6, 1, eggs).center()])
             }
         };
         let rows: Kids = me.nest.companions.iter().map(|(id, nick)| {
             let on = me.nest.following.as_ref() == Some(id);
-            let named = !nick.is_empty();
-            let (key, name, kind) = (format!("{id}_down"), if nick.is_empty() { text::companion_name(id) } else { nick.clone() }, text::companion_name(id));
-            let perk = c.companions.get(id).map(|d| text::buff_info(d.perk));
+            let (key, name) = (format!("{id}_down"), if nick.is_empty() { text::companion_name(id) } else { nick.clone() });
+            let known = KNOWN[me.nest.bonds.get(id).copied().unwrap_or_default().stage() as usize];
             let info = crate::ui::kit::rows(0.0, 30.0, move |p| {
                 let w = p.size.x;
                 p.disc(15.0, 15.0, 13.0, hex(0xf6dfa8));
                 let f = crate::atlas::atlas("critters").and_then(|a| a.frame(&key));
                 if let Some(f) = f { { let foot = 27.0 - f.h as f32; p.sprite("critters", &key, (now() * 5.0) as i32 % f.n, 15.0 - (f.w / 2) as f32, foot, 1.0, Color::WHITE) }; } else { p.disc(15.0, 16.0, 7.0, col::LILAC); }
                 p.text_fit(33.0, 4.0, w - 35.0, &name, col::INK);
-                p.text_fit(33.0, 17.0, w - 35.0, &perk.map_or(kind.clone(), |b| if named && !big() { format!("{kind}: {}", b.1) } else { b.1.to_string() }), col::SOFT);
+                p.text_fit(33.0, 17.0, w - 35.0, known, col::SOFT);
             }).grow();
             animate(&info);
-            let (a, b, nick) = (id.clone(), id.clone(), nick.clone());
+            let (a, b) = (id.clone(), id.clone());
             tinted_card(if on { col::CREAM } else { hex(0xf6e4b8) }, if on { col::ORANGE } else { hex(0xe2c796) }, row_of(4, vec![info,
-                button("Name", move |s: &mut NestScreen, cx| { s.naming = Some((a.clone(), nick.clone())); cx.write_in("name"); }).mid().key(&format!("nm {id}")),
+                button("See", move |s: &mut NestScreen, _| s.about = Some(a.clone())).mid().key(&format!("see {id}")),
                 if on { button("Rest", |_: &mut NestScreen, cx| cx.send(ClientMsg::Follow(None))) } else { primary("Come", move |_: &mut NestScreen, cx| cx.send(ClientMsg::Follow(Some(b.clone())))) }.mid().key(&format!("fl {id}"))]))
         }).collect();
         let right = if let Some((id, n)) = &self.naming {
             let done = { let id = id.clone(); move |s: &mut NestScreen, cx: &mut Cx| { if let Some((_, n)) = s.naming.take() { cx.send(ClientMsg::NameCompanion { id: id.clone(), name: clean_text(&n, 16) }); } } };
             col_of(6, vec![para(&format!("What will you call your {}?", text::companion_name(id).to_lowercase()), wide(210.0), col::INK), entry_with(n, "A good name", 16, false, |s: &mut NestScreen, _, v| if let Some(n) = &mut s.naming { n.1 = v; }, done.clone()).key("name"), row_of(4, vec![primary("Perfect", done).grow(), button("Never mind", |s: &mut NestScreen, _| s.naming = None).grow()])])
-        } else if rows.is_empty() { nothing("Hatch an egg and someone small will want to follow you everywhere.", 190.0) } else { scroll("pals", col_of(3, rows)) };
+        } else if let Some(id) = self.about.as_ref().filter(|i| me.nest.companions.contains_key(*i)) { page(id, cx) }
+        else if rows.is_empty() { nothing("Hatch an egg and someone small will want to follow you everywhere.", 190.0) } else { scroll("pals", col_of(3, rows)) };
         centred(window::<NestScreen>(452.0, 204.0, "heart_full", "The nest", vec![], row_of(10, vec![card(left).min(lw + 12.0, 0.0), right.grow()])))
     }
-    fn back(&mut self, cx: &mut Cx) { if self.naming.take().is_some() { cx.dirty = true; } else { cx.close(); } }
+    fn back(&mut self, cx: &mut Cx) { if self.naming.take().is_some() || self.about.take().is_some() { cx.dirty = true; } else { cx.close(); } }
 }
 
 /// Colours and clothes from the bag, on a turning mannequin.

@@ -15,16 +15,29 @@ pub(super) fn here(map: &WorldMap, s: &ClientState) -> Option<(&'static Festival
     Some((f, v2(q.x, q.y)))
 }
 
+/// Is it the night for lanterns? Then taking part begins with a question.
+pub fn lanterns(s: &ClientState) -> bool { s.world.festival.as_ref().and_then(|f| content().festivals.get(f)).is_some_and(|f| f.activity == FestivalActivity::Lanterns) }
+
+/// How far this festival's people are, as part of all there is to do, and whether it is done. `None` if nobody has said.
+pub fn shared(s: &ClientState) -> Option<(&'static FestivalDef, f32, bool)> {
+    let f = content().festivals.get(s.world.festival.as_ref()?)?;
+    let p = &s.world.party;
+    f.party.as_ref().filter(|_| p.festival.as_ref() == Some(&f.id))?;
+    Some((f, (p.count as f32 / p.needed() as f32).min(1.0), p.full))
+}
+
 /// What taking part does, given what is in our hand: the prompt, and the slot to offer.
 fn offer(f: &FestivalDef, held: Option<(u8, &str)>) -> Option<(String, Option<u8>)> {
     let c = content();
     Some(match &f.activity {
         FestivalActivity::Potluck { .. } => match held.and_then(|(i, q)| Some((i, c.item(q)?))).filter(|(_, d)| matches!(d.kind, ItemKind::Food { .. })) {
             Some((i, d)) => (format!("Share {} with everyone", d.name.to_lowercase()), Some(i)),
+            None if f.season == Season::Autumn => ("Taste something".into(), None),
             None => ("Hold a dish to share it".into(), None),
         },
         FestivalActivity::Lanterns => ("Float a lantern".into(), None),
         FestivalActivity::Fireworks => ("Light a firework".into(), None),
+        FestivalActivity::FishDerby => ("Read the board".into(), None),
         // The stage speaks for itself.
         FestivalActivity::Choir { .. } => return None,
         _ => (format!("Ask about {}", f.name), None),
@@ -34,7 +47,8 @@ fn offer(f: &FestivalDef, held: Option<(u8, &str)>) -> Option<(String, Option<u8
 /// Pieces to draw: atlas, sprite, offset from the middle in px.
 fn pieces(f: &FestivalDef) -> &'static [(&'static str, &'static str, f32, f32)] {
     match f.activity {
-        FestivalActivity::Potluck { .. } => &[("furniture", "picnic_table_0", -32.0, 8.0), ("furniture", "picnic_table_0", 0.0, 8.0)],
+        // A cloth, and a table that grows: see `draw_shared`.
+        FestivalActivity::Potluck { .. } => &[],
         FestivalActivity::Lanterns => &[("furniture", "paper_lantern_0", -24.0, 4.0), ("furniture", "paper_lantern_0", -8.0, 8.0), ("furniture", "paper_lantern_0", 8.0, 4.0)],
         FestivalActivity::Fireworks => &[("objects", "crate_obj", -16.0, 8.0), ("objects", "barrel_obj", 0.0, 7.0)],
         FestivalActivity::Choir { .. } => &[],
@@ -147,6 +161,7 @@ impl World {
             list.push(at.y, sprite(fr, 0, at, false, WHITE));
             if *name == "paper_lantern_0" { self.lights.add(at + v2(8.0, -16.0), 2.2, light_color("paper_lantern")); }
         }
+        self.draw_shared(map, s, f, mid, list);
         let year = s.time().year();
         if self.extras.as_ref().is_none_or(|e| (e.0, e.1) != (f.id.as_str(), year)) {
             // A felled tree grows back: its place is taken.
@@ -163,16 +178,143 @@ impl World {
             if flat { self.p.tex(self.ground, sp.tex, sp.dst, sp.src, WHITE); } else { list.push(at.y, sp); }
             if let Some(ItemKind::Furniture { light, .. }) = content().item(item).map(|d| &d.kind) && *light > 0.0 { self.lights.add(at + v2(8.0, -14.0), *light, light_color(item)); }
         }
-        if !matches!(f.activity, FestivalActivity::Potluck { .. }) { return; }
-        let foods = f.shop.iter().map(|x| x.item.as_str()).filter(|i| content().item(i).is_some_and(|d| matches!(d.kind, ItemKind::Food { .. })));
-        for (i, item) in foods.take(4).enumerate() {
-            let Some(fr) = self.art.frame("items", item) else { continue };
-            let (w, h) = (fr.1.w as f32, fr.1.h as f32);
-            let mut sp = sprite(fr, 0, mid, false, WHITE);
-            sp.dst = Rect2::new((mid + v2(-30.0 + i as f32 * 16.0 + (12.0 - w) / 2.0, -10.0 - h)).round(), v2(w, h));
-            list.push(mid.y + 8.2, sp);
+    }
+
+    /// What everybody fills together, as far as it is, and what there is to see once it is full.
+    fn draw_shared(&mut self, map: &WorldMap, s: &ClientState, f: &'static FestivalDef, mid: Vector2, list: &mut SortList) {
+        let (_, part, full) = shared(s).unwrap_or((f, 0.0, false));
+        let step = if full { 3 } else { (part * 3.0) as i32 };
+        let (t, calm) = (self.now as f32, self.settings.calm);
+        let autumn = f.season == Season::Autumn;
+        let mut put = |w: &mut World, name: &str, at: Vector2| {
+            let Some(fr) = w.art.frame("objects", name) else { return };
+            list.push(at.y, sprite(fr, if calm { 0 } else { anim_i(fr.1, t + at.x * 0.07) }, at, false, WHITE));
+        };
+        match f.activity {
+            FestivalActivity::Potluck { .. } if autumn => {
+                // It starts as a table for four, and ends up all the way round the fountain.
+                if full && let Some(q) = map.spots.get("fountain") {
+                    let c = (v2(q.x, q.y) * PX).round();
+                    for at in [v2(-80.0, -44.0), v2(-80.0, 68.0)] { put(self, "long_table_3", c + at); }
+                    for at in [v2(-96.0, 52.0), v2(64.0, 52.0)] { put(self, "long_table_side", c + at); }
+                } else {
+                    let n = step + 1;
+                    put(self, &format!("long_table_{n}"), mid + v2(-(16.0 + 24.0 * n as f32) + 8.0, 8.0));
+                }
+            }
+            FestivalActivity::Potluck { .. } => {
+                if let Some(fr) = self.art.frame("objects", &format!("picnic_cloth_{step}")) { let q = sprite(fr, 0, mid + v2(-40.0, 24.0), false, WHITE); self.p.tex(self.ground, q.tex, q.dst, q.src, WHITE); }
+                if full && let Some(fr) = self.art.frame("fx", "petal") {
+                    // The whole orchard, coming down.
+                    for i in 0..if calm { 90 } else { 420 } {
+                        let (a, b) = (hashf(i, 3, 41), hashf(i, 7, 43));
+                        let fall = (b * 380.0 + t * if calm { 6.0 } else { 14.0 + 10.0 * a }).rem_euclid(380.0);
+                        let at = mid + v2(a * 640.0 - 320.0 + (t * 0.7 + i as f32).sin() * 9.0, fall - 200.0);
+                        let mut q = sprite(fr, if calm { i % 6 } else { anim_i(fr.1, t + b * 6.0) }, at.round(), false, if i % 3 == 0 { rgba(0xffd9e6, 1.0) } else { WHITE });
+                        // Some of them are nearer.
+                        if i % 4 == 0 { q.dst.size *= 2.0; }
+                        self.p.tex(self.above, q.tex, q.dst, q.src, WHITE);
+                    }
+                }
+            }
+            FestivalActivity::Hunt { .. } if autumn => {
+                if self.lights_at.as_ref().is_none_or(|l| l.0 != f.id) { self.lights_at = Some((&f.id, path_up(map, mid / PX))); }
+                let all = self.lights_at.as_ref().map(|l| l.1.clone()).unwrap_or_default();
+                let lit = if full { all.len() } else { (part * all.len() as f32) as usize };
+                // From below, one after another.
+                for (i, at) in all.into_iter().enumerate() {
+                    // Whoever has found a place to stand is not stood in the flame.
+                    let q = (at + v2(8.0, -4.0)) / PX;
+                    if s.entities.values().any(|e| matches!(e.kind, EntityKind::Npc { .. }) && !matches!(e.anim, Anim::Walk | Anim::Run) && (e.x - q.x).abs() < 1.0 && (e.y - q.y).abs() < 0.9) { continue; }
+                    put(self, if i < lit { "path_candle_lit" } else { "path_candle" }, at);
+                    if i < lit { self.lights.add(at + v2(8.0, -12.0), 1.9, light_color("candle")); }
+                }
+            }
+            FestivalActivity::Hunt { .. } => {
+                put(self, if full { "egg_basket_open" } else { "egg_basket" }, mid + v2(20.0, 8.0));
+                if full { for i in 0..18 { let a = i as f32 / 18.0 * std::f32::consts::TAU; put(self, &format!("painted_egg_{}", i % 6 + 1), (mid + v2(a.cos() * 132.0 - 8.0, a.sin() * 88.0 + 8.0)).round()); } }
+            }
+            FestivalActivity::Race { .. } => put(self, &format!("snowbank_{step}"), mid + v2(-104.0, 20.0)),
+            FestivalActivity::FishDerby => put(self, if full { "derby_scales_level" } else { "derby_scales" }, mid + v2(24.0, 10.0)),
+            FestivalActivity::Lanterns => {
+                if self.lights_at.as_ref().is_none_or(|l| l.0 != f.id) { self.lights_at = Some((&f.id, out_to_sea(map, mid / PX))); }
+                let all = self.lights_at.as_ref().map(|l| l.1.clone()).unwrap_or_default();
+                let lit = if full { all.len() } else { (part * all.len().min(16) as f32) as usize };
+                for (i, at) in all.into_iter().take(lit).enumerate() {
+                    let bob = if calm { 0.0 } else { (t * 1.1 + i as f32).sin().round() };
+                    put(self, if i < 12 { "lantern_afloat" } else { "lantern_far" }, at + v2(0.0, bob));
+                    self.lights.add(at + v2(8.0, -8.0), if i < 12 { 2.4 } else { 1.4 }, light_color("paper_lantern"));
+                }
+            }
+            FestivalActivity::Fireworks => if !full { put(self, "big_rocket", mid + v2(28.0, 8.0)); },
+            FestivalActivity::Choir { .. } => if full {
+                // One long song, over everybody's heads.
+                for i in 0..if calm { 10 } else { 26 } {
+                    let (a, b) = (hashf(i, 5, 47), hashf(i, 9, 49));
+                    let Some(fr) = self.art.frame("ui", &format!("song_note_{}", i % 4)) else { continue };
+                    let up = (b * 150.0 + t * if calm { 3.0 } else { 9.0 + 6.0 * a }).rem_euclid(150.0);
+                    let at = mid + v2(a * 340.0 - 170.0 + (t * 0.8 + i as f32 * 2.0).sin() * 6.0, 60.0 - up);
+                    let q = sprite(fr, 0, at.round(), false, Color { a: (up / 20.0).min((150.0 - up) / 40.0).clamp(0.0, 1.0), ..WHITE });
+                    self.p.tex(self.above, q.tex, q.dst, q.src, q.color);
+                }
+            },
         }
     }
+
+    /// What moves about once it is full: fish on their way home, and rockets.
+    pub(super) fn festival_air(&mut self, map: &WorldMap, s: &ClientState, f: &FestivalDef, at: Vector2, dt: f32) {
+        if shared(s).is_none_or(|q| !q.2) { return; }
+        let rate = if self.settings.calm { 0.4 } else { 1.0 };
+        match f.activity {
+            FestivalActivity::FishDerby if self.rng.f() < 5.0 * rate * dt => {
+                let q = at + v2(self.rng.range(-200.0, 200.0), self.rng.range(-30.0, 170.0));
+                if map.terrain((q.x / PX) as i32, (q.y / PX) as i32).is_swim() { self.fx.leap(q); }
+            }
+            FestivalActivity::Fireworks if self.rng.f() < 0.5 * rate * dt => {
+                let q = at + v2(self.rng.range(-110.0, 110.0), self.rng.range(-110.0, -50.0));
+                if self.settings.calm { self.fx.play(Fx::Firework, q); } else { self.fx.big_one(q); }
+                self.audio.at("firework", q, 0.8);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// How many tiles of the way up are lit.
+const WAY_UP: usize = 22;
+
+/// Beside the path from below to the middle, lowest first: corners of candles, on ground nobody has to walk round.
+fn path_up(map: &WorldMap, mid: Vector2) -> Vec<Vector2> {
+    let from = (mid.x.floor() as i32, mid.y.floor() as i32);
+    let blocked = Blocked::build(content(), map, &|_| false, &|_| false, &[]);
+    let dry = |q: (i32, i32)| passable(map, &blocked, &MoveCaps::default(), q.0, q.1) && !map.terrain(q.0, q.1).is_swim();
+    let mut back = HashMap::from([(from, (from, 0usize))]);
+    let mut line = std::collections::VecDeque::from([from]);
+    let mut lowest = from;
+    while let Some(q) = line.pop_front() {
+        let d = back[&q].1;
+        if q.1 > lowest.1 { lowest = q; }
+        if d >= WAY_UP { continue; }
+        for n in [(q.0, q.1 + 1), (q.0 + 1, q.1), (q.0 - 1, q.1), (q.0, q.1 - 1)] { if dry(n) && !back.contains_key(&n) { back.insert(n, (q, d + 1)); line.push_back(n); } }
+    }
+    let (mut q, mut i, mut out) = (lowest, 0, vec![]);
+    while q != from {
+        let to = back[&q].0;
+        // On both sides, every other tile.
+        let (dx, dy) = ((to.1 - q.1).abs(), (to.0 - q.0).abs());
+        if i % 2 == 0 { for k in [-1, 1] { let c = (q.0 + dx * k, q.1 + dy * k); if dry(c) { out.push(v2(c.0 as f32, (c.1 + 1) as f32) * PX); } } }
+        (q, i) = (to, i + 1);
+    }
+    out
+}
+
+/// Out from the dock in one long line, nearest first, as far as there is sea.
+fn out_to_sea(map: &WorldMap, mid: Vector2) -> Vec<Vector2> {
+    let at = |a: f32, d: f32| mid + v2(a.cos(), a.sin()) * d;
+    let wet = |q: Vector2| map.terrain(q.x.floor() as i32, q.y.floor() as i32).is_swim();
+    let count = |a: f32| (4..46).filter(|d| wet(at(a, *d as f32))).count();
+    let Some(a) = (0..32).map(|i| i as f32 / 32.0 * std::f32::consts::TAU).max_by_key(|a| count(*a)) else { return vec![] };
+    (3..42).map(|i| at(a + (i as f32 * 0.8).sin() * 0.05, i as f32 * 1.3)).filter(|q| wet(*q)).map(|q| (q * PX).round() - v2(8.0, 0.0)).collect()
 }
 
 #[cfg(test)]
@@ -200,6 +342,16 @@ mod tests {
             assert_eq!(encore(f, 1).count(), 0);
             if f.encore.is_some() { assert!(encore(f, 2).count() > 0 && encore(f, 2).eq(encore(f, 7)), "{}: nothing new to see", f.id); }
         }
+    }
+
+    #[test]
+    fn there_is_room_for_the_lights() {
+        let map = &content().maps["overworld"];
+        let spot = |id: &str| { let q = &map.spots[&content().festivals[id].spot]; v2(q.x, q.y) };
+        let (up, out) = (path_up(map, spot("spooky_kopje")), out_to_sea(map, spot("lantern_night")));
+        assert!(up.len() >= 12, "{} candles", up.len());
+        assert!(out.len() >= 20, "{} lanterns", out.len());
+        assert!(map.spots.contains_key("fountain"));
     }
 
     /// Once a plush stood in the sea and a lamp hung on a cliff.

@@ -8,7 +8,7 @@ use godot::global::linear_to_db;
 use godot::prelude::*;
 use std::collections::{BTreeSet, HashMap};
 
-const AMBIENCE: [&str; 8] = ["waves", "birds", "crickets", "rain", "wind", "cave", "jungle", "underwater"];
+const AMBIENCE: [&str; 9] = ["waves", "birds", "crickets", "rain", "wind", "cave", "jungle", "underwater", "baobab_hum"];
 const VOICES: usize = 14;
 const UI_VOICES: usize = 6;
 /// Place of the under-water filter among the effects of the Sfx bus, after the caves' echo.
@@ -38,7 +38,7 @@ pub struct Audio {
 }
 
 /// What should be heard right now.
-pub struct Mood<'a> { pub music: Option<String>, pub region: &'a str, pub weather: Weather, pub hour: f32, pub season: Season, pub outdoors: bool, pub cave: bool, pub underwater: bool, /** 0..1 */ pub shore: f32 }
+pub struct Mood<'a> { pub music: Option<String>, pub region: &'a str, pub weather: Weather, pub hour: f32, pub season: Season, pub outdoors: bool, pub cave: bool, pub underwater: bool, /** 0..1 */ pub shore: f32, /** 0..1: how near the old tree is, when she has all her verses */ pub hum: f32 }
 
 /// Music and ambience go round; a choir song is sung once, however it is looked up.
 fn loops(path: &str) -> bool { path.starts_with("music/") || path.starts_with("ambience/") }
@@ -196,6 +196,7 @@ impl Audio {
             if m.cave { 0.9 } else { 0.0 },
             if jungle { 0.8 * out } else { 0.0 },
             if m.underwater { 0.8 } else { 0.0 },
+            if night && !wet { 0.7 * out * m.hum } else { 0.0 },
         ];
         for (i, to) in targets.into_iter().enumerate() {
             let v = self.ambience[i].1;

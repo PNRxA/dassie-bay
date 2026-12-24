@@ -24,7 +24,7 @@ struct Toast { icon: Option<String>, text: String, colour: Color, born: f64 }
 pub struct Fanfare { pub icon: String, pub over: String, pub title: String, pub sub: String, pub rewards: Vec<(String, String)>, pub portrait: bool, pub sfx: &'static str }
 
 #[derive(Default)]
-struct Race { course: Id, countdown: Option<(f64, u32)>, started: Option<f64>, passed: (u32, u32), split: Option<(f64, f32)> }
+struct Race { course: Id, /** Who runs along, in words. */ along: Option<String>, countdown: Option<(f64, u32)>, started: Option<f64>, passed: (u32, u32), split: Option<(f64, f32)> }
 
 struct Gain { item: Id, count: u32, at: f64 }
 
@@ -55,7 +55,7 @@ struct Shown {
 #[derive(Default, Clone)]
 struct Snapshot {
     time: f64, weather: Weather, pebbles: u32, sunstones: u32, hotbar: Vec<Option<Stack>>, held: usize, prompt: Option<String>, decor: Vec<(&'static str, &'static str)>, ask: Option<(String, f32)>, mail: usize,
-    quest: Option<Tracked>, buffs: Vec<Buff>, chat: Vec<(String, String)>, festival: Option<String>,
+    quest: Option<Tracked>, buffs: Vec<Buff>, chat: Vec<(String, String)>, festival: Option<String>, /** What everybody there fills together, and how far it is */ shared: Option<(String, f32)>,
 }
 
 pub struct Hud {
@@ -240,16 +240,19 @@ impl Hud {
                 }
             }
             ServerMsg::Sleeping { asleep, total } => self.st.borrow_mut().sleeping = (*asleep > 0).then_some((*asleep, *total)),
-            ServerMsg::Race(r) => self.race(r),
+            ServerMsg::Race(r) => self.race(r, s),
             _ => {}
         }
     }
 
-    fn race(&mut self, r: &RaceMsg) {
+    fn race(&mut self, r: &RaceMsg, s: &ClientState) {
         match r {
-            RaceMsg::Countdown { course, seconds, .. } => {
+            RaceMsg::Countdown { course, seconds, racers, pacer } => {
                 push(Queued::Sfx("countdown"));
-                self.st.borrow_mut().race = Some(Race { course: course.clone(), countdown: Some((now(), *seconds)), ..Default::default() });
+                let mut others: Vec<String> = racers.iter().filter(|n| racers.len() > 1 && **n != s.me.name).cloned().collect();
+                if let Some((npc, pace)) = pacer { others.push(format!("{} ({})", content().npcs.get(npc).map_or(npc.as_str(), |n| &n.name), super::screens::pace_word(*pace))); }
+                let along = (!others.is_empty()).then(|| format!("with {}", text::list(&others, "and")));
+                self.st.borrow_mut().race = Some(Race { along, course: course.clone(), countdown: Some((now(), *seconds)), ..Default::default() });
             }
             RaceMsg::Go { course } => {
                 push(Queued::Sfx("race_go"));
@@ -310,6 +313,8 @@ impl Hud {
             ask: core.trade_asks.last().map(|a| (a.name.clone(), ((a.until - t) / ASK_TIME) as f32)),
             prompt: if visible { s.prompt.clone() } else { None }, decor: s.decor.clone(), mail: s.me.mail.iter().filter(|l| !l.read).count(), quest: tracked(s), buffs: s.me.buffs.clone(),
             chat: s.chat.iter().rev().take(6).rev().cloned().collect(), festival: s.world.festival.as_ref().and_then(|f| content().festivals.get(f)).map(|f| f.name.clone()),
+            shared: crate::world::shared(s).filter(|(f, ..)| content().maps["overworld"].spots.get(&f.spot).is_some_and(|q| s.region.is_some() && (q.x - s.pos.0).hypot(q.y - s.pos.1) < 16.0))
+                .and_then(|(f, part, full)| { let p = f.party.as_ref()?; Some((if full { p.full.split_inclusive(['.', '!']).next()?.to_string() } else { p.filling.clone() }, part)) }),
         };
         drop(st);
         self.face.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, if visible { 1.0 } else { 0.0 }));
@@ -450,6 +455,16 @@ fn clock(p: &mut Painter, st: &Shown) {
         p.ui("icon_party", 7.0, y);
         p.text(24.0, y + 5.0, f, col::GOLD);
         y += 19.0;
+        if let Some((words, part)) = &st.s.shared {
+            let rows = text::wrap(words, if big() { 190.0 } else { 160.0 }, &width);
+            let (w, lh) = (rows.iter().map(|l| width(l)).fold(60.0, f32::max) + 10.0, line_h());
+            glass(p, r(6.0, y, w, rows.len() as f32 * lh + 11.0), 1.0);
+            for (i, l) in rows.iter().enumerate() { p.text(11.0, y + 4.0 + i as f32 * lh, l, col::CREAM); }
+            let by = y + rows.len() as f32 * lh + 5.0;
+            p.rect(r(11.0, by, w - 10.0, 2.0), fade(col::CREAM, 0.25));
+            p.rect(r(11.0, by, ((w - 10.0) * part).round(), 2.0), col::GOLD);
+            y += rows.len() as f32 * lh + 14.0;
+        }
     }
     for (i, b) in st.s.buffs.iter().take(6).enumerate() {
         let (key, ..) = text::buff_info(b.kind);
@@ -718,6 +733,7 @@ fn race(p: &mut Painter, w: f32, h: f32, r_: &Race) {
         p.disc(w / 2.0, y, 22.0 - k.min(1.0) * 4.0, fade(col::DARK, 0.7));
         p.title_oc(w / 2.0, y - 6.0, &n.to_string(), col::GOLD, col::BARK);
         p.text_oc(w / 2.0, y - 36.0, "Ready…", col::CREAM, col::DARK);
+        if let Some(a) = &r_.along { p.text_oc(w / 2.0, y + 28.0, &fitted(a, w - 40.0, &width), col::CREAM, col::DARK); }
     } else if t < 1.0 && r_.started.is_some() { p.title_oc(w / 2.0, (h * 0.27).round() - 6.0, "Go!", col::GOLD, col::BARK); }
 }
 

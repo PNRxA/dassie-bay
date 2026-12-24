@@ -154,6 +154,7 @@ pub fn take_pickup(g: &mut Game, p: PlayerId, zone: &str, id: EntityId) {
     } else {
         // Somebody dropped this: no credit for finding it.
         g.give_or_mail(p, &item, count);
+        social::party::picked_up(g, p, id);
     }
 }
 

@@ -246,7 +246,7 @@ pub fn drop_item(g: &mut Game, p: PlayerId, item: &str, count: u32) {
         && let Some(oldest) = g.world.dropped.iter().find(|d| d.zone == zone).map(|d| d.id) { post(g, |d| d.id == oldest); }
     let id = g.next_id();
     g.world.dropped.push(Dropped { id, zone: zone.clone(), x, y, item: item.into(), count, owner: p });
-    if let Some(e) = g.spawn(&zone, EntityKind::Pickup { item: item.into(), count }, x, y) { g.spawner.dropped.insert(e, id); }
+    if let Some(e) = g.spawn(&zone, EntityKind::Pickup { item: item.into(), count }, x, y) { g.spawner.dropped.insert(e, id); crate::social::party::put_down(g, p, item, e); }
 }
 
 /// Dropped things nobody took go back to whoever they belonged to, one parcel each.

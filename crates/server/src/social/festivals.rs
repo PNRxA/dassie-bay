@@ -2,7 +2,7 @@
 //!
 //! What happens during a festival is not saved, but for how many hidden things each player has found.
 //! Rewards are, so a restart half way costs nothing and gains nothing.
-use super::{bag, rewards, shops};
+use super::{bag, party, rewards, shops};
 use crate::game::*;
 use crate::systems::{clock, zones};
 use dassie_shared::*;
@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 const OVERWORLD: &str = "overworld";
 /// Tiles from the spot that count as being there.
-const GROUNDS: f32 = 16.0;
+pub const GROUNDS: f32 = 16.0;
 const HUNT_RADIUS: i32 = 28;
 /// Catches that earn the derby's reward.
 const DERBY_CATCHES: u32 = 3;
@@ -59,10 +59,12 @@ pub fn encore(g: &Game, f: &'static FestivalDef) -> Option<&'static EncoreDef> {
 /// All there is on the stall this year.
 pub fn stall(g: &Game, f: &'static FestivalDef) -> impl Iterator<Item = &'static StockDef> { f.shop.iter().chain(encore(g, f).into_iter().flat_map(|e| &e.stall)) }
 
-fn spot_name(g: &Game, f: &FestivalDef) -> String {
-    let region = g.spot(OVERWORLD, &f.spot).and_then(|(x, y)| g.c.map(OVERWORLD)?.region_at(x as i32, y as i32)).and_then(|r| g.c.regions.get(r));
-    region.map_or("the bay".into(), |r| r.name.clone())
-}
+fn place<'a>(g: &'a Game, spot: &str) -> Option<&'a str> { g.spot(OVERWORLD, spot).and_then(|(x, y)| g.c.map(OVERWORLD)?.region_at(x as i32, y as i32)).and_then(|r| g.c.regions.get(r)).map(|r| r.name.as_str()) }
+fn spot_name(g: &Game, f: &FestivalDef) -> String { place(g, &f.spot).unwrap_or("the bay").into() }
+/// Where things are hidden this year.
+fn hiding<'a>(g: &Game, f: &'static FestivalDef) -> &'a str { party::turn(g, f).and_then(|t| t.spot.as_ref()).unwrap_or(&f.spot) }
+/// Its name, and what they call this one, if this year is different.
+fn full_name(g: &Game, f: &'static FestivalDef) -> String { party::turn(g, f).map_or(f.name.clone(), |t| format!("{}: \u{201c}{}\u{201d}", f.name, t.name)) }
 
 /// FestivalJoin.
 pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
@@ -70,26 +72,30 @@ pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
     let c = g.c;
     let Some(f) = current(g).and_then(|id| c.festivals.get(&id)) else { return g.notice(p, NoticeKind::Info, "There's no festival on just now.") };
     if !attending(g, p, f) { return g.notice(p, NoticeKind::Info, format!("{} is over in {}.", f.name, spot_name(g, f))); }
+    if slot.is_none() && party::asked(g, p, f) { return; }
     let hint = match &f.activity {
-        FestivalActivity::Potluck { count } => return dish(g, p, f, *count, slot),
+        FestivalActivity::Potluck { count } => { let n = wanted(g, f, *count); return dish(g, p, f, n, slot); }
         FestivalActivity::Lanterns => {
             let Some(pl) = g.players.get(&p) else { return };
             g.fx(OVERWORLD, Fx::Lantern, pl.body.x, pl.body.y, None);
-            if !pay(g, p, f) { g.notice(p, NoticeKind::Good, "Another light joins the others on the water."); }
-            return;
+            lit(g, p, f, false);
+            return party::began(g, p);
         }
         FestivalActivity::Fireworks => {
             g.fx_on(p, Fx::Firework);
             if !pay(g, p, f) { g.notice(p, NoticeKind::Good, "Ooooh! Aaaah!"); }
-            return;
+            return party::began(g, p);
         }
-        FestivalActivity::Hunt { item, count } => format!("{count} of these are for you, hidden around here: {}. Happy hunting!", bag::words(c, item, 1)),
+        FestivalActivity::Hunt { item, count } => format!("{} of these are for you, hidden {}: {}. Happy hunting!", wanted(g, f, *count), place(g, hiding(g, f)).map_or("around here".into(), |r| format!("around {r}")), bag::words(c, item, 1)),
         FestivalActivity::Race { course } => format!("Finish the {} while the festival is on.", c.courses.get(course).map_or("race", |x| &x.name)),
         FestivalActivity::Choir { song } => format!("Sing \u{201c}{}\u{201d} at a choir stage.", c.songs.get(song).map_or("a song", |x| &x.name)),
         FestivalActivity::FishDerby => format!("Catch {DERBY_CATCHES} fish, any fish, anywhere. Most fish wins."),
     };
     g.notice(p, NoticeKind::Info, hint);
 }
+
+/// One more lantern on the water, and whether it said for whom.
+pub fn lit(g: &mut Game, p: PlayerId, f: &'static FestivalDef, words: bool) { if !pay(g, p, f) && !words { g.notice(p, NoticeKind::Good, "Another light joins the others on the water."); } }
 
 fn dish(g: &mut Game, p: PlayerId, f: &'static FestivalDef, wanted: u32, slot: Option<u8>) {
     let c = g.c;
@@ -107,9 +113,10 @@ fn dish(g: &mut Game, p: PlayerId, f: &'static FestivalDef, wanted: u32, slot: O
             if !attending(g, o, f) { continue; }
             super::buffs::add(g, o, BuffKind::Friendship, 2, 600.0);
             g.fx_on(o, Fx::Sparkle);
-            g.notice(o, NoticeKind::Good, "The table is full! Everybody eats until they can only hum.");
+            g.notice(o, NoticeKind::Good, "What a spread! Everybody eats until they can only hum.");
         }
     }
+    party::helped(g, p, Some(&food));
 }
 
 /// The festival's reward, once a year each. False if they already had it.
@@ -156,8 +163,11 @@ fn hunt(g: &Game, id: EntityId) -> Option<(&'static FestivalDef, u32)> {
     let s = &g.social.festivals;
     if !s.hidden.contains(&id) { return None; }
     let f = g.c.festivals.get(s.on.as_ref()?)?;
-    match f.activity { FestivalActivity::Hunt { count, .. } => Some((f, count.max(1))), _ => None }
+    match f.activity { FestivalActivity::Hunt { count, .. } => Some((f, wanted(g, f, count))), _ => None }
 }
+
+/// How many of them, which may be different in a later year.
+fn wanted(g: &Game, f: &'static FestivalDef, count: u32) -> u32 { party::turn(g, f).and_then(|t| t.count).unwrap_or(count).max(1) }
 
 /// Is this hidden for a hunt? Everybody finds their share, and the rest is for the others.
 pub fn hidden(g: &Game, id: EntityId) -> bool { hunt(g, id).is_some() }
@@ -170,6 +180,7 @@ pub fn found(g: &mut Game, p: PlayerId, id: EntityId) {
     g.social.festivals.hidden.remove(&id);
     let n = rewards::turn(g, p, "hunt");
     if n >= count { pay(g, p, f); } else { g.notice(p, NoticeKind::Good, format!("Found one! {n} of {count}.")); }
+    party::helped(g, p, None);
 }
 
 fn count_one(g: &mut Game, p: PlayerId) -> u32 { let n = g.social.festivals.tally.entry(p).or_default(); *n += 1; *n }
@@ -180,7 +191,7 @@ fn remind(g: &mut Game, p: PlayerId) {
         let t = GameTime(t.0 + day * MINUTES_PER_DAY as f64);
         for f in g.c.festivals.values().filter(|f| f.season == t.season() && f.day == t.day_of_season()) {
             if day == 0.0 && f.hours.0 < f.hours.1 && t.hour() >= f.hours.1 { continue; }
-            g.notice(p, NoticeKind::Social, format!("{when}: {}! From {} in {}.", f.name, shops::clock(f.hours.0), spot_name(g, f)));
+            g.notice(p, NoticeKind::Social, format!("{when}: {}! From {} in {}.", full_name(g, f), shops::clock(f.hours.0), spot_name(g, f)));
         }
     }
 }
@@ -196,7 +207,7 @@ pub fn tick(g: &mut Game) {
     let c = g.c;
     let Some(f) = g.social.festivals.on.as_ref().and_then(|id| c.festivals.get(id)) else { return };
     match &f.activity {
-        FestivalActivity::Hunt { item, count } => hide(g, item, *count),
+        FestivalActivity::Hunt { item, count } => { let n = wanted(g, f, *count); hide(g, item, n); }
         FestivalActivity::Fireworks => if let Some((x, y)) = g.spot(OVERWORLD, &f.spot) {
             let (dx, dy) = (g.rng.random_range(-9.0..9.0), g.rng.random_range(-8.0..0.0));
             g.fx(OVERWORLD, Fx::Firework, x + dx, y + dy, None);
@@ -209,9 +220,9 @@ fn start(g: &mut Game) {
     let c = g.c;
     let Some(f) = g.social.festivals.on.as_ref().and_then(|id| c.festivals.get(id)) else { return };
     clock::sync(g);
-    let text = format!("{} has begun in {}! Everybody's going.", f.name, spot_name(g, f));
+    let text = format!("{} has begun in {}! Everybody's going.", full_name(g, f), spot_name(g, f));
     for p in g.player_ids() { g.notice(p, NoticeKind::Social, text.clone()); }
-    if matches!(f.activity, FestivalActivity::Hunt { .. }) && let Some((x, y)) = g.spot(OVERWORLD, &f.spot) {
+    if matches!(f.activity, FestivalActivity::Hunt { .. }) && let Some((x, y)) = g.spot(OVERWORLD, hiding(g, f)) {
         zones::ensure(g, OVERWORLD);
         g.social.festivals.grounds = walk_around(g, (x.floor() as i32, y.floor() as i32));
     }

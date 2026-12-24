@@ -138,6 +138,13 @@ impl App {
                 self.ui().on_msg(&m, &state);
                 self.state = state;
             }
+            // `party:12`: as if so much of the festival's shared thing were done, for looking at it.
+            "party" => {
+                let mut q = self.state.world.party.clone();
+                q.count = num(arg) as u32;
+                q.full = q.count >= q.needed();
+                self.state.apply(&ServerMsg::World(WorldUpdate::Party(q)));
+            }
             "log" => self.script.drive.log = arg == "on",
             "play" => self.script.drive.play = arg == "on",
             "trace" => self.script.drive.trace = std::fs::File::create(arg).ok().map(std::io::BufWriter::new),

@@ -1,6 +1,6 @@
 # In company
 
-The plan of the fourth round, for 0.3.0. Built so far: the contract (part 7), which nobody notices while playing; many paws, the job for the whole bay and the Bay Book (4.1, 4.2, 4.4), and the journal's pages for what is overheard, told and walked. Where something was built differently, the text says so ("As built"). It was written against 0.2.0 (commit 3a7b314), with every count taken again from `content/` and `crates/`, not from older documents.
+The plan of the fourth round, for 0.3.0. Built so far: the contract (part 7), which nobody notices while playing; festivals worth the day (3), everything side by side (4), companions at home (5), and the journal's pages for what is overheard, told and walked. Where something was built differently, the text says so ("As built"). It was written against 0.2.0 (commit 3a7b314), with every count taken again from `content/` and `crates/`, not from older documents.
 [ROUND_THREE.md](ROUND_THREE.md) is the round before this one; [DESIGN.md](DESIGN.md) has the rules, [STORY.md](STORY.md) the voices, [BALANCE.md](BALANCE.md) the numbers.
 
 **The finding.** The bay is full of things and full of people, and the people never have anything to do with each other. Twenty-six neighbours stand side by side at the beach fire and nobody says a word. A
@@ -239,6 +239,15 @@ Host lines, for tone. **The third ghost**, year 3: "..." and, to whoever says bo
 **Tests and risks.** One player alone can finish every festival's shared thing within the shortest of them, six minutes, with the cast's half (12 needed, 6 theirs by 21:00, 6 yours); sixteen can in one hour of it; it pays once a year (`tallies`, as the hunt does); a server restart in the middle keeps who
 was paid. Risk: it becomes a duty. It is a sight and 100 pebbles, about forty minutes' odd jobs in the whole year.
 
+**As built.** `social/party.rs` counts and has the neighbours act; `festivals.rs` keeps the first thing to do and its pay; `world/festival.rs` draws what is full until the end.
+- *Paid once.* Everything that counts once a day is a tally of the player (`party`, `party:sat:<who>`, `party:taste:<dish>` ...), so it holds through a restart, midnight, and leaving. The festival's day turns at dawn. Whoever helped and comes back later that day is paid then.
+- *Who steps up* does it only while somebody is there to see it; the count goes up all the same. A line for one player waits until they are near, at most a minute.
+- *Egg hunt.* If no friend has come by, one of the cast finds what you hid after 25 seconds and brings it back, so that it counts alone too.
+- *Derby.* "Silliest" is the fish with the longest name that has not won already. The board of the day is not saved: neighbours' fish come from name and year, a player's own begin again after a restart. The big prizes are as before.
+- *Heats, songs, dishes.* A slide in company counts 2 and alone 1; a song counts 1 and one more for each neighbour in it; a dish the host asked after counts 2. The verse is only named (lead, low line, round): the song is the same.
+- *The third ghost* waves, is host in year 3, and nobody mentions it. A ghost has to be come upon from behind, and is over the shock after 20 seconds.
+- *Candles* are not set where a neighbour stands. *Dishes on the picnic cloth* can be walked over: a cloth that blocks could shut somebody in.
+
 ---
 
 ## 4. Side by side
@@ -270,6 +279,9 @@ Most need nothing but the bay, so even the first day has one. Those that need a 
   run the course at that pace, wait for nobody, block nobody, never stand on the board, and say a line at the end. Flop, *quick*, beaten: "AND THERE'S A NEW... oh. Oh, that was ME. That was BRILLIANT. Again?" Medals, pay and boards as today.
 - **Voices beside you.** Neighbours within 12 tiles of a stage when a song begins, at most three, of Yowl, Parker, Clementine, Granny, Dulse, Marlow, Rexford and Pip, step up. With them a lone singer of 50 or more gets harmony's Friendship buff, but not its quarter more in tips: that stays for players, and four friends get nothing more than today. Neighbours are never on the board.
 
+**As built.** Pressing the flag opens a small window: alone, or with the neighbour at one of three paces, with the seconds each means. In company the countdown is 6 seconds, so that they can come running from out of sight. They keep to the clock and take the quickest way, water and vines included; whoever asked first sets the pace.
+Neighbours on the stage are in nobody's results.
+
 ### 4.4 The Bay Book
 A book on the counter of the town hall, and a page in the journal. It has a line for: a project or a quarter of one, the first of a kind in the museum, a big dig, a newcomer, a course or song record, a festival finished together, a task for the bay, a companion hatched, a wing filled. "Day 12 of Spring, year 2. *Ankie's barn* was finished. Twelve of us had a paw in it."
 Written by the server from templates (24 of them, in Bronwyn's hand). 400 lines; the oldest go first, except projects and newcomers. A bay from an older version begins with one page: "I ought to have started this sooner, dear. A good deal has happened. You'll have noticed the tree."
@@ -300,6 +312,9 @@ Written by the server from templates (24 of them, in Bronwyn's hand). 400 lines;
 
 Granny's letter: "That pup of yours sat on my wool all Tuesday, my pebble, and got up when it was ready. That's not a pet. That's a relation. I've made it a bed. It won't use it."
 **Tests and risks.** Eight in a small burrow never stand on furniture, in a doorway or in the way (they are not solid); a bay from 0.2.0 shows every companion it has, with bond 0. Risk: a daily duty. Nothing is lost, nobody looks hungry, and the window has no count of days.
+
+**As built.** `social/companions.rs` has the bond, `companions/den.rs` the burrow. A day of following is five minutes out together, and the thing they bring comes after two, one a day whoever goes with you. A trick by itself comes every 50 to 140 seconds. In the nest window *See* opens a page for each: the words for the bond, what it has learnt, treats from the bag, *Play*, *Come*, *Name*.
+*Play* works from anywhere in the room: it comes over first. They keep off doors, passages and the places where one stands to use something, and step aside for feet.
 
 ---
 

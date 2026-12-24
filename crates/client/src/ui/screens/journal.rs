@@ -231,7 +231,10 @@ impl Journal {
         for f in c.festivals.values().filter(|f| f.season == season && f.day == day) {
             side.push(row_of(3, vec![ui_icon("icon_party"), para(&f.name, sw - 20.0, col::ORANGE)]));
             side.push(dim(&text::cap(&text::hours(f.hours))));
-            side.push(para(f.encore.as_ref().filter(|_| today.year() >= 2).map_or(&f.desc, |e| &e.desc), sw, col::INK));
+            // Of this year, or of the next if it has been.
+            let year = if (season as u32, day) < (today.season() as u32, today.day_of_season()) { today.year() + 1 } else { today.year() };
+            if let Some(t) = f.turn(year) { side.push(para(&format!("\u{201c}{}\u{201d}", t.name), sw, col::WOOD)); }
+            side.push(para(f.turn(year).map(|t| &t.desc).or(f.encore.as_ref().filter(|_| year >= 2).map(|e| &e.desc)).unwrap_or(&f.desc), sw, col::INK));
         }
         for n in c.npcs.values().filter(|n| n.birthday == (season, day)) { side.push(row_of(4, vec![ui_icon("marker_birthday"), para(&format!("{}'s birthday. A gift counts triple!", n.name), sw - 20.0, col::INK)])); }
         if side.len() == 1 { side.push(para("Nothing in the diary. The best sort of day.", sw, col::SOFT)); }

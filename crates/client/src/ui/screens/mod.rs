@@ -1,6 +1,8 @@
 //! Every window. Each file holds a family of related screens.
 mod bag;
 mod craft;
+mod flag;
+mod lantern;
 mod guestbook;
 mod home;
 mod journal;
@@ -19,6 +21,8 @@ mod treasure;
 
 pub use bag::*;
 pub use craft::*;
+pub use flag::*;
+pub use lantern::*;
 pub use guestbook::*;
 pub use home::*;
 pub use journal::*;

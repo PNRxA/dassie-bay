@@ -27,7 +27,9 @@ impl Screen for Shop {
         let c = content();
         let me = &cx.s.me;
         let def = c.shops.get(&self.id);
-        let name = def.map_or_else(|| text::pretty(&self.id), |d| d.name.clone());
+        let fest = c.festivals.get(&self.id);
+        let turn = fest.and_then(|f| f.turn(cx.s.time().year()));
+        let name = def.map(|d| &d.name).or(turn.map(|t| &t.name)).or(fest.map(|f| &f.name)).map_or_else(|| text::pretty(&self.id), |n| n.clone());
         let tabs = row_of(3, vec![
             chip("Buy", !self.selling, |s: &mut Shop, _| { s.selling = false; s.sel = Pick::default(); s.count = 1; }), chip("Sell", self.selling, |s: &mut Shop, _| { s.selling = true; s.sel = Pick::default(); s.count = 1; }), space(),
         ]);
@@ -93,9 +95,15 @@ impl Screen for Shop {
                 }).collect()))
             }
         };
-        let body = row_of(8, vec![col_of(4, vec![tabs, list]).grow(), card(details(side, foot)).min(sw + 14.0, 0.0)]);
-        let hello = def.map_or(String::new(), |d| d.greeting.clone());
-        let head = row_of(6, vec![portrait(def.map_or("nibbles", |d| d.npc.as_str()), 1, 1.0).min(48.0, 48.0), {
+        let party = fest.and_then(|f| f.party.as_ref());
+        let hello = def.map(|d| &d.greeting).or(party.map(|p| &p.how)).cloned().unwrap_or_default();
+        // How far everybody is, over the goods.
+        let mut goods = vec![tabs];
+        if let Some((p, (_, _, full))) = party.zip(crate::world::shared(cx.s)) { goods.push(row_of(4, vec![ui_icon("icon_party"), para(if full { &p.full } else { &p.filling }, 210.0, col::ORANGE).mid()])); }
+        goods.push(list);
+        let body = row_of(8, vec![col_of(4, goods).grow(), card(details(side, foot)).min(sw + 14.0, 0.0)]);
+        let host = turn.map(|t| &t.host).or(fest.and_then(|f| f.cast.first()).map(|g| &g.npc));
+        let head = row_of(6, vec![portrait(def.map(|d| &d.npc).or(host).map_or("nibbles", |n| n.as_str()), 1, 1.0).min(48.0, 48.0), {
             boxed("bubble", para(&hello, if big() { 380.0 } else { 330.0 }, col::INK)).mid()
         }]);
         let purse: Kids = vec![money(me.pebbles, false, col::INK), gap(2.0, 0.0), money(me.sunstones, true, col::INK), gap(4.0, 0.0)];
