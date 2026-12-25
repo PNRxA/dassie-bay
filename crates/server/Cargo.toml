@@ -29,8 +29,10 @@ sha2.workspace = true
 lilypad.workspace = true
 clap = { version = "4", features = ["derive", "env"] }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 tempfile = "3"
-libc = "0.2"
 lilypad-server.workspace = true
 iroh-base = { version = "1.7", default-features = false, features = ["key"] }

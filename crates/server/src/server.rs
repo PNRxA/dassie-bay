@@ -169,7 +169,7 @@ pub fn start_with(config: ServerConfig, c: &'static Content) -> Result<ServerHan
     let listener = std::net::TcpListener::bind(bind).with_context(|| format!("listening on {bind}"))?;
     listener.set_nonblocking(true)?;
     let addr = listener.local_addr()?;
-    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).thread_name("dassie-net").enable_all().build()?;
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).thread_name("dassie-net").on_thread_start(crate::sigpipe::block).enable_all().build()?;
     let stop = Arc::new(AtomicBool::new(false));
 
     let mut bay = Bay::new(&config, c, loaded, writer);

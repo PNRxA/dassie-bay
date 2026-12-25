@@ -84,7 +84,10 @@ impl Net {
     pub fn connect(way: Way, hello: Hello) -> Net {
         let (tx, out) = channel();
         let (events, rx) = channel();
-        std::thread::Builder::new().name("net".into()).spawn(move || run(&way, hello, &out, &events)).expect("spawn net thread");
+        std::thread::Builder::new().name("net".into()).spawn(move || {
+            dassie_server::sigpipe::block();
+            run(&way, hello, &out, &events);
+        }).expect("spawn net thread");
         Net { tx, rx }
     }
     pub fn send(&self, m: ClientMsg) { let _ = self.tx.send(m); }
@@ -366,6 +369,18 @@ pub mod tests {
             let e = net.rx.recv_timeout(Duration::from_secs(10)).unwrap();
             assert!(matches!(&e, NetEvent::Failed(r) if r.contains(why)), "{e:?}");
         }
+    }
+
+    /// A bay that goes away while we write must not take the whole game along (see `sigpipe`).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn our_thread_survives_a_lost_line() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let _net = Net::connect(Way::Address(format!("ws://{}/", l.local_addr().unwrap())), hello("t"));
+        let _line = l.accept().unwrap();
+        // Those of other tests may only just have started.
+        let end = std::time::Instant::now() + Duration::from_secs(10);
+        while !dassie_server::sigpipe::blocked_in("net") { assert!(std::time::Instant::now() < end); std::thread::sleep(Duration::from_millis(5)); }
     }
 
     #[test]
