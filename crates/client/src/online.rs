@@ -262,11 +262,13 @@ mod tests {
     const SOON: Duration = Duration::from_secs(20);
 
     /// A Lilypad server of our own. The runtime has to live as long.
+    /// It has to be free for TCP and UDP. Those the system hands out lie side by side, and Windows can have a whole block of them taken.
+    fn some_port() -> u16 { use std::hash::{BuildHasher, Hasher}; 20000 + (std::hash::RandomState::new().build_hasher().finish() % 12000) as u16 }
     fn pond() -> (tokio::runtime::Runtime, String) {
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap();
         let address = rt.block_on(async {
             for _ in 0..20 {
-                let c = lilypad_server::Config::new("127.0.0.1:0".parse().unwrap(), iroh_base::SecretKey::from_bytes(&[5; 32]));
+                let c = lilypad_server::Config::new((std::net::Ipv4Addr::LOCALHOST, some_port()).into(), iroh_base::SecretKey::from_bytes(&[5; 32]));
                 if let Ok(s) = lilypad_server::Server::start(c).await { let a = s.address("127.0.0.1").to_string(); std::mem::forget(s); return a; }
             }
             panic!("no port is free")
@@ -607,7 +609,7 @@ mod tests {
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap();
         let old = rt.block_on(async {
             for _ in 0..20 {
-                let c = lilypad_server_old::Config::new("127.0.0.1:0".parse().unwrap(), iroh_base::SecretKey::from_bytes(&[5; 32]));
+                let c = lilypad_server_old::Config::new((std::net::Ipv4Addr::LOCALHOST, some_port()).into(), iroh_base::SecretKey::from_bytes(&[5; 32]));
                 if let Ok(s) = lilypad_server_old::Server::start(c).await { let a = s.address("127.0.0.1").to_string(); std::mem::forget(s); return a; }
             }
             panic!("no port is free")
@@ -629,7 +631,7 @@ mod tests {
         until(|| guest.arrived());
     }
 
-    /// Games from before are not let in by a host who hides, and hear that they need an update; others take them as ever.
+    /// Games from before Lilypad 0.2 are not let in with a code, and hear that they need an update.
     #[test]
     fn an_old_guest_is_told_to_update() {
         let (_rt, address) = pond();
@@ -642,8 +644,15 @@ mod tests {
             let code = until(|| host.view(true).host.filter(|h| h.state == State::Online)?.code);
             let joining = old.join(&code, lilypad_old::JoinOptions { relay_only: true }).unwrap();
             let end = until(|| match joining.status() { lilypad_old::JoinStatus::Ended(e) => Some(Err(e.to_string())), lilypad_old::JoinStatus::Connected { .. } => Some(Ok(())), _ => None });
-            match end { Err(why) => assert!(hidden && why.contains("newer, please update yours"), "{why}"), Ok(()) => assert!(!hidden) }
+            match end { Err(why) => assert!(why.contains("newer, please update yours"), "{why}"), Ok(()) => panic!("they would learn the host's address without the code") }
         }
+        // The other way round they need nothing, so friends can update one after the other.
+        let ear = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let hosting = old.host(ear.local_addr().unwrap(), lilypad_old::HostOptions::default());
+        let code = until(|| hosting.code().filter(|_| hosting.status() == lilypad_old::HostStatus::Online)).to_string();
+        let mut ours = Online::at(Some(address));
+        ours.join(&code, false).unwrap();
+        until(|| ours.arrived());
     }
 
     /// The game comes back by itself over the line it has, and that one stays as hidden as it was.

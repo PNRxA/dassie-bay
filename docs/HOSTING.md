@@ -65,6 +65,8 @@ has a copy of that file can answer under your code, so keep it as private as the
   server. A bay from the list where theirs was hidden stays that way with the switch off, until they type its code. Whoever hosts from the
   game has the same switch for hosting, which hides everybody's address, the guests' too. It takes a Lilypad server of version 0.1.5 or
   later: with an older one there is no code while the switch is on. There is no such switch for a server.
+- Games older than 0.2.3 cannot join a server or a friend of 0.2.3 or later with a code, and are told to update. The other way round
+  works, so let your friends update first and the server last. Joining by address works between all versions 0.2.
 - The Lilypad server itself sees everybody's address in any case.
 - Use the option, not Lilypad's own `lilypad host`, for this server: with that, everybody with a code would look like
   someone at the bay's own computer, so the bay refuses them.

@@ -651,9 +651,9 @@ dependencies = [
  "godot",
  "iroh-base",
  "lilypad 0.1.4",
- "lilypad 0.1.6",
+ "lilypad 0.2.0",
  "lilypad-server 0.1.4",
- "lilypad-server 0.1.6",
+ "lilypad-server 0.2.0",
  "postcard",
  "rustls",
  "serde",
@@ -675,8 +675,8 @@ dependencies = [
  "futures-util",
  "iroh-base",
  "libc",
- "lilypad 0.1.6",
- "lilypad-server 0.1.6",
+ "lilypad 0.2.0",
+ "lilypad-server 0.2.0",
  "postcard",
  "rand 0.9.5",
  "rusqlite",
@@ -2061,9 +2061,10 @@ dependencies = [
 
 [[package]]
 name = "lilypad"
-version = "0.1.6"
-source = "git+https://github.com/PNRxA/lilypad?tag=v0.1.6#be4ecf196f2b780535e3db9b5c4e51215dd209d3"
+version = "0.2.0"
+source = "git+https://github.com/PNRxA/lilypad?tag=v0.2.0#cd98af81960bb9aa5da7bc7264d9fe97253bd765"
 dependencies = [
+ "blake3",
  "data-encoding",
  "iroh",
  "iroh-relay",
@@ -2108,8 +2109,8 @@ dependencies = [
 
 [[package]]
 name = "lilypad-server"
-version = "0.1.6"
-source = "git+https://github.com/PNRxA/lilypad?tag=v0.1.6#be4ecf196f2b780535e3db9b5c4e51215dd209d3"
+version = "0.2.0"
+source = "git+https://github.com/PNRxA/lilypad?tag=v0.2.0#cd98af81960bb9aa5da7bc7264d9fe97253bd765"
 dependencies = [
  "anyhow",
  "blake3",
@@ -2121,7 +2122,7 @@ dependencies = [
  "hyper-util",
  "iroh",
  "iroh-relay",
- "lilypad 0.1.6",
+ "lilypad 0.2.0",
  "noq",
  "rcgen",
  "rustls",
@@ -3853,7 +3854,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.4",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
