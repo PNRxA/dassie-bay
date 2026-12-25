@@ -16,10 +16,11 @@ use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
 const ANNS_SECRET: &str = "0123456789abcdef0123456789abcdef";
 const SOON: Duration = Duration::from_secs(20);
 
+/// It has to be free for TCP and UDP. Those the system hands out lie side by side, and Windows can have a whole block of them taken.
+fn some_port() -> u16 { use std::hash::{BuildHasher, Hasher}; 20000 + (std::hash::RandomState::new().build_hasher().finish() % 12000) as u16 }
 async fn pond() -> lilypad_server::Server {
     for _ in 0..20 {
-        // The port has to be free for TCP and UDP.
-        let c = lilypad_server::Config::new("127.0.0.1:0".parse().unwrap(), iroh_base::SecretKey::from_bytes(&[5; 32]));
+        let c = lilypad_server::Config::new((std::net::Ipv4Addr::LOCALHOST, some_port()).into(), iroh_base::SecretKey::from_bytes(&[5; 32]));
         if let Ok(s) = lilypad_server::Server::start(c).await { return s; }
     }
     panic!("no port is free");

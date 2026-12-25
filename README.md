@@ -31,7 +31,7 @@ you, tire you out or take your things away.
 
 One second is one minute in the bay, so a day lasts 24 minutes and a season ten days. Time waits while nobody is there.
 
-This page describes version 0.2.2. If the repository's Releases page has a build for your computer, unpack it and run it;
+This page describes version 0.2.3. If the repository's Releases page has a build for your computer, unpack it and run it;
 otherwise start from source as below.
 
 ## Run it from source
@@ -86,9 +86,10 @@ Only you can harvest or pick up what is yours. If the connection drops, the game
 was built with the address of a [Lilypad](https://github.com/PNRxA/lilypad) server; in others it is greyed out, and the ways below work.
 The same window sends a guest away for good, changes the code and closes the bay to newcomers. The code is a new one each time you host.
 If others can watch your screen, *Hide code* keeps it out of sight there; *Copy code* still works.
+Friends whose game is older than 0.2.3 have to update before they can join yours with a code; you can join theirs.
 You and your friends' computers see each other's internet addresses, and your games may ask your routers to open a port for this. The switch
 *Hide my IP address (slower)* prevents both on your side. There is one for hosting and one for joining, and each remembers what you chose. The one for
-hosting hides your friends' addresses as well, and friends whose game is older than 0.2.1 then have to update before they can join.
+hosting hides your friends' addresses as well.
 Set it before you open the bay, or before you join; to change it later, stop hosting and start again.
 
 **Host by address.** Choose *Host with friends* and *By address*, pick a port and, if you like, a password. The screen shows the address for friends on
