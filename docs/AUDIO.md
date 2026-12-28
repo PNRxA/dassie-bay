@@ -24,6 +24,10 @@ trick, the three herd voices (`herd_tuftback`, `herd_quillhen`, `herd_dapplebill
 - tools and nature: `chop`, `tree_fall`, `mine`, `rock_break`, `dig`, `till`, `water`, `plant`, `harvest`, `splash`, `shake`, `swing`, `eat`,
   `swim`, `door`, `bite`, `reel`, `catch`, `escape`, `step_grass`, `step_sand`, `step_stone`, `step_wood`, `step_snow`
 
+**The neighbours' voices** (being chosen, not in the game yet) are in `blips.py`: three syllables each, cut from one recording `samples/v_*`, with the
+neighbour's own pace and change of pitch. `VOICES` has the voice proposed for each, `OTHERS` a second idea for eight of them.
+`voices_page.py OUT.html` makes a page to compare them with today's blips.
+
 `fetch_samples.py` made the recordings. The build never calls it, it skips files that exist, and it stops at a credit budget.
 
 ## The music

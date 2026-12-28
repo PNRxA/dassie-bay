@@ -1,5 +1,5 @@
 {
- "discarded_credits": 3644,
+ "discarded_credits": 5348,
  "samples": [
   {
    "file": "amb_birds_b.ogg",
@@ -315,6 +315,312 @@
    "loop": false,
    "prompt_influence": 0.5,
    "credits": 25
+  },
+  {
+   "file": "v_ankie_c.ogg",
+   "prompt": "A clumsy excited young armoured dinosaur making quick chunky honking grunts, like a happy piglet mixed with a goose, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_boulder_a.ogg",
+   "prompt": "A large quiet marmot making short deep chesty grunts, solid and slow, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_bristle_c.ogg",
+   "prompt": "An old bearded seal making short soft husky grunts, tired and gentle, low voice, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_bronwyn2_c.ogg",
+   "prompt": "A very large old gentle animal making short mellow hooting coos in a deep hollow throat, like a big slow dove, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_bronwyn_c.ogg",
+   "prompt": "A huge gentle old long-necked dinosaur humming short soft low notes, warm and kindly, like a contented cow lowing quietly, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_clementine_b.ogg",
+   "prompt": "A very shy small tree animal making tiny soft breathy squeaks, almost whispering, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_coralie_b.ogg",
+   "prompt": "A leopard seal making short low smooth trills, cool, dry and unimpressed, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_dassington2_b.ogg",
+   "prompt": "A pompous small marmot making short throaty clucking hoots, scholarly, clearing its throat, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_dassington_c.ogg",
+   "prompt": "A fussy guinea pig muttering in short nasal chutters, self-important, bubbling, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_dulse_a.ogg",
+   "prompt": "A very round motherly seal making short plump whooping notes, warm and bouncy, like a soft bubble, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_flop_a.ogg",
+   "prompt": "An excited sporty seal barking quick bright arf arf arf, showing off, like a sea lion at a show, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_granny2_c.ogg",
+   "prompt": "An old koala-like small animal making short crackly cooing purrs, cosy and knowing, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_granny_a.ogg",
+   "prompt": "An old small furry animal chuckling in short creaky wavering notes, warm, wise and mischievous, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_marlow_c.ogg",
+   "prompt": "A shy giant sea reptile making soft low moaning notes, like a small whale singing quietly, gentle and slow, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_moss2_b.ogg",
+   "prompt": "A serene seal making slow soft round snoring coos, peaceful and content, breathy, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_moss_b.ogg",
+   "prompt": "A calm old monk seal making slow long mellow humming moans, peaceful, sleepy, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_nerida_b.ogg",
+   "prompt": "A neat small ringed seal making short precise soft yips, curious, clear voice, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_nibbles_c.ogg",
+   "prompt": "A fast excited chipmunk chattering in short bubbly chirps, cheerful, never shrill, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_parker_a.ogg",
+   "prompt": "A relaxed crested dinosaur tooting short mellow notes through its hollow crest, like a soft muted trombone, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_pip2_b.ogg",
+   "prompt": "A tiny seal pup babbling happily in short squeaky coos, playful, soft, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_pip_c.ogg",
+   "prompt": "A baby harp seal pup making short curious bright calls, sweet, going up at the end like questions, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_pterry_a.ogg",
+   "prompt": "A fussy pterosaur making short dry clipped croaks, like a pelican mixed with a polite crow, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_rexford2_b.ogg",
+   "prompt": "A large friendly dinosaur making short round booming barks in a deep chest, jolly and grand, like a sea lion slowed down, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_rexford_a.ogg",
+   "prompt": "A big proud friendly tyrannosaurus making short rolling purring growls, warm, rich and theatrical, not scary, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_saltwick2_c.ogg",
+   "prompt": "A big old walrus making short hearty chuckling barks, deep, hoarse and merry, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_saltwick_c.ogg",
+   "prompt": "A huge old elephant seal making short jolly rattling snorts through its big floppy nose, deep and resonant, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_selkie_b.ogg",
+   "prompt": "A mysterious harbour seal crooning short soft gliding notes, breathy, dreamy, low and close, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_stig_b.ogg",
+   "prompt": "A gruff heavy plated dinosaur making short low gravelly grunts, like a calm old boar, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_sunny_b.ogg",
+   "prompt": "A cheerful small furry animal making short bouncy bright whooping whistles, encouraging, sunny, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_tilly2_c.ogg",
+   "prompt": "A sturdy horned farm dinosaur making short warm nasal bleats, like a sensible goat with a low voice, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_tilly_a.ogg",
+   "prompt": "A brisk sturdy horned dinosaur making short firm lowing calls, like a confident young calf, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_twitch_c.ogg",
+   "prompt": "A tiny excited baby hyrax making very quick little squeaky peeps, thrilled, soft, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_veloria_a.ogg",
+   "prompt": "A small quick elegant raptor chattering in fast fluting chirrups, like a clever parrot murmuring to itself, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "v_yowl_a.ogg",
+   "prompt": "A dramatic tree hyrax yowling short grand operatic notes with vibrato, cute and funny, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
   },
   {
    "file": "water_a.ogg",
