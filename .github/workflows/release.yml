@@ -1,5 +1,6 @@
 # Releases the version in Cargo.toml: clients and servers for three systems, and a server image. Three ways:
 # - "Run workflow" on main with "publish": builds and tests everything, then makes the tag and the release.
+#   Its notes are docs/releases/<version>.md, or what you put in "Release notes" there.
 #   All in one run, because GitHub starts no workflow for a tag or a release that a workflow made.
 # - Publishing a release on GitHub's page, with a tag such as v0.2.0: its tag starts this, and the files are attached to it.
 # - Pushing such a tag: the same, and the release is made as well.
@@ -20,6 +21,10 @@ on:
         description: Publish this version as a release, if everything succeeds
         type: boolean
         default: false
+      notes:
+        description: 'Release notes in Markdown, \n for a new line. Empty: those in docs/releases/<version>.md'
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -41,6 +46,8 @@ jobs:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - id: read
+        env:
+          NOTES: ${{ inputs.notes }}
         run: |
           version=$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -49,7 +56,7 @@ jobs:
             exit 1
           fi
           grep -qxF "config/version=\"$version\"" game/project.godot || { echo "::error::game/project.godot has another version than Cargo.toml."; exit 1; }
-          [ -s "docs/releases/$version.md" ] || { echo "::error::docs/releases/$version.md, the release notes, is missing."; exit 1; }
+          [[ "$NOTES" =~ [^[:space:]] ]] || [ -s "docs/releases/$version.md" ] || { echo "::error::There are no release notes: write docs/releases/$version.md, or give them when you run the workflow."; exit 1; }
           for key in short_version version; do
             grep -qxF "application/$key=\"$version\"" game/export_presets.cfg || { echo "::error::application/$key of the macOS entry in game/export_presets.cfg is not $version."; exit 1; }
           done
@@ -274,8 +281,15 @@ jobs:
       - name: Make the release, or add the files to one made by hand
         env:
           TAG: v${{ needs.version.outputs.version }}
+          NOTES: ${{ inputs.notes }}
         run: |
           fail() { echo "::error::$1"; exit 1; }
+          notes="docs/releases/$VERSION.md"
+          if [[ "$NOTES" =~ [^[:space:]] ]]; then
+            notes="$RUNNER_TEMP/notes.md"
+            # The field on GitHub's page has only one line.
+            printf '%s\n' "${NOTES//'\n'/$'\n'}" > "$notes"
+          fi
           (cd dist && sha256sum -- * > SHA256SUMS)
           found=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == env.TAG)
             | "\(.id) \(.draft and .target_commitish == env.GITHUB_SHA and .author.login == "github-actions[bot]")"') || fail "Could not look up the releases."
@@ -292,7 +306,7 @@ jobs:
             gh release upload "$TAG" --clobber dist/*
           else
             # A draft until every file is there, so nobody sees a release without them.
-            gh release create "$TAG" --target "$GITHUB_SHA" --notes-file "docs/releases/$VERSION.md" --title "Dassie Bay $VERSION" dist/*
+            gh release create "$TAG" --target "$GITHUB_SHA" --notes-file "$notes" --title "Dassie Bay $VERSION" dist/*
           fi
       - name: Join the server images of both architectures
         run: |

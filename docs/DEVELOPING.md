@@ -112,7 +112,8 @@ both are attached to the run), and the server image.
 2. Write the release notes in `docs/releases/<version>.md`. Landing them on `main` starts a rehearsal without the Mac; starting
    *Release* by hand from the Actions page starts a full one. Both publish nothing. macOS is built and tested for releases and full
    rehearsals only, because GitHub is short of Macs: before a release with much new code, a full rehearsal tells early.
-3. Start *Release* on `main` from the Actions page with *publish* ticked. If everything succeeds it makes the tag and the release, with
+3. Start *Release* on `main` from the Actions page with *publish* ticked. What you put in the field for release notes there is used
+   instead of the file, which then needn't exist; the field has one line, so write `\n` for a new one. If everything succeeds it makes the tag and the release, with
    clients and servers for the three systems, and pushes the server image. Pushing the tag, such as `v0.2.0`, or publishing a release with
    that tag on GitHub's page does the same. Windows and Linux do not wait for a Mac: its files are added when they are ready, and *Re-run
    failed jobs* tries again if no Mac was free.
