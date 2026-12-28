@@ -740,6 +740,7 @@ fn neighbours_are_well() {
             if let Some(f) = &l.festival { p.need(c.festivals.is_empty() || c.festivals.contains_key(f), || format!("{at}: line at festival {f}")); }
             p.need(l.min_level <= 10, || format!("{at}: line at level {}", l.min_level));
         }
+        p.need(n.voice.is_some_and(|v| (3..=8).contains(&v.every) && (0.0..=3.0).contains(&v.spread)), || format!("{at}: voice {:?}", n.voice));
         for g in [&n.gift_love, &n.gift_like, &n.gift_neutral, &n.gift_dislike] { p.need(!g.is_empty(), || format!("{at}: speechless at a gift")); }
         for l in n.rewards.keys() { p.need((1..=10).contains(l), || format!("{at}: reward at level {l}")); }
     }
@@ -920,6 +921,7 @@ fn characters_floors_and_music_exist() {
             _ => {}
         }
     }
+    if any("audio/sfx", "voice_") { for n in c.npcs.values().filter(|n| n.voice.is_some()) { for i in 1..=SYLLABLES { want(format!("audio/sfx/voice_{}_{i}.wav", n.id)); } } }
     if any("audio/songs", "") { for s in c.songs.values() { want(format!("audio/songs/{}.ogg", s.track)); } }
     if any("audio/music", "") {
         for r in c.regions.values().filter(|r| !c.maps.contains_key(&r.id)) { for t in ["day", "night"] { want(format!("audio/music/{}_{t}.ogg", r.music)); } }

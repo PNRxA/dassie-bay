@@ -3,6 +3,7 @@
   "id": "bristle",
   "name": "Old Bristle",
   "species": "seal",
+  "voice": {"every": 6, "spread": 0.7},
   "title": "Bearded seal lighthouse keeper",
   "bio": "Keeps the light, or kept it. Old Bristle writes the weather in a book each night in a small, neat hand and does not write much else. He sets out two cups by habit. It is a long time since anyone climbed the stairs.",
   "birthday": ["winter", 5],

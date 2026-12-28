@@ -3,6 +3,7 @@
   "id": "nibbles",
   "name": "Nibbles",
   "species": "hyrax",
+  "voice": {"every": 3, "spread": 2.2},
   "title": "Rock hyrax shopkeeper",
   "bio": "Runs the general store with the energy of nine shopkeepers and the profits of none. Nibbles always has a deal for you. If you read the small print, you will find that the deal is usually in your favour.",
   "birthday": ["summer", 7],

@@ -3,6 +3,7 @@
   "id": "ankie",
   "name": "Ankie",
   "species": "dinosaur",
+  "voice": {"every": 4, "spread": 2.2},
   "title": "Ankylosaurus carpenter",
   "bio": "Ankie can build you a staircase by Thursday and will knock over a lamp explaining how. The tail has a mind of its own. The heart does too, and it keeps walking her past Tilly's fence.",
   "birthday": ["autumn", 7],

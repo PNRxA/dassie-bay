@@ -3,6 +3,7 @@
   "id": "veloria",
   "name": "Veloria",
   "species": "dinosaur",
+  "voice": {"every": 3, "spread": 1.8},
   "title": "Velociraptor tailor",
   "bio": "Talks at the speed of a sewing machine and thinks slightly faster. Veloria dresses the whole bay and has firm views on your cuffs. Every spool in the shop wears a little name tag, and nobody has thought to ask why.",
   "birthday": ["spring", 5],

@@ -3,6 +3,7 @@
   "id": "marlow",
   "name": "Marlow",
   "species": "dinosaur",
+  "voice": {"every": 7, "spread": 0.7},
   "title": "Mosasaur gardener",
   "bio": "Tends the garden that the founders planted under the bay. As long as a ferry and as quiet as a pot plant. Will tell you when to thin your sea lettuce, slowly, and then apologise for going on.",
   "birthday": ["summer", 9],

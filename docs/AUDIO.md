@@ -4,7 +4,7 @@ Everything under `game/assets/audio/` is generated. Never edit it by hand: chang
 
 ```
 python3 tools/audio/build.py                 # all of it, two processes, about ten minutes
-python3 tools/audio/build.py village_day     # by name, or by group: music, sfx, ambience, songs
+python3 tools/audio/build.py village_day     # by name, or by group: music, sfx, voices, ambience, songs
 python3 tools/audio/check.py score|files|balance|sheet
 ```
 Needs Python 3 with numpy (Pillow for `check.py sheet`) and ffmpeg with libvorbis. The build is offline and deterministic.
@@ -23,6 +23,11 @@ trick, the three herd voices (`herd_tuftback`, `herd_quillhen`, `herd_dapplebill
 - ambience: `waves`, `birds`, `rain`, `wind`, `cave`, `jungle`
 - tools and nature: `chop`, `tree_fall`, `mine`, `rock_break`, `dig`, `till`, `water`, `plant`, `harvest`, `splash`, `shake`, `swing`, `eat`,
   `swim`, `door`, `bite`, `reel`, `catch`, `escape`, `step_grass`, `step_sand`, `step_stone`, `step_wood`, `step_snow`
+
+**The neighbours' voices** are in `blips.py`: three syllables each (`sfx/voice_<id>_1..3.wav`), cut from that neighbour's one recording
+`samples/v_*`. `voice` in `content/npcs` says how many letters go to a syllable and how many semitones it may stray; the client picks the syllables
+at random. They are matched by the loudness of a whole line at that pace, so build them again (`build.py voices`) when `every` changes.
+Players keep the three species blips, and so would a neighbour without a `voice`.
 
 `fetch_samples.py` made the recordings. The build never calls it, it skips files that exist, and it stops at a credit budget.
 

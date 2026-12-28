@@ -3,6 +3,7 @@
   "id": "nerida",
   "name": "Dr. Nerida",
   "species": "seal",
+  "voice": {"every": 4, "spread": 1.0},
   "title": "Ringed seal marine scientist",
   "bio": "Measures first and marvels second, though the gap is narrowing. Dr. Nerida runs the aquarium wing, studies the tides and numbers her observations. Hands always slightly inky. Swims in the shallows only, which she calls \"a sampling decision\".",
   "birthday": ["winter", 2],

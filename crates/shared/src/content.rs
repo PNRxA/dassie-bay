@@ -224,6 +224,8 @@ pub struct NpcDef {
     pub id: Id,
     pub name: String,
     pub species: Species,
+    /// Their own sounds, `voice_<id>_1..=SYLLABLES`. Without it they have the species' blip.
+    #[serde(default)] pub voice: Option<SpeechDef>,
     /// e.g. "Triceratops farmer"
     pub title: String,
     pub bio: String,
@@ -247,6 +249,18 @@ pub struct NpcDef {
     pub gift_dislike: Vec<String>,
     /// Friendship level -> reward, levels 1..=10.
     pub rewards: BTreeMap<u32, Reward>,
+}
+
+/// How many sounds a neighbour's voice is made of.
+pub const SYLLABLES: u32 = 3;
+
+/// How a neighbour's voice is used while their words appear.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct SpeechDef {
+    /// Letters to a syllable: a small one for quick talkers.
+    pub every: u32,
+    /// Semitones a syllable may stray, up or down.
+    pub spread: f32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

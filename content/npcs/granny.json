@@ -3,6 +3,7 @@
   "id": "granny",
   "name": "Granny Kopje",
   "species": "hyrax",
+  "voice": {"every": 5, "spread": 1.6},
   "title": "Hyrax elder and storyteller",
   "bio": "Ninety-one, and knits like it is a contact sport. Granny Kopje has raised half the bay and is matchmaking the other half. Her scarf has one row for every day since the storm, and it now goes twice round the house.",
   "birthday": ["autumn", 5],

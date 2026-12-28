@@ -3,6 +3,7 @@
   "id": "dassington",
   "name": "Professor Dassington",
   "species": "hyrax",
+  "voice": {"every": 4, "spread": 1.5},
   "title": "Rock hyrax curator",
   "bio": "Curator of the museum, author of forty unpublished pamphlets, and closest living relative (he will tell you) of the African elephant. Professor Dassington knows a very great deal, and is worried that somebody will ask him how.",
   "birthday": ["autumn", 6],

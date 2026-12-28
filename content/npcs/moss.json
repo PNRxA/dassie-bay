@@ -3,6 +3,7 @@
   "id": "moss",
   "name": "Moss",
   "species": "seal",
+  "voice": {"every": 8, "spread": 0.8},
   "title": "Monk seal spring keeper",
   "bio": "Keeper of the hot springs, master of the long pause. Moss speaks in gentle riddles that now and then turn, without warning, into sound financial advice. Nobody has asked what Moss did before. Moss is grateful.",
   "birthday": ["winter", 4],

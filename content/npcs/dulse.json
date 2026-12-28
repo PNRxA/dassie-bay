@@ -3,6 +3,7 @@
   "id": "dulse",
   "name": "Dulse",
   "species": "seal",
+  "voice": {"every": 5, "spread": 1.3},
   "title": "Weddell seal, keeper of the bell rope",
   "bio": "Holds the rope of the diving bell, sells what the sea has mislaid, and counts everybody down and up again. As round as the bell and a good deal harder to move. Has never yet lost a number.",
   "birthday": ["winter", 6],

@@ -3,6 +3,7 @@
   "id": "yowl",
   "name": "Maestro Yowl",
   "species": "hyrax",
+  "voice": {"every": 5, "spread": 3.0},
   "title": "Tree hyrax choirmaster",
   "bio": "Conductor, composer and noise complaint. Maestro Yowl speaks in musical directions and rehearses at midnight, because that is when the hills listen. He has not held the famous high note since the storm. He has said this is a \"stylistic choice\".",
   "birthday": ["autumn", 9],

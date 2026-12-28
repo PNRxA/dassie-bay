@@ -265,8 +265,8 @@ impl World {
                 Cue::Emote(id, e) => {
                     self.fx.emote(id, e);
                     if let Some(p) = q.set.entities.get(&id) {
-                        let who = match &p.kind { EntityKind::Player { appearance, .. } => appearance.species, EntityKind::Npc { id, .. } => content().npcs.get(id).map_or(Species::Hyrax, |n| n.species), _ => Species::Hyrax };
-                        self.audio.at(blip(who), v2(p.x, p.y) * PX, 0.8);
+                        let at = v2(p.x, p.y) * PX;
+                        match &p.kind { EntityKind::Npc { id, .. } => self.audio.speak_at(id, at, 0.8), EntityKind::Player { appearance, .. } => self.audio.at(blip(appearance.species), at, 0.8), _ => {} }
                     }
                 }
                 Cue::Fx(f, x, y) => { let at = v2(x, y) * PX; self.fx.play(f, at); self.audio.at(fx::fx_name(f), at, 1.0); }

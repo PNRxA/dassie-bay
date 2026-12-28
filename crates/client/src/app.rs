@@ -229,6 +229,7 @@ impl App {
             UiAction::SetHeldSlot(s) => { self.state.held_slot = s; self.send(ClientMsg::Hold(s)); }
             UiAction::BeginPlace { from } => if let Some(w) = &mut self.world { w.begin_place(from, &self.state) },
             UiAction::PlaySfx(n) => if let Some(w) = &mut self.world { w.audio.ui(n) },
+            UiAction::Speak(n) => if let Some(w) = &mut self.world { w.audio.speak(&n) },
             UiAction::PlaySong(t) => if let Some(w) = &mut self.world { w.song(t) },
             UiAction::SettingsChanged(s) => { if let Some(w) = &mut self.world { w.settings(&s); } apply_window(&s); config::save_settings(&s); self.settings = s; }
             UiAction::TakePhoto => {

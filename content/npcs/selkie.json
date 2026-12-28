@@ -3,6 +3,7 @@
   "id": "selkie",
   "name": "Selkie",
   "species": "seal",
+  "voice": {"every": 6, "spread": 1.4},
   "title": "Harbour seal storyteller",
   "bio": "By night Selkie trades in sunstones and stories on the lagoon shore, and will tell you which are worth more. Wears a grey coat in every weather. Answers most questions with better questions, and one question not at all.",
   "birthday": ["winter", 7],

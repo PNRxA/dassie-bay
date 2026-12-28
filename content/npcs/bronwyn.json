@@ -3,6 +3,7 @@
   "id": "bronwyn",
   "name": "Mayor Bronwyn",
   "species": "dinosaur",
+  "voice": {"every": 6, "spread": 1.0},
   "title": "Brontosaurus mayor",
   "bio": "Mayor for thirty-one years and at least four since she last found her glasses. Bronwyn labels everything so she will not lose it, writes letters to people she has never met, and has never once forgotten to be kind.",
   "birthday": ["spring", 10],

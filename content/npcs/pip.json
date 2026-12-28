@@ -3,6 +3,7 @@
   "id": "pip",
   "name": "Pip",
   "species": "seal",
+  "voice": {"every": 4, "spread": 2.4},
   "title": "Curious harp seal pup",
   "bio": "Seven and three quarters. Pip has asked everyone in the bay at least one hundred questions and keeps a list of the ones that made grown-ups go quiet. Lives with Coralie above the bait shop, and thinks this is the best place in the world.",
   "birthday": ["spring", 1],

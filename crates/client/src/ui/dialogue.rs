@@ -1,4 +1,4 @@
-//! The conversation box: portrait, typewriter text with a species voice, then choices.
+//! The conversation box: portrait, typewriter text with a voice, then choices.
 use super::kit::*;
 use super::{screens, text};
 use crate::world::{Now, StageAct};
@@ -34,16 +34,15 @@ impl Talk {
         (self.shown, self.blip) = (0.0, 0);
         true
     }
-    /// Reveal more; true when a voice blip is due. Breathes at punctuation.
-    pub fn advance(&mut self, dt: f32) -> bool {
+    /// Reveal more; true when a syllable is due, one to `every` letters. Breathes at punctuation.
+    pub fn advance(&mut self, dt: f32, every: usize) -> bool {
         if self.typed() { return false; }
         let at = self.shown as usize;
         let c = self.pages[self.page].iter().flat_map(|l| l.chars()).nth(at.saturating_sub(1)).unwrap_or(' ');
         let k = match c { '.' | '!' | '?' | '…' if at > 0 => 0.16, ',' | ';' | ':' | '–' => 0.35, _ => 1.0 };
         self.shown += dt * SPEED * k;
-        let now = self.shown as usize;
-        if now / 3 > self.blip { self.blip = now / 3; return true; }
-        false
+        let now = (self.shown as usize).min(self.len()).div_ceil(every);
+        now > std::mem::replace(&mut self.blip, now)
     }
 }
 
@@ -149,9 +148,8 @@ fn choice<S: Screen>(icon: &str, s: &str, f: impl Fn(&mut S, &mut Cx) + 'static)
     })
 }
 
-fn blip(npc: &str) -> &'static str {
-    match content().npcs.get(npc).map(|n| n.species) { Some(Species::Dinosaur) => "chat_blip_dino", Some(Species::Seal) => "chat_blip_seal", _ => "chat_blip_hyrax" }
-}
+/// Letters to a syllable for whoever is talking.
+fn pace(who: &str) -> usize { content().npcs.get(who).and_then(|n| n.voice).map_or(3, |v| v.every.max(3) as usize) }
 
 /// Answers, stacked on the right above the box.
 fn above_box(choices: Kids) -> Gd<Control> {
@@ -226,7 +224,7 @@ impl Screen for DialogueBox {
         root
     }
     fn msg(&mut self, m: &ServerMsg, _: &mut Cx) -> bool { let _ = m; false }
-    fn tick(&mut self, cx: &mut Cx, dt: f64) { self.led = self.leads(cx.s); if self.talk.borrow_mut().advance(dt as f32) { cx.sfx(blip(&self.d.npc)); } }
+    fn tick(&mut self, cx: &mut Cx, dt: f64) { self.led = self.leads(cx.s); if self.talk.borrow_mut().advance(dt as f32, pace(&self.d.npc)) { cx.speak(&self.d.npc); } }
     fn input(&mut self, e: &Gd<InputEvent>, cx: &mut Cx) -> bool {
         let click = e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed() && b.get_button_index() == godot::global::MouseButton::LEFT);
         let go = click || e.is_action_pressed("ui_accept");
@@ -313,7 +311,7 @@ impl Screen for SceneBox {
             cx.dirty = true;
         }
         if q.act != StageAct::Playing { return; }
-        if let Some(t) = &self.talk && t.borrow_mut().advance(dt as f32) { cx.sfx(if self.who == "you" { "ui_hover" } else { blip(&self.who) }); }
+        if let Some(t) = &self.talk && t.borrow_mut().advance(dt as f32, pace(&self.who)) { if self.who == "you" { cx.sfx("ui_hover") } else { cx.speak(&self.who) } }
     }
     fn input(&mut self, e: &Gd<InputEvent>, cx: &mut Cx) -> bool {
         if cx.s.stage.as_ref().is_none_or(|q| matches!(q.borrow().now, Now::Choose(_))) { return false; }
@@ -342,9 +340,11 @@ mod tests {
         assert!(!t.typed());
         assert!(t.next() && t.typed() && t.page == 0);
         assert!(t.next() && t.page == 1 && !t.typed());
-        let mut blips = 0;
-        for _ in 0..2000 { blips += t.advance(1.0 / 60.0) as u32; }
-        assert!(t.typed() && blips > 5);
+        let letters = t.len();
+        assert!(t.advance(1.0 / 40.0, 5), "a voice begins with the first letter");
+        let mut blips = 1;
+        for _ in 0..2000 { blips += t.advance(1.0 / 60.0, 5) as usize; }
+        assert!(t.typed() && blips == letters.div_ceil(5), "{blips} to {letters} letters");
         while t.next() {}
         assert!(t.last() && t.typed());
         assert_eq!(Talk::new(&[], 100.0, &w).pages.len(), 1);

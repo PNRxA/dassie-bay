@@ -23,7 +23,7 @@ mod weather;
 use crate::state::ClientState;
 use crate::ui::Settings;
 use actor::{Actors, Look, species};
-use audio::{Audio, Mood};
+use audio::{Audio, Mood, blip};
 use dassie_shared::*;
 use fx::Effects;
 use godot::classes::canvas_item_material::BlendMode;
@@ -391,7 +391,7 @@ impl World {
                 self.fx.tell(*entity, text);
                 let Some(e) = s.entities.get(entity) else { return };
                 let at = px(e.x, e.y);
-                if let EntityKind::Npc { id, .. } = &e.kind && let Some(n) = content().npcs.get(id) { self.audio.at(blip(n.species), at, 0.4); }
+                if let EntityKind::Npc { id, .. } = &e.kind { self.audio.speak_at(id, at, 0.4); }
                 // Somebody puts a log on before a tale begins.
                 if *kind == SayKind::Tale && self.now - std::mem::replace(&mut self.tale_at, self.now) > 60.0 { self.audio.at("log_on_fire", at, 0.8); }
             },
@@ -1107,7 +1107,6 @@ impl World {
     }
 }
 
-fn blip(s: Species) -> &'static str { match s { Species::Dinosaur => "chat_blip_dino", Species::Seal => "chat_blip_seal", Species::Hyrax => "chat_blip_hyrax" } }
 fn pose_of(e: &EntityInfo) -> Pose { Pose { x: e.x, y: e.y, facing: e.facing, anim: e.anim } }
 
 /// Still in the same place? A burrow that has just been enlarged keeps its name but is a different map.

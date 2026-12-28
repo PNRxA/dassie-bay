@@ -225,6 +225,7 @@ impl Cx<'_> {
     pub fn send(&mut self, m: ClientMsg) { self.core.actions.push(UiAction::Send(m)); }
     pub fn act(&mut self, a: UiAction) { self.core.actions.push(a); }
     pub fn sfx(&mut self, s: &'static str) { self.core.actions.push(UiAction::PlaySfx(s)); }
+    pub fn speak(&mut self, npc: &str) { self.core.actions.push(UiAction::Speak(npc.into())); }
     pub fn open(&mut self, s: impl Screen) { self.core.nav.push(Nav::Open(Box::new(s))); }
     pub fn over(&mut self, s: impl Screen) { self.core.nav.push(Nav::Over(Box::new(s))); }
     pub fn close(&mut self) { self.core.nav.push(Nav::Close); }

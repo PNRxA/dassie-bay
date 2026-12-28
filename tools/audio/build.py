@@ -3,7 +3,7 @@
 
   build.py                 everything, two processes
   build.py imports         only set loop=true in Godot's .import files for music and ambience (done after every build too)
-  build.py NAMES...        by name (village_day, chop, waves, sunrise_yowl) or group (music, sfx, ambience, songs)
+  build.py NAMES...        by name (village_day, chop, waves, sunrise_yowl) or group (music, sfx, voices, ambience, songs)
 """
 import os
 import sys
@@ -16,6 +16,7 @@ from concurrent.futures import ProcessPoolExecutor  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 import ambience  # noqa: E402
+import blips  # noqa: E402
 import dsp  # noqa: E402
 import sequencer  # noqa: E402
 import sfx  # noqa: E402
@@ -30,6 +31,9 @@ def build(job):
     t = time.time()
     if group == "sfx":
         dsp.write_wav(OUT / f"sfx/{name}.wav", sfx.render(name))
+    elif group == "voices":
+        for i, x in enumerate(blips.render(name)):
+            dsp.write_wav(OUT / f"sfx/voice_{name}_{i + 1}.wav", x)
     elif group == "ambience":
         dsp.write_ogg(OUT / f"ambience/{name}.ogg", ambience.render(name), 3)
     elif group == "songs":
@@ -51,8 +55,8 @@ def loop_imports():
 def main(want):
     if want == ["imports"]:
         return loop_imports()
-    jobs = [("sfx", n) for n in sfx.SFX] + [("ambience", n) for n in ambience.AMBIENCE] + [("music", n) for n in tracks.TRACKS] + \
-           [("songs", n) for n in songs.names()]
+    jobs = [("sfx", n) for n in sfx.SFX] + [("voices", n) for n in blips.VOICES] + [("ambience", n) for n in ambience.AMBIENCE] + \
+           [("music", n) for n in tracks.TRACKS] + [("songs", n) for n in songs.names()]
     unknown = [w for w in want if not any(w in j for j in jobs)]
     if unknown:
         sys.exit(f"unknown: {', '.join(unknown)}")

@@ -140,7 +140,7 @@ Samples. **Boulder, "Rock"**, the shortest: "There was a rock." / "I leant on it
 **Dulse, "One Too Many"**: "I'd nine go down, love, and I counted ten up." / "So I counted again. Ten. All dripping. All looking at me." / "I thought, well, I'm not sending one back." / "I gave out ten toffees, and in the morning there were nine." / "And a wrapper. Folded. Lovely manners." / Twitch: "WHO WAS IT?"
 
 **Tests and risks.** Every line fits its bubble; every pair can meet; no exchange names something its conditions do not cover; two players at the fire hear one tale. Risk: *chatter that nags*. Hence once a day per pair, 90 s of quiet,
-no sound but one soft blip a line, and a setting "Neighbours talk among themselves" (on). Risk: writing. 26 good pairs with two exchanges are worth more than 78 tired ones; the third of a pair was dropped before its voice slipped, which is why there are 66.
+no sound but one soft blip a line (since 0.3.0 a syllable of the speaker's own voice), and a setting "Neighbours talk among themselves" (on). Risk: writing. 26 good pairs with two exchanges are worth more than 78 tired ones; the third of a pair was dropped before its voice slipped, which is why there are 66.
 
 ---
 

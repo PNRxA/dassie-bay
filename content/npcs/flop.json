@@ -3,6 +3,7 @@
   "id": "flop",
   "name": "Flop",
   "species": "seal",
+  "voice": {"every": 4, "spread": 2.6},
   "title": "Ribbon seal belly-slide champion",
   "bio": "Flop! Champion of the Skerries! Holder of the Cup! Narrator of Flop! Beneath the commentary there is a seal who practises the same corner alone, every evening, long after anyone could be watching.",
   "birthday": ["winter", 1],

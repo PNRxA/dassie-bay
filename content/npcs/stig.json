@@ -3,6 +3,7 @@
   "id": "stig",
   "name": "Stig",
   "species": "dinosaur",
+  "voice": {"every": 6, "spread": 0.5},
   "title": "Stegosaurus toolsmith",
   "bio": "Seventeen plates, one hammer, very few adjectives. Stig keeps the workshop tidy, the tools sharp and his good deeds quiet. If your gate has stopped squeaking and you did not mend it, it was Stig.",
   "birthday": ["autumn", 3],

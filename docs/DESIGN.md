@@ -184,6 +184,6 @@ Wear order: back item first when facing down, else after the body; then neck, th
 `music/festival.ogg`, `songs/<track>.ogg`, `sfx/<name>.wav` (each Fx name, ui_click, ui_open, ui_close, ui_hover, ui_error, coin, bite, reel, catch, escape,
 quest_new, quest_done, level_up, achievement, chat_blip_dino, chat_blip_seal, chat_blip_hyrax, step_grass, step_sand, step_stone, step_wood, step_snow, swim, door, note_0..3, countdown,
 race_go, mail), `ambience/<waves|birds|crickets|rain|wind|cave|jungle|underwater|baobab_hum>.ogg`. Loops are seamless.
-The herd has a voice each, `sfx/herd_<kind>.wav`, and the visitors' book `sfx/stamp.wav`; `knock` and `cup` are for tea, `page_turn` for the albums, `book_open` for the Bay Book, `log_on_fire` for a tale, `trick` for companions. The Sunken Garden and the ranch have `music/garden.ogg` and `music/ranch.ogg` by day, without a
+Every neighbour has a voice, `sfx/voice_<id>_1..3.wav`, used as `voice` in their file says. The herd has a voice each, `sfx/herd_<kind>.wav`, and the visitors' book `sfx/stamp.wav`; `knock` and `cup` are for tea, `page_turn` for the albums, `book_open` for the Bay Book, `log_on_fire` for a tale, `trick` for companions. The Sunken Garden and the ranch have `music/garden.ogg` and `music/ranch.ogg` by day, without a
 suffix so that a map can name them, and `garden_night`, `ranch_night`.
 Region music stems: village (pebble_village, burrow_lane), beach (sunrise_beach, open_sea), meadow, kopje, jungle, woods, ice, ember, lagoon. Interior stems: shop, museum, home, cave, hall, spa.

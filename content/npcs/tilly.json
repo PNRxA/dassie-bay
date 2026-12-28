@@ -3,6 +3,7 @@
   "id": "tilly",
   "name": "Tilly",
   "species": "dinosaur",
+  "voice": {"every": 4, "spread": 1.0},
   "title": "Triceratops farmer",
   "bio": "Up before the sun and rather smug about it. Tilly inherited the farm, three good horns and no patience for fuss. She will tell you what your soil needs, then what you need, and be right about both.",
   "birthday": ["spring", 2],

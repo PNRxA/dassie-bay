@@ -55,6 +55,8 @@ pub enum UiAction {
     /// The world enters ghost-placement mode for this furniture slot.
     BeginPlace { from: SlotRef },
     PlaySfx(&'static str),
+    /// One syllable of a neighbour's voice.
+    Speak(Id),
     /// Play/stop a choir track, `None` restores the music.
     PlaySong(Option<String>),
     SettingsChanged(Settings),

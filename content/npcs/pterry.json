@@ -3,6 +3,7 @@
   "id": "pterry",
   "name": "Pterry",
   "species": "dinosaur",
+  "voice": {"every": 4, "spread": 0.8},
   "title": "Pteranodon postie",
   "bio": "Delivers the post on foot, in all weathers, for reasons he describes as \"regulatory\". Not, he would like it noted, a dinosaur. Technically a pterosaur. He carries a card that explains this.",
   "birthday": ["winter", 9],

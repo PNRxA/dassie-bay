@@ -3,6 +3,7 @@
   "id": "saltwick",
   "name": "Captain Saltwick",
   "species": "seal",
+  "voice": {"every": 5, "spread": 1.8},
   "title": "Elephant seal ferry captain",
   "bio": "Has sailed the seven seas, or by his count, eleven. Captain Saltwick runs the ferry and a trade in stories so tall they need rigging. Ask him about the giant squid. Do not ask him about the storm.",
   "birthday": ["summer", 4],

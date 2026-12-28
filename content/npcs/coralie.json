@@ -3,6 +3,7 @@
   "id": "coralie",
   "name": "Coralie",
   "species": "seal",
+  "voice": {"every": 5, "spread": 0.5},
   "title": "Leopard seal fishmonger",
   "bio": "Runs the bait shop. Smiles roughly twice a year, and both times it was Pip. Coralie has seen every kind of fisher come down that dock and can tell from the boots how it will go.",
   "birthday": ["summer", 6],

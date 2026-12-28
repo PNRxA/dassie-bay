@@ -3,6 +3,7 @@
   "id": "rexford",
   "name": "Rexford",
   "species": "dinosaur",
+  "voice": {"every": 5, "spread": 2.0},
   "title": "Tyrannosaurus baker",
   "bio": "Once the most feared villain on the touring stage, now the most tender hand with a croissant. The arms are small. The gestures are not. Rexford bakes as if every bun has a closing scene.",
   "birthday": ["autumn", 2],

@@ -3,6 +3,7 @@
   "id": "twitch",
   "name": "Twitch",
   "species": "hyrax",
+  "voice": {"every": 3, "spread": 2.0},
   "title": "Bug-obsessed hyrax pup",
   "bio": "Knows the leg count of everything and will tell you while holding it. Twitch lives with Granny Kopje while his parents chart islands a long way off. Carries a jar with holes in the lid. The lid is never on.",
   "birthday": ["spring", 7],

@@ -3,6 +3,7 @@
   "id": "clementine",
   "name": "Clementine",
   "species": "hyrax",
+  "voice": {"every": 5, "spread": 0.9},
   "title": "Tree hyrax botanist",
   "bio": "Looks after the Whisper Woods and speaks at the volume of moss. Clementine knows every plant by name, first and last. Is related to the loudest hyrax in the bay, and has never quite recovered.",
   "birthday": ["spring", 6],

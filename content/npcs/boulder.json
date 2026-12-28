@@ -3,6 +3,7 @@
   "id": "boulder",
   "name": "Boulder",
   "species": "hyrax",
+  "voice": {"every": 7, "spread": 0.4},
   "title": "Rock hyrax miner",
   "bio": "Large for a hyrax. Quiet for a rock. Boulder knows every seam on the mountain and says about nine words a day, all of them load-bearing. Keeps a small notebook. Does not discuss the notebook.",
   "birthday": ["autumn", 10],

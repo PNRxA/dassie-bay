@@ -30,6 +30,8 @@ pub struct Audio {
     next_ui: usize,
     ears: Gd<Node2D>,
     rng: Rng,
+    /// The last syllable anybody said.
+    said: u32,
     volume: (f32, f32, f32),
     cave: bool,
     wet: bool,
@@ -39,6 +41,8 @@ pub struct Audio {
 
 /// What should be heard right now.
 pub struct Mood<'a> { pub music: Option<String>, pub region: &'a str, pub weather: Weather, pub hour: f32, pub season: Season, pub outdoors: bool, pub cave: bool, pub underwater: bool, /** 0..1 */ pub shore: f32, /** 0..1: how near the old tree is, when she has all her verses */ pub hum: f32 }
+
+pub fn blip(s: Species) -> &'static str { match s { Species::Dinosaur => "chat_blip_dino", Species::Seal => "chat_blip_seal", Species::Hyrax => "chat_blip_hyrax" } }
 
 /// Music and ambience go round; a choir song is sung once, however it is looked up.
 fn loops(path: &str) -> bool { path.starts_with("music/") || path.starts_with("ambience/") }
@@ -63,7 +67,7 @@ impl Audio {
             ears.add_child(&p);
             p
         }).collect();
-        let mut a = Audio { streams: HashMap::new(), music, active: 0, song: None, ambience, voices, ui, next: 0, next_ui: 0, ears, rng: Rng(77), volume: (0.0, 0.0, 0.0), cave: false, wet: false, heard: BTreeSet::new() };
+        let mut a = Audio { streams: HashMap::new(), music, active: 0, song: None, ambience, voices, ui, next: 0, next_ui: 0, ears, rng: Rng(77), said: 0, volume: (0.0, 0.0, 0.0), cave: false, wet: false, heard: BTreeSet::new() };
         a.settings(s);
         let mut srv = AudioServer::singleton();
         let i = srv.get_bus_index("Sfx");
@@ -95,13 +99,30 @@ impl Audio {
         s
     }
 
+    /// One syllable of a neighbour's own voice and its pitch; somebody without a voice has the species' blip.
+    fn syllable(&mut self, npc: &str) -> (String, f32) {
+        let n = content().npcs.get(npc);
+        let Some(v) = n.and_then(|n| n.voice) else { return (blip(n.map_or(Species::Hyrax, |n| n.species)).into(), 1.0) };
+        // Never the same one twice running.
+        self.said = (self.said + 1 + (self.rng.f() * (SYLLABLES - 1) as f32) as u32) % SYLLABLES;
+        (format!("voice_{npc}_{}", self.said + 1), (self.rng.range(-v.spread, v.spread) / 12.0).exp2())
+    }
+
+    /// A neighbour talking to us, in the conversation box.
+    pub fn speak(&mut self, npc: &str) { let (name, pitch) = self.syllable(npc); self.ui_pitch(&name, pitch); }
+    /// A neighbour heard from where they stand.
+    pub fn speak_at(&mut self, npc: &str, pos: Vector2, volume: f32) { let (name, pitch) = self.syllable(npc); self.at_pitch(&name, pos, volume, pitch); }
+
     /// Interface sound, not positional.
-    pub fn ui(&mut self, name: &str) {
+    pub fn ui(&mut self, name: &str) { self.ui_pitch(name, 1.0); }
+
+    fn ui_pitch(&mut self, name: &str, pitch: f32) {
         let Some(s) = self.stream(&format!("sfx/{name}.wav")) else { return };
         let i = self.next_ui;
         self.next_ui = (i + 1) % UI_VOICES;
         self.heard.insert(name.into());
         self.ui[i].set_stream(&s);
+        self.ui[i].set_pitch_scale(pitch);
         self.ui[i].play();
     }
 
