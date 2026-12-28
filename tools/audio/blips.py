@@ -35,7 +35,7 @@ VOICES = {
     "nerida": ("v_nerida_b", (.46, 1.12, 1.31), .62, .075, 300, 4800, 0, 0, 1),
     "pip": ("v_pip_c", (.03, .55, 1.30), .95, .087, 350, 4800, 0, 0, 4),
     "saltwick": ("v_saltwick2_c", (.07, .53, 1.55), .62, .109, 120, 3600, .8, 0, -2),
-    "selkie": ("v_selkie_b", (.58, .80, 1.08), .4, .157, 180, 3000, .8, -1, -4),
+    "selkie": ("v_selkie3_a", (.06, .88, 1.25), .72, .115, 300, 3000, 0, 0, 4),
     # hyraxes
     "boulder": ("v_boulder_a", (.57, .70, .83), 1.25, .13, 100, 3000, 1.8, 0, -3),
     "clementine": ("v_clementine_b", (.05, .81, 1.78), .5, .085, 500, 4200, 0, -2, 2),
@@ -57,10 +57,14 @@ def talk(sounds, every, seconds=2.4):
     return y[:int(seconds * SR)]
 
 
+def pace(who):
+    """Letters to a syllable."""
+    return json.loads((NPCS / f"{who}.json").read_text(encoding="utf-8"))[0]["voice"]["every"]
+
+
 def render(who):
     """-> three mono sounds"""
     name, starts, speed, length, lo, hi, drive, level, glide = VOICES[who]
-    every = json.loads((NPCS / f"{who}.json").read_text(encoding="utf-8"))[0]["voice"]["every"]
     x = shape(sample(name), chain(highpass(lo / speed * .8, 3)))
     n = int(length * SR)
     t = np.arange(n) / SR
@@ -76,5 +80,5 @@ def render(who):
         y = shape(np.pad(y * e, 1500), chain(highpass(lo, 2), lowpass(hi, 2)))[1500 - 60:1500 + n + 600]
         y = dsp.fade_edges(y, .001, .012)
         out.append(y * dsp.db(-24 - dsp.lufs(y[None], .1, False)))
-    g = dsp.db(SPEECH + level - dsp.lufs(talk(out, every)[None]))
+    g = dsp.db(SPEECH + level - dsp.lufs(talk(out, pace(who))[None]))
     return [y * g for y in out]

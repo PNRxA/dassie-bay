@@ -102,6 +102,9 @@ SOUNDS = {
     "v_pip": (3, 2, False, .6, "A baby harp seal pup making short curious bright calls, sweet, going up at the end like questions" + CALLS),
     "v_pip2": (3, 2, False, .6, "A tiny seal pup babbling happily in short squeaky coos, playful, soft" + CALLS),
     "v_selkie": (3, 2, False, .6, "A mysterious harbour seal crooning short soft gliding notes, breathy, dreamy, low and close" + CALLS),
+    "v_selkie2": (3, 2, False, .6, "A gentle grey seal making soft round hooting notes, each short and set apart by a pause, calm, knowing, like a quiet owl" + CALLS),
+    "v_selkie3": (3, 2, False, .6, "A graceful young seal making light silvery cooing notes that slide upwards like questions, soft, playful, mysterious" + CALLS),
+    "v_selkie4": (3, 2, False, .6, "A seal murmuring low husky breathy purring notes, warm, close, like telling a secret at night, sleepy and kind" + CALLS),
     "v_boulder": (3, 2, False, .6, "A large quiet marmot making short deep chesty grunts, solid and slow" + CALLS),
     "v_clementine": (3, 2, False, .6, "A very shy small tree animal making tiny soft breathy squeaks, almost whispering" + CALLS),
     "v_dassington": (3, 2, False, .6, "A fussy guinea pig muttering in short nasal chutters, self-important, bubbling" + CALLS),
@@ -112,6 +115,27 @@ SOUNDS = {
     "v_sunny": (3, 2, False, .6, "A cheerful small furry animal making short bouncy bright whooping whistles, encouraging, sunny" + CALLS),
     "v_twitch": (3, 2, False, .6, "A tiny excited baby hyrax making very quick little squeaky peeps, thrilled, soft" + CALLS),
     "v_yowl": (3, 2, False, .6, "A dramatic tree hyrax yowling short grand operatic notes with vibrato, cute and funny" + CALLS),
+    # the ranch: three animals of our own invention
+    "tuftback": (4, 1, False, .6, "One low soft contented hum of a small woolly calf with its mouth closed, 'mrrrm', warm and gentle" + DRY),
+    "quillhen": (4, 1, False, .6, "A small hen clucking 'bup bup burrr-up', fussy and cute, the last note rising with a rolled trill" + DRY),
+    "dapplebill": (4, 1, False, .6, "A round duck giving two soft nasal honks through a wide bill, the second longer, friendly and low" + DRY),
+    # recordings to stand in for synthesised sounds
+    "log_fire": (3, 2, False, .6, "A log placed on a campfire, soft wooden knocks, then the fire flares up and crackles" + GAME),
+    "rocket": (4, 2.5, False, .7, "A small firework rocket whistling upwards, then one soft distant boom and crackling sparks falling, gentle, outdoors at night"),
+    "fleece_brush": (3, 1.2, False, .6, "Three slow strokes of a bristle brush through thick wool" + GAME),
+    "stew_plop": (4, .8, False, .6, "One vegetable dropped into a pot of thick bubbling stew, round plop" + GAME),
+    "ladle": (3, 1.6, False, .6, "Ladling soup from a pot into a wooden bowl, pour, and the ladle tapping the rim" + GAME),
+    "knocks": (4, 1, False, .7, "Three polite knocks with knuckles on a small wooden door" + GAME),
+    "teacup": (4, .8, False, .7, "A china teacup set down on its saucer, small clink" + GAME),
+    "page": (4, .8, False, .7, "Turning one thick paper page of an old book" + GAME),
+    "plank": (4, 1, False, .7, "One wooden plank creaking slowly under a foot" + GAME),
+    "big_book": (4, 1.1, False, .6, "Opening a huge heavy old leather book, cover thump and pages settling" + GAME),
+    "deep_bell": (3, 6, False, .6, "One strike of a large old bronze bell heard under water, deep, soft, long ringing decay, no other sounds"),
+    # places
+    "amb_campfire": (2, 24, True, .6, "Small campfire crackling, close and cosy, soft pops and gentle flames, no wind, no voices, seamless ambience"),
+    "amb_crowd": (3, 24, True, .6, "A small happy crowd of cartoon animals murmuring, soft grunts, coos, chirps and chuckles all around, relaxed, no words, no human voices, no music, seamless ambience"),
+    "amb_springs": (2, 24, True, .6, "Hot spring pool bubbling softly, round slow bubbles and a little steam hiss, calm, seamless ambience"),
+    "amb_bubbles": (2, 24, True, .7, "Thick warm water in a natural pool, slow large round bubbles rising and popping one after another, blub, blub, blop, close and calm, no rushing water, no hiss, seamless ambience"),
     "night_crickets": (3, 24, True, .7, "Distant field crickets chirping slowly in a gentle rhythm at night, very soft, spacious, mellow, seamless ambience"),
 }
 PLAN = {f"{n}_{chr(97 + i)}": v[1:] for n, v in SOUNDS.items() for i in range(v[0])}

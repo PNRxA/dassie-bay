@@ -4,7 +4,7 @@ import numpy as np
 import dsp
 import instruments as I
 from dsp import SR, TAU, add_at, bandpass, chain, env, fade_edges, highpass, lowpass, midi_hz, noise, rng_for, shape
-from voices import sample
+from voices import lerp, sample
 
 SFX = {}
 LEVEL = {}
@@ -548,6 +548,72 @@ def trick():
     hop = fade_edges(hop * env(t, .004, .16), .001, .015)
     return hall(mix(.85, (0, hop, .5), (.1, tone("marimba", 74, .12), .7), (.18, tone("marimba", 78, .12), .7), (.26, tone("marimba", 83, .2), .8),
                     (.42, tone("kalimba", 81, .15), .55), (.52, tone("kalimba", 86, .3), .75), (.1, whoosh(.3, 900, 2200, "trick"), .07)), .25)
+
+
+# --- Recordings in place of a synthesised sound above ------------------------------------------------------------------------------
+# Registered under the same name, so the later one counts: take a function away here, build, and the synthesised sound is back.
+
+def slowed(x, speed):
+    """A larger animal."""
+    return lerp(np.pad(x, (2, 4)), 2 + np.arange(int(len(x) / speed)) * speed)
+
+
+@sfx(-23, "herd_tuftback")
+def tuftback_hum():
+    """Mrrrm."""
+    return hall(slowed(take("tuftback_b", .05, .68, lo=100, hi=4500, attack=.02, release=.12), .8), .06)
+
+
+@sfx(-23, "herd_quillhen")
+def quillhen_cluck():
+    return hall(take("quillhen_a", .02, .69, lo=200, hi=6000, attack=.004, release=.05), .06)
+
+
+@sfx(-23, "herd_dapplebill")
+def dapplebill_honk():
+    return hall(slowed(take("dapplebill_b", .03, .60, lo=180, hi=3600, attack=.014, release=.16), .75), .06)
+
+
+@sfx(-22, "log_on_fire")
+def log_and_flames():
+    """The log and its first sparks are recorded; the fire taking it is not in the recording."""
+    rng = rng_for("log")
+    n = int(1.5 * SR)
+    breath = noise(n, rng, bandpass(420, 1.6)) * np.interp(np.arange(n) / SR, [0, .12, .5, 1.5], [0, .2, 1, 0]) ** 1.3
+    sparks = grains(1.3, 34, 1700, 5200, "log sparks", .014) * np.interp(np.arange(int(1.3 * SR)) / SR, [0, .3, .6, 1.3], [0, .5, 1, .1])
+    return hall(mix(1.75, (0, take("log_fire_a", 0, 1.4, lo=70, hi=9000, gate=-46, release=.3), 1), (.1, breath / np.abs(breath).max(), .22), (.2, sparks, .55)), .12)
+
+
+@sfx(-20, "pot_plop")
+def stew_plop():
+    return hall(mix(.62, (0, take("stew_plop_b", .117, .68, lo=110, hi=7000, attack=.001, release=.12), 1), (0, thud(150, .1, .8), .25)), .1)
+
+
+@sfx(-20, "knock")
+def knuckles():
+    """Three on a small round door, by somebody who has wiped their feet: two good raps, and the first of them again."""
+    one, two = (take("knocks_c", a, b, lo=80, hi=8000, gate=-44, attack=.0006, release=.05) for a, b in ((.186, .345), (.378, .56)))
+    return hall(mix(.8, (0, one, .8), (.19, two, .85), (.42, one, 1)), .18)
+
+
+@sfx(-23, "cup")
+def teacup():
+    return hall(take("teacup_c", .027, .42, lo=250, hi=9000, gate=-50, attack=.0008, release=.1), .16)
+
+
+@sfx(-23, "page_turn")
+def paper():
+    return take("page_a", .14, .68, lo=160, hi=8000, gate=-40, attack=.02, release=.1)
+
+
+@sfx(-23, "plank_creak")
+def old_plank():
+    return take("plank_d", 0, .78, lo=110, hi=6000, gate=-40, attack=.006, release=.12)
+
+
+@sfx(-22, "book_open")
+def old_book():
+    return hall(take("big_book_b", .05, .75, lo=60, hi=8000, gate=-46, attack=.03, release=.12), .15)
 
 
 # --- Voices -----------------------------------------------------------------------------------------------------------------------

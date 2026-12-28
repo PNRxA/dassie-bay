@@ -12,17 +12,22 @@ Needs Python 3 with numpy (Pillow for `check.py sheet`) and ffmpeg with libvorbi
 ## Where sounds come from
 **Composed and synthesised here** (`tracks.py`, `sequencer.py`, `instruments.py`, `songs.py`, `sfx.py`): all music, the choir songs'
 accompaniment, all interface sounds, jingles, choir lane notes, coin, hearts, sparkle, lantern, poof, note, teleport, pickup, place,
-countdown, race_go, firework, mail, pot_plop, pot_serve, plank_creak, bell_deep, brush, stamp, knock, cup, page_turn, log_on_fire, book_open,
-trick, the three herd voices (`herd_tuftback`, `herd_quillhen`, `herd_dapplebill`), and the `crickets` and `underwater` ambiences.
+countdown, race_go, firework, mail, pot_serve, bell_deep, brush, stamp, trick, and the `crickets` and `underwater` ambiences.
 
 **From recordings generated with the ElevenLabs sound-effects model**, then trimmed, gated, filtered, shaped and level-matched here
 (some have synthesised layers added). The raw takes are in `tools/audio/samples/` and `manifest.json` lists prompt, model, length and credits:
 - animal voices: `chat_blip_dino`, `chat_blip_seal`, `chat_blip_hyrax`, and the singers in the choir songs (one hyrax yowl, one seal arf and one
   dinosaur hoot, flattened to a steady pitch, looped and re-pitched by `voices.py`)
 - `baobab_hum`, the tree at night: the lullaby's tune on the dinosaur singer, low and muffled, then nine beats of quiet; it goes round like an ambience
-- ambience: `waves`, `birds`, `rain`, `wind`, `cave`, `jungle`
+- ambience: `waves`, `birds`, `rain`, `wind`, `cave`, `jungle`, `springs`, and `campfire` (the flames' breath under the crackle is synthesised)
 - tools and nature: `chop`, `tree_fall`, `mine`, `rock_break`, `dig`, `till`, `water`, `plant`, `harvest`, `splash`, `shake`, `swing`, `eat`,
   `swim`, `door`, `bite`, `reel`, `catch`, `escape`, `step_grass`, `step_sand`, `step_stone`, `step_wood`, `step_snow`
+- the ranch animals, heard when they are brushed or given a treat: `herd_tuftback`, `herd_quillhen`, `herd_dapplebill`
+- things in the house and the village: `pot_plop`, `plank_creak`, `knock`, `cup`, `page_turn`, `book_open`, `log_on_fire` (its breath and later sparks
+  are synthesised)
+
+The last two groups used to be synthesised, and `sfx.py` still has those versions: the recording is registered later under the same name. To put
+one back, take its function out of the section "Recordings in place of a synthesised sound above" and build that name.
 
 **The neighbours' voices** are in `blips.py`: three syllables each (`sfx/voice_<id>_1..3.wav`), cut from that neighbour's one recording
 `samples/v_*`. `voice` in `content/npcs` says how many letters go to a syllable and how many semitones it may stray; the client picks the syllables
@@ -30,6 +35,10 @@ at random. They are matched by the loudness of a whole line at that pace, so bui
 Players keep the three species blips, and so would a neighbour without a `voice`.
 
 `fetch_samples.py` made the recordings. The build never calls it, it skips files that exist, and it stops at a credit budget.
+
+**The festival crowd** (`crowd`) is not a recording: it is all the neighbours' own voices from `blips.py`, a few words each. Build it again when a
+voice changes. The client counts who has really come: nothing for three neighbours, all of it for nine, and it fades as you walk away. `campfire` and
+`springs` fade with the distance to the nearest fire or hot spring in the same way (`hear` in `world/mod.rs`).
 
 ## The music
 One tune, the bay theme (`THEME` in `tracks.py`), runs through the whole score. The village and the title sing it outright; each region

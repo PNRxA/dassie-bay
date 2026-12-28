@@ -1,6 +1,7 @@
 """Ambience beds. Recordings are looped with a long equal-power crossfade; crickets are synthesised. All circular."""
 import numpy as np
 
+import blips
 import dsp
 from dsp import SR, TAU, add_at, bandpass, bell, chain, highpass, lowpass, noise, rng_for, shape
 from voices import SAMPLES, sing
@@ -109,6 +110,39 @@ def underwater():
     return out + dsp.reverb(out, "hall", True) * .5
 
 
+def campfire():
+    """Pops and a low rumble are recorded; between them the recording is empty, so the flames' own breath is added."""
+    x = bed("amb_campfire_b", chain(highpass(90, 3), lowpass(9000, 2)), 2.0, .2)
+    n = x.shape[1]
+    rng, t = rng_for("campfire"), np.arange(n) / n
+    air = np.stack([noise(n, rng, bandpass(520, 1.8), True) * (1 + .3 * np.sin(TAU * (5 * t + c * .2)) + .2 * np.sin(TAU * (13 * t + c * .4))) for c in range(2)])
+    return x / np.sqrt((x ** 2).mean()) + air / np.sqrt((air ** 2).mean()) * .35
+
+
+def springs():
+    return bed("amb_bubbles_a", chain(highpass(160, 3), lowpass(5200, 1), bell(350, 4, 1.5)), 2.0, .3)
+
+
+def crowd():
+    """The neighbours' own voices, a few words each and never the same few together. No recording of a crowd: there is nobody in it but them."""
+    n = 28 * SR
+    rng = rng_for("crowd")
+    out = np.zeros((2, n))
+    for i, who in enumerate(blips.VOICES):
+        said = blips.render(who)
+        step, side, far = blips.pace(who) / blips.CPS, ((i * 11) % 26 / 12.5 - 1) * .8, rng.uniform(0, 1)
+        at = rng.uniform(0, 6)
+        while at < 26:
+            words = int(rng.integers(4, 11))
+            for k in range(words):
+                r = 2 ** ((rng.uniform(-1.5, 1.5) + 1 - 2.5 * k / words) / 12)           # sentences come down at the end
+                y = said[int(rng.integers(len(said)))]
+                y = np.interp(np.arange(int(len(y) / r)) * r, np.arange(len(y)), y)
+                add_at(out, dsp.pan(shape(np.pad(y, 200), lowpass(3200 - 1700 * far, 1)) * (1 - .6 * far) * rng.uniform(.7, 1), side), int((at + k * step * 1.1) * SR), True)
+            at += words * step * 1.1 + rng.uniform(2.5, 7)
+    return out + dsp.reverb(out, "warm", True) * .8
+
+
 def baobab_hum():
     """The tree, at night, once she has been given a fourth verse: the lullaby's tune on one low voice in the wood, and then a gap."""
     from verse_of_our_own import verse
@@ -133,7 +167,8 @@ def baobab_hum():
 
 
 AMBIENCE = {"waves": (waves, -26), "birds": (birds, -29), "crickets": (crickets, -31), "rain": (rain, -26), "wind": (wind, -29), "cave": (cave, -30),
-            "jungle": (jungle, -28), "underwater": (underwater, -28), "baobab_hum": (baobab_hum, -27)}
+            "jungle": (jungle, -28), "underwater": (underwater, -28), "baobab_hum": (baobab_hum, -27), "campfire": (campfire, -27),
+            "springs": (springs, -29), "crowd": (crowd, -30)}
 
 
 def render(name):

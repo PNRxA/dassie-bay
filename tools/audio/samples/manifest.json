@@ -1,5 +1,5 @@
 {
- "discarded_credits": 5540,
+ "discarded_credits": 7718,
  "samples": [
   {
    "file": "amb_birds_b.ogg",
@@ -9,6 +9,24 @@
    "loop": true,
    "prompt_influence": 0.5,
    "credits": 240
+  },
+  {
+   "file": "amb_bubbles_a.ogg",
+   "prompt": "Thick warm water in a natural pool, slow large round bubbles rising and popping one after another, blub, blub, blop, close and calm, no rushing water, no hiss, seamless ambience",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 24,
+   "loop": true,
+   "prompt_influence": 0.7,
+   "credits": 291
+  },
+  {
+   "file": "amb_campfire_b.ogg",
+   "prompt": "Small campfire crackling, close and cosy, soft pops and gentle flames, no wind, no voices, seamless ambience",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 24,
+   "loop": true,
+   "prompt_influence": 0.6,
+   "credits": 291
   },
   {
    "file": "amb_cave_a.ogg",
@@ -56,6 +74,15 @@
    "credits": 240
   },
   {
+   "file": "big_book_b.ogg",
+   "prompt": "Opening a huge heavy old leather book, cover thump and pages settling, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1.1,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 13
+  },
+  {
    "file": "bite_b.ogg",
    "prompt": "A fishing float being tugged under water, quick plop, single sound, soft and cosy, close and dry, no background noise, no music",
    "model": "eleven_text_to_sound_v2",
@@ -81,6 +108,15 @@
    "loop": false,
    "prompt_influence": 0.7,
    "credits": 6
+  },
+  {
+   "file": "dapplebill_b.ogg",
+   "prompt": "A round duck giving two soft nasal honks through a wide bill, the second longer, friendly and low, close dry recording, isolated, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 12
   },
   {
    "file": "dig_b.ogg",
@@ -155,6 +191,33 @@
    "credits": 20
   },
   {
+   "file": "knocks_c.ogg",
+   "prompt": "Three polite knocks with knuckles on a small wooden door, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "credits": 12
+  },
+  {
+   "file": "log_fire_a.ogg",
+   "prompt": "A log placed on a campfire, soft wooden knocks, then the fire flares up and crackles, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 2,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 24
+  },
+  {
+   "file": "page_a.ogg",
+   "prompt": "Turning one thick paper page of an old book, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.8,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "credits": 10
+  },
+  {
    "file": "pick_clink_a.ogg",
    "prompt": "Foley: a metal pickaxe striking stone exactly once, single bright clink with a short ring, single sound, soft and cosy, close and dry, no background noise, no music",
    "model": "eleven_text_to_sound_v2",
@@ -162,6 +225,15 @@
    "loop": false,
    "prompt_influence": 0.8,
    "credits": 6
+  },
+  {
+   "file": "plank_d.ogg",
+   "prompt": "One wooden plank creaking slowly under a foot, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "credits": 12
   },
   {
    "file": "plant_b.ogg",
@@ -180,6 +252,15 @@
    "loop": false,
    "prompt_influence": 0.7,
    "credits": 6
+  },
+  {
+   "file": "quillhen_a.ogg",
+   "prompt": "A small hen clucking 'bup bup burrr-up', fussy and cute, the last note rising with a rolled trill, close dry recording, isolated, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 12
   },
   {
    "file": "reel_c.ogg",
@@ -281,6 +362,15 @@
    "credits": 5
   },
   {
+   "file": "stew_plop_b.ogg",
+   "prompt": "One vegetable dropped into a pot of thick bubbling stew, round plop, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.8,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 10
+  },
+  {
    "file": "swim_a.ogg",
    "prompt": "One gentle swimming stroke through calm water, single sound, soft and cosy, close and dry, no background noise, no music",
    "model": "eleven_text_to_sound_v2",
@@ -299,6 +389,15 @@
    "credits": 5
   },
   {
+   "file": "teacup_c.ogg",
+   "prompt": "A china teacup set down on its saucer, small clink, single sound, soft and cosy, close and dry, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 0.8,
+   "loop": false,
+   "prompt_influence": 0.7,
+   "credits": 10
+  },
+  {
    "file": "till_a.ogg",
    "prompt": "A garden hoe raking through loose soil once, single sound, soft and cosy, close and dry, no background noise, no music",
    "model": "eleven_text_to_sound_v2",
@@ -315,6 +414,15 @@
    "loop": false,
    "prompt_influence": 0.5,
    "credits": 25
+  },
+  {
+   "file": "tuftback_b.ogg",
+   "prompt": "One low soft contented hum of a small woolly calf with its mouth closed, 'mrrrm', warm and gentle, close dry recording, isolated, no background noise, no music",
+   "model": "eleven_text_to_sound_v2",
+   "duration": 1,
+   "loop": false,
+   "prompt_influence": 0.6,
+   "credits": 12
   },
   {
    "file": "v_ankie_c.ogg",
@@ -488,8 +596,8 @@
    "credits": 24
   },
   {
-   "file": "v_selkie_b.ogg",
-   "prompt": "A mysterious harbour seal crooning short soft gliding notes, breathy, dreamy, low and close, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
+   "file": "v_selkie3_a.ogg",
+   "prompt": "A graceful young seal making light silvery cooing notes that slide upwards like questions, soft, playful, mysterious, several separate short calls, cartoon animal, no speech, no words, no speech, close dry recording, no background noise, no music",
    "model": "eleven_text_to_sound_v2",
    "duration": 2,
    "loop": false,

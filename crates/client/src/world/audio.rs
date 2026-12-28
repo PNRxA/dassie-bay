@@ -8,7 +8,7 @@ use godot::global::linear_to_db;
 use godot::prelude::*;
 use std::collections::{BTreeSet, HashMap};
 
-const AMBIENCE: [&str; 9] = ["waves", "birds", "crickets", "rain", "wind", "cave", "jungle", "underwater", "baobab_hum"];
+const AMBIENCE: [&str; 12] = ["waves", "birds", "crickets", "rain", "wind", "cave", "jungle", "underwater", "baobab_hum", "campfire", "springs", "crowd"];
 const VOICES: usize = 14;
 const UI_VOICES: usize = 6;
 /// Place of the under-water filter among the effects of the Sfx bus, after the caves' echo.
@@ -40,9 +40,15 @@ pub struct Audio {
 }
 
 /// What should be heard right now.
-pub struct Mood<'a> { pub music: Option<String>, pub region: &'a str, pub weather: Weather, pub hour: f32, pub season: Season, pub outdoors: bool, pub cave: bool, pub underwater: bool, /** 0..1 */ pub shore: f32, /** 0..1: how near the old tree is, when she has all her verses */ pub hum: f32 }
+pub struct Mood<'a> { pub music: Option<String>, pub region: &'a str, pub weather: Weather, pub hour: f32, pub season: Season, pub outdoors: bool, pub cave: bool, pub underwater: bool, /** 0..1 */ pub shore: f32, /** 0..1: how near the old tree is, when she has all her verses */ pub hum: f32, /** 0..1: how near a fire is */ pub fire: f32, /** 0..1: how near a hot spring is */ pub springs: f32, /** 0..1: how many have come to the festival, and how near they are */ pub crowd: f32 }
 
 pub fn blip(s: Species) -> &'static str { match s { Species::Dinosaur => "chat_blip_dino", Species::Seal => "chat_blip_seal", Species::Hyrax => "chat_blip_hyrax" } }
+
+/// 1 up to `near` tiles away, nothing from `far` on.
+pub fn nearness(d: f32, near: f32, far: f32) -> f32 { ((far - d) / (far - near)).clamp(0.0, 1.0) }
+
+/// Three are a conversation. Nine are a crowd.
+pub fn crowded(n: usize) -> f32 { ((n as f32 - 3.0) / 6.0).clamp(0.0, 1.0) }
 
 /// Music and ambience go round; a choir song is sung once, however it is looked up.
 fn loops(path: &str) -> bool { path.starts_with("music/") || path.starts_with("ambience/") }
@@ -112,6 +118,11 @@ impl Audio {
     pub fn speak(&mut self, npc: &str) { let (name, pitch) = self.syllable(npc); self.ui_pitch(&name, pitch); }
     /// A neighbour heard from where they stand.
     pub fn speak_at(&mut self, npc: &str, pos: Vector2, volume: f32) { let (name, pitch) = self.syllable(npc); self.at_pitch(&name, pos, volume, pitch); }
+
+    /// One of the herd is pleased. Somebody else's is not our business, but nice to hear.
+    pub fn herd(&mut self, kind: &str, baby: bool, mine: bool, pos: Vector2) {
+        self.at_pitch(&format!("herd_{kind}"), pos, if mine { 0.8 } else { 0.4 }, if baby { 1.4 } else { 1.0 });
+    }
 
     /// Interface sound, not positional.
     pub fn ui(&mut self, name: &str) { self.ui_pitch(name, 1.0); }
@@ -218,6 +229,9 @@ impl Audio {
             if jungle { 0.8 * out } else { 0.0 },
             if m.underwater { 0.8 } else { 0.0 },
             if night && !wet { 0.7 * out * m.hum } else { 0.0 },
+            0.9 * m.fire,
+            0.8 * m.springs,
+            0.9 * m.crowd,
         ];
         for (i, to) in targets.into_iter().enumerate() {
             let v = self.ambience[i].1;
@@ -247,9 +261,18 @@ impl Audio {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn places_fade_and_a_few_are_no_crowd() {
+        assert_eq!((nearness(1.0, 2.0, 9.0), nearness(9.0, 2.0, 9.0), nearness(40.0, 2.0, 9.0)), (1.0, 0.0, 0.0));
+        assert!(nearness(4.0, 2.0, 9.0) > nearness(6.0, 2.0, 9.0));
+        assert_eq!((crowded(0), crowded(3), crowded(9), crowded(26)), (0.0, 0.0, 1.0, 1.0));
+    }
+
     #[test]
     fn only_songs_end() {
-        assert!(super::loops("music/village_day.ogg") && super::loops("ambience/rain.ogg"));
-        assert!(!super::loops("songs/anything.ogg") && !super::loops("sfx/chop.wav"));
+        assert!(loops("music/village_day.ogg") && loops("ambience/rain.ogg"));
+        assert!(!loops("songs/anything.ogg") && !loops("sfx/chop.wav"));
     }
 }

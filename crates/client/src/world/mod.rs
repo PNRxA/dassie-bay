@@ -23,7 +23,7 @@ mod weather;
 use crate::state::ClientState;
 use crate::ui::Settings;
 use actor::{Actors, Look, species};
-use audio::{Audio, Mood, blip};
+use audio::{Audio, Mood, blip, crowded, nearness};
 use dassie_shared::*;
 use fx::Effects;
 use godot::classes::canvas_item_material::BlendMode;
@@ -377,6 +377,10 @@ impl World {
                 let at = if *entity == Some(s.my_entity) { let v = self.pred.view(1.0); px(v.0, v.1) } else { at };
                 self.fx.play(*fx, at);
                 self.audio.at(fx::fx_name(*fx), at, 1.0);
+                // Brushed or given a treat. A cuddle is hearts alone, as often as one likes, and they keep quiet.
+                if matches!(fx, Fx::Brush | Fx::Eat) && let Some(EntityKind::Herd { owner, kind, baby, .. }) = entity.and_then(|e| s.entities.get(&e)).map(|e| &e.kind) {
+                    self.audio.herd(kind, *baby, *owner == s.me.id, at);
+                }
             }
             ServerMsg::Emote { entity, emote } => {
                 self.fx.emote(*entity, *emote);
@@ -499,7 +503,7 @@ impl World {
     }
 
     fn audio_title(&mut self, dt: f32) {
-        let m = Mood { music: Some("title".into()), region: "", weather: Weather::Sunny, hour: 12.0, season: Season::Spring, outdoors: false, cave: false, underwater: false, shore: 0.0, hum: 0.0 };
+        let m = Mood { music: Some("title".into()), region: "", weather: Weather::Sunny, hour: 12.0, season: Season::Spring, outdoors: false, cave: false, underwater: false, shore: 0.0, hum: 0.0, fire: 0.0, springs: 0.0, crowd: 0.0 };
         self.audio.update(&m, Vector2::ZERO, dt);
     }
 
@@ -1102,7 +1106,20 @@ impl World {
             }
         }
         let hum = if outdoors && s.me.quests.done.contains("a_verse_of_our_own") { map.spots.get("baobab").map_or(0.0, |q| (1.0 - ((q.x - s.pos.0).hypot(q.y - s.pos.1) - 4.0) / 14.0).clamp(0.0, 1.0)) } else { 0.0 };
-        let mood = Mood { music, region, weather: s.world.weather, hour: s.time().minute_of_day() as f32 / 60.0, season: s.time().season(), outdoors: map.sky(), cave, underwater: map.underwater, shore: (sea as f32 / 14.0).min(1.0), hum };
+        let me = v2(s.pos.0, s.pos.1);
+        let far = |x: i32, y: i32| (v2(x as f32 + 0.5, y as f32 + 0.5) - me).length();
+        let fires = map.objects.iter().zip(&self.props).filter(|(o, p)| p.present && o.kind == "campfire").map(|(o, _)| (o.x, o.y));
+        let lit = s.zone.placed.iter().filter(|p| matches!(p.item.as_str(), "campfire_kit" | "fireplace")).map(|p| (p.x, p.y));
+        let fire = fires.chain(lit).map(|(x, y)| nearness(far(x, y), 2.0, 9.0)).fold(0.0, f32::max);
+        let (x0, y0) = (me.x as i32, me.y as i32);
+        let springs = (-8..=8).flat_map(|j| (-8..=8).map(move |i| (x0 + i, y0 + j))).filter(|&(x, y)| map.terrain(x, y) == Terrain::HotSpring)
+            .map(|(x, y)| nearness(far(x, y), 1.5, 8.0)).fold(0.0, f32::max);
+        // Those who are really there, and nobody else.
+        let crowd = festival::here(map, s).map_or(0.0, |(_, q)| {
+            let n = s.entities.values().filter(|e| matches!(e.kind, EntityKind::Npc { .. }) && (v2(e.x, e.y) - q).length() < 14.0).count();
+            crowded(n) * nearness((q - me).length(), 8.0, 20.0)
+        });
+        let mood = Mood { music, region, weather: s.world.weather, hour: s.time().minute_of_day() as f32 / 60.0, season: s.time().season(), outdoors: map.sky(), cave, underwater: map.underwater, shore: (sea as f32 / 14.0).min(1.0), hum, fire, springs, crowd };
         self.audio.update(&mood, self.cam, dt);
     }
 }
