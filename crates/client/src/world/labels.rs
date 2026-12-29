@@ -155,8 +155,9 @@ impl Glide {
                 was[i] = if size.x <= 0.0 || d.length() > 60.0 || d.length() < 0.6 { want[i] } else { was[i] + d * k };
                 r.position = (t.head + was[i]).round();
             }
-            // On its way it would pass in front of somebody: then it is there at once.
-            if p.bubble != target && t.bubble.x > 0.0 && faces(tags, t).any(|o| o.body.intersects(p.bubble)) { was[1] = want[1]; p.bubble = target; }
+            // On its way it would pass in front of somebody, or of the speaker's name: then it is there at once.
+            let over = |r: Rect2| faces(tags, t).any(|o| o.body.intersects(r)) || t.name.x > 0.0 && p.name.intersects(r);
+            if p.bubble != target && t.bubble.x > 0.0 && over(p.bubble) { was[1] = want[1]; p.bubble = target; }
         }
     }
 }
@@ -228,7 +229,7 @@ mod tests {
     fn words_never_hide_who_says_them_or_who_listens() {
         let clock = Rect2::new(v2(5.0, 5.0), v2(139.0, 55.0));
         let hotbar = Rect2::new(v2(125.0, 238.0), v2(230.0, 30.0));
-        let (mut seen, mut above, mut hid) = (0, 0, 0);
+        let (mut seen, mut above, mut room, mut hid) = (0, 0, 0, 0);
         // Small letters and large: a line of a name, and the longest and the shortest words there are.
         for (line, wide) in [(11.0, 135.0), (17.0, 190.0)] {
             for (w, rows) in [(wide, 4.0), (wide, 2.0), (wide / 3.0, 1.0)] {
@@ -247,6 +248,7 @@ mod tests {
                                 assert!(VIEW.encloses(b), "{b:?} of {t:?}");
                                 seen += 1;
                                 above += (b.end().y <= t[0].head.y) as u32;
+                                room += room_above(&t, &p, &[clock, hotbar]) as u32;
                                 hid += (b.intersects(clock) || b.intersects(hotbar) || p[..3].iter().any(|q| q.name.size.x > 0.0 && q.name.intersects(b))) as u32;
                             }
                         }
@@ -255,7 +257,20 @@ mod tests {
             }
         }
         // Where there is room it is above, and the rest of the screen is only written over where nothing else is left.
-        assert!(above * 10 >= seen * 6 && hid * 50 <= seen, "{seen} places: {above} above, {hid} over something else");
+        assert!(above * 20 >= room * 19 && hid * 50 <= seen, "{seen} places: {above} above of {room} with room there, {hid} over something else");
+    }
+
+    /// Is there any free place over the head of the first of them, tried one by one, from which the tail goes straight down to it?
+    fn room_above(t: &[Tag], p: &[Place], kept: &[Rect2]) -> bool {
+        let (size, head) = (t[0].bubble, t[0].head);
+        let foot = p[0].name.position.y - TAIL;
+        let taken: Vec<Rect2> = faces(t, &t[0]).map(|o| o.body).chain(kept.iter().copied()).chain(p.iter().map(|q| q.name).filter(|n| n.size.x > 0.0)).collect();
+        let side = (size.x / 2.0 - 8.0).max(0.0) as i32;
+        (0..=HIGHEST as i32).any(|up| (-side..=side).any(|dx| {
+            let r = Rect2::new(v2(head.x + dx as f32 - size.x / 2.0, foot - size.y - up as f32).round(), size);
+            let stem = Rect2::new(v2(head.x - 1.0, r.end().y), v2(2.0, foot - r.end().y));
+            inside(r, VIEW) == r && !taken.iter().any(|q| q.grow(1.0).intersects(r)) && !(up > 0 && t[1..3].iter().any(|o| o.body.intersects(stem)))
+        }))
     }
 
     #[test]
