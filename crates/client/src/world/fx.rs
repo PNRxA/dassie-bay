@@ -242,6 +242,7 @@ impl Effects {
         v2(b.lines.iter().map(|s| p.text_w(s)).fold(0.0, f32::max) + 12.0, p.line_h() * b.lines.len() as f32 + 7.0).round()
     }
     /// Speech or emote bubble at `r`, its tail pointing to whoever has this `body`: down to `to`, over their name, if it is above them.
+    #[allow(clippy::too_many_arguments)]
     pub fn draw_bubble(&self, p: &mut Painter, art: &mut Art, l: Layer, id: EntityId, r: Rect2, body: Rect2, to: Vector2) {
         let Some(b) = self.bubbles.get(&id) else { return };
         let pop = (b.t / 0.12).min(1.0);

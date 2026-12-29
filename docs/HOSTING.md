@@ -65,8 +65,8 @@ has a copy of that file can answer under your code, so keep it as private as the
   server. A bay from the list where theirs was hidden stays that way with the switch off, until they type its code. Whoever hosts from the
   game has the same switch for hosting, which hides everybody's address, the guests' too. It takes a Lilypad server of version 0.1.5 or
   later: with an older one there is no code while the switch is on. There is no such switch for a server.
-- Games older than 0.2.3 cannot join a server or a friend of 0.2.3 or later with a code, and are told to update. The other way round
-  works, so let your friends update first and the server last. Joining by address works between all versions 0.2.
+- A game of 0.2.4 and a server or a friend of an older version cannot play together, with a code or by address, and whoever tries is told
+  which side to update. So update the server and all the games on the same day.
 - The Lilypad server itself sees everybody's address in any case.
 - Use the option, not Lilypad's own `lilypad host`, for this server: with that, everybody with a code would look like
   someone at the bay's own computer, so the bay refuses them.
@@ -182,5 +182,5 @@ protocol or with other maps and items is turned away with a word about which sid
 **There is no way back with the same save file.** A save carries the version of its layout. When a newer server or game opens an older
 file, it first puts a copy beside it, named after the old version (`dassie-bay.db.v2.bak`), and then raises the version. From then on
 older programs refuse the file with "this bay was saved by a newer version of the game" and leave it alone, because they would lose what
-they don't know about: ranches, for instance. Versions 0.1.0 and 0.2.0 write layout 4, and 0.3.0 writes layout 5. To go back, stop the server and put the copy in the place of the save file, without the
+they don't know about: ranches, for instance. Versions up to 0.2.3 write layout 4, and 0.2.4 writes layout 5. To go back, stop the server and put the copy in the place of the save file, without the
 newer `-wal` and `-shm` files if there are any. What happened since the update is not in it. Copies are never deleted for you.

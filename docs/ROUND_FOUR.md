@@ -1,6 +1,6 @@
 # In company
 
-The plan of the fourth round, for 0.3.0. Built so far: the contract (part 7), which nobody notices while playing; festivals worth the day (3), everything side by side (4), companions at home (5), and the journal's pages for what is overheard, told and walked. Where something was built differently, the text says so ("As built"). It was written against 0.2.0 (commit 3a7b314), with every count taken again from `content/` and `crates/`, not from older documents.
+The plan of the fourth round, made for 0.3.0. Parts 1 to 5 came out before that, with 0.2.4: the contract (part 7), which nobody notices while playing; festivals worth the day (3), everything side by side (4), companions at home (5), and the journal's pages for what is overheard, told and walked. Where something was built differently, the text says so ("As built"). It was written against 0.2.0 (commit 3a7b314), with every count taken again from `content/` and `crates/`, not from older documents.
 [ROUND_THREE.md](ROUND_THREE.md) is the round before this one; [DESIGN.md](DESIGN.md) has the rules, [STORY.md](STORY.md) the voices, [BALANCE.md](BALANCE.md) the numbers.
 
 **The finding.** The bay is full of things and full of people, and the people never have anything to do with each other. Twenty-six neighbours stand side by side at the beach fire and nobody says a word. A
@@ -140,7 +140,7 @@ Samples. **Boulder, "Rock"**, the shortest: "There was a rock." / "I leant on it
 **Dulse, "One Too Many"**: "I'd nine go down, love, and I counted ten up." / "So I counted again. Ten. All dripping. All looking at me." / "I thought, well, I'm not sending one back." / "I gave out ten toffees, and in the morning there were nine." / "And a wrapper. Folded. Lovely manners." / Twitch: "WHO WAS IT?"
 
 **Tests and risks.** Every line fits its bubble; every pair can meet; no exchange names something its conditions do not cover; two players at the fire hear one tale. Risk: *chatter that nags*. Hence once a day per pair, 90 s of quiet,
-no sound but one soft blip a line (since 0.3.0 a syllable of the speaker's own voice), and a setting "Neighbours talk among themselves" (on). Risk: writing. 26 good pairs with two exchanges are worth more than 78 tired ones; the third of a pair was dropped before its voice slipped, which is why there are 66.
+no sound but one soft blip a line (since 0.2.4 a syllable of the speaker's own voice), and a setting "Neighbours talk among themselves" (on). Risk: writing. 26 good pairs with two exchanges are worth more than 78 tired ones; the third of a pair was dropped before its voice slipped, which is why there are 66.
 
 ---
 
