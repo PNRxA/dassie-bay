@@ -463,6 +463,7 @@ fn clock(p: &mut Painter, st: &Shown) {
             let by = y + rows.len() as f32 * lh + 5.0;
             p.rect(r(11.0, by, w - 10.0, 2.0), fade(col::CREAM, 0.25));
             p.rect(r(11.0, by, ((w - 10.0) * part).round(), 2.0), col::GOLD);
+            st.kept.borrow_mut().push(r(6.0, y - 19.0, w.max(fw), rows.len() as f32 * lh + 30.0));
             y += rows.len() as f32 * lh + 14.0;
         }
     }
