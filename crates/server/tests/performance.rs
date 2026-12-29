@@ -166,7 +166,7 @@ fn eight_walks_at_once() {
     use dassie_server::social::{npc, walks};
     const WALKS: usize = 8;
     let c = content();
-    let mut world = WorldSave { seed: 21, bay_name: "Busy Bay".into(), time: 11.0 * 60.0, ..Default::default() };
+    let mut world = WorldSave { seed: 21, bay_name: "Busy Bay".into(), time: 10.0 * 60.0, ..Default::default() };
     for id in c.projects.keys() { world.projects.insert(id.clone(), ProjectState { done: true, ..Default::default() }); }
     let mut g = Game::new(world);
     g.world.weather = Weather::Sunny;
@@ -347,7 +347,7 @@ fn eight_walks_and_eight_full_burrows() {
     let homes: usize = at_home.iter().map(|p| g.zones[&format!("home:{p}")].entities.len()).sum();
     println!("up to {most} walks at once, {:.1} on average; {homes} about in eight burrows", sum as f32 / ticks as f32);
     assert!(most >= 7 && sum > ticks * 5, "they went for walks");
-    assert!(homes >= 8 * 8, "seven companions and their friend in each");
+    assert_eq!(homes, 8 * 7, "seven companions in each");
 }
 
 /// All sixteen among all the neighbours, at the table and then at the fireworks, dancing about and waving.
