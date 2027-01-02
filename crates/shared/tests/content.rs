@@ -244,8 +244,8 @@ fn ids_match_the_canonical_list() {
         for h in have { p.need(want.contains(h), || format!("{name}: `{h}` is not in IDS.md")); }
     };
     let c = c();
-    both("Regions", c.regions.keys().filter(|r| OPEN || !c.places.contains_key(*r)).collect());
-    both("Zones", c.maps.keys().filter(|m| !later_map(m)).collect());
+    both("Regions", c.regions.keys().collect());
+    both("Zones", c.maps.keys().collect());
     both("Courses", c.courses.keys().collect());
     both("Shops", c.shops.keys().collect());
     both("Projects", c.projects.keys().collect());

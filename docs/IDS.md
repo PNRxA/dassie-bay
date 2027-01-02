@@ -39,9 +39,10 @@ ocean, cute, ancient, shiny, garden, beach, fancy, cozy, warm, wood, seafood, di
 
 ## Regions
 pebble_village, burrow_lane, sunrise_beach, clover_meadow, kopje_highlands, fern_vale, whisper_woods, seal_skerries, emberpeak, moonlit_lagoon, open_sea, tide_caves, ember_caves, crystal_grotto, sunken_garden (the last four are places of their own, reached by a door)
+Below (on no map; regions of their floors): muddle, understory
 
 ## Zones (map template ids)
-overworld, general_store, bakery, tailor, workshop, museum, post_office, town_hall, lighthouse, choir_hall, spa, tide_caves, ember_caves, crystal_grotto, home_1, home_2, home_3, home_4, ranch_1, ranch_2, ranch_3, sunken_garden.
+overworld, general_store, bakery, tailor, workshop, museum, post_office, town_hall, lighthouse, choir_hall, spa, tide_caves, ember_caves, crystal_grotto, home_1, home_2, home_3, home_4, ranch_1, ranch_2, ranch_3, sunken_garden, cloakroom, hedge_hall.
 The Sunken Garden has spots `entry`, `bell_rope`, `counter`, `garden_bell`, `marlow_garden`, `home_marlow`, `home_dulse`, `wreck`, `kelp_wood` and `coral_terraces`.
 Ranches have spots `entry`, `pasture` (open ground, where the herd gathers), `shed`, `nursery` and `pot`.
 Every interior has spots `entry` (arrival) and, except burrows, `counter` (NPC working). Extras: workshop `counter` = Stig, `counter_2` = Ankie; museum `wing_<wing>` (fish, bugs, fossils, shells, minerals, relics); lighthouse `lamp_room`; choir_hall `stage`; caves `heart` (innermost shrine), `pool`. Every overworld door has a matching spot `door_<zone>` just below it.

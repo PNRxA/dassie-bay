@@ -283,7 +283,8 @@ fn a_floor_pays_once_a_day_in_both_places_together() {
         for (p, had) in [(a, had.0), (b, had.1)] { assert!(worth(&g, p) - had <= most, "{n}: {} of {most}", worth(&g, p) - had); }
     }
     let s = &g.save(a).unwrap();
-    assert_eq!(s.pebbles, 500, "and it pays in things");
+    let praised: u32 = s.collection.achievements.iter().map(|a| g.c.achievements[a].reward.pebbles).sum();
+    assert_eq!(s.pebbles, 500 + praised, "and it pays in things, but for what is done once in a life");
     assert!(s.skills[&Skill::Pluck] >= 5 * 15 + 60);
     assert!(s.below.settled["old_wardrobe"] == 2 && s.below.settled["unmown"] == 2 && !s.below.settled.contains_key("dewlet"));
     assert_eq!(s.below.found.len(), PLACES.iter().flat_map(|p| &place(p).quarters).flat_map(|q| q.finds.iter().flatten()).count(), "each of them once");

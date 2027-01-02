@@ -24,6 +24,11 @@ you, tire you out or take your things away.
 - **Join in**: nine festivals over four seasons, races, a rhythm-game choir, daily tasks, eggs to hatch and achievements.
 - **Go exploring**: village, beach, meadow, highlands, jungle, woods, ice, volcano and lagoon are one map without loading screens.
 - **Go under**: ride a diving bell down to the Sunken Garden, where somebody has been raking the paths for seven years.
+- **Go below**, if you like, alone or in company. Nobody down there is hurt, only settled, and if it goes badly you sit down
+  for a bit and keep everything you had. **The Muddle**, under the hatch by the north road: odd socks, dust bunnies, teapot crabs and
+  umbrellas, and an Old Wardrobe that would like its hats back. Bring a broom. **The Understory**, behind the overgrown archway in the
+  ruins of Fern Vale: dew that hops, figs that fly, mushrooms to hold your breath for, and the Unmown, who has never had a haircut.
+  Sir Privet, who is a hedge, lends you a sword.
 - **Keep a small herd** of shaggy, knee-high beasts on a ranch of your own. They want brushing, and come in six colours.
 - **Do things together**: cook in one big pot, fish from both ends of a very long plank, dig up something large, join two halves of a map,
   sign each other's visitors' books. All of it works alone too, with a barrel or a neighbour for company.
