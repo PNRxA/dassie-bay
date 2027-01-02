@@ -92,7 +92,9 @@ fn today(cx: &Cx) -> Gd<Control> {
 }
 
 fn skills(cx: &Cx) -> Gd<Control> {
-    let cells: Kids = text::SKILLS.iter().map(|sk| {
+    // Nobody need know that there is another, before they have some of it.
+    let pluck = cx.s.me.skills.get(&Skill::Pluck).is_some_and(|x| *x > 0).then_some(&Skill::Pluck);
+    let cells: Kids = text::SKILLS.iter().chain(pluck).map(|sk| {
         let xp = cx.s.me.skills.get(sk).copied().unwrap_or(0);
         let lv = level_for_xp(xp);
         let (a, b) = (xp_for_level(lv), xp_for_level(lv + 1));
@@ -109,7 +111,7 @@ fn skills(cx: &Cx) -> Gd<Control> {
             p.text(35.0, 24.0, &if lv >= 10 { "Nobody does it better".to_string() } else { format!("{}/{}{}", xp - a, b - a, match next { 0 => String::new(), 1 if big() => ", a recipe next".into(), n if big() => format!(", {n} recipes next"), 1 => ", then a new recipe".into(), n => format!(", then {n} new recipes") }) }, col::SOFT);
         })
     }).collect();
-    if big() { scroll("skills", grid(2, 5, cells)) } else { grid(2, 5, cells) }
+    if big() || pluck.is_some() { scroll("skills", grid(2, 5, cells)) } else { grid(2, 5, cells) }
 }
 
 fn achievements(cx: &Cx) -> Gd<Control> {

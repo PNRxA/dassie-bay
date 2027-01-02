@@ -145,6 +145,15 @@ impl App {
                 q.full = q.count >= q.needed();
                 self.state.apply(&ServerMsg::World(WorldUpdate::Party(q)));
             }
+            // Fight by itself, `on` or `off`, and say how it went.
+            "brawl" => { let w = self.world.as_mut().map(|w| w.brawl(arg == "on")).unwrap_or_default(); godot_print!("brawl {arg}: {w}"); }
+            // An action held until `up:` lets go of it.
+            "down" | "up" => {
+                let mut e = godot::classes::InputEventAction::new_gd();
+                e.set_action(arg);
+                e.set_pressed(name == "down");
+                send(e);
+            }
             "log" => self.script.drive.log = arg == "on",
             "play" => self.script.drive.play = arg == "on",
             "trace" => self.script.drive.trace = std::fs::File::create(arg).ok().map(std::io::BufWriter::new),

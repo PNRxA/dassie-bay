@@ -89,6 +89,7 @@ impl INode for UiGallery {
         if let Some((_, f)) = LIVE.iter().find(|l| name.strip_suffix("_large").unwrap_or(&name) == l.0) { f(ui, &self.state, self.frame); }
         world.frame(&mut self.state, dt, false, true);
         if name.starts_with("hud") && !name.contains("race") { self.state.prompt = Some("Talk to Tilly".into()); }
+        if name.starts_with("hud_below") { self.state.prompt = None; self.state.bars = Some(below(name.contains("boss"), name.contains("sat"))); }
         ui.update(&self.state, dt);
         ui.take_actions();
         // By now everything has slid into place.
@@ -118,6 +119,18 @@ fn larder_ids() -> Vec<Id> {
     out
 }
 fn larder(s: &mut ClientState) { for (i, id) in larder_ids().into_iter().take(22).enumerate() { if let Some(q) = s.me.inventory.slots.get_mut(i + 8) { *q = Some(Stack { item: id, count: 1 + i as u32 % 5 }); } } }
+fn keeper(ask: bool) -> Keeper {
+    let k = &content().places["muddle"].keeper;
+    let longest = k.first.iter().max_by_key(|p| p.len()).cloned().unwrap_or_default();
+    Keeper::new("muddle".into(), if ask { vec![] } else { vec![longest] }, ask)
+}
+fn below(boss: bool, down: bool) -> super::bars::Bars {
+    use super::bars::{Bars, Big, Hearts};
+    Bars {
+        hearts: Hearts { halves: if down { 0 } else { 7 }, most: 16, lost: 9.0, won: 9.0 }, floor: Some(("The Sock Drawer, 1".into(), if boss { 0 } else { 7 }, if boss { 1 } else { 12 })),
+        big: boss.then(|| Big { id: "old_wardrobe".into(), name: "The Old Wardrobe".into(), points: 110, of: 180, trail: 128.0 }), bite: if down { 0.0 } else { 4.2 }, sat: down.then_some(21.0), helping: down.then_some(0.4),
+    }
+}
 fn guests(n: u32) -> Vec<GuestEntry> { (0..n).map(|i| { let who = [("Maximilian", None, 2), ("Nia", None, 3), ("", Some("tilly"), 0)][i as usize % 3]; GuestEntry { from: who.2, npc: who.1.map(Into::into), name: who.0.into(), stamp: (i * 3 % 8) as u8, day: 17 - (n - 1 - i).min(17) } }).collect() }
 fn cross(_: &ClientState, spot: &str, with: Option<&str>) -> Treasure { let q = content().maps.get("overworld").and_then(|m| m.spots.get(spot)).map_or((80, 80), |q| (q.x as i32 + 3, q.y as i32 + 2)); Treasure { x: q.0, y: q.1, shared_with: with.map(Into::into) } }
 /// Following the quest about the roped-off dig, which is where the longest name is.
@@ -293,6 +306,14 @@ const SHOTS: &[(&str, Setup)] = &[
     ("festival_stall_full", |u, s| { party(s, "belly_slide_cup", 12, true); open(u, Shop::new("belly_slide_cup".into(), stock("general_store"))); }),
     ("hud_party", |_, s| party(s, "long_night_choir", 7, false)),
     ("hud_party_full", |_, s| party(s, "harvest_potluck", 12, true)),
+    ("hud_below", |_, _| {}),
+    ("hud_below_boss", |_, _| {}),
+    ("hud_below_sat", |_, _| {}),
+    ("keeper", |u, _| open(u, keeper(false))),
+    ("keeper_asks", |u, _| open(u, keeper(true))),
+    ("lift", |u, _| open(u, Lift { place: "muddle".into(), stops: vec![1, 3] })),
+    ("lift_nowhere", |u, _| open(u, Lift { place: "understory".into(), stops: vec![] })),
+    ("carried", |u, _| open(u, Carried { by: "tilly".into(), line: content().places["muddle"].carriers.iter().map(|c| &c.1).max_by_key(|l| l.len()).cloned().unwrap_or_default() })),
     ("flag", |u, _| open(u, Flag::new(0, "village_dash".into()))),
     ("mail", |u, _| open(u, MailBox::on(3))),
     ("mail_write", |u, _| open(u, Compose::staged())),

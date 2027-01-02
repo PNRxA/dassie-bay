@@ -24,6 +24,10 @@ pub struct ClientState {
     /// What the other keys do while furniture is in hand: action, word. Written by the world.
     pub decor: Vec<(&'static str, &'static str)>,
     pub region: Option<Id>,
+    /// Below: how many are settled on this floor, and how many it takes.
+    pub floor: (u32, u32),
+    /// Hearts and the like, while there are creatures about. Written by the world.
+    pub bars: Option<crate::ui::bars::Bars>,
     /// A moment with a neighbour, while it is on.
     pub stage: Option<crate::world::OnStage>,
     /// Pots and planks in use in this zone, and when we heard.
@@ -94,6 +98,7 @@ impl ClientState {
                 self.stage = None;
                 if self.zone.zone != z.zone { self.coop.clear(); }
                 if self.zone.zone == "overworld" && z.zone != "overworld" { self.fields = Some((self.today(), std::mem::take(&mut self.zone.soil))); }
+                if self.zone.zone != z.zone { self.floor = (0, 0); }
                 self.zone = (**z).clone();
                 self.me.zone = z.zone.clone();
                 self.entities = z.entities.iter().map(|e| (e.id, e.clone())).collect();
@@ -146,6 +151,7 @@ impl ClientState {
                 WorldUpdate::Party(p) => self.world.party = p.clone(),
                 WorldUpdate::Book(l) => l.clone().enter(&mut self.book),
             },
+            ServerMsg::Bout(BoutMsg::Floor { settled, needed, .. }) => self.floor = (*settled, *needed),
             ServerMsg::BayBook { lines, .. } => self.book = lines.clone(),
             ServerMsg::Coop(u) => match u {
                 CoopUpdate::PotGone(idx) | CoopUpdate::Seesaw { idx, seats: [None, None], .. } => { self.coop.remove(idx); }

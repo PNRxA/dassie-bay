@@ -49,6 +49,10 @@ impl Predictor {
         self.seq = self.seq.max(ack);
         let old = self.body;
         self.body = self.pending.iter().fold(server, |b, i| step(env.map, env.blocked, env.caps, b, i));
+        self.hide(old);
+    }
+    /// Whatever the body jumped by since it was `old` is not to be seen.
+    fn hide(&mut self, old: Body) {
         let (ex, ey) = (old.x - self.body.x, old.y - self.body.y);
         if ex == 0.0 && ey == 0.0 { return; }
         self.prev.x -= ex;
@@ -56,6 +60,13 @@ impl Predictor {
         self.err = (self.err.0 + ex, self.err.1 + ey);
         if self.err.0.hypot(self.err.1) > SNAP { self.err = (0.0, 0.0); self.prev = self.body; }
     }
+
+    // Below, the body is a fighter's (`bout::Boxer`), and only shown from here.
+    pub fn next(&mut self) -> u32 { self.seq += 1; self.seq }
+    pub fn acked(&mut self, ack: u32) { self.seq = self.seq.max(ack); }
+    pub fn moved(&mut self, to: Body) { (self.prev, self.body) = (self.body, to); }
+    pub fn corrected(&mut self, to: Body) { let old = std::mem::replace(&mut self.body, to); self.hide(old); }
+    pub fn shift(&mut self, by: (f32, f32)) { self.err = (self.err.0 + by.0, self.err.1 + by.1); }
 
     /// How far off the drawn position currently is, tiles.
     #[cfg(debug_assertions)]

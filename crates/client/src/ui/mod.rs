@@ -3,6 +3,7 @@
 // Some constructors exist for the gallery only.
 #![cfg_attr(not(debug_assertions), allow(dead_code))]
 
+pub mod bars;
 pub mod book;
 mod choir;
 mod dialogue;
@@ -95,6 +96,8 @@ pub struct Settings {
     pub tap_run: bool,
     /// Choir and fishing are easier and slower.
     pub gentle_minigames: bool,
+    /// Below: how much each blow did, in small figures.
+    pub numbers: bool,
     /// Show what neighbours say to each other.
     pub neighbours_talk: bool,
     /// Others are watching the screen: codes, which let anybody in, are not shown.
@@ -103,7 +106,7 @@ pub struct Settings {
     pub keys: keys::Binds,
 }
 impl Default for Settings {
-    fn default() -> Self { Settings { music: 0.7, sfx: 0.8, ambience: 0.6, fullscreen: false, calm: false, text_size: 0, always_run: false, tap_run: false, gentle_minigames: false, neighbours_talk: true, hide_codes: false, keys: Default::default() } }
+    fn default() -> Self { Settings { music: 0.7, sfx: 0.8, ambience: 0.6, fullscreen: false, calm: false, text_size: 0, always_run: false, tap_run: false, gentle_minigames: false, numbers: false, neighbours_talk: true, hide_codes: false, keys: Default::default() } }
 }
 
 /// Connection phase, driven by the app.

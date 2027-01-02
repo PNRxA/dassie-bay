@@ -31,7 +31,7 @@ pub fn fx_name(f: Fx) -> &'static str {
         Fx::Brush => "brush", Fx::PotPlop => "pot_plop", Fx::PotServe => "pot_serve", Fx::PlankCreak => "plank_creak", Fx::BellDeep => "bell_deep",
         // They have pictures of their own, in the strips of the companions.
         Fx::Trick | Fx::SecondTrick => "trick",
-        Fx::Sweep => "sweep", Fx::Poke => "poke", Fx::Slash => "slash", Fx::Thump => "thump", Fx::Tink => "tink", Fx::Dizzy => "dizzy", Fx::Puff => "puff",
+        Fx::Sweep => "sweep", Fx::Poke => "poke", Fx::Slash => "slash_1", Fx::Thump => "thump", Fx::Tink => "tink", Fx::Dizzy => "stars", Fx::Puff => "puff_big",
     }
 }
 pub fn emote_name(e: Emote) -> &'static str {
@@ -92,15 +92,21 @@ impl Effects {
             Fx::Brush => self.burst(up(10.0), 8, &[0xf6ead2, 0xffffff, 0xe8d3b0], 22.0, 18.0, 30.0, 0.8, false),
             Fx::PotPlop => self.burst(up(16.0), 8, &[0xf0c98a, 0xffe6b8], 25.0, 45.0, 260.0, 0.5, false),
             Fx::PotServe => self.burst(up(20.0), 14, &[0xffffff, 0xf3eadc], 26.0, 30.0, -10.0, 1.1, false),
-            Fx::Puff => self.burst(up(8.0), 16, &[0xe8dcc8, 0xf3eadc, 0xcfc2b2], 50.0, 20.0, 0.0, 0.7, false),
-            Fx::Thump | Fx::Tink => self.burst(up(9.0), 4, &[0xffffff, 0xfff3c4], 55.0, 15.0, 80.0, 0.25, false),
-            Fx::Dizzy => self.burst(up(20.0), 5, &[0xffe08a, 0xfff3c4], 18.0, 10.0, 0.0, 0.6, false),
-            Fx::Sweep | Fx::Poke | Fx::Slash | Fx::Swing | Fx::PlankCreak | Fx::BellDeep | Fx::Trick | Fx::SecondTrick => {}
+            Fx::Thump | Fx::Tink => self.sparks(up(8.0), &[0xfff8ea, 0xffe08a], 3),
+            Fx::Puff => self.burst(up(4.0), 12, &[0xf3eadc, 0xe0d2c0], 46.0, 8.0, 0.0, 0.5, false),
+            Fx::Sweep | Fx::Poke | Fx::Slash | Fx::Dizzy | Fx::Swing | Fx::PlankCreak | Fx::BellDeep | Fx::Trick | Fx::SecondTrick => {}
         }
     }
 
     /// A fish that is glad to be going home.
     pub fn leap(&mut self, pos: Vector2) { self.once.push(Once { key: "fish_leap", pos: pos - v2(0.0, 10.0), t: 0.0, y: pos.y }); self.play(Fx::Splash, pos); }
+    /// A strip by its name, its anchor at `pos`. False if there is no such picture: once `draw` has looked, it is gone by itself.
+    pub fn strip(&mut self, key: &'static str, pos: Vector2) -> bool {
+        if !crate::atlas::atlas("fx").is_some_and(|a| a.frame(key).is_some()) { return false; }
+        self.once.push(Once { key, pos, t: 0.0, y: pos.y });
+        true
+    }
+    pub fn sparks(&mut self, pos: Vector2, colors: &[u32], n: usize) { self.burst(pos, n, colors, 55.0, 18.0, 160.0, 0.35, false); }
     /// The big one.
     pub fn big_one(&mut self, pos: Vector2) { self.once.push(Once { key: "firework_big", pos, t: 0.0, y: pos.y }); }
 

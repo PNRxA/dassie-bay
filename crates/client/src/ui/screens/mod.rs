@@ -12,6 +12,7 @@ mod misc;
 mod museum;
 mod online;
 mod pages;
+mod pegg;
 mod people;
 mod pot;
 mod quests;
@@ -31,6 +32,7 @@ pub use map::*;
 pub use misc::*;
 pub use museum::*;
 pub use online::*;
+pub use pegg::*;
 pub use people::*;
 pub use pot::*;
 pub use quests::*;
@@ -131,6 +133,9 @@ pub fn on_msg(m: &ServerMsg, cx: &mut Cx, here: &[Window]) {
         ServerMsg::OpenRanches(v) => cx.open(Ranches { list: v.clone() }),
         ServerMsg::OpenShed { next_tier, pebbles, items } => cx.open(Shed::new(*next_tier, *pebbles, items.clone())),
         ServerMsg::OpenNursery => cx.open(Nursery::default()),
+        ServerMsg::OpenKeeper { place, pages, ask } => cx.open(Keeper::new(place.clone(), pages.clone(), *ask)),
+        ServerMsg::OpenLift { place, stops } => { cx.sfx(pegg::bell(place)); cx.open(Lift { place: place.clone(), stops: stops.clone() }); }
+        ServerMsg::Bout(BoutMsg::Carried { by, line }) => cx.open(Carried { by: by.clone(), line: line.clone() }),
         ServerMsg::OpenTravel => cx.open(TravelScreen::default()),
         ServerMsg::OpenChoir => cx.open(SongPicker::default()),
         ServerMsg::Sign(s) => cx.open(Sign { text: s.clone() }),

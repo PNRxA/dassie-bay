@@ -56,9 +56,9 @@ impl World {
             EntityKind::Pickup { item, .. } => item == what || what == "pickup",
             EntityKind::DigSpot => what == "dig",
             EntityKind::FishShadow { .. } => what == "ripple",
-            EntityKind::Foe { id, .. } => id == what || what == "foe",
             EntityKind::Companion { id, .. } => id == what || what == "companion",
             EntityKind::Critter { kind } => kind == what,
+            EntityKind::Foe { id, .. } => id == what || what == "foe",
             EntityKind::Herd { kind, name, .. } => kind == what || name == what || what == "herd",
         }).map(|e| v2(e.x, e.y));
         let objects = self.map.into_iter().flat_map(|m| m.objects.iter().zip(&self.props)).filter(|(o, p)| o.kind == what && p.present && p.state != ObjectState::Depleted).map(|(o, p)| {
@@ -83,6 +83,42 @@ impl World {
         let label = format!("{}{}", a.label, if first { "" } else { " (not the first choice)" });
         self.perform_aim(a, s);
         Some(label)
+    }
+
+    /// Fight by itself from now on, or no longer. What came of it so far.
+    pub fn brawl(&mut self, on: bool) -> String {
+        self.bout.auto = on;
+        let [settled, hit, felt, late, sat, up] = self.bout.tally;
+        format!("settled={settled} got_hit={hit} blows_felt_at_once={felt} blows_felt_late={late} sat={sat} helped={up} halves={}", self.bout.me.f.halves)
+    }
+    /// Somebody of middling skill: sees what is coming seven ticks after it shows, goes for the nearest, backs off, eats when it is time.
+    pub(super) fn fight_alone(&mut self, s: &ClientState, seen: u32) -> Option<((i8, i8), Act)> {
+        let f = self.bout.me.f;
+        if f.act == ActState::Sat { return None; }
+        let me = v2(f.body.x, f.body.y);
+        let stick = |d: Vector2| { let d = if d.length() > 0.01 { d.normalized() * 127.0 } else { d }; (d.x as i8, d.y as i8) };
+        if let Some(away) = self.bout.danger(me, seen, 9) {
+            let d = stick([0.0, 0.9, -0.9, 1.6, -1.6, 2.4, -2.4, 3.1].into_iter().map(|a| away.rotated(a)).find(|d| { let q = me + *d * 2.3; self.bout.danger(q, seen, 12).is_none() && self.map.is_some_and(|m| passable(m, &self.blocked, &s.caps, q.x.floor() as i32, q.y.floor() as i32)) }).unwrap_or(away));
+            return Some((d, if f.hop_in == 0 && !f.untouchable() { Act::Hop { dx: d.0, dy: d.1 } } else { Act::None }));
+        }
+        // Somebody sits there.
+        if let Some(e) = self.bout.sat.keys().filter(|id| **id != s.my_entity).find_map(|id| s.entities.get(id)) {
+            let d = v2(e.x, e.y) - me;
+            if d.length() < HELP_REACH - 0.5 { if self.bout.help.is_none() { self.bout.help = Some(e.id); self.out.push(ClientMsg::Below(BelowMsg::HelpUp(Some(e.id)))); } return Some(((0, 0), Act::None)); }
+            return Some((stick(d), Act::None));
+        }
+        let near = self.bout.foes.values().filter(|v| v.def.is_some()).min_by(|a, b| (a.at - me).length().total_cmp(&(b.at - me).length()))?;
+        let d = near.at - me;
+        if d.length() > 7.0 { return None; }
+        if f.halves <= 4 && f.eat_in == 0 && f.act == ActState::Free && let Some(i) = (0..10u8).find(|i| s.me.inventory.slots.get(*i as usize).and_then(|q| q.as_ref()).is_some_and(|q| healing(content(), &q.item).is_some())) { return Some((stick(-d), Act::Eat { slot: i })); }
+        let size = near.def.map_or(0.0, |d| d.size);
+        let slot = s.me.inventory.slots.iter().position(|q| q.as_ref().and_then(|q| content().item(&q.item)).is_some_and(|d| matches!(d.kind, ItemKind::Weapon { .. })) && s.held().is_none_or(|h| q.as_ref().is_some_and(|q| q.item == h.item))).or_else(|| s.me.inventory.slots.iter().position(|q| q.as_ref().and_then(|q| content().item(&q.item)).is_some_and(|d| matches!(d.kind, ItemKind::Weapon { .. }))))? as u8;
+        let go = stick(d);
+        if d.length() < 1.5 + size { return Some((if d.length() < 0.8 + size { (0, 0) } else { go }, Act::Swing { slot, dx: go.0, dy: go.1 })); }
+        // The way there, round whatever stands between.
+        let ok = |a: f32| { let q = me + d.normalized().rotated(a) * 0.9; self.map.is_some_and(|m| passable(m, &self.blocked, &s.caps, q.x.floor() as i32, q.y.floor() as i32)) };
+        let a = [0.0, 0.7, -0.7, 1.3, -1.3, 2.0, -2.0].into_iter().find(|a| ok(*a)).unwrap_or(0.0);
+        Some((stick(d.rotated(a)), Act::None))
     }
 
     /// Window position of a point in the world, px.

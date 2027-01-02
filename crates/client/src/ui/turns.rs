@@ -26,9 +26,9 @@ macro_rules! windows { ($($claim:ident: $($w:ident)*;)*) => {
 } }
 windows! {
     Page: Bag Craft Quests Map Neighbours Collection Journal Players Online Dialogue Shop Desk Project Dailies Mail Letter Nest Storage Gift Wardrobe Homes Upgrade
-        Guestbook Pot Ranches Shed Nursery Travel Flag Lantern Songs SongResults Sign Pause Settings Confirm Note Credits Emotes Asleep;
+        Guestbook Pot Ranches Shed Nursery Travel Flag Lantern Songs SongResults Sign Pause Settings Confirm Note Credits Emotes Asleep Keeper Lift;
     Polite: Treasure;
-    Moment: Scene Fishing Song Trade;
+    Moment: Scene Fishing Song Trade Carried;
     Door: Title Connecting Reconnecting Failed;
 }
 
@@ -74,9 +74,9 @@ mod tests {
             // The map was made with a half from the bag.
             (Window::Bag, Window::Treasure) => Take,
             // The next one of the same.
-            (Window::Scene, Window::Scene) | (Window::Fishing, Window::Fishing) | (Window::Song, Window::Song) | (Window::Trade, Window::Trade) => Take,
+            (Window::Scene, Window::Scene) | (Window::Fishing, Window::Fishing) | (Window::Song, Window::Song) | (Window::Trade, Window::Trade) | (Window::Carried, Window::Carried) => Take,
             // Music does not wait.
-            (Window::Scene | Window::Fishing | Window::Trade, Window::Song) => Refuse,
+            (Window::Scene | Window::Fishing | Window::Trade | Window::Carried, Window::Song) => Refuse,
             _ => return None,
         })
     }

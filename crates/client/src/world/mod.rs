@@ -6,6 +6,7 @@ mod actor;
 #[cfg(debug_assertions)]
 mod auto;
 pub mod audio;
+mod bout;
 mod fx;
 pub mod herd;
 mod festival;
@@ -16,6 +17,7 @@ mod paint;
 mod plank;
 mod predict;
 mod sea;
+mod shapes;
 mod stage;
 mod terrain;
 mod weather;
@@ -85,6 +87,8 @@ pub struct World {
     seated: HashMap<EntityId, (Vector2, f32)>,
     cells: HashMap<(i32, i32), Vec<u32>>,
     season: Option<Season>,
+    /// What we have found below, for what the halls show of it.
+    found: usize,
     /// The Great Baobab as whoever sang to her sees her.
     awake: bool,
     blocked: Blocked,
@@ -93,6 +97,7 @@ pub struct World {
     tracks: HashMap<EntityId, Track>,
     pred: Predictor,
     clock: ServerClock,
+    bout: bout::Bout,
     now: f64,
     /// When somebody last told a bit of a tale.
     tale_at: f64,
@@ -184,6 +189,9 @@ impl Legs {
 #[derive(Default)]
 pub struct Script { pub dir: (f32, f32), pub run: bool }
 
+/// It is always spring in the Understory, and nobody sees the sky in the Muddle.
+fn season_in(map: &WorldMap, s: &ClientState) -> Season { if content().place_of(&map.id).is_some() { Season::Spring } else { s.time().season() } }
+
 impl World {
     pub fn new(root: &Gd<Node2D>, settings: &Settings) -> World {
         let mut root = root.clone();
@@ -208,8 +216,8 @@ impl World {
         p.large(settings.text_size > 0);
         World {
             root, p, art, actors: Actors::default(), terrain, ground, sorted, above, glow, over, iris, cams: [cam_a, cam_b],
-            iris_m, lights, sky, sea, audio, fx, map: None, zone: String::new(), props: vec![], seated: HashMap::new(), cells: HashMap::new(), season: None, awake: false,
-            blocked: Blocked::default(), stale: false, tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), now: 0.0, tale_at: -99.0, keep: vec![], acc: 0.0,
+            iris_m, lights, sky, sea, audio, fx, map: None, zone: String::new(), props: vec![], seated: HashMap::new(), cells: HashMap::new(), season: None, found: 0, awake: false,
+            blocked: Blocked::default(), stale: false, tracks: HashMap::new(), pred: Predictor::default(), clock: ServerClock::default(), bout: Default::default(), now: 0.0, tale_at: -99.0, keep: vec![], acc: 0.0,
             facing: Facing::Down, running: false, act: None, cooldown: 0.0, door_t: 0.0, cost: 0.0, cam: Vector2::ZERO, step_t: 0.0, iris_v: 0.0, iris_to: 1.0, iris_wait: 0.0,
             fade: HashMap::new(), shaking: HashMap::new(), falling: vec![], rng: Rng(0xD0_551E), aim: None, ghost: None, mouse_mode: false,
             want_slot: None, walk_to: None, legs: Legs::default(), cast: None, extras: None, lights_at: None, company: Default::default(), race: None, glide: Default::default(), leaving: None, song: false, settings: settings.clone(), script: Script::default(), posing: false,
@@ -237,6 +245,7 @@ impl World {
         self.tracks.clear();
         self.fx.clear();
         self.falling.clear();
+        self.bout = Default::default();
         (self.ghost, self.aim, self.cast, self.race, self.walk_to, self.act, self.leaving) = (None, None, None, None, None, None, None);
         (self.iris_v, self.iris_to) = (0.0, 1.0);
         self.song(None);
@@ -251,6 +260,7 @@ impl World {
         self.zone = s.zone.zone.clone();
         self.map = Some(map);
         self.pred.reset(s.zone.x, s.zone.y);
+        self.bout.enter(self.pred.body, most_halves(s.skill_level(Skill::Pluck)));
         self.tracks.clear();
         let t = self.clock.stamp(self.now);
         for e in s.entities.values() { self.tracks.insert(e.id, Track::new(t, pose_of(e))); }
@@ -278,10 +288,13 @@ impl World {
     fn refresh_props(&mut self, s: &ClientState) {
         let Some(map) = self.map else { return };
         let c = content();
-        let season = s.time().season();
+        let season = season_in(map, s);
         let awake = s.me.quests.done.contains("wake_the_baobab");
-        if self.season != Some(season) || self.awake != awake || self.props.len() != map.objects.len() {
-            (self.season, self.awake) = (Some(season), awake);
+        let found = s.me.below.found.len();
+        // Of the hall we are in: its keeper wears them, or its window has them.
+        let here = c.place_of(&map.id).map_or(0, |p| p.quarters.iter().flat_map(|q| &q.finds).flatten().filter(|f| s.me.below.found.contains(&f.id)).count() as u32);
+        if self.season != Some(season) || self.awake != awake || self.found != found || self.props.len() != map.objects.len() {
+            (self.season, self.awake, self.found) = (Some(season), awake, found);
             let sn = season.name().to_lowercase();
             let mut cache: HashMap<&str, _> = HashMap::new();
             let art = &mut self.art;
@@ -289,18 +302,22 @@ impl World {
                 let (def, full, empty) = *cache.entry(o.kind.as_str()).or_insert_with(|| {
                     let k = &o.kind;
                     let def = c.objects.get(k);
-                    let full = if awake { art.frame("objects", &format!("{k}_awake")) } else { None }.or_else(|| art.frame("objects", &format!("{k}_{sn}"))).or_else(|| art.frame("objects", k));
+                    let stage = def.and_then(|d| d.stages.iter().filter(|n| **n <= here).max()).and_then(|n| art.frame("objects", &format!("{k}_{n}")));
+                    let full = stage.or_else(|| if awake { art.frame("objects", &format!("{k}_awake")) } else { None }).or_else(|| art.frame("objects", &format!("{k}_{sn}"))).or_else(|| art.frame("objects", k));
                     let empty = art.frame("objects", &format!("{k}_depleted_{sn}")).or_else(|| art.frame("objects", &format!("{k}_depleted")));
                     let axe = matches!(def.map(|d| &d.interact), Some(Interact::Node { tool: ToolKind::Axe, .. }));
                     let pick = matches!(def.map(|d| &d.interact), Some(Interact::Pick { .. }));
                     let empty = empty.or_else(|| if axe { art.frame("objects", &format!("stump_{sn}")).or_else(|| art.frame("objects", "stump")) } else if pick { full } else { None });
+                    // Stairs that are stuck, and the same once they are not; a chest that somebody has had.
+                    let below = matches!(def.map(|d| &d.interact), Some(Interact::Stairs { .. } | Interact::LostChest));
+                    let (full, empty) = match art.frame("objects", &format!("{k}_stuck")) { Some(stuck) => (Some(stuck), full), None if below => (full, empty.or(full)), None => (full, empty) };
                     (def, full, empty)
                 });
                 Prop { def, full, empty, state: ObjectState::Ready, present: true }
             }).collect();
         }
         let done = |id: &str| s.project_done(id);
-        for (p, o) in self.props.iter_mut().zip(&map.objects) { p.present = object_present(o, &done); p.state = ObjectState::Ready; }
+        for (p, o) in self.props.iter_mut().zip(&map.objects) { p.present = object_present(o, &done) && p.def.and_then(|d| d.after_boss.as_ref()).is_none_or(|b| s.me.below.settled.contains_key(b)); p.state = ObjectState::Ready; }
         for (i, st) in &s.zone.objects { if let Some(p) = self.props.get_mut(*i as usize) { p.state = *st; } }
         self.stale = true;
         (self.extras, self.lights_at) = (None, None);
@@ -333,7 +350,8 @@ impl World {
             ServerMsg::Snapshot(snap) => {
                 self.clock.observe(snap.tick, self.now);
                 self.collide(s);
-                if let Some(map) = self.map { self.pred.reconcile(&Env { map, blocked: &self.blocked, caps: &s.caps }, snap.ack, snap.body); }
+                if let (Some(map), Some(f)) = (self.map, snap.fighter.filter(|_| self.below())) { self.bout_snapshot(map, s, snap.ack, f); }
+                else if let Some(map) = self.map { self.pred.reconcile(&Env { map, blocked: &self.blocked, caps: &s.caps }, snap.ack, snap.body); }
                 let t = snap.tick as f64 * TICK_DT as f64;
                 for (id, x, y, facing, anim) in &snap.moved {
                     let pose = Pose { x: *x, y: *y, facing: *facing, anim: *anim };
@@ -406,6 +424,7 @@ impl World {
                 // Somebody puts a log on before a tale begins.
                 if *kind == SayKind::Tale && self.now - std::mem::replace(&mut self.tale_at, self.now) > 60.0 { self.audio.at("log_on_fire", at, 0.8); }
             },
+            ServerMsg::Bout(m) => self.bout_msg(m, s),
             ServerMsg::Gained(items) => self.fx.gained(items),
             ServerMsg::FishCast { x, y } => { self.cast = Some(px(*x, *y)); self.fx.play(Fx::Splash, px(*x, *y)); self.audio.at("splash", px(*x, *y), 0.7); }
             ServerMsg::Bite { .. } => if let Some(c) = self.cast { self.fx.play(Fx::Splash, c); },
@@ -443,11 +462,13 @@ impl World {
         let Some(map) = self.map else { return };
         if live {
             s.world.time += dt * GAME_MINUTES_PER_SECOND as f64;
+            if self.below() { self.bout_frame(s, f); }
             self.simulate(map, s, f, input);
         }
         self.pred.smooth(f);
-        if self.season != Some(s.time().season()) || self.awake != s.me.quests.done.contains("wake_the_baobab") { self.refresh_props(s); }
-        let me = if self.attract { v2(self.pred.body.x, self.pred.body.y) } else { let v = self.pred.view((self.acc / TICK_DT).min(1.0)); v2(v.0, v.1) };
+        if self.season != Some(season_in(map, s)) || self.awake != s.me.quests.done.contains("wake_the_baobab") || self.found != s.me.below.found.len() { self.refresh_props(s); }
+        let me = if self.attract { v2(self.pred.body.x, self.pred.body.y) } else { let v = self.pred.view((self.acc / TICK_DT).min(1.0)); self.held_still(v2(v.0, v.1)) };
+        s.bars = self.bars(s);
         s.pos = (me.x, me.y);
         s.region = map.region_at(me.x.floor() as i32, me.y.floor() as i32).cloned();
         self.camera(map, s.my_entity, me * PX, view, f);
@@ -525,6 +546,7 @@ impl World {
             // Rooted for the first half of a swing, and while doors open.
             let rooted = self.act.is_some_and(|a| a < 0.16) || self.iris_to < 0.5 || self.iris_v < 0.3;
             let (dx, dy) = if rooted { (0, 0) } else { (dx, dy) };
+            if self.below() { self.bout_tick(map, s, (dx, dy), input && !rooted); continue; }
             if dx != 0 || dy != 0 {
                 self.running = run;
                 self.facing = if (dx as i32).abs() >= (dy as i32).abs() { if dx > 0 { Facing::Right } else { Facing::Left } } else if dy > 0 { Facing::Down } else { Facing::Up };
@@ -603,7 +625,8 @@ impl World {
     /// Snap to whole screen pixels so sprites stay crisp while scrolling.
     fn snapped(&self) -> Vector2 {
         let k = self.root.get_viewport().map_or(1.0, |v| v.get_stretch_transform().a.x).max(1.0);
-        v2((self.cam.x * k).round() / k, (self.cam.y * k).round() / k)
+        let cam = self.cam + self.bout.shaken(self.now, self.settings.calm);
+        v2((cam.x * k).round() / k, (cam.y * k).round() / k)
     }
 
     fn own_pose(&self, map: &WorldMap, s: &ClientState, me: Vector2) -> Pose {
@@ -632,7 +655,7 @@ impl World {
         let outdoors = map.sky();
         let style = terrain::room_style(&map.id);
         let styles = room_styles(map, &s.zone, style);
-        self.terrain.update(&mut self.p, &mut self.art, map, s.time().season(), &styles, area, self.iris_v < 0.05);
+        self.terrain.update(&mut self.p, &mut self.art, map, season_in(map, s), &styles, area, self.iris_v < 0.05);
         let mut list = SortList::default();
         // How much sun there is, for the light on the seabed.
         let day = 1.0 - light::darkness(light::ambient((s.world.time % MINUTES_PER_DAY as f64) as f32, Weather::Sunny));
@@ -660,6 +683,7 @@ impl World {
         self.seated = plank::sitters(map, s, t, self.settings.calm);
         self.draw_objects(map, s, area, me, t, dt, hour, &mut list);
         self.draw_furniture(s, area, t, &mut list);
+        if self.below() { self.draw_hazards(area, t); self.draw_bout(t, &mut list); }
         self.draw_festival(map, s, area, &mut list);
         self.draw_entities(map, s, me, t, dt, area, &mut list);
         self.draw_fishing(s, me, t);
@@ -880,10 +904,16 @@ impl World {
             } else { None };
             match &e.kind {
                 EntityKind::Player { appearance: a, held, name, title, .. } => {
+                    let mut pose = pose;
+                    let fight = if self.below() { self.bout_look(s, e.id, held.as_deref(), &mut pose) } else { bout::Fight { color: WHITE, tall: 1.0, ..Default::default() } };
                     let sp = species(a.species);
                     let body = format!("player_{sp}");
-                    let look = Look { sheet: format!("{body}_{}", a.palette % 8), body: &body, wearing: Some(a), held: held.as_deref(), act, phase, color: WHITE, float: afloat };
+                    let look = Look { sheet: format!("{body}_{}", a.palette % 8), body: &body, wearing: Some(a), held: held.as_deref(), act, phase, float: afloat, stroke: fight.stroke, lift: fight.lift, tall: fight.tall, color: fight.color };
                     let h = self.actors.draw(&mut self.art, &mut sub, pos, pose, &look, t);
+                    if let Some(k) = fight.trail { self.draw_trail(pos, k, mine, &mut sub); }
+                    let crown = pos - v2(0.0, h - 4.0);
+                    if fight.stars { if let Some(f) = self.art.frame("fx", "stars") { sub.push(pos.y + 0.2, sprite(f, anim_i(f.1, t), crown, false, WHITE)); } else { bout::stars_round(&mut self.p, self.above, crown, t); } }
+                    if let Some(f) = fight.eats.and_then(|i| self.art.frame("items", &i)) { let bite = if t % 0.2 < 0.1 { 0.0 } else { 1.0 }; sub.push(pos.y + 0.2, Sprite { tex: f.0, dst: Rect2::new((crown + v2(-6.0, 6.0 + bite)).round(), v2(12.0, 12.0)), src: crate::atlas::Atlas::rect(f.1, 0), color: WHITE, rot: 0.0, pivot: pos }); }
                     if map.dark && !mine { self.lights.add(pos - v2(0.0, 9.0), 3.0, rgba(0xffe2b0, 0.7)); }
                     let head = pos - v2(0.0, h);
                     let body = figure(pos, h, afloat.map_or(0.0, |f| f.lift));
@@ -891,7 +921,7 @@ impl World {
                     else { plates.push((head, name.clone(), title.clone(), 0xfff3d6, e.id, Marker::None, false, body)); }
                 }
                 EntityKind::Npc { id, marker } => {
-                    let look = Look { sheet: format!("npc_{id}"), body: "", wearing: None, held: None, act: None, phase, color: WHITE, float: afloat };
+                    let look = Look { sheet: format!("npc_{id}"), phase, float: afloat, ..Look::default() };
                     let h = self.actors.draw(&mut self.art, &mut sub, pos, pose, &look, t);
                     if map.dark { self.lights.add(pos - v2(0.0, 9.0), 3.0, rgba(0xffe2b0, 0.7)); }
                     let name = if near { content().npcs.get(id).map_or(id.clone(), |n| n.name.clone()) } else { String::new() };
@@ -940,12 +970,7 @@ impl World {
                     // Some of them have something to say.
                     if talks { plates.push((pos - v2(0.0, 40.0), String::new(), None, 0xffffff, e.id, Marker::None, false, figure(pos, 40.0, 0.0))); }
                 }
-                // Until it has a picture: a box as big as it is, that swells as it winds up.
-                EntityKind::Foe { id, .. } => {
-                    let size = content().foes.get(id).map_or(0.4, |f| f.size) * PX * if pose.anim == Anim::Wind { 1.3 } else { 1.0 };
-                    let c = match pose.anim { Anim::Wind => 0xd98a5a, Anim::Act => 0xd9625a, Anim::Dizzy => 0xe8d27a, _ => 0x9a94a0 };
-                    self.p.rect(self.above, (pos.x - size).round(), (pos.y - size * 1.6).round(), (size * 2.0).round(), (size * 1.6).round(), rgba(c, 1.0));
-                }
+                EntityKind::Foe { .. } => { self.draw_foe(e.id, t, &mut sub); }
                 EntityKind::Herd { name, glowing, .. } => {
                     let h = herd::draw(&mut self.actors, &mut self.art, &mut sub, pos, pose, &e.kind, s.my_id, t + phase);
                     if *glowing { herd::glint(&mut self.p, self.above, pos, t + phase); }

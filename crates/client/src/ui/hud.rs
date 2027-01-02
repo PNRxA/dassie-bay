@@ -2,6 +2,7 @@
 //! quest, prompts, toasts, banners, chat, race and sleeping status.
 //! Drawn from scratch every frame on one Control; only the chat box is a widget.
 use super::kit::*;
+use super::bars;
 use super::text;
 use super::UiAction;
 use crate::state::ClientState;
@@ -54,6 +55,7 @@ struct Shown {
 /// The parts of the game state the HUD draws, copied once per frame.
 #[derive(Default, Clone)]
 struct Snapshot {
+    bars: Option<bars::Bars>,
     time: f64, weather: Weather, pebbles: u32, sunstones: u32, hotbar: Vec<Option<Stack>>, held: usize, prompt: Option<String>, decor: Vec<(&'static str, &'static str)>, ask: Option<(String, f32)>, mail: usize,
     quest: Option<Tracked>, buffs: Vec<Buff>, chat: Vec<(String, String)>, festival: Option<String>, /** What everybody there fills together, and how far it is */ shared: Option<(String, f32)>,
 }
@@ -311,6 +313,7 @@ impl Hud {
         st.s = Snapshot {
             time: s.world.time, weather: s.world.weather, pebbles: s.me.pebbles, sunstones: s.me.sunstones, hotbar: s.me.inventory.slots.iter().take(10).cloned().collect(), held: s.held_slot as usize,
             ask: core.trade_asks.last().map(|a| (a.name.clone(), ((a.until - t) / ASK_TIME) as f32)),
+            bars: s.bars.clone(),
             prompt: if visible { s.prompt.clone() } else { None }, decor: s.decor.clone(), mail: s.me.mail.iter().filter(|l| !l.read).count(), quest: tracked(s), buffs: s.me.buffs.clone(),
             chat: s.chat.iter().rev().take(6).rev().cloned().collect(), festival: s.world.festival.as_ref().and_then(|f| content().festivals.get(f)).map(|f| f.name.clone()),
             shared: crate::world::shared(s).filter(|(f, ..)| content().maps["overworld"].spots.get(&f.spot).is_some_and(|q| s.region.is_some() && (q.x - s.pos.0).hypot(q.y - s.pos.1) < 16.0))
@@ -387,7 +390,10 @@ fn draw(p: &mut Painter, st: &Shown) {
     let (x, y) = hotbar_origin(p.size);
     *st.kept.borrow_mut() = vec![r(5.0, 5.0, clock_right() - 5.0, 55.0), r(x, y, 10.0 * (SLOT + 1.0) + 7.0, SLOT + 8.0)];
     clock(p, st);
-    if let Some(q) = &st.s.quest && st.race.is_none() && st.fanfares.is_empty() { st.kept.borrow_mut().push(quest(p, w, q)); }
+    let boss = st.s.bars.as_ref().and_then(|b| b.big.as_ref());
+    if let Some(b) = boss { let q = bars::big(p, w, b); st.kept.borrow_mut().push(q); }
+    // The big one needs the room, and nobody reads meanwhile.
+    if let Some(q) = &st.s.quest && boss.is_none() && st.race.is_none() && st.fanfares.is_empty() { st.kept.borrow_mut().push(quest(p, w, q)); }
     if let Some(r) = &st.race { race(p, w, h, r); }
     chat(p, st, h);
     hotbar(p, st, w, h);
@@ -449,6 +455,7 @@ fn clock(p: &mut Painter, st: &Shown) {
         p.text(x + 20.0, 48.0, &st.s.mail.min(9).to_string(), col::GOLD);
     }
     let mut y = 63.0;
+    if let Some(f) = st.s.bars.as_ref().and_then(|b| b.floor.as_ref()) { y += bars::floor(p, 6.0, y, f); }
     if let Some(f) = &st.s.festival {
         let fw = width(f) + 25.0;
         glass(p, r(6.0, y, fw, 16.0), 1.0);
@@ -515,7 +522,15 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
         p.nine(if on { "slot_selected" } else if st.hover_slot == Some(i) { "slot_hover" } else { "slot" }, r(sx, y + 4.0, SLOT, SLOT));
         draw_slot(p, sx, y + 4.0 - if on { 1.0 } else { 0.0 }, &Look::stack(st.s.hotbar.get(i).and_then(|s| s.as_ref())));
     }
-    let mut line = y - 13.0;
+    if let Some(b) = &st.s.bars {
+        let (hx, hy) = (x + 4.0, y - 4.0);
+        bars::hearts(p, hx, hy, &b.hearts);
+        st.kept.borrow_mut().push(r(hx - 2.0, hy - bars::hearts_h() - 2.0, bars::hearts_w(&b.hearts) + 4.0, bars::hearts_h() + 4.0));
+        if b.bite > 0.0 && b.hearts.halves < b.hearts.most { p.text_o(hx + bars::hearts_w(&b.hearts) + 3.0, hy - 9.0, &format!("next bite {:.0} s", b.bite.ceil()), col::CREAM, col::DARK); }
+        if let Some(k) = b.helping { let bw = 70.0; p.bar(r(((w - bw) / 2.0).floor(), (h * 0.66).floor() - 12.0, bw, 7.0), k, col::GOLD); }
+        if let Some(left) = b.sat { bars::sat(p, w, h, left); }
+    }
+    let mut line = y - 13.0 - if st.s.bars.is_some() { bars::hearts_h() } else { 0.0 };
     let shown = st.hover_slot.or((now() - st.held_at < 2.5).then_some(st.s.held));
     if let Some(s) = shown.and_then(|i| st.s.hotbar.get(i)).and_then(|s| s.as_ref()) {
         p.text_oc(w / 2.0, line, &text::item_name(&s.item), col::CREAM, col::DARK);
@@ -529,6 +544,9 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
         p.text((w - tw) / 2.0 + 7.0, line - 3.0, &format!("{s}{dots}"), col::CREAM);
     } else if st.lost && st.s.prompt.is_none() {
         key_row(p, w, (h * 0.72).min(line - 8.0).floor(), &[(super::keys::walk_hint(), "walk"), (super::keys::any_hint("run"), "run")]);
+    } else if st.s.prompt.is_none() && st.s.bars.as_ref().is_some_and(|b| b.sat.is_none() && b.floor.as_ref().is_some_and(|f| f.0.ends_with(", 1") && f.1 == 0)) {
+        let hint = super::keys::any_hint;
+        key_row(p, w, (h * 0.72).min(line - 8.0).floor(), &[(hint("use_tool"), "swing"), (hint("hop"), "hop aside"), (hint("use_item"), "eat")]);
     } else if let Some(s) = st.s.prompt.as_ref().filter(|s| st.race.is_none() || !s.starts_with("Race:")) {
         let k = super::keys::any_hint("interact");
         let kw = cap_width(&k);

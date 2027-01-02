@@ -166,7 +166,8 @@ impl Screen for SettingsScreen {
                 level("Music", s.music, |s, v_| s.music = v_), level("Sounds", s.sfx, |s, v_| s.sfx = v_), level("Waves and wind", s.ambience, |s, v_| s.ambience = v_),
                 flip("Fullscreen", "or press F11", s.fullscreen, |s| s.fullscreen = !s.fullscreen),
             ]),
-            Tab::Comfort => col_of(8, vec![
+            Tab::Comfort => {
+                let mut rows = vec![
                 row_of(4, vec![t("Text size").min(wide(90.0), 0.0).mid(), chip("Regular", s.text_size == 0, |_: &mut SettingsScreen, cx| change(cx, |s| s.text_size = 0)), chip("Large", s.text_size > 0, |_: &mut SettingsScreen, cx| change(cx, |s| s.text_size = 1)),
                     cut(" for everything there is to read", col::SOFT).mid()]),
                 flip("Calm pictures", "no flashes, blinking, wobbles or slides", s.calm, |s| s.calm = !s.calm),
@@ -175,7 +176,17 @@ impl Screen for SettingsScreen {
                 flip("Gentle minigames", "slower fish, kinder songs", s.gentle_minigames, |s| s.gentle_minigames = !s.gentle_minigames),
                 flip("Neighbours talk among themselves", "words over their heads", s.neighbours_talk, |s| s.neighbours_talk = !s.neighbours_talk),
                 flip("Hide codes", "when others can watch your screen", s.hide_codes, |s| s.hide_codes = !s.hide_codes),
-            ]),
+                ];
+                // Once somebody has asked. Each bay keeps its own answer.
+                if cx.s.connected && cx.s.me.below.asked {
+                    let now = cx.s.me.below.knocks;
+                    let mut row = vec![t("Creatures below").min(wide(90.0), 0.0).mid()];
+                    row.extend(KNOCKS.iter().map(|(k, name, _)| { let k = *k; chip(name, k == now, move |_: &mut SettingsScreen, cx| { cx.send(ClientMsg::Below(BelowMsg::Knocks(k))); cx.sfx("ui_click"); }).key(name) }));
+                    rows.push(row_of(4, row));
+                    rows.push(flip("Figures on blows", "how much each of them did", s.numbers, |s| s.numbers = !s.numbers));
+                }
+                scroll("comfort", col_of(7, rows))
+            }
             Tab::Controls => {
                 tabs.push(button("Put them all back", |s: &mut SettingsScreen, cx| {
                     s.wait = None;

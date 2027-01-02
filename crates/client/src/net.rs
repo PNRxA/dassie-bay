@@ -84,6 +84,8 @@ impl Net {
     pub fn connect(way: Way, hello: Hello) -> Net {
         let (tx, out) = channel();
         let (events, rx) = channel();
+        #[cfg(debug_assertions)]
+        let (out, rx) = (far(out), far(rx));
         std::thread::Builder::new().name("net".into()).spawn(move || {
             dassie_server::sigpipe::block();
             run(&way, hello, &out, &events);
@@ -92,6 +94,36 @@ impl Net {
     }
     pub fn send(&self, m: ClientMsg) { let _ = self.tx.send(m); }
     pub fn poll(&self) -> Option<NetEvent> { self.rx.try_recv().ok() }
+}
+
+/// `--lag` and `--jitter`: how far away the bay pretends to be, milliseconds each way.
+#[cfg(debug_assertions)]
+pub static FAR: [std::sync::atomic::AtomicU32; 2] = [const { std::sync::atomic::AtomicU32::new(0) }; 2];
+
+/// A longer way for everything that comes through here, in the order it came: as over TCP, what is late holds up the rest.
+#[cfg(debug_assertions)]
+fn far<T: Send + 'static>(from: Receiver<T>) -> Receiver<T> {
+    use std::sync::mpsc::RecvTimeoutError;
+    let [lag, jitter] = [&FAR[0], &FAR[1]].map(|n| n.load(std::sync::atomic::Ordering::Relaxed));
+    if lag + jitter == 0 { return from; }
+    let (tx, rx) = channel();
+    std::thread::Builder::new().name("far".into()).spawn(move || {
+        let (mut way, mut due, mut dice, mut open) = (std::collections::VecDeque::<(Instant, T)>::new(), Instant::now(), 0x9E37_79B9u32, true);
+        while open || !way.is_empty() {
+            let wait = way.front().map_or(Duration::from_secs(1), |w| w.0.saturating_duration_since(Instant::now()));
+            if open { match from.recv_timeout(wait) {
+                Ok(m) => {
+                    dice = dice.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    due = due.max(Instant::now() + Duration::from_millis((lag + (dice >> 8) % (jitter + 1)) as u64));
+                    way.push_back((due, m));
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => open = false,
+            } } else { std::thread::sleep(wait); }
+            while way.front().is_some_and(|w| w.0 <= Instant::now()) { if tx.send(way.pop_front().expect("looked").1).is_err() { return; } }
+        }
+    }).expect("spawn a longer way");
+    rx
 }
 
 /// `host`, `host:port`, IPv6 with or without brackets, or a full ws/wss URL -> URL.

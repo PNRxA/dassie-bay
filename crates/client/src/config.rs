@@ -125,6 +125,8 @@ pub struct Cli {
     pub godot_notices: Option<String>,
     /// Debug builds: keep reading script steps, one a line, from this file.
     pub drive: Option<String>,
+    /// Debug builds: pretend that the bay is so many milliseconds away, each way, and up to so many more now and then.
+    pub lag: [u32; 2],
     pub over: Overrides,
 }
 
@@ -176,6 +178,8 @@ pub fn parse_cli(args: &[String]) -> Cli {
             "--after" => c.after = v().parse().unwrap_or(6.0),
             "--script" => c.script = v().split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
             "--drive" => c.drive = cfg!(debug_assertions).then(&mut v),
+            "--lag" => c.lag[0] = v().parse().unwrap_or(0),
+            "--jitter" => c.lag[1] = v().parse().unwrap_or(0),
             "--zone" => c.over.zone = Some(v()),
             "--at" => {
                 let v = v();
@@ -218,6 +222,7 @@ mod tests {
         assert!(c.solo && c.name.as_deref() == Some("Test") && c.species == Some(Species::Seal) && c.after == 8.0);
         assert_eq!((c.over.at, c.over.hour, c.over.season, c.over.weather), (Some((12.0, 3.5)), Some(19.0), Some(Season::Autumn), Some(Weather::Rain)));
         assert_eq!(c.script, ["right:2", "interact"]);
+        assert_eq!(parse_cli(&["--lag", "75", "--jitter", "60"].map(String::from)).lag, [75, 60]);
         assert_eq!(parse_cli(&["--at".into(), "plaza".into()]).over.spot.as_deref(), Some("plaza"));
     }
 

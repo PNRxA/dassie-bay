@@ -28,7 +28,19 @@ pub struct Look<'a> {
     pub color: Color,
     /// Under water: how they hang there.
     pub float: Option<Float>,
+    /// A weapon on its way round or out, below.
+    pub stroke: Option<Stroke<'a>>,
+    /// Off the ground, px, and how much taller (or flatter) than usual.
+    pub lift: f32,
+    pub tall: f32,
 }
+impl Default for Look<'_> {
+    fn default() -> Self { Look { sheet: String::new(), body: "", wearing: None, held: None, act: None, phase: 0.0, color: WHITE, float: None, stroke: None, lift: 0.0, tall: 1.0 } }
+}
+
+/// Where a weapon is at this moment of a swing.
+#[derive(Clone, Copy)]
+pub struct Stroke<'a> { pub item: &'a str, /** Which way it points, radians. */ pub angle: f32, /** How far the hand has gone out, px. */ pub out: f32, /** Column of the sheet's swing, 0..3. */ pub pose: usize }
 
 pub const ACT_TIME: f32 = 0.34;
 
@@ -48,9 +60,10 @@ pub fn column(anim: Anim, act: Option<f32>, t: f32) -> usize {
         Anim::Run => 2 + cycle(4, 11.5),
         Anim::Climb => 2 + cycle(4, 5.0),
         Anim::Swim => 6 + cycle(4, 5.0),
-        Anim::Act | Anim::Wind => 10 + cycle(3, 7.0),
+        // A hop is one long step.
         Anim::Hop => 3,
-        Anim::Sit | Anim::Rest | Anim::Dizzy => 13,
+        Anim::Act | Anim::Wind | Anim::Rest => 10 + cycle(3, 7.0),
+        Anim::Sit | Anim::Dizzy => 13,
         Anim::Sleep => 14,
         Anim::Fish => 11,
         Anim::Sing => if cycle(2, 2.5) == 0 { 15 } else { 0 },
@@ -74,9 +87,9 @@ impl Actors {
         };
         let fs = sheet.h / 3.0;
         let (r, flip) = row(if pose.anim == Anim::Climb { Facing::Up } else { pose.facing });
-        let col = look.float.filter(|_| look.act.is_none()).and_then(|f| f.column(pose.anim, t + look.phase)).unwrap_or_else(|| column(pose.anim, look.act, t + look.phase));
+        let col = if let Some(s) = look.stroke { 10 + s.pose.min(2) } else { look.float.filter(|_| look.act.is_none()).and_then(|f| f.column(pose.anim, t + look.phase)).unwrap_or_else(|| column(pose.anim, look.act, t + look.phase)) };
         let feet = if fs > 40.0 { v2(24.0, 45.0) } else { v2(16.0, 29.0) };
-        let lift = look.float.map_or(Vector2::ZERO, |f| v2(0.0, -f.lift));
+        let lift = look.float.map_or(v2(0.0, -look.lift), |f| v2(0.0, -f.lift));
         let lean = look.float.map_or(0.0, |f| f.lean);
         let origin = pos - feet + lift;
         // They tip about the middle of the body.
@@ -89,7 +102,12 @@ impl Actors {
         }
         let mut dst = Rect2::new(origin, v2(fs, fs));
         if flip { dst.size.x = -fs; }
-        let mut put = |tex, dst, src| out.push(y, Sprite { tex, dst, src, color: look.color, rot: lean, pivot: middle });
+        // Squashed and stretched about the feet, and a little the other way sideways.
+        let (sole, tall) = (pos + lift, look.tall);
+        let shape = |d: Rect2| if tall == 1.0 { d } else { let k = v2(2.0 - tall, tall); Rect2::new(sole + (d.position - sole) * k, d.size * k) };
+        // What points away from us is behind them.
+        if let Some(s) = look.stroke.filter(|s| s.angle.sin() < -0.3) { weapon(art, &mut |q| out.push(y - 0.1, q), pos + lift, s, look.color); }
+        let mut put = |tex, dst, src| out.push(y, Sprite { tex, dst: shape(dst), src, color: look.color, rot: lean, pivot: middle });
         // Wearables: back items go behind unless we are looking at the back.
         let suffix = ["down", "up", "side"][r];
         let mut wear: Vec<(bool, WearSlot, &str)> = vec![];
@@ -120,10 +138,11 @@ impl Actors {
                 put(s.tex, s.dst, s.src);
             }
         }
+        if let Some(s) = look.stroke { if s.angle.sin() >= -0.3 { weapon(art, &mut |q| out.push(y + 0.1, q), pos + lift, s, look.color); } return fs - if fs > 40.0 { 6.0 } else { 5.0 }; }
         // Whatever is in hand: swung during an action, otherwise only shown for things worth showing off.
         if let Some(h) = look.held && let Some(f) = art.frame("items", h) {
             let side = if flip { -1.0 } else { 1.0 };
-            let tool = matches!(content().item(h).map(|d| &d.kind), Some(ItemKind::Tool { .. }));
+            let tool = matches!(content().item(h).map(|d| &d.kind), Some(ItemKind::Tool { .. } | ItemKind::Weapon { .. }));
             if tool && (look.act.is_some() || pose.anim == Anim::Fish) {
                 let k = look.act.map_or(0.75, |a| (a / ACT_TIME).min(1.0));
                 let (hand, a0, a1, order) = match r {
@@ -168,6 +187,16 @@ impl Actors {
         let i = if moving || flies || f.1.fps > 0.0 && f.1.n <= 2 { anim_i(f.1, t) } else if t % 3.0 > 2.6 { 1 } else { 0 };
         out.push(pos.y, sprite(f, i, pos - v2(0.0, lift), flip, WHITE));
     }
+}
+
+/// Drawn handle bottom-left, head top-right, as icons are; here the handle is in the hand, and it points where it should.
+fn weapon(art: &mut Art, put: &mut dyn FnMut(Sprite), pos: Vector2, s: Stroke, color: Color) {
+    let dir = Vector2::from_angle(s.angle);
+    let hand = pos - v2(0.0, 9.0) + dir * v2(5.0 + s.out, 4.0 + s.out);
+    let rot = s.angle + std::f32::consts::FRAC_PI_4;
+    if let Some(f) = art.frame("fx", &format!("held_{}", s.item)) { return put(Sprite { rot, ..sprite(f, 0, hand, false, color) }); }
+    let Some(f) = art.frame("items", s.item).or_else(|| art.frame("items", "unknown")) else { return };
+    put(Sprite { tex: f.0, dst: Rect2::new(hand + v2(-1.0, -16.0), v2(17.0, 17.0)), src: crate::atlas::Atlas::rect(f.1, 0), color, rot, pivot: hand });
 }
 
 #[cfg(test)]

@@ -88,6 +88,8 @@ impl INode for App {
         self.profile = profile;
         self.cli = config::cli();
         self.online.ports = !self.cli.no_port_mapping;
+        #[cfg(debug_assertions)]
+        for (to, ms) in crate::net::FAR.iter().zip(self.cli.lag) { to.store(ms, std::sync::atomic::Ordering::Relaxed); }
         apply_window(&self.settings);
         let root = Node2D::new_alloc();
         let mut layer = CanvasLayer::new_alloc();

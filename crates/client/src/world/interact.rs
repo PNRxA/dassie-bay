@@ -35,7 +35,7 @@ fn stack_at(s: &ClientState, from: SlotRef) -> Option<&Stack> {
 const ROD_RANGE: i32 = 5;
 
 fn dir(f: Facing) -> Vector2 { match f { Facing::Down => v2(0.0, 1.0), Facing::Up => v2(0.0, -1.0), Facing::Left => v2(-1.0, 0.0), Facing::Right => v2(1.0, 0.0) } }
-fn facing(d: Vector2) -> Facing { if d.x.abs() >= d.y.abs() { if d.x > 0.0 { Facing::Right } else { Facing::Left } } else if d.y > 0.0 { Facing::Down } else { Facing::Up } }
+pub(super) fn facing(d: Vector2) -> Facing { if d.x.abs() >= d.y.abs() { if d.x > 0.0 { Facing::Right } else { Facing::Left } } else if d.y > 0.0 { Facing::Down } else { Facing::Up } }
 fn name_of(id: &str) -> &str { content().item(id).map_or(id, |d| &d.name) }
 fn tool_of(id: &str) -> Option<(ToolKind, u32)> { match content().item(id)?.kind { ItemKind::Tool { tool, tier } => Some((tool, tier)), _ => None } }
 
@@ -72,7 +72,7 @@ impl World {
         self.ghost = Some(Ghost { held: s.held_slot, item: st.item.clone(), from: Some(from), moving: None, x: 0, y: 0, rot: 0, ok: false });
     }
 
-    fn mouse_world(&self) -> Vector2 { self.root.get_global_mouse_position() + self.snapped() }
+    pub(super) fn mouse_world(&self) -> Vector2 { self.root.get_global_mouse_position() + self.snapped() }
 
     pub fn event(&mut self, e: &Gd<InputEvent>, s: &ClientState) {
         if e.clone().try_cast::<InputEventMouse>().is_ok() { self.mouse_mode = true; }
@@ -84,6 +84,7 @@ impl World {
         if e.is_action_pressed("hotbar_prev") { self.want_slot = Some((s.held_slot + 9) % 10); return; }
         let click = e.clone().try_cast::<InputEventMouseButton>().ok().filter(|b| b.is_pressed()).map(|b| b.get_button_index());
         if self.ghost.is_some() { self.ghost_event(e, click, s); return; }
+        if self.bout_event(e, click, s) { return; }
         match click {
             Some(MouseButton::WHEEL_UP) => { self.want_slot = Some((s.held_slot + 9) % 10); return; }
             Some(MouseButton::WHEEL_DOWN) => { self.want_slot = Some((s.held_slot + 1) % 10); return; }
@@ -148,7 +149,7 @@ impl World {
     }
 
     /// Interact with what is under the cursor (`lift`: moving our own furniture counts). False if nothing is.
-    fn aim_click(&mut self, s: &ClientState, lift: bool) -> bool {
+    pub(super) fn aim_click(&mut self, s: &ClientState, lift: bool) -> bool {
         let m = self.mouse_world();
         let Some(map) = self.map else { return false };
         let best = self.targets(map, s).into_iter().filter(|(_, a)| (lift || !matches!(a.act, Act::Move(_))) && (a.at - v2(0.0, 6.0) - m).length() < 20.0).min_by(|a, b| (a.1.at - m).length().total_cmp(&(b.1.at - m).length()));
@@ -168,6 +169,9 @@ impl World {
         if self.aim_click(s, !decorating) { return; }
         if s.held().is_some_and(|h| matches!(content().item(&h.item).map(|d| &d.kind), Some(ItemKind::Tool { .. } | ItemKind::Seed { .. } | ItemKind::Furniture { .. }))) { self.use_held(s, false); } else { self.walk_to = Some(Stroll::new(m, 6.0)); }
     }
+
+    /// Whom the key would be about.
+    pub(super) fn aim_entity(&self) -> Option<EntityId> { match self.aim.as_ref()?.act { Act::Send(ClientMsg::Interact(Target::Entity(id))) => Some(id), _ => None } }
 
     /// The tile in front of our feet.
     fn front(&self) -> (i32, i32) {
@@ -261,8 +265,11 @@ impl World {
                 EntityKind::FishShadow { .. } => if let Some(t) = tool_slot(s, ToolKind::FishingRod) { add(q, at, 1.2, 4.2, "Cast a line".into(), Act::Tool(t, tile.0, tile.1)); },
                 // At home there are several, and doors, beds and chests come first.
                 EntityKind::Companion { id, name, home, .. } => add(q, at, if *home { -1.3 } else { -0.9 }, 1.5, format!("Pet {}", if name.is_empty() { c.companions.get(id).map_or(id.as_str(), |d| &d.name) } else { name }), talk),
+                // Down here one only stops for those who need it.
+                EntityKind::Player { name, .. } if self.below() => if self.bout.sat.contains_key(&e.id) { add(q, at, 1.5, HELP_REACH, format!("Help {name} up (hold)"), talk) },
+                EntityKind::Foe { .. } => {}
                 EntityKind::Player { name, .. } => add(q, at, -1.4, 1.6, format!("Say hello to {name}"), talk),
-                EntityKind::Critter { .. } | EntityKind::Foe { .. } => {}
+                EntityKind::Critter { .. } => {}
                 EntityKind::Herd { kind, name, .. } => if let Some((verb, treat, bonus)) = super::herd::offer(&s.me, s.held().map(|h| h.item.as_str()), &e.kind) {
                     let act = if treat { Act::Send(ClientMsg::Ranch(RanchMsg::Treat { animal: e.id, slot: s.held_slot })) } else { talk };
                     add(q, at, bonus, 1.9, format!("{verb} {}", super::herd::name_of(kind, name)), act);
@@ -333,6 +340,11 @@ impl World {
                                 Interact::TravelPost => "Travel".into(),
                                 Interact::Ferry { project, spot } => c.maps.get("overworld").filter(|_| s.project_done(project)).and_then(|m| { let at = m.spots.get(spot)?; m.region_at(at.x as i32, at.y as i32) })
                                     .and_then(|r| c.regions.get(r)).map_or("Look at the ferry".into(), |r| format!("Take the ferry to {}", r.name)),
+                                Interact::Keeper => format!("Talk to {name}"),
+                                Interact::Lift => "Ring for the lift".into(),
+                                Interact::Stairs { down: false } => "Go back up".into(),
+                                Interact::Stairs { down: true } => if p.state == ObjectState::Depleted || s.floor.0 >= s.floor.1 { "Go down".into() } else { format!("Stuck: {} more to settle", s.floor.1 - s.floor.0) },
+                                Interact::LostChest => if gone { "Look into the empty chest".into() } else { "Open the chest".into() },
                                 Interact::Sign => "Read the sign".into(),
                                 Interact::HomeUpgrade => "Plan a bigger burrow".into(),
                                 Interact::Bed => "Go to bed".into(),

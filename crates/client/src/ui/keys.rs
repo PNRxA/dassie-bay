@@ -20,17 +20,17 @@ impl Press { pub fn on_pad(self) -> bool { !matches!(self, Press::Key(_)) } }
 /// Everything bound to each action.
 pub type Binds = BTreeMap<String, Vec<Press>>;
 
-/// Two actions may share a key only if they are never listened to together.
+/// Two actions may share a key only if they are never listened to together (`together`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum When { Playing, Singing }
+pub enum When { Playing, /** Where there are creatures: along with everything else, but there one always runs. */ Below, Singing }
 
 pub struct Control { pub action: &'static str, pub name: &'static str, pub when: When }
 const fn play(action: &'static str, name: &'static str) -> Control { Control { action, name, when: When::Playing } }
 const fn sing(action: &'static str, name: &'static str) -> Control { Control { action, name, when: When::Singing } }
 
 /// Everything that can be moved to another key. Esc, Start and the number keys always stay put.
-pub const CONTROLS: [Control; 25] = [
-    play("move_up", "Walk up"), play("move_left", "Walk left"), play("move_down", "Walk down"), play("move_right", "Walk right"), play("run", "Run"),
+pub const CONTROLS: [Control; 26] = [
+    play("move_up", "Walk up"), play("move_left", "Walk left"), play("move_down", "Walk down"), play("move_right", "Walk right"), play("run", "Run"), Control { action: "hop", name: "Hop aside, below", when: When::Below },
     play("interact", "Talk, pick up, open"), play("use_tool", "Use what you hold"), play("use_item", "Eat, wear, plant"), play("rotate", "Turn furniture"),
     play("hotbar_prev", "Left in the hotbar"), play("hotbar_next", "Right in the hotbar"),
     play("menu_bag", "Bag"), play("menu_craft", "Crafting"), play("menu_quests", "Quests"), play("menu_map", "Map"), play("menu_friends", "Neighbours"), play("menu_collection", "Collection"),
@@ -38,6 +38,10 @@ pub const CONTROLS: [Control; 25] = [
     sing("note_0", "Sing, top row"), sing("note_1", "Sing, second"), sing("note_2", "Sing, third"), sing("note_3", "Sing, bottom row"),
 ];
 fn when(action: &str) -> Option<When> { CONTROLS.iter().find(|c| c.action == action).map(|c| c.when) }
+/// Are both listened to at once?
+fn together(a: &str, b: &str) -> bool {
+    match (when(a), when(b)) { (Some(When::Below), Some(When::Playing)) => b != "run", (Some(When::Playing), Some(When::Below)) => a != "run", (x, y) => x == y }
+}
 pub fn name(action: &str) -> &'static str { CONTROLS.iter().find(|c| c.action == action).map_or("", |c| c.name) }
 /// Walking with a pad is the left stick's job.
 pub fn movable(action: &str, pad: bool) -> bool { !(pad && action.starts_with("move_")) }
@@ -67,14 +71,22 @@ pub fn rebind(b: &mut Binds, action: &str, new: Press) -> Option<String> {
         b.entry(action.into()).or_default().swap(i, j);
         return None;
     }
-    let old = first(&mine).map(|i| mine[i]);
-    let other = b.iter().find(|(a, v)| *a != action && when(a) == when(action) && v.contains(&new)).map(|(a, _)| a.clone());
-    if let Some(v) = other.as_ref().and_then(|a| b.get_mut(a)) {
-        match old { Some(o) => for p in v.iter_mut() { if *p == new { *p = o; } }, None => v.retain(|p| *p != new) }
+    let Some(old) = first(&mine).map(|i| mine[i]) else {
+        let other = b.iter().find(|(a, v)| *a != action && together(a, action) && v.contains(&new)).map(|(a, _)| a.clone());
+        for (a, v) in b.iter_mut() { if a != action && together(a, action) { v.retain(|p| *p != new); } }
+        b.entry(action.into()).or_default().push(new);
+        return other;
+    };
+    // The two keys change places for this action, for whoever that gets in the way of, and so on.
+    let mut swapped = vec![action.to_string()];
+    loop {
+        let trade = |p: Press| if p == old { new } else if p == new { old } else { p };
+        let now = |a: &str| { let v = b.get(a).cloned().unwrap_or_default(); if swapped.iter().any(|s| s == a) { v.into_iter().map(trade).collect() } else { v } };
+        let next = b.keys().find(|a| !swapped.contains(a) && swapped.iter().any(|s| together(s, a) && now(s).iter().any(|p| b[*a].contains(p)))).cloned();
+        if let Some(a) = next { swapped.push(a); continue; }
+        for a in &swapped { for p in b.get_mut(a).into_iter().flatten() { *p = trade(*p); } }
+        return swapped.into_iter().nth(1);
     }
-    let v = b.entry(action.into()).or_default();
-    match first(v) { Some(i) => v[i] = new, None => v.push(new) }
-    other
 }
 
 /// What differs from the defaults, for the settings file.
@@ -284,7 +296,7 @@ mod tests {
         }).collect()
     }
     fn clash(b: &Binds) -> Option<(String, String, Press)> {
-        for (a, v) in b { for (o, w) in b { if a < o && when(a) == when(o) && let Some(p) = v.iter().find(|p| w.contains(p)) { return Some((a.clone(), o.clone(), *p)); } } }
+        for (a, v) in b { for (o, w) in b { if a < o && together(a, o) && let Some(p) = v.iter().find(|p| w.contains(p)) { return Some((a.clone(), o.clone(), *p)); } } }
         None
     }
 
@@ -314,6 +326,13 @@ mod tests {
         // A pad button for something that had none takes it from its owner.
         assert_eq!(rebind(&mut b, "menu_craft", Press::Button(14)).as_deref(), Some("photo"));
         assert!(b["photo"].iter().all(|p| !p.on_pad()) && b["menu_craft"].contains(&Press::Button(14)));
+        // Hopping and running are one key until they are moved, and then only the one that was moved goes.
+        let mut c = d.clone();
+        assert_eq!(rebind(&mut c, "hop", f5), None);
+        assert_eq!((c["hop"][0], &c["run"]), (f5, &d["run"]));
+        let mut c = d.clone();
+        rebind(&mut c, "hop", e);
+        assert!(clash(&c).is_none() && c["hop"][0] == e && c["interact"][0] == d["run"][0], "{c:?}");
         // The choir has its own keys and minds nobody else's.
         assert_eq!(rebind(&mut b, "note_0", e), None);
         assert_eq!(clash(&b), None);
