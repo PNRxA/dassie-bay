@@ -47,7 +47,10 @@ async fn a_farewell_arrives_whatever_guests_are_still_saying() {
         let server = open(ServerConfig { farewell: Some("Gone home.".into()), ..Default::default() });
         let mut a = Bot::join(server.addr(), "ann", "Ann").await;
         let gone = tokio::task::spawn_blocking(move || server.shutdown());
-        for seq in 1..=200 {
+        // By the clock and not by number: a short sleep is a long one on Windows, and nobody is listened to for more than a second.
+        let (begun, mut seq) = (std::time::Instant::now(), 0);
+        while begun.elapsed() < std::time::Duration::from_millis(300) {
+            seq += 1;
             let m = ClientMsg::Input(MoveInput { seq, dx: 0, dy: 127, run: false });
             a.ws.send(Message::Binary(encode(&m).into())).await.expect("nobody hangs up before we do");
             tokio::time::sleep(std::time::Duration::from_millis(1)).await;
