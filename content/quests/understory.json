@@ -29,12 +29,12 @@
     "text": "Settle five of the creatures down in the Understory",
     "goal": {
      "type": "settle",
-     "what": "",
+     "what": "tag:understory",
      "count": 5
     }
    },
    {
-    "text": "Find your way to the stairs of the third floor of the Understory",
+    "text": "Free the stairs on the third floor of the Understory",
     "goal": {
      "type": "floor",
      "place": "understory",

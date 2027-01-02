@@ -116,8 +116,8 @@ fn settle_in(g: &mut Game, zone: &str, f: &mut Floor, def: &'static FoeDef, at: 
     f.foes.insert(id, foe);
 }
 
-/// So many players are here now: enough to do for all of them.
-fn company(g: &mut Game, zone: &str) {
+/// So many players are here now: enough to do for all of them, and no more than that for a boss. Nothing, if this is no floor.
+pub fn company(g: &mut Game, zone: &str) {
     let n = g.players_in(zone).len().max(1) as f32;
     let Some(mut f) = g.below.floors.remove(zone) else { return };
     let c = g.c;
@@ -235,6 +235,8 @@ pub fn arrived(g: &mut Game, p: PlayerId, new: bool) {
     let (zone, entity) = (pl.save.zone.clone(), pl.entity);
     if !g.below.floors.contains_key(&zone) { return; }
     if new { company(g, &zone); }
+    // Friends have been busy: the way is as free for whoever comes after them.
+    if new && g.below.floors.get(&zone).is_some_and(|f| f.free) { rewards::floor_found(g, p, &zone); }
     let (now, people) = (g.tick as u32, g.players_in(&zone));
     let Some(f) = g.below.floors.get_mut(&zone) else { return };
     // What was said so far is for those who were here.
@@ -253,9 +255,15 @@ pub fn arrived(g: &mut Game, p: PlayerId, new: bool) {
 /// Somebody is not on that floor any more.
 fn left(g: &mut Game, p: PlayerId, zone: &str) {
     if !g.below.floors.contains_key(zone) { return; }
-    fighters::let_go(g, p);
-    for o in g.players_in(zone) { if o != p && g.players.get(&o).and_then(|o| o.bout.as_ref()).is_some_and(|b| b.helps(p)) { fighters::let_go(g, o); } }
+    let_go_all(g, p);
     company(g, zone);
+}
+
+/// They are on their way out: they hold on to nobody, and nobody to them.
+pub fn let_go_all(g: &mut Game, p: PlayerId) {
+    fighters::let_go(g, p);
+    let helpers: Vec<PlayerId> = g.players.iter().filter(|(_, o)| o.bout.as_ref().is_some_and(|b| b.helps(p))).map(|(o, _)| *o).collect();
+    for o in helpers { fighters::let_go(g, o); }
 }
 
 /// What is different about a zone's objects for this player alone.
@@ -276,7 +284,7 @@ pub fn go(g: &mut Game, p: PlayerId, place: &PlaceDef, floor: u32) -> bool {
     let Some(s) = g.save_mut(p) else { return false };
     let h = s.below.halls.entry(place.id.clone()).or_default();
     h.deepest = h.deepest.max(floor);
-    h.stop = h.stop.max(place.stops.iter().copied().filter(|n| *n <= h.deepest).max().unwrap_or(0));
+    h.stop = h.stop.max(place.stops.iter().copied().filter(|n| *n <= floor).max().unwrap_or(0));
     sync(g, p);
     true
 }

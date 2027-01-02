@@ -122,6 +122,9 @@ pub fn standing(g: &Game, p: PlayerId, goal: &Goal) -> u32 {
         G::Hear { .. } => pl.save.heard.iter().filter(|i| g.c.voices.contains_key(*i)).count() as u32,
         G::Tales { .. } => pl.save.heard.iter().filter(|i| g.c.tales.contains_key(*i)).count() as u32,
         G::Walks { npc, .. } => pl.save.walks.iter().filter(|(i, n)| **n > 0 && g.c.walks.get(*i).is_some_and(|w| any(npc, &w.npc))).count() as u32,
+        // What is done below is done, whether somebody had asked for it by then or not.
+        G::Settle { what, .. } => pl.save.below.settled.iter().filter(|(f, _)| g.c.foes.get(*f).is_some_and(|f| f.is(what))).map(|(_, n)| *n).fold(0, u32::saturating_add),
+        G::Floor { place, floor } => pl.save.below.halls.iter().any(|(x, h)| any(place, x) && h.deepest > *floor) as u32,
         G::Bond { .. } => pl.save.nest.bonds.values().map(|b| b.stage()).max().unwrap_or(0),
         _ => 0,
     }

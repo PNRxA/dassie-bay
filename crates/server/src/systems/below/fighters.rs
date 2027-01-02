@@ -12,6 +12,11 @@ const UP: (u8, u8) = (4, 60);
 /// Gently: after so many quiet ticks, half a heart every so often. Nothing awake within so many tiles.
 const MEND: (u32, u32, f32) = (120, 90, 8.0);
 
+/// Ticks more than its steps that a hop is good for, as clocks are never quite even.
+const UNEVEN: u32 = 3;
+/// Steps that are still taken of those that piled up in a long silence.
+const PILED: usize = 2;
+
 /// Somebody on a floor.
 pub struct Bout {
     pub f: Fighter,
@@ -21,6 +26,8 @@ pub struct Bout {
     pub heard: u64,
     /// What this blow has hit already.
     struck: Vec<EntityId>,
+    /// Ticks of what they see that this hop has been good for.
+    hopped: u32,
     /// Out of hearts until then.
     pub sat: Option<u32>,
     helping: Option<(PlayerId, u32)>,
@@ -31,7 +38,7 @@ pub struct Bout {
 
 impl Bout {
     pub fn new(body: Body, halves: u8, now: u64) -> Bout {
-        Bout { f: Fighter::new(body, halves), seen: (now as u32).saturating_sub(SEEN_MAX), heard: now, struck: vec![], sat: None, helping: None, helped: None, quiet: 0 }
+        Bout { f: Fighter::new(body, halves), seen: (now as u32).saturating_sub(SEEN_MAX), heard: now, struck: vec![], hopped: 0, sat: None, helping: None, helped: None, quiet: 0 }
     }
     pub fn helps(&self, p: PlayerId) -> bool { self.helping.is_some_and(|h| h.0 == p) }
     fn away(&self, now: u64) -> bool { now.saturating_sub(self.heard) > AWAY }
@@ -98,6 +105,11 @@ fn advance(g: &mut Game, p: PlayerId, s: Step) {
     let tick = now as u32;
     // What went by while the line was silent did not happen to them.
     let back = b.away(now);
+    // Nor do they do anything in it: what piled up would be many blows at once, from where nothing could touch them.
+    if back {
+        while pl.inputs.len() > PILED { pl.inputs.pop_front(); }
+        pl.move_budget = pl.move_budget.min(PILED as f32);
+    }
     b.seen = s.seen.unwrap_or(was).clamp(tick.saturating_sub(SEEN_MAX), tick).max(was);
     b.heard = now;
     let before = b.f;
@@ -108,13 +120,16 @@ fn advance(g: &mut Game, p: PlayerId, s: Step) {
         b.struck.clear();
         fl.say_others(me, BoutMsg::Swung { who: me, weapon: b.f.weapon, combo: b.f.combo, dir: b.f.dir });
     }
-    if b.f.hopped(&before) { fl.say_others(me, BoutMsg::Hopped { who: me, dir: b.f.dir }); }
+    if b.f.hopped(&before) { b.hopped = 0; fl.say_others(me, BoutMsg::Hopped { who: me, dir: b.f.dir }); }
     let ate = b.f.ate(&before).then_some(before.slot);
 
     let first = if back { b.seen } else { was + 1 };
     let mut ouch = None;
     'ticks: for t in first..=b.seen {
-        if b.f.untouchable() { break; }
+        // A hop is good for as many ticks of what they see as it has steps. Whoever saves up ticks is not over all of them at once.
+        let hops = b.f.act == ActState::Hop && b.f.safe == 0 && b.f.untouchable();
+        b.hopped += hops as u32;
+        if b.f.untouchable() && !(hops && b.hopped > HOP_SAFE as u32 + UNEVEN) { continue; }
         for h in &mut fl.hazards {
             if h.h.slow || h.got.contains(&p) || !h.h.touches(z.template, t, &b.f.body) { continue; }
             h.got.push(p);

@@ -736,6 +736,7 @@ pub fn check_below(c: &Content) -> Vec<String> {
             next = q.floors.1 + 1;
             need(c.foes.get(&q.boss).is_some_and(|f| f.boss), &at, "no boss");
             need(c.rooms.get(&q.arena).is_some_and(|r| r.place == p.id), &at, "no room for the boss");
+            need(q.foes.iter().map(|f| &f.0).chain([&q.boss]).all(|f| c.foes.get(f).is_some_and(|f| f.is(&format!("tag:{}", p.id)))), &at, "all who live here have the tag of the place, which quests ask for");
             need(q.foes.iter().any(|f| f.2 <= q.floors.0) && q.foes.iter().all(|(f, w, n)| *w > 0 && *n < q.floors.1 && c.foes.get(f).is_some_and(|f| !f.boss)), &at, "creatures");
             need(q.packs.0 >= 1 && q.packs.0 <= q.packs.1 && q.packs.1 <= 12, &at, "packs");
             need(!q.loot.is_empty() && q.loot.iter().all(|(i, w)| *w > 0 && c.item(i).is_some_and(|d| d.sell > 0)), &at, "loot that sells for something");

@@ -115,7 +115,9 @@ pub fn leave(g: &mut Game, p: PlayerId) {
     super::fishing::cancel(g, p);
     social::on_leave(g, p);
     super::pump(g);
+    super::below::let_go_all(g, p);
     let Some(pl) = g.players.remove(&p) else { return };
+    super::below::company(g, &pl.save.zone);
     let name = pl.save.name.clone();
     pl.out.close();
     // Someone who only looked in and never did a thing leaves nothing behind.

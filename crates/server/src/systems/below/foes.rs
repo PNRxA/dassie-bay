@@ -128,6 +128,8 @@ fn towards(a: At, b: At) -> At { let d = far(a, b); if d < 1e-3 { (0.0, 1.0) } e
 fn air(z: &Zone, x: f32, y: f32) -> bool { airy(z.template, x, y) }
 fn ground(z: &Zone, x: f32, y: f32) -> bool { passable(z.template, &z.blocked, &MoveCaps::default(), x.floor() as i32, y.floor() as i32) }
 fn can(z: &Zone, flies: bool, x: f32, y: f32) -> bool { if flies { air(z, x, y) } else { ground(z, x, y) } }
+/// The same on the way to somebody: whoever sits on a chair or a bench is in the middle of what is in the way, and no safer for it.
+fn reaches(z: &Zone, flies: bool, to: At, x: f32, y: f32) -> bool { can(z, flies, x, y) || far((x, y), to) < 1.0 && !ground(z, to.0, to.1) && air(z, x, y) }
 /// Nothing in the way between two points.
 fn clear(a: At, b: At, ok: impl Fn(f32, f32) -> bool) -> bool {
     let n = (far(a, b) / 0.3).ceil().max(1.0);
@@ -292,7 +294,7 @@ impl Floor {
             let there = (w.body.x, w.body.y);
             let d = far(here, there);
             f.dir = towards(here, there);
-            let open = clear(here, there, |x, y| can(z, flies, x, y));
+            let open = clear(here, there, |x, y| reaches(z, flies, there, x, y));
             let turn = at_once.get(&w.p).copied().unwrap_or(0) < w.at_once;
             if now >= f.next && turn && open {
                 let left = f.points as f32 / f.of as f32;
@@ -341,7 +343,7 @@ impl Floor {
         let (ahead, side) = (f.def.size * 0.7, f.def.size * 0.4);
         let nose = [(0.0, 0.0), (dir.0 * ahead, dir.1 * ahead), (dir.0 * ahead - dir.1 * side, dir.1 * ahead + dir.0 * side), (dir.0 * ahead + dir.1 * side, dir.1 * ahead - dir.0 * side)];
         let nose: Vec<At> = nose.into_iter().filter(|o| can(z, flies, from.0 + o.0, from.1 + o.1)).collect();
-        let (to, ticks, wall) = m.way(from, dir, target, |x, y| nose.iter().all(|o| can(z, flies, x + o.0, y + o.1)));
+        let (to, ticks, wall) = m.way(from, dir, target, |x, y| nose.iter().all(|o| reaches(z, flies, target, x + o.0, y + o.1)));
         let rest = strike + m.strike.max(ticks);
         let over = rest + (m.rest as f32 * haste(f)) as u32;
         self.moves += 1;

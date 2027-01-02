@@ -322,6 +322,7 @@ pub struct Hall {
     pub met: bool,
     /// The lift goes as far as this floor. 0: nowhere yet.
     pub stop: u32,
+    /// The deepest floor that was open to them: where they have been, or one below stairs that they found free.
     pub deepest: u32,
     /// Times they came back carried.
     pub carried: u32,

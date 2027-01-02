@@ -60,9 +60,17 @@ pub fn settled(g: &mut Game, zone: &str, def: &'static FoeDef, who: &[PlayerId])
 
 /// The stairs are free.
 pub fn floor_done(g: &mut Game, p: PlayerId, zone: &str) {
-    let Some((place, floor)) = g.below.floors.get(zone).map(|f| (f.place.id.clone(), f.floor)) else { return };
+    let Some(floor) = g.below.floors.get(zone).map(|f| f.floor) else { return };
     let first = paid(g, p, floor).is_some_and(|a| !std::mem::replace(&mut a.done, true));
-    if first { add_xp(g, p, Skill::Pluck, FLOOR_XP); sync(g, p); }
+    if first { add_xp(g, p, Skill::Pluck, FLOOR_XP); }
+    floor_found(g, p, zone);
+}
+
+/// They are where the stairs are free, whoever freed them. Whoever asks for that later is told.
+pub fn floor_found(g: &mut Game, p: PlayerId, zone: &str) {
+    let Some((place, floor)) = g.below.floors.get(zone).map(|f| (f.place.id.clone(), f.floor)) else { return };
+    if let Some(s) = g.save_mut(p) { let h = s.below.halls.entry(place.clone()).or_default(); h.deepest = h.deepest.max(floor + 1); }
+    sync(g, p);
     g.emit(p, GameEvent::FloorDone { place, floor });
 }
 

@@ -18,7 +18,7 @@
    },
    {
     "text": "Take the broom down the stairs, and put ten lost things in their place",
-    "goal": {"type": "settle", "what": "", "count": 10}
+    "goal": {"type": "settle", "what": "tag:muddle", "count": 10}
    }
   ],
   "complete": ["A hatstand! Down there all this time, minding the door? Oh, and I never so much as sent a card.",

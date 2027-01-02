@@ -11,7 +11,7 @@ use crate::game::*;
 use dassie_shared::*;
 
 pub mod bag;
-mod goals;
+pub(crate) mod goals;
 mod letters;
 pub mod npc;
 pub mod dialogue;

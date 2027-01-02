@@ -309,7 +309,7 @@ fn a_floor_pays_once_a_day_in_both_places_together() {
     assert!(s.skills[&Skill::Pluck] >= 5 * 15 + 60);
     assert!(s.below.settled["old_wardrobe"] == 2 && s.below.settled["unmown"] == 2 && !s.below.settled.contains_key("dewlet"));
     assert_eq!(s.below.found.len(), PLACES.iter().flat_map(|p| &place(p).quarters).flat_map(|q| q.finds.iter().flatten()).count(), "each of them once");
-    assert!(s.below.halls.values().all(|h| h.stop == 3 && h.deepest == 5));
+    assert!(s.below.halls.values().all(|h| h.stop == 3 && h.deepest == 6));
     // A new day pays again.
     g.skip_to_dawn();
     let had = worth(&g, a);
@@ -465,6 +465,144 @@ fn company_brings_more_of_them_and_a_bigger_boss() {
     assert_eq!(boss(&mut g), (144, 288), "its share of them");
     g.teleport_spot(others[0].0, "cloakroom", "entry");
     assert_eq!(boss(&mut g), (90, 180));
+}
+
+/// However somebody goes, the boss is for those who are left.
+#[test]
+fn a_boss_is_no_bigger_for_who_has_quit() {
+    let mut g = bay();
+    let who: Vec<_> = ["Ada", "Bo", "Cy"].iter().map(|n| visitor(&mut g, n, "muddle")).collect();
+    for (p, _) in &who { go(&mut g, *p, place("muddle"), 5); }
+    let boss = |g: &mut Game| floor(g, who[0].0).foes.values().find(|f| f.def.boss).map(|f| (f.points, f.of)).unwrap();
+    let (one, all) = (g.c.foes["old_wardrobe"].points, boss(&mut g));
+    assert_eq!(all.0, all.1);
+    assert!(all.1 > one * 2);
+    crate::systems::session::leave(&mut g, who[1].0);
+    assert!(boss(&mut g).1 < all.1);
+    // A line that is lost for good comes to the same.
+    crate::systems::session::dropped(&mut g, who[2].0);
+    for _ in 0..40 * TICK_HZ { let t = g.tick; bout(&mut g, who[0].0).heard = t; run(&mut g, 1); }
+    assert!(!g.players.contains_key(&who[2].0));
+    assert_eq!(boss(&mut g), (one, one));
+}
+
+/// Every creature gets at somebody who sits on a chair or a bench, in every room that has one.
+#[test]
+fn nobody_is_out_of_reach_on_a_chair() {
+    let mut met = BTreeSet::new();
+    for at in PLACES {
+        let foes: Vec<&Id> = place(at).quarters.iter().flat_map(|q| q.foes.iter().map(|f| &f.0)).collect();
+        let mut g = bay();
+        let (p, mut rx) = visitor(&mut g, "Ada", at);
+        for (day, n) in (0..40).flat_map(|d| (1..=4).map(move |n| (d, n))) {
+            assert!(g.teleport_spot(p, &floor_zone(at, day, n), "entry"));
+            let z = &g.zones[&zone_of(&g, p)];
+            let Some((i, o)) = z.template.objects.iter().enumerate().find(|(_, o)| g.c.objects[&o.kind].interact == Interact::Seat) else { continue };
+            if !met.insert((at, o.kind.clone(), z.template.objects.len())) { continue; }
+            let wide = g.c.objects[&o.kind].solid.0 as i32;
+            // Each comes from every side there is.
+            let sides: Vec<(f32, f32)> = [(-1, 0), (wide, 0), (0, -1), (0, 1)].into_iter().map(|(x, y)| (o.x + x, o.y + y)).filter(|(x, y)| passable(z.template, &z.blocked, &MoveCaps::default(), *x, *y)).map(|(x, y)| (x as f32 + 0.5, y as f32 + 0.5)).collect();
+            assert!(!sides.is_empty());
+            for (foe, from) in foes.iter().flat_map(|f| sides.iter().map(move |s| (*f, *s))) {
+                stand(&mut g, p, sides[0].0, sides[0].1);
+                let body = g.players[&p].body;
+                bout(&mut g, p).f = Fighter::new(body, 10);
+                only(&mut g, p, foe, from);
+                drain(&mut rx);
+                dispatch(&mut g, p, ClientMsg::Interact(Target::Object(i as u32)));
+                assert_eq!(g.players[&p].pose, Some(Anim::Sit), "{at} {day} {n}");
+                let hit = (0..900).any(|_| { let t = g.tick; let b = bout(&mut g, p); (b.heard, b.f.halves) = (t, 10); run(&mut g, 1); let now = g.tick as u32; still(&mut g, p, now); bouts(&mut rx).iter().any(|m| matches!(m, BoutMsg::Ouch { .. })) });
+                assert!(hit, "{foe} at {at} {day} {n} from {from:?}");
+            }
+        }
+    }
+    assert!(met.iter().any(|m| m.1 == "chair_obj") && met.iter().any(|m| m.1 == "mossy_bench"), "{met:?}");
+}
+/// They do nothing, and have seen all that there is.
+fn still(g: &mut Game, p: PlayerId, seen: u32) { let seq = g.players[&p].inputs.back().map_or(g.players[&p].ack, |i| i.input.seq) + 1; dispatch(g, p, ClientMsg::Step { input: MoveInput { seq, ..Default::default() }, seen, act: Act::None }); }
+
+/// Whoever says nothing for a while cannot make up for it in one go.
+#[test]
+fn what_piles_up_in_silence_is_gone() {
+    let mut g = bay();
+    let (p, _rx) = visitor(&mut g, "Ada", "muddle");
+    go(&mut g, p, place("muddle"), 5);
+    let slot = slot_of(&mut g, p, "broom_1");
+    let mut seq = 0;
+    let mut burst = |g: &mut Game, n: u32| {
+        let (was, seen) = (bout(g, p).f.blows, g.tick as u32);
+        for _ in 0..n { seq += 1; dispatch(g, p, ClientMsg::Step { input: MoveInput { seq, ..Default::default() }, seen, act: Act::Swing { slot, dx: 127, dy: 0 } }); }
+        // Anything else has all the steps before it taken first.
+        dispatch(g, p, ClientMsg::SortInventory);
+        (bout(g, p).f.blows.wrapping_sub(was), g.players[&p].inputs.len())
+    };
+    burst(&mut g, 1);
+    run(&mut g, 90);
+    let (blows, left) = burst(&mut g, 60);
+    assert!(blows <= 1 && left <= 2, "{blows} blows, {left} to come");
+    // A line that hangs for less than that has lost nothing.
+    run(&mut g, 90);
+    for _ in 0..30 { burst(&mut g, 1); run(&mut g, 1); }
+    run(&mut g, 20);
+    assert!(burst(&mut g, 20).0 >= 1);
+}
+
+/// To hold on to what one sees and let it all go by in the middle of a hop does not help.
+#[test]
+fn a_hop_is_not_over_everything_one_has_saved_up() {
+    for cheat in [false, true] {
+        let mut g = bay();
+        let (p, mut rx) = visitor(&mut g, "Ada", "muddle");
+        go(&mut g, p, place("muddle"), 5);
+        stand(&mut g, p, 11.0, 8.0);
+        let id = only(&mut g, p, "odd_sock", (15.0, 12.0));
+        drain(&mut rx);
+        let (from, seen0) = (g.tick as u32 + 12, g.tick as u32);
+        // Something wide that is there for five ticks.
+        let h = Hazard { id: 1, shape: Shape::Circle { radius: 6.0 }, from, to: from + 5, x: 11.0, y: 8.0, vx: 0.0, vy: 0.0, dir: (1.0, 0.0), grow: 0.0, halves: 1, knock: 1.0, slow: false };
+        floor(&mut g, p).foes.remove(&id);
+        floor(&mut g, p).hazards.push(Live { h, foe: id, got: vec![] });
+        for seq in 1..=30u32 {
+            run(&mut g, 1);
+            let now = g.tick as u32;
+            // An honest one hops as it comes. The other has seen nothing since the beginning, and then, at the end of the hop, everything.
+            let (seen, hop) = if cheat { (if seq < 17 { seen0 } else { now }, seq == 16) } else { (now, now + 1 == from) };
+            dispatch(&mut g, p, ClientMsg::Step { input: MoveInput { seq, ..Default::default() }, seen, act: if hop { Act::Hop { dx: 127, dy: 0 } } else { Act::None } });
+        }
+        run(&mut g, 2);
+        assert_eq!(bouts(&mut rx).iter().any(|m| matches!(m, BoutMsg::Ouch { .. })), cheat, "cheat: {cheat}");
+    }
+}
+
+/// Who comes down after their friends have freed the stairs has found them free; and what was done before anybody asked is done.
+#[test]
+fn what_is_done_below_counts_whenever_it_is_asked_for() {
+    use crate::social::goals::standing;
+    let mut g = bay();
+    let (a, _ra) = visitor(&mut g, "Ada", "understory");
+    let (b, _rb) = visitor(&mut g, "Bo", "understory");
+    let third = Goal::Floor { place: "understory".into(), floor: 3 };
+    go(&mut g, a, place("understory"), 3);
+    assert_eq!(standing(&g, a, &third), 0, "the stairs are stuck");
+    clear_floor(&mut g, a, &[a]);
+    assert_eq!((standing(&g, a, &third), standing(&g, b, &third)), (1, 0));
+    let xp = g.save(b).unwrap().skills.clone();
+    g.save_mut(b).unwrap().quests.active.insert("a_draught_of_mint".into(), QuestProgress { step: 2, ..Default::default() });
+    go(&mut g, b, place("understory"), 3);
+    run(&mut g, 1);
+    assert!(g.save(b).unwrap().quests.active["a_draught_of_mint"].ready && g.save(b).unwrap().skills == xp);
+    // The lift goes no further for that than they have been.
+    assert!(g.save(b).unwrap().below.halls["understory"].stop == 3);
+    // Creatures of one place are not those of the other, and a boss is beaten once.
+    let (here, there) = (Goal::Settle { what: "tag:understory".into(), count: 5 }, Goal::Settle { what: "tag:muddle".into(), count: 5 });
+    assert!(standing(&g, a, &here) > 0 && standing(&g, a, &there) == 0);
+    go(&mut g, a, place("muddle"), 5);
+    clear_floor(&mut g, a, &[a]);
+    for (id, q) in g.c.quests.iter().filter(|(_, q)| q.below && q.id == "six_hats") {
+        g.save_mut(a).unwrap().quests.active.insert(id.clone(), QuestProgress::default());
+        run(&mut g, TICK_HZ);
+        assert!(g.save(a).unwrap().quests.active[id].ready, "{}", q.name);
+    }
 }
 
 /// A blow as somebody at `from` who looks at it lands it now.

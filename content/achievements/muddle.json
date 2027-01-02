@@ -1,5 +1,5 @@
 [
-  {"id": "come_in", "name": "Come In", "desc": "Put your first lost thing in its place. It went quietly. You did not.", "goal": {"type": "settle", "what": "", "count": 1}, "reward": {"pebbles": 50}, "below": true},
+  {"id": "come_in", "name": "Come In", "desc": "Put your first lost thing in its place. It went quietly. You did not.", "goal": {"type": "settle", "what": "tag:muddle", "count": 1}, "reward": {"pebbles": 50}, "below": true},
   {"id": "the_other_sock", "name": "The Other Sock", "desc": "Fold 50 odd socks. Still no pairs.", "goal": {"type": "settle", "what": "odd_sock", "count": 50}, "reward": {"pebbles": 200}, "below": true},
   {"id": "spring_cleaning", "name": "Spring Cleaning", "desc": "Settle 100 dust bunnies. Bless you. Bless you. Bless you.", "goal": {"type": "settle", "what": "dust_bunny", "count": 100}, "reward": {"pebbles": 200}, "below": true},
   {"id": "mind_the_lid", "name": "Mind the Lid", "desc": "See 25 teapot crabs to the door. Not one cup was broken. One was rattled.", "goal": {"type": "settle", "what": "teapot_crab", "count": 25}, "reward": {"pebbles": 250}, "below": true},
