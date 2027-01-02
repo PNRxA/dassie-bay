@@ -1,8 +1,8 @@
 [
   {"id": "door_cloakroom", "name": "Hatch", "solid": [0, 0], "interact": {"type": "door", "zone": "cloakroom", "spot": "entry"}},
   {"id": "exit_cloakroom", "name": "Way Out", "solid": [0, 0], "interact": {"type": "door", "zone": "overworld", "spot": "door_cloakroom"}, "flat": true},
-  {"id": "muddle_stairs", "name": "Stairs Down", "solid": [2, 1], "interact": {"type": "stairs", "down": true}},
-  {"id": "muddle_stairs_up", "name": "Stairs Up", "solid": [0, 0], "interact": {"type": "stairs", "down": false}},
+  {"id": "muddle_stairs", "name": "Stairs Down", "solid": [3, 2], "interact": {"type": "stairs", "down": true}},
+  {"id": "muddle_stairs_up", "name": "Stairs Up", "solid": [2, 1], "interact": {"type": "stairs", "down": false}},
   {"id": "lost_chest", "name": "Lost Chest", "solid": [1, 1], "interact": {"type": "lost_chest"}},
   {"id": "dumb_waiter", "name": "Dumb Waiter", "solid": [2, 1], "interact": {"type": "lift"}},
   {"id": "pegg", "name": "Pegg", "solid": [1, 1], "interact": {"type": "keeper"}, "stages": [0, 6, 12, 18, 24]},

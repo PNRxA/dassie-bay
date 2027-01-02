@@ -54,7 +54,7 @@ STAGES = [
 # After the burrow: what the bay itself saves for once the baobab stands (see `places`).
 AFTER = "grand_baobab"
 # Below: harm a second at tier 1, the share of a fight in which one gets to hit, minutes of walking a floor, and the share of its creatures that most people settle.
-BELOW = dict(harm=12, busy=.3, walk=1.2, settled=.8)
+BELOW = dict(harm=12, busy=.25, walk=1.8, settled=.8)
 GOALS = [("a tier 2 tool", 2000), ("home tier 2", 3000), ("a tier 3 tool", 8000), ("home tier 3", 12000), ("home tier 4", 40000)]
 
 
@@ -246,14 +246,16 @@ def extras(res):
     return L
 
 
-def below(totals):
+def below(res):
     """The two places below: what their floors pay at most (`Content::floor_worth`), and how long that takes. Both share one limit a day."""
     places = [p for p in load("places") if p["id"] == "muddle"] + [p for p in load("places") if p["id"] != "muddle"]
     if not places: return []
     foes = {f["id"]: f for f in load("foes")}
     worth = lambda floor, boss: (30 + 6 * floor) * (2 if boss else 1)
     L = ["", "| Below, a floor for one player | Creatures | Points in all | Minutes | Pebbles at most | A minute | The same minute above |", "|---|---:|---:|---:|---:|---:|---:|"]
-    above = totals[0] / 24
+    # Out in the first week, by what one gathers and the time that takes: no crops, no cooking, no dailies.
+    st, r = STAGES[0], res[0]
+    above = (sum(r.values()) - r["Crops, after seeds"] - r["Cooking"] - r["Daily tasks"]) / (sum(st["share"].values()) * DAY / 60)
     for p in places:
         for q in p["quarters"]:
             a, b = q["floors"]
@@ -354,7 +356,7 @@ def main():
     L += bills(totals)
     L += places(totals)
     L += extras(res)
-    L += below(totals)
+    L += below(res)
     text = "\n".join(L)
     print(text)
     if "--write" in sys.argv:

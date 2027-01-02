@@ -8,7 +8,7 @@
     "tags": ["cloth"],
     "xp": 3,
     "end": "fold",
-    "sound": "sock_folded",
+    "sound": "foe_folded",
     "moves": [
       {"id": "leap", "wind": 18, "strike": 6, "rest": 24, "halves": 1, "range": [0, 3.2], "sound": "wind_sock", "strike_sound": "sock_leap", "act": {"type": "dash", "tiles": 2.5, "radius": 0.5}}
     ]
@@ -23,7 +23,7 @@
     "pack": 3,
     "xp": 2,
     "end": "puff",
-    "sound": "puff",
+    "sound": "foe_puff",
     "moves": [
       {"id": "sneeze", "wind": 16, "strike": 3, "rest": 20, "halves": 1, "range": [0, 1.3], "picture": "sneeze", "sound": "wind_bunny", "strike_sound": "sneeze", "act": {"type": "strike", "shapes": [[{"circle": {"radius": 1.1}}, 0]]}}
     ]

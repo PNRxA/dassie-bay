@@ -209,7 +209,8 @@ class Check:
 
 
 def main():
-    maps = {p.stem: json.loads(p.read_text()) for f in ("maps", "halls") for p in (ROOT / "content" / f).glob("*.json")}
+    maps = {p.stem: json.loads(p.read_text()) for f in ("maps", "halls") for p in (ROOT / "content" / f).glob("*.json")
+            if f == "maps" or f"exit_{p.stem}" in IDS}     # a hall counts once it is drawn
     err = [f"missing map {z}" for z in ["overworld", *ZONES, *(f"home_{i}" for i in (1, 2, 3, 4)), *(f"ranch_{i}" for i in (1, 2, 3)), "sunken_garden"] if z not in maps]
     for name, d in sorted(maps.items()):
         c = Check(d)

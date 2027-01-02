@@ -126,6 +126,21 @@ Racing and singing in full, gold and top scores every time: at most 528 a day, t
 |---|---:|---:|---:|---:|
 | Torn maps, 319 a chest | 38 | 41 | 42 | 46 |
 | A big dig every 5 days | 68 | 68 | 68 | 68 |
+
+| Below, a floor for one player | Creatures | Points in all | Minutes | Pebbles at most | A minute | The same minute above |
+|---|---:|---:|---:|---:|---:|---:|
+| The Sock Drawer, floor 1 | 10 | 92 | 2.3 | 36 | 16 | 83 |
+| The Sock Drawer, floor 2 | 9 | 101 | 2.4 | 42 | 18 | 83 |
+| The Sock Drawer, floor 3 | 8 | 91 | 2.3 | 48 | 21 | 83 |
+| The Sock Drawer, floor 4 | 8 | 91 | 2.3 | 54 | 23 | 83 |
+| The Old Wardrobe | 1 | 180 | 2.8 | 120 | 43 | 83 |
+| **The Sock Drawer, all of it** | | | **12** | **300** | **25** | 83 |
+| The Cloister, floor 1 | 6 | 99 | 2.4 | 36 | 15 | 83 |
+| The Cloister, floor 2 | 6 | 90 | 2.3 | 42 | 18 | 83 |
+| The Cloister, floor 3 | 6 | 103 | 2.4 | 48 | 20 | 83 |
+| The Cloister, floor 4 | 6 | 103 | 2.4 | 54 | 23 | 83 |
+| The Unmown | 1 | 180 | 2.8 | 120 | 43 | 83 |
+| **The Cloister, all of it** | | | **12** | **300** | **25** | 83 |
 <!-- /simulated -->
 
 A crop's profit assumes planting on the first day of a season and one crop per plot. Friends watering for each other, double
@@ -152,6 +167,10 @@ companions and the verse on the wall cannot be bought, and are worth nothing in 
 Whoever also does the neighbour's three quests the moment they may be is there on day 11, where it was 13; most of those quests wait for the main story, so that is the very edge and not the rule.
 
 Assumed: a net lands four times in five, and swimming from one fish to the next takes twice as long as running.
+
+**Below** (the Muddle and the Understory) is the worst way to earn in the bay, on purpose: about a third of what the same minutes bring in above. A floor pays a player 30 + 6 x its number a day in things that sell, half from its creatures and half from its
+chest, a boss's floor twice, and the same floor of the two places counts as one. After that creatures are only for fun. Company, reloading and coming back pay nobody more. The four materials have no other use, weapons sell for 0, and what is made of them stays
+below, so there is no loop. Minutes assume tier 1, a quarter of a fight spent hitting, 1.8 minutes of walking a floor, and four fifths of the creatures settled.
 
 ## Hard rules (tested)
 1. **Buying is never a way to make money.** Every pebble price is at least 1.25 x the sale value. Shops pay a 20% bonus on what
