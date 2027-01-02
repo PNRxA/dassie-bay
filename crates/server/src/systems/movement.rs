@@ -15,19 +15,24 @@ const QUEUE_MAX: usize = 60;
 /// Ticks without input before a walking animation stops.
 const COAST_TICKS: u32 = 5;
 
-pub fn on_input(g: &mut Game, p: PlayerId, i: MoveInput) {
+/// One tick of a player's hands and feet. Only below is there more than walking.
+#[derive(Clone, Copy, Debug)]
+pub struct Step { pub input: MoveInput, /** The server's tick that they saw, if they said. */ pub seen: Option<u32>, pub act: Act }
+
+pub fn on_input(g: &mut Game, p: PlayerId, i: Step) {
     let Some(pl) = g.players.get_mut(&p) else { return };
-    if i.seq <= pl.inputs.back().map_or(pl.ack, |l| l.seq) { return; }
-    if pl.inputs.len() >= QUEUE_MAX && let Some(old) = pl.inputs.pop_front() { pl.ack = old.seq; }
+    if i.input.seq <= pl.inputs.back().map_or(pl.ack, |l| l.input.seq) { return; }
+    if pl.inputs.len() >= QUEUE_MAX && let Some(old) = pl.inputs.pop_front() { pl.ack = old.input.seq; }
     pl.inputs.push_back(i);
 }
 
 /// Before anything else a player asks for, be where they were when they asked.
 pub fn catch_up(g: &mut Game, p: PlayerId) {
+    if g.players.get(&p).is_some_and(|pl| pl.bout.is_some()) { return super::below::fighters::catch_up(g, p); }
     let Some(pl) = g.players.get_mut(&p) else { return };
     let Some(z) = g.zones.get(&pl.save.zone) else { return };
     // The last one is left for `tick`, which does the looking around and the footwork.
-    while pl.inputs.len() > 1 && pl.move_budget >= 1.0 && let Some(i) = pl.inputs.pop_front() {
+    while pl.inputs.len() > 1 && pl.move_budget >= 1.0 && let Some(Step { input: i, .. }) = pl.inputs.pop_front() {
         pl.move_budget -= 1.0;
         pl.body = step(z.template, &z.blocked, &pl.caps, pl.body, &i);
         pl.ack = i.seq;
@@ -35,18 +40,23 @@ pub fn catch_up(g: &mut Game, p: PlayerId) {
     }
 }
 
+/// A tick has passed: how many steps to take now. Late inputs arrive in a bunch. Playing them out half as fast again looks like hurrying, not teleporting.
+pub fn due(pl: &mut Player, tick: u64) -> usize {
+    pl.move_budget = (pl.move_budget + BUDGET_PER_TICK).min(BUDGET_MAX);
+    match pl.inputs.len() { 0..=2 => 1, 3..=7 => 1 + tick as usize % 2, n => n / 3 }
+}
+
 pub fn tick(g: &mut Game) {
     for p in g.player_ids() {
+        if g.players.get(&p).is_some_and(|pl| pl.bout.is_some()) { super::below::fighters::tick(g, p); continue; }
         let Some(pl) = g.players.get_mut(&p) else { continue };
         let Some(z) = g.zones.get(&pl.save.zone) else { continue };
-        pl.move_budget = (pl.move_budget + BUDGET_PER_TICK).min(BUDGET_MAX);
+        let steps = due(pl, g.tick);
         pl.act_ticks = pl.act_ticks.saturating_sub(1);
-        // Late inputs arrive in a bunch. Playing them out half as fast again looks like hurrying, not teleporting.
-        let steps = match pl.inputs.len() { 0..=2 => 1, 3..=7 => 1 + g.tick as usize % 2, n => n / 3 };
         let mut last = None;
         for _ in 0..steps {
             if pl.move_budget < 1.0 { break; }
-            let Some(i) = pl.inputs.pop_front() else { break };
+            let Some(Step { input: i, .. }) = pl.inputs.pop_front() else { break };
             pl.move_budget -= 1.0;
             pl.body = step(z.template, &z.blocked, &pl.caps, pl.body, &i);
             pl.ack = i.seq;

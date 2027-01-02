@@ -391,7 +391,7 @@ pub fn sit(g: &mut Game, p: PlayerId, x: f32, y: f32) {
 pub fn settle(g: &mut Game, p: PlayerId, x: f32, y: f32, facing: Facing) {
     let Some(pl) = g.players.get_mut(&p) else { return };
     pl.body = Body { x, y, vx: 0.0, vy: 0.0 };
-    if let Some(i) = pl.inputs.back() { pl.ack = i.seq; }
+    if let Some(i) = pl.inputs.back() { pl.ack = i.input.seq; }
     pl.inputs.clear();
     pl.facing = facing;
     pl.pose = Some(Anim::Sit);

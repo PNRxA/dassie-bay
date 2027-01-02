@@ -78,7 +78,7 @@ impl Lab {
             "empty" => {
                 let (p, c) = (who(g)?, g.c);
                 let s = g.save_mut(p)?;
-                for i in s.inventory.slots.iter_mut() { if i.as_ref().is_some_and(|s| !matches!(c.items[&s.item].kind, ItemKind::Tool { .. })) { *i = None; } }
+                for i in s.inventory.slots.iter_mut() { if i.as_ref().is_some_and(|s| !matches!(c.items[&s.item].kind, ItemKind::Tool { .. } | ItemKind::Weapon { .. })) { *i = None; } }
                 s.mail.clear();
                 g.sync_inventory(p);
                 g.sync_mail(p);
@@ -93,6 +93,17 @@ impl Lab {
             }
             "tp" => { let p = who(g)?; g.teleport(p, w.get(2)?, num(3)? as f32, num(4)? as f32).to_string() }
             "spot" => { let p = who(g)?; g.teleport_spot(p, w.get(2)?, w.get(3)?).to_string() }
+            // `hall <name> <place>` and `floor <name> <place> <n>`, whether the entrances are open or not, with what the keeper gives.
+            "hall" | "floor" => {
+                let (p, place) = (who(g)?, g.c.places.get(*w.get(2)?)?);
+                for i in &place.keeper.gives { if g.count_item(p, i) == 0 { g.give_or_mail(p, i, 1); } }
+                let s = g.save_mut(p)?;
+                s.below.halls.entry(place.id.clone()).or_default().met |= w[0] == "floor";
+                if w[0] == "hall" { g.teleport_spot(p, &place.hall, "entry").to_string() } else { systems::below::go(g, p, place, num(3)? as u32).to_string() }
+            }
+            // Free the stairs of the floor somebody is on.
+            "free" => { let zone = g.save(who(g)?)?.zone.clone(); systems::below::free_stairs(g, &zone); "ok".into() }
+            "pluck" => { let p = who(g)?; dassie_server::social::achievements::add_xp(g, p, Skill::Pluck, num(2)? as u32); "ok".into() }
             "project" => {
                 for id in w.get(1..)? {
                     g.c.projects.get(*id)?;

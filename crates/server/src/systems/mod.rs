@@ -6,6 +6,7 @@ use crate::game::*;
 use crate::social;
 use dassie_shared::*;
 
+pub mod below;
 pub mod chat;
 pub mod clock;
 pub mod farming;
@@ -29,7 +30,9 @@ pub fn dispatch(g: &mut Game, p: PlayerId, m: ClientMsg) {
     if !matches!(m, M::Input(_) | M::Step { .. } | M::Ping(_) | M::Hello { .. } | M::Hold(_)) { g.settle(p); }
     match m {
         M::Hello { .. } => {}
-        M::Input(i) | M::Step { input: i, .. } => movement::on_input(g, p, i),
+        M::Input(input) => movement::on_input(g, p, movement::Step { input, seen: None, act: Act::None }),
+        M::Step { input, seen, act } => movement::on_input(g, p, movement::Step { input, seen: Some(seen), act }),
+        M::Below(m) => below::handle(g, p, m),
         M::Ping(n) => g.send(p, ServerMsg::Pong(n)),
         M::Chat(text) => chat::say(g, p, &text),
         M::Emote(e) => chat::emote(g, p, e),
@@ -68,7 +71,9 @@ pub fn tick(g: &mut Game) {
     if g.players.is_empty() && g.pause_when_empty { return; }
     timed(g, "session", session::tick);
     timed(g, "items", items::tick);
+    timed(g, "below", below::tick);
     timed(g, "movement", movement::tick);
+    timed(g, "below", below::flush);
     timed(g, "clock", clock::tick);
     timed(g, "fishing", fishing::tick);
     timed(g, "spawning", spawning::tick);
@@ -105,6 +110,8 @@ fn object(g: &mut Game, p: PlayerId, zone: &str, idx: ObjectIdx) {
     let c = g.c;
     let Some(o) = g.zones.get(zone).and_then(|z| z.template.objects.get(idx as usize)) else { return };
     let Some(def) = c.objects.get(&o.kind) else { return };
+    // Only there for those who have seen to it.
+    if def.after_boss.as_ref().is_some_and(|b| !g.save(p).is_some_and(|s| s.below.settled.contains_key(b))) { return; }
     match &def.interact {
         Interact::None => {}
         Interact::Node { tool, .. } => gathering::hint(g, p, zone, idx, *tool),
@@ -118,6 +125,7 @@ fn object(g: &mut Game, p: PlayerId, zone: &str, idx: ObjectIdx) {
         Interact::Storage => homes::open_storage(g, p),
         Interact::Wardrobe => g.send(p, ServerMsg::OpenWardrobe),
         Interact::HomeUpgrade => homes::open_upgrade(g, p),
+        other @ (Interact::Keeper | Interact::Lift | Interact::Stairs { .. } | Interact::LostChest) => below::interact(g, p, other),
         other => social::interact(g, p, other, idx),
     }
 }
@@ -174,7 +182,7 @@ mod tests {
         let entity = g.zones.get(&zone).and_then(|z| { let k: Vec<_> = z.entities.keys().copied().collect(); k.choose(r).copied() }).unwrap_or(0);
         let beside: Vec<ObjectIdx> = g.zones.get(&zone).map_or(vec![], |z| (0..z.template.objects.len() as u32).filter(|i| g.object_in_reach(p, *i)).collect());
         let slots = |r: &mut SmallRng| (0..r.random_range(0..12)).map(|_| (small(r), count(r))).collect::<Vec<_>>();
-        match r.random_range(0..80) {
+        match r.random_range(0..86) {
             0 => M::Chat(["hi", "", "\u{0}\u{202e}", &"é".repeat(999)].choose(r).unwrap().to_string()),
             1 => M::Emote(*[Emote::Wave, Emote::Sit, Emote::Sleepy, Emote::Sing].choose(r).unwrap()),
             2..=5 => M::Interact(Target::Object(if beside.is_empty() { r.random_range(0..15) } else { *beside.choose(r).unwrap() })),
@@ -256,6 +264,20 @@ mod tests {
             75 => M::Pace(*[None, Some(Pace::Easy), Some(Pace::Steady), Some(Pace::Quick)].choose(r).unwrap()),
             76 => M::LanternFor(["", "Ann", "\u{202e}\n"].choose(r).unwrap().repeat(100)),
             77 => M::OpenBayBook,
+            78 | 79 => M::Below(match r.random_range(0..8) {
+                0 => BelowMsg::Knocks(*[Knocks::AsTheyCome, Knocks::Gentle, Knocks::Feathers].choose(r).unwrap()),
+                1 | 2 => BelowMsg::Lift(*[1, 3, 5, 0, u32::MAX].choose(r).unwrap()),
+                3 => BelowMsg::Wake { home: r.random() },
+                4 | 5 => BelowMsg::HelpUp(if r.random() { Some(if r.random() { entity } else { num(r) as u32 }) } else { None }),
+                6 => BelowMsg::Wear([Some(small(r)), r.random::<bool>().then(|| small(r))]),
+                _ => BelowMsg::Perk(id(r, c)),
+            }),
+            80..=83 => {
+                *seq = seq.wrapping_add(1);
+                let (dx, dy) = (r.random(), r.random());
+                let act = match r.random_range(0..5) { 0 => Act::None, 1 | 2 => Act::Swing { slot: small(r), dx, dy }, 3 => Act::Hop { dx, dy }, _ => Act::Eat { slot: small(r) } };
+                M::Step { input: MoveInput { seq: *seq, dx: r.random(), dy: r.random(), run: r.random() }, seen: if r.random_range(0..4) == 0 { r.random() } else { g.tick as u32 }, act }
+            }
             _ => {
                 *seq = if r.random_range(0..500) == 0 { u32::MAX - 5 } else { seq.wrapping_add(1) };
                 M::Input(MoveInput { seq: *seq, dx: r.random(), dy: r.random(), run: r.random() })
@@ -342,6 +364,51 @@ mod tests {
             if r.random() { dispatch(g, p, ClientMsg::DropFavour(id.clone())); assert!(!active(g)); done.favour |= had; }
             return;
         }
+    }
+
+    /// The same below, where bodies are worth more than words.
+    #[test]
+    fn any_message_below_is_survivable() {
+        let (mut settled, mut carried, mut dropped) = (0, 0, 0);
+        for seed in 0..4 {
+            let mut r = SmallRng::seed_from_u64(seed);
+            let mut g = Game::with_content(content(), WorldSave { seed: 7, ..Default::default() });
+            let mut players: Vec<_> = ["Ann", "Bob", "Cat"].iter().map(|n| join(&mut g, n)).collect();
+            let mut seq = [0u32; 3];
+            for n in 0..6000 {
+                let i = r.random_range(0..3);
+                let p = players[i].0;
+                if g.players[&p].bout.is_none() && r.random_range(0..10) == 0 {
+                    let place = g.c.places.values().collect::<Vec<_>>().choose(&mut r).copied().unwrap();
+                    if r.random_range(0..4) == 0 { g.teleport_spot(p, &place.hall, "lift"); } else { for w in ["broom_2", "umbrella_2", "sword_2"] { slot_of(&mut g, p, w); } below::go(&mut g, p, place, r.random_range(1..=5)); }
+                }
+                let m = any_message(&mut r, &g, p, &mut seq[i]);
+                dispatch(&mut g, p, m);
+                // Beside one of them, or it would be a quiet test.
+                if r.random_range(0..40) == 0 && let Some((x, y)) = g.zones[&g.players[&p].save.zone].entities.values().find(|e| matches!(e.kind, EntityKind::Foe { .. })).map(|e| (e.x, e.y)) {
+                    put(&mut g, p, x, y);
+                    if let Some(b) = &mut g.players.get_mut(&p).unwrap().bout && b.sat.is_none() { b.f.halves = 1; }
+                    run(&mut g, 60);
+                }
+                if r.random_range(0..3000) == 0 {
+                    session::dropped(&mut g, p);
+                    run(&mut g, r.random_range(1..32 * TICK_HZ));
+                    let (out, rx) = Outbox::new(100_000);
+                    assert!(session::join(&mut g, p, out));
+                    (players[i].1, seq[i]) = (rx, 0);
+                    dropped += 1;
+                }
+                run(&mut g, r.random_range(0..4));
+                for (p, rx) in &mut players {
+                    let pl = &g.players[p];
+                    assert_eq!(pl.bout.is_some(), zone_floor(&pl.save.zone).is_some(), "seed {seed}, {n}");
+                    assert!(pl.body.x.is_finite() && pl.bout.as_ref().is_none_or(|b| b.f.halves <= 16));
+                    for m in drain(rx) { if let ServerMsg::Bout(BoutMsg::Carried { .. }) = m { carried += 1; } }
+                }
+            }
+            settled += players.iter().map(|(p, _)| g.save(*p).unwrap().below.settled.values().sum::<u32>()).sum::<u32>();
+        }
+        assert!(settled > 0 && carried > 0 && dropped > 0, "{settled} {carried} {dropped}");
     }
 
     /// Pebbles and slots must stay sane and nothing may panic, whatever is sent.

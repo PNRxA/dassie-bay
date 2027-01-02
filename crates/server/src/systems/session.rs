@@ -45,6 +45,7 @@ pub fn join(g: &mut Game, p: PlayerId, out: Outbox) -> bool {
         pl.ack = 0;
     } else {
         let Some(mut save) = g.offline.remove(&p) else { return false };
+        super::below::wake_upstairs(g, &mut save);
         // Content may have changed since the save was made.
         if save.inventory.slots.len() < BAG { save.inventory.slots.resize(BAG, None); }
         if save.home.storage.slots.len() < 60 { save.home.storage.slots.resize(60, None); }

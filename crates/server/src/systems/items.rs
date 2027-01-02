@@ -16,6 +16,7 @@ pub fn use_item(g: &mut Game, p: PlayerId, slot: u8, x: i32, y: i32) {
         ItemKind::Crop | ItemKind::Forage if def.tags.iter().any(|t| t == "fruit" || t == "berry") => { eat(g, p, slot, &def.id); }
         ItemKind::Seed { crop } => super::farming::plant(g, p, slot, crop, x, y),
         ItemKind::Tool { .. } => super::tools::use_tool(g, p, slot, x, y),
+        ItemKind::Weapon { .. } => super::tools::sweep(g, p, x, y),
         ItemKind::Furniture { .. } => super::placement::place(g, p, SlotRef::Bag(slot), x, y, 0),
         ItemKind::RecipeCard { recipe } => {
             if g.save(p).is_some_and(|s| s.recipes.contains(recipe)) {
@@ -230,6 +231,7 @@ pub fn discard(g: &mut Game, p: PlayerId, slot: u8) {
     if g.c.item(&st.item).is_some_and(|d| d.kind.is_tool() || matches!(d.kind, ItemKind::Quest | ItemKind::Gear)) {
         return g.notice(p, NoticeKind::Info, "Better hold on to that!");
     }
+    if g.players.get(&p).is_some_and(|pl| pl.bout.is_some()) { return g.notice(p, NoticeKind::Info, "Not down here. Somebody would only put it on."); }
     if g.take_slot(p, slot, st.count) { super::spawning::drop_item(g, p, &st.item, st.count); }
 }
 

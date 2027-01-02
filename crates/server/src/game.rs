@@ -27,6 +27,8 @@ pub struct Game {
     /// Transient state of the social systems.
     pub social: crate::social::State,
     pub spawner: crate::systems::spawning::State,
+    /// The floors that are there now.
+    pub below: crate::systems::below::State,
     /// Live zones by zone id ("overworld", "museum", "home:3", "ranch:3").
     pub zones: HashMap<Id, Zone>,
     pub rng: SmallRng,
@@ -85,7 +87,7 @@ pub struct Player {
     pub out: Outbox,
     pub caps: MoveCaps,
     pub body: Body,
-    pub inputs: VecDeque<MoveInput>,
+    pub inputs: VecDeque<crate::systems::movement::Step>,
     pub ack: u32,
     pub facing: Facing,
     pub anim: Anim,
@@ -101,6 +103,8 @@ pub struct Player {
     /// Seconds since the connection dropped; `None` while connected.
     pub lingering: Option<f32>,
     pub fishing: Option<crate::systems::fishing::Cast>,
+    /// On a floor below, and only there.
+    pub bout: Option<crate::systems::below::Bout>,
     /// Movement token bucket, in ticks.
     pub move_budget: f32,
     /// Ticks the walk animation keeps going without new input.
@@ -142,7 +146,7 @@ impl Player {
         Player {
             save, entity, out, caps: MoveCaps::default(), body, inputs: VecDeque::new(), ack: 0, facing: Facing::Down,
             anim: Anim::Idle, held: None, held_slot: 0, pose: None, act_ticks: 0, visible: HashMap::new(), region: None,
-            lingering: None, fishing: None, move_budget: 0.0, coast: 0, running: false, tool_ready: 0, chatter: Allowance::default(), decorating: Allowance::default(), restyled: false,
+            lingering: None, fishing: None, bout: None, move_budget: 0.0, coast: 0, running: false, tool_ready: 0, chatter: Allowance::default(), decorating: Allowance::default(), restyled: false,
         }
     }
     pub fn tile(&self) -> (i32, i32) { (self.body.x.floor() as i32, self.body.y.floor() as i32) }
@@ -233,7 +237,7 @@ impl Game {
         Game {
             c, world, players: HashMap::new(), offline: BTreeMap::new(), offline_dirty: BTreeSet::new(),
             newcomers: BTreeSet::new(), forgotten: vec![], roster_changed: Cell::new(false),
-            social: Default::default(), spawner: Default::default(), zones: HashMap::new(), rng, tick: 0, next_entity: 1, events: VecDeque::new(), save_now: false, pause_when_empty: true, profile: None,
+            social: Default::default(), spawner: Default::default(), below: Default::default(), zones: HashMap::new(), rng, tick: 0, next_entity: 1, events: VecDeque::new(), save_now: false, pause_when_empty: true, profile: None,
         }
     }
 

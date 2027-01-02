@@ -73,6 +73,6 @@ pub fn tick(g: &mut Game) {
         let Some(pl) = g.players.get_mut(&p) else { continue };
         pl.visible = known;
         for m in out { pl.out.send(m); }
-        pl.out.send(ServerMsg::Snapshot(Snapshot { tick, ack: pl.ack, body: pl.body, fighter: None, moved }));
+        pl.out.send(ServerMsg::Snapshot(Snapshot { tick, ack: pl.ack, body: pl.body, fighter: pl.bout.as_ref().map(|b| b.f), moved }));
     }
 }

@@ -20,7 +20,8 @@ pub fn door(g: &mut Game, p: PlayerId, zone: &str, spot: &str) {
     if map.dark && !g.save(p).is_some_and(|s| s.gear.contains("lantern")) {
         g.notice(p, NoticeKind::Info, "It's ever so dark in here. A lantern would help. Stig might know.");
     }
-    if g.teleport_spot(p, zone, spot) { g.fx_on(p, Fx::Poof); }
+    // A way out always leads somewhere.
+    if g.teleport_spot(p, zone, spot) || zone == super::zones::OVERWORLD && g.teleport_spot(p, zone, "spawn") { g.fx_on(p, Fx::Poof); }
 }
 
 fn open_homes(g: &mut Game, p: PlayerId) {

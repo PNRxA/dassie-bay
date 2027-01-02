@@ -6,7 +6,7 @@
 //! ```
 //!
 //! The others: all sixteen in the Sunken Garden for a morning, netting whatever drifts by; eight walks with eight burrows full of
-//! companions; all sixteen at a festival with every neighbour; and eight who never stop moving their furniture about.
+//! companions; sixteen fighting below, on one floor and on sixteen; all sixteen at a festival with every neighbour; and eight who never stop moving their furniture about.
 //!
 //! Times are CPU time of the game's own thread, so a busy machine hardly disturbs them. A tick has
 //! 33 ms; the budget is p99 under 10 ms and never more than 25 ms.
@@ -280,9 +280,9 @@ fn old_friends(time: f64) -> (Game, Vec<(PlayerId, Receiver<ServerMsg>)>) {
 }
 
 /// Runs the bay for so many ticks, and says how long they took.
-fn measured(what: &str, g: &mut Game, bots: &mut [(PlayerId, Receiver<ServerMsg>)], ticks: usize, mut act: impl FnMut(&mut Game, usize)) {
+fn measured(what: &str, g: &mut Game, bots: &mut [(PlayerId, Receiver<ServerMsg>)], ticks: usize, mut act: impl FnMut(&mut Game, usize)) -> BTreeMap<&'static str, Vec<Duration>> {
     g.profile = Some(Profile { clock: cpu, spent: vec![] });
-    let mut by: BTreeMap<&str, Vec<Duration>> = BTreeMap::new();
+    let mut by: BTreeMap<&'static str, Vec<Duration>> = BTreeMap::new();
     for t in 0..ticks {
         let start = cpu();
         act(g, t);
@@ -296,9 +296,10 @@ fn measured(what: &str, g: &mut Game, bots: &mut [(PlayerId, Receiver<ServerMsg>
     let mut rows: Vec<_> = by.iter().collect();
     rows.sort_by(|a, b| at(b.1, 0.99).total_cmp(&at(a.1, 0.99)));
     for (name, v) in rows.iter().take(8) { println!("{name:26} {:8.3} {:8.3} {:8.3}", at(v, 0.5), at(v, 0.99), at(v, 1.0)); }
-    if cfg!(debug_assertions) { return; }
+    if cfg!(debug_assertions) { return by; }
     let all = &by["WHOLE TICK"];
     assert!(at(all, 0.99) < 10.0 && at(all, 1.0) < 25.0, "{what}: over budget");
+    by
 }
 
 /// Eight are led about by a neighbour each, and at home with the other eight are seven companions each.
@@ -442,4 +443,42 @@ fn a_day_of_decorating_at_the_limit() {
     assert!(moved + painted > 1000, "they were busy");
     if cfg!(debug_assertions) { return; }
     assert!(at(&busy, 0.99) < 10.0 && at(&busy, 1.0) < 25.0, "over budget");
+}
+
+/// Sixteen who never stop swinging, among creatures that never tire: all on one floor, and each on a floor of their own.
+#[test]
+#[ignore = "a measurement; needs --release"]
+fn sixteen_below() {
+    for apart in [false, true] {
+        let (mut g, mut bots) = old_friends(1440.0 + 9.0 * 60.0);
+        let who: Vec<PlayerId> = bots.iter().map(|b| b.0).collect();
+        let places: Vec<&PlaceDef> = g.c.places.values().collect();
+        for (i, p) in who.iter().enumerate() {
+            g.save_mut(*p).unwrap().below.knocks = Knocks::Feathers;
+            g.save_mut(*p).unwrap().inventory.slots[0] = Some(Stack { item: "broom_1".into(), count: 1 });
+            let (place, day, floor) = if apart { (places[i % 2], i as u32 / 8, 1 + (i as u32 / 2) % 4) } else { (places[0], 0, 4) };
+            assert!(g.teleport_spot(*p, &floor_zone(&place.id, day, floor), "entry"));
+        }
+        assert_eq!(g.below.floors.len(), if apart { BOTS } else { 1 });
+        let (mut awake, ticks) = (0, 5 * 60 * TICK_HZ as usize);
+        let by = measured(if apart { "sixteen on sixteen floors" } else { "sixteen on one floor" }, &mut g, &mut bots, ticks, |g, t| {
+            for f in g.below.floors.values_mut() { for f in f.foes.values_mut() { (f.points, f.of) = (9999, 9999); awake += f.awake() as usize; } }
+            for (i, p) in who.iter().enumerate() {
+                // From one end of the floor to the other, and wherever they are somebody is near.
+                if t % 300 == 0 {
+                    let zone = g.players[p].save.zone.clone();
+                    let foes: Vec<(f32, f32)> = g.below.floors[&zone].foes.values().map(|f| (f.x, f.y)).collect();
+                    let (x, y) = foes[(t / 300 + i) % foes.len()];
+                    dassie_server::testkit::put(g, *p, x, y);
+                }
+                let a = (t as f32 / 20.0 + i as f32).sin_cos();
+                let (dx, dy) = ((a.0 * 127.0) as i8, (a.1 * 127.0) as i8);
+                let input = MoveInput { seq: t as u32 + 1, dx, dy, run: true };
+                dispatch(g, *p, ClientMsg::Step { input, seen: (g.tick as u32).saturating_sub(6), act: if t % 60 == 59 { Act::Hop { dx, dy } } else { Act::Swing { slot: 0, dx, dy } } });
+            }
+        });
+        println!("{:.1} creatures awake on average", awake as f32 / ticks as f32);
+        assert!(awake > ticks * 8);
+        assert!(cfg!(debug_assertions) || at(&by["below"], 0.99) < 1.5, "over budget");
+    }
 }

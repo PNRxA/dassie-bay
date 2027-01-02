@@ -24,6 +24,7 @@ pub fn template_of(g: &Game, zone: &str) -> Option<Id> {
         let tier = g.any_save(ranch_owner(zone)?)?.ranch.tier.min(RANCH_TIERS);
         return (tier > 0).then(|| format!("ranch_{tier}"));
     }
+    if let Some((place, day, floor)) = zone_floor(zone) { return (1..=g.c.places.get(place)?.depth()).contains(&floor).then(|| floor_template(place, day, floor)); }
     g.c.map(zone).map(|_| zone.to_string())
 }
 
@@ -47,6 +48,7 @@ pub fn ensure(g: &mut Game, zone: &str) -> bool {
         owner: home_owner(zone), last_used: g.tick,
     });
     rebuild_blocked(g, zone);
+    super::below::on_zone_loaded(g, zone);
     super::spawning::populate(g, zone);
     social::npc::on_zone_loaded(g, zone);
     social::ranch::on_zone_loaded(g, zone);
@@ -135,19 +137,21 @@ pub fn enter(g: &mut Game, p: PlayerId, zone: &str, x: f32, y: f32) -> bool {
     let caps = super::movement::caps_of(g, p);
     let (x, y) = safe_pos(g, zone, &caps, x, y);
     let Some(pl) = g.players.get_mut(&p) else { return false };
-    let moved_zone = pl.save.zone != zone;
-    pl.save.zone = zone.into();
+    let from = std::mem::replace(&mut pl.save.zone, zone.into());
+    let moved_zone = from != zone;
     (pl.save.x, pl.save.y) = (x, y);
     pl.body = Body { x, y, vx: 0.0, vy: 0.0 };
     // Inputs made in the old place are void, but acknowledged.
-    if let Some(i) = pl.inputs.back() { pl.ack = i.seq; }
+    if let Some(i) = pl.inputs.back() { pl.ack = i.input.seq; }
     pl.inputs.clear();
     pl.pose = None;
     pl.caps = caps;
     pl.visible.clear();
+    super::below::arriving(g, p, moved_zone.then_some(from.as_str()));
     let state = state(g, p);
     g.send(p, ServerMsg::Caps(caps));
     g.send(p, ServerMsg::EnterZone(Box::new(state)));
+    super::below::arrived(g, p, moved_zone);
     super::movement::update_region(g, p);
     if moved_zone { g.send_players(); }
     true
@@ -164,12 +168,13 @@ fn state(g: &mut Game, p: PlayerId) -> ZoneState {
     let zone = &pl.save.zone;
     let Some(z) = g.zones.get(zone) else { return ZoneState::default() };
     let home = z.owner.and_then(|o| g.any_save(o)).map(|s| &s.home);
+    let quarter = g.below.floors.get(zone).map(|f| f.quarter);
     ZoneState {
         zone: zone.clone(), template: z.template.id.clone(), x: pl.body.x, y: pl.body.y,
-        objects: z.objects.iter().map(|(i, s)| (*i, *s)).collect(),
+        objects: z.objects.iter().map(|(i, s)| (*i, *s)).chain(super::below::objects_for(g, p, zone)).collect(),
         soil: if zone == overworld { g.world.soil.clone() } else { vec![] },
         placed: g.placed_in(zone).to_vec(), entities,
-        wallpaper: home.and_then(|h| h.wallpaper.clone()), flooring: home.and_then(|h| h.flooring.clone()),
+        wallpaper: home.and_then(|h| h.wallpaper.clone()).or_else(|| quarter?.wallpaper.clone()), flooring: home.and_then(|h| h.flooring.clone()).or_else(|| quarter?.flooring.clone()),
         owned: z.owner == Some(p), rooms: home.map(|h| h.rooms.clone()).unwrap_or_default(),
     }
 }

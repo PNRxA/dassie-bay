@@ -36,6 +36,17 @@ pub fn use_tool(g: &mut Game, p: PlayerId, slot: u8, x: i32, y: i32) {
     }
 }
 
+/// A weapon above ground: a broom sweeps, and that is all it does.
+pub fn sweep(g: &mut Game, p: PlayerId, x: i32, y: i32) {
+    let tick = g.tick;
+    let Some(pl) = g.players.get_mut(&p).filter(|pl| pl.bout.is_none() && tick >= pl.tool_ready) else { return };
+    let (dx, dy) = (x as f32 + 0.5 - pl.body.x, y as f32 + 0.5 - pl.body.y);
+    if dx.hypot(dy) > REACH + 0.6 { return; }
+    if dx.abs().max(dy.abs()) > 0.5 { pl.facing = facing_to(dx, dy); }
+    (pl.tool_ready, pl.act_ticks, pl.pose) = (tick + COOLDOWN, COOLDOWN as u32, None);
+    super::fishing::cancel(g, p);
+}
+
 pub fn facing_to(dx: f32, dy: f32) -> Facing {
     if dx.abs() >= dy.abs() { if dx > 0.0 { Facing::Right } else { Facing::Left } } else if dy > 0.0 { Facing::Down } else { Facing::Up }
 }

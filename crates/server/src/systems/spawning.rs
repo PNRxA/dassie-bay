@@ -164,6 +164,7 @@ fn plan(g: &mut Game, zone: &str) -> Vec<Planned> {
 
 /// A zone was loaded: put today's finds in it.
 pub fn populate(g: &mut Game, zone: &str) {
+    if zone_floor(zone).is_some() { return; }
     let today = day(g);
     if g.spawner.taken.day != today { g.spawner.taken = Taken { day: today, ..Default::default() }; }
     let gone: Vec<EntityId> = g.spawner.planned.iter().filter(|(_, (z, _))| z == zone).map(|(e, _)| *e).collect();
@@ -344,7 +345,7 @@ fn restock(g: &mut Game) {
     for p in g.player_ids() {
         let Some(pl) = g.players.get(&p) else { continue };
         let (zone, bx, by) = (pl.save.zone.clone(), pl.body.x, pl.body.y);
-        if super::zones::home_owner(&zone).is_some() { continue; }
+        if super::zones::home_owner(&zone).is_some() || zone_floor(&zone).is_some() { continue; }
         let Some(map) = g.zones.get(&zone).map(|z| z.template) else { continue };
         let count = |g: &Game, f: fn(What) -> bool| g.spawner.movers.iter().filter(|(id, m)| m.zone == zone && f(m.what)
             && g.entity(&zone, **id).is_some_and(|e| (e.x - bx).abs().max((e.y - by).abs()) < 24.0)).count();

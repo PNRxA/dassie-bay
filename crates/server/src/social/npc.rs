@@ -203,6 +203,9 @@ pub fn say(g: &Game, npc: &str, text: &str, kind: SayKind, dist: f32, but: &[Pla
     to
 }
 
+/// Up and about?
+pub fn awake(g: &Game, npc: &str) -> bool { plan(g, npc).is_some_and(|p| p.activity != NpcActivity::Sleep) }
+
 /// Is this neighbour where the schedule, the weather and the day want them?
 #[cfg(test)]
 pub fn plan_is_kept(g: &Game, npc: &str) -> bool { plan(g, npc).zip(g.social.npc.actors.get(npc)).is_some_and(|(p, a)| (&p.zone, &p.spot) == (&a.plan.zone, &a.plan.spot) && a.arrived && a.zone == p.zone) }
