@@ -114,7 +114,7 @@ without opponents. `Step` above ground counts as its `input`, and `Input` below 
 
 ## 3. The place
 
-**The hatch** lies beside the north road on the edge of Clover Meadow (3 x 2 tiles at 107, 106; spot `door_cloakroom`), in reach from the first hour. Nobody may have to lose a bed or a bench for it: what stands there on the day goes home by post, as with the sites of projects.
+**The hatch** lies beside the north road on the edge of Clover Meadow (3 x 2 tiles at 101, 106, where no tree hides it; spot `door_cloakroom`), in reach from the first hour. Nobody may have to lose a bed or a bench for it: what stands there on the day goes home by post, as with the sites of projects.
 **The Cloakroom** is an ordinary small map (`cloakroom`, 21 x 15): Pegg, the dumb waiter that is the lift, the stairs, a bench, a rail of hooks. Safe, warm, and where friends meet. Companions may come.
 **The Muddle:**
 
