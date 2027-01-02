@@ -393,7 +393,7 @@ mod tests {
                     if let Some(b) = &mut g.players.get_mut(&p).unwrap().bout && b.sat.is_none() { b.f.halves = 1; }
                     if r.random() && let Some(f) = g.below.floors.get_mut(&zone).and_then(|f| f.foes.get_mut(&e)) { f.points = 1; }
                     for _ in 0..60 {
-                        seq[i] += 1;
+                        seq[i] = seq[i].wrapping_add(1);
                         let m = M::Step { input: MoveInput { seq: seq[i], ..Default::default() }, seen: g.tick as u32, act: Act::Swing { slot, dx: r.random(), dy: r.random() } };
                         dispatch(&mut g, p, m);
                         run(&mut g, 1);
