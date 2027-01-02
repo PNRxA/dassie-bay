@@ -95,7 +95,7 @@ impl Screen for Carried {
                 primary("Back to the bench", |_: &mut Carried, cx| { cx.send(ClientMsg::Below(BelowMsg::Wake { home: false })); cx.close(); }).key("go").first().grow(),
             ]),
         ];
-        centred(window::<Carried>(w + 84.0, 150.0, "pluck_half", &hall, vec![], row_of(8, vec![portrait(&self.by, 2, 1.0), col_of(5, side).grow()])))
+        centred(window::<Carried>(w + 84.0, 132.0, "pluck_half", &hall, vec![], row_of(8, vec![portrait(&self.by, 2, 1.0), col_of(5, side).grow()])))
     }
     fn back(&mut self, cx: &mut Cx) { cx.send(ClientMsg::Below(BelowMsg::Wake { home: false })); cx.close(); }
 }

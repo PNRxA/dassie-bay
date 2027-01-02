@@ -25,17 +25,22 @@ impl World {
     /// Dry ways are preferred. False if there is none to within `near` tiles.
     pub fn go(&mut self, s: &ClientState, to: Vector2, near: f32) -> bool {
         self.collide(s);
-        let Some(map) = self.map else { return false };
+        let Some(path) = self.way(s, |t| (t - to).length() <= near) else { return false };
+        (self.route, self.route_t) = (path.into(), 0.0);
+        true
+    }
+    /// The tiles from here to the nearest whose middle will do.
+    fn way(&self, s: &ClientState, will_do: impl Fn(Vector2) -> bool) -> Option<Vec<(i32, i32)>> {
+        let map = self.map?;
         let start = (self.pred.body.x.floor() as i32, self.pred.body.y.floor() as i32);
         let mut from = HashMap::from([(start, (0u32, start))]);
         let mut queue = BinaryHeap::from([Reverse((0u32, start))]);
         while let Some(Reverse((cost, t))) = queue.pop() {
-            if (v2(t.0 as f32 + 0.5, t.1 as f32 + 0.5) - to).length() <= near {
+            if will_do(v2(t.0 as f32 + 0.5, t.1 as f32 + 0.5)) {
                 let (mut path, mut t) = (vec![t], t);
                 while from[&t].1 != t { t = from[&t].1; path.push(t); }
-                self.route = path.into_iter().rev().collect();
-                self.route_t = 0.0;
-                return true;
+                path.reverse();
+                return Some(path);
             }
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let n = (t.0 + dx, t.1 + dy);
@@ -43,7 +48,7 @@ impl World {
                 if passable(map, &self.blocked, &s.caps, n.0, n.1) && from.get(&n).is_none_or(|f| f.0 > step) { from.insert(n, (step, t)); queue.push(Reverse((step, n))); }
             }
         }
-        false
+        None
     }
 
     /// Nearest thing by object kind, neighbour, player name, item or entity kind.
@@ -61,7 +66,7 @@ impl World {
             EntityKind::Foe { id, .. } => id == what || what == "foe",
             EntityKind::Herd { kind, name, .. } => kind == what || name == what || what == "herd",
         }).map(|e| v2(e.x, e.y));
-        let objects = self.map.into_iter().flat_map(|m| m.objects.iter().zip(&self.props)).filter(|(o, p)| o.kind == what && p.present && p.state != ObjectState::Depleted).map(|(o, p)| {
+        let objects = self.map.into_iter().flat_map(|m| m.objects.iter().zip(&self.props)).filter(|(o, p)| o.kind == what && p.present && (p.state != ObjectState::Depleted || matches!(p.def.map(|d| &d.interact), Some(Interact::Stairs { .. })))).map(|(o, p)| {
             let (w, h) = p.def.map_or((1, 1), |d| (d.solid.0.max(1), d.solid.1.max(1)));
             v2(me.x.clamp(o.x as f32 + 0.5, (o.x + w as i32) as f32 - 0.5), me.y.clamp((o.y + 1 - h as i32) as f32 + 0.5, o.y as f32 + 0.5))
         });
@@ -86,10 +91,11 @@ impl World {
     }
 
     /// Fight by itself from now on, or no longer. What came of it so far.
-    pub fn brawl(&mut self, on: bool) -> String {
-        self.bout.auto = on;
-        let [settled, hit, felt, late, sat, up] = self.bout.tally;
-        format!("settled={settled} got_hit={hit} blows_felt_at_once={felt} blows_felt_late={late} sat={sat} helped={up} halves={}", self.bout.me.f.halves)
+    pub fn brawl(&mut self, how: &str) -> String {
+        // `clumsy`: never gets out of the way.
+        (self.bout.auto, self.bout.clumsy) = (how != "off", how == "clumsy");
+        let [settled, hit, felt, late, sat, up, lost, sure] = self.bout.tally;
+        format!("settled={settled} got_hit={hit} blows_felt_at_once={felt} blows_felt_late={late} hearts_lost={lost} hits_confirmed={sure} sat={sat} helped={up} halves={}", self.bout.me.f.halves)
     }
     /// Somebody of middling skill: sees what is coming seven ticks after it shows, goes for the nearest, backs off, eats when it is time.
     pub(super) fn fight_alone(&mut self, s: &ClientState, seen: u32) -> Option<((i8, i8), Act)> {
@@ -97,7 +103,7 @@ impl World {
         if f.act == ActState::Sat { return None; }
         let me = v2(f.body.x, f.body.y);
         let stick = |d: Vector2| { let d = if d.length() > 0.01 { d.normalized() * 127.0 } else { d }; (d.x as i8, d.y as i8) };
-        if let Some(away) = self.bout.danger(me, seen, 9) {
+        if !self.bout.clumsy && let Some(away) = self.bout.danger(me, seen, 9) {
             let d = stick([0.0, 0.9, -0.9, 1.6, -1.6, 2.4, -2.4, 3.1].into_iter().map(|a| away.rotated(a)).find(|d| { let q = me + *d * 2.3; self.bout.danger(q, seen, 12).is_none() && self.map.is_some_and(|m| passable(m, &self.blocked, &s.caps, q.x.floor() as i32, q.y.floor() as i32)) }).unwrap_or(away));
             return Some((d, if f.hop_in == 0 && !f.untouchable() { Act::Hop { dx: d.0, dy: d.1 } } else { Act::None }));
         }
@@ -107,18 +113,25 @@ impl World {
             if d.length() < HELP_REACH - 0.5 { if self.bout.help.is_none() { self.bout.help = Some(e.id); self.out.push(ClientMsg::Below(BelowMsg::HelpUp(Some(e.id)))); } return Some(((0, 0), Act::None)); }
             return Some((stick(d), Act::None));
         }
-        let near = self.bout.foes.values().filter(|v| v.def.is_some()).min_by(|a, b| (a.at - me).length().total_cmp(&(b.at - me).length()))?;
-        let d = near.at - me;
-        if d.length() > 7.0 { return None; }
+        let cell = |p: Vector2| (p.x as i32 / 6, p.y as i32 / 6);
+        self.bout.been.insert(cell(me));
+        // To the middle of this tile first, if there is a corner to get round.
+        let along = |w: &World, path: Option<Vec<(i32, i32)>>| path.map_or((0, 0), |p| {
+            let (mid, me) = (|t: (i32, i32)| v2(t.0 as f32 + 0.5, t.1 as f32 + 0.5), v2(w.bout.me.f.body.x, w.bout.me.f.body.y));
+            let Some(next) = p.get(1).map(|t| mid(*t)) else { return stick(p.first().map_or(Vector2::ZERO, |t| mid(*t) - me)) };
+            let (off, way) = (mid(p[0]) - me, next - mid(p[0]));
+            stick(if (off - way * off.dot(way)).length() > 0.18 { off } else { next - me })
+        });
+        let near = self.bout.foes.values().filter(|v| v.def.is_some() && v.last.is_none() && v.left > 0).min_by(|a, b| (a.at - me).length().total_cmp(&(b.at - me).length())).map(|n| (n.at, n.def));
+        // Nobody about: look where we have not been.
+        let Some((at, def)) = near else { return Some((along(self, self.way(s, |t| !self.bout.been.contains(&cell(t)))), Act::None)) };
+        let d = at - me;
         if f.halves <= 4 && f.eat_in == 0 && f.act == ActState::Free && let Some(i) = (0..10u8).find(|i| s.me.inventory.slots.get(*i as usize).and_then(|q| q.as_ref()).is_some_and(|q| healing(content(), &q.item).is_some())) { return Some((stick(-d), Act::Eat { slot: i })); }
-        let size = near.def.map_or(0.0, |d| d.size);
+        let size = def.map_or(0.0, |d| d.size);
         let slot = s.me.inventory.slots.iter().position(|q| q.as_ref().and_then(|q| content().item(&q.item)).is_some_and(|d| matches!(d.kind, ItemKind::Weapon { .. })) && s.held().is_none_or(|h| q.as_ref().is_some_and(|q| q.item == h.item))).or_else(|| s.me.inventory.slots.iter().position(|q| q.as_ref().and_then(|q| content().item(&q.item)).is_some_and(|d| matches!(d.kind, ItemKind::Weapon { .. }))))? as u8;
         let go = stick(d);
         if d.length() < 1.5 + size { return Some((if d.length() < 0.8 + size { (0, 0) } else { go }, Act::Swing { slot, dx: go.0, dy: go.1 })); }
-        // The way there, round whatever stands between.
-        let ok = |a: f32| { let q = me + d.normalized().rotated(a) * 0.9; self.map.is_some_and(|m| passable(m, &self.blocked, &s.caps, q.x.floor() as i32, q.y.floor() as i32)) };
-        let a = [0.0, 0.7, -0.7, 1.3, -1.3, 2.0, -2.0].into_iter().find(|a| ok(*a)).unwrap_or(0.0);
-        Some((stick(d.rotated(a)), Act::None))
+        Some((along(self, self.way(s, |t| (t - at).length() < 1.2)), Act::None))
     }
 
     /// Window position of a point in the world, px.

@@ -314,7 +314,7 @@ impl Hud {
             time: s.world.time, weather: s.world.weather, pebbles: s.me.pebbles, sunstones: s.me.sunstones, hotbar: s.me.inventory.slots.iter().take(10).cloned().collect(), held: s.held_slot as usize,
             ask: core.trade_asks.last().map(|a| (a.name.clone(), ((a.until - t) / ASK_TIME) as f32)),
             bars: s.bars.clone(),
-            prompt: if visible { s.prompt.clone() } else { None }, decor: s.decor.clone(), mail: s.me.mail.iter().filter(|l| !l.read).count(), quest: tracked(s), buffs: s.me.buffs.clone(),
+            prompt: if visible { s.prompt.clone() } else { None }, decor: s.decor.clone(), mail: s.me.mail.iter().filter(|l| !l.read).count(), quest: tracked(s).filter(|_| s.bars.is_none() || super::screens::followed(s).is_some_and(|d| d.below)), buffs: s.me.buffs.clone(),
             chat: s.chat.iter().rev().take(6).rev().cloned().collect(), festival: s.world.festival.as_ref().and_then(|f| content().festivals.get(f)).map(|f| f.name.clone()),
             shared: crate::world::shared(s).filter(|(f, ..)| content().maps["overworld"].spots.get(&f.spot).is_some_and(|q| s.region.is_some() && (q.x - s.pos.0).hypot(q.y - s.pos.1) < 16.0))
                 .and_then(|(f, part, full)| { let p = f.party.as_ref()?; Some((if full { p.full.split_inclusive(['.', '!']).next()?.to_string() } else { p.filling.clone() }, part)) }),

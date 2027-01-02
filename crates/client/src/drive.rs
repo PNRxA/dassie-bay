@@ -146,7 +146,9 @@ impl App {
                 self.state.apply(&ServerMsg::World(WorldUpdate::Party(q)));
             }
             // Fight by itself, `on` or `off`, and say how it went.
-            "brawl" => { let w = self.world.as_mut().map(|w| w.brawl(arg == "on")).unwrap_or_default(); godot_print!("brawl {arg}: {w}"); }
+            "brawl" => { let w = self.world.as_mut().map(|w| w.brawl(arg)).unwrap_or_default(); godot_print!("brawl {arg}: {w}"); }
+            // How many are settled here, and whether that frees the stairs.
+            "below" => { let (n, of) = self.state.floor; godot_print!("below {n}/{of} {}", if n >= of { "free" } else { "stuck" }); }
             // An action held until `up:` lets go of it.
             "down" | "up" => {
                 let mut e = godot::classes::InputEventAction::new_gd();

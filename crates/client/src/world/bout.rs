@@ -24,7 +24,7 @@ const DEEP_RED: u32 = 0xe0304a;
 const STICKY: u32 = 0x8f7fd6;
 
 #[derive(Clone, Copy, Debug)]
-pub struct Sent { input: MoveInput, deed: Deed, seen: u32 }
+pub struct Sent { input: MoveInput, deed: Deed, seen: u32, /** The first tick not seen in the step before. */ from: u32 }
 
 /// Where and with what somebody fights.
 pub struct Ring<'a> { pub map: &'a WorldMap, pub blocked: &'a Blocked, pub caps: &'a MoveCaps, pub kit: Kit<'a>, pub hazards: &'a [Hazard] }
@@ -35,6 +35,7 @@ pub struct Boxer {
     pub f: Fighter,
     pub before: Fighter,
     pending: VecDeque<Sent>,
+    seen: u32,
     /// Hazards that got us, and the step in which they did. 0: the server says so.
     hit: BTreeMap<u32, u32>,
 }
@@ -45,17 +46,18 @@ impl Boxer {
         let slow = sticky(ring.hazards, s.seen, &f.body);
         let mut n = step_bout(ring.map, ring.blocked, ring.caps, &ring.kit, f, &s.input, s.deed, slow);
         if n.untouchable() { return (n, None); }
-        let Some(h) = ring.hazards.iter().find(|h| !h.slow && !hit.contains_key(&h.id) && h.touches(s.seen, &n.body)) else { return (n, None) };
+        let Some((t, h)) = (s.from..=s.seen).find_map(|t| ring.hazards.iter().find(|h| !h.slow && !hit.contains_key(&h.id) && h.touches(t, &n.body)).map(|h| (t, h))) else { return (n, None) };
         hit.insert(h.id, s.input.seq);
         // Nobody is sat down before the server has counted.
         let halves = std::mem::replace(&mut n.halves, 1);
-        n.struck(h.pushes(s.seen, &n.body), h.knock);
+        n.struck(h.pushes(t, &n.body), h.knock);
         n.halves = halves;
         (n, Some(h.id))
     }
     /// One fixed tick. What to send, and what hit us.
     pub fn tick(&mut self, ring: &Ring, seq: u32, (dx, dy): (i8, i8), deed: Deed, seen: u32) -> (MoveInput, Option<u32>) {
-        let s = Sent { input: MoveInput { seq, dx, dy, run: true }, deed, seen };
+        let s = Sent { input: MoveInput { seq, dx, dy, run: true }, deed, seen, from: if self.seen == 0 { seen } else { self.seen.max(seen.saturating_sub(8)) + 1 } };
+        self.seen = seen.max(self.seen);
         self.before = self.f;
         let (f, hit) = Self::go(ring, self.f, &s, &mut self.hit);
         self.f = f;
@@ -91,12 +93,15 @@ pub struct FoeView {
     lag: Vector2,
     flash: f64,
     hit: Option<f64>,
-    left: u32,
+    /// As far as we know, our own blows that the server has yet to count among it; what it last said; and what it came with.
+    pub left: u32,
+    real: u32,
+    came: (u32, u32),
     of: u32,
     /// What its bar still shows of what was taken just now.
     trail: f32,
     /// The last blow, as far as we can tell: it waits for the server with stars round its head.
-    last: Option<f64>,
+    pub last: Option<f64>,
     dizzy: u32,
     notice: Option<f64>,
     tell: Option<Tell>,
@@ -117,6 +122,8 @@ pub struct Bout {
     hots: Vec<Hot>,
     pub foes: HashMap<EntityId, FoeView>,
     leaving: Vec<Leaving>,
+    /// Those that stay, and want nothing more of anybody.
+    calm: BTreeSet<EntityId>,
     mates: HashMap<EntityId, Mate>,
     numbers: Vec<Number>,
     /// News about others, for when we see them do it.
@@ -144,7 +151,11 @@ pub struct Bout {
     #[cfg(debug_assertions)]
     pub auto: bool,
     #[cfg(debug_assertions)]
-    pub tally: [u32; 6],
+    pub clumsy: bool,
+    #[cfg(debug_assertions)]
+    pub been: BTreeSet<(i32, i32)>,
+    #[cfg(debug_assertions)]
+    pub tally: [u32; 8],
 }
 
 fn vec((x, y): (f32, f32)) -> Vector2 { v2(x, y) }
@@ -205,10 +216,10 @@ impl Bout {
     pub fn enter(&mut self, body: Body, halves: u8) {
         self.me.reset(body, halves);
         #[cfg(debug_assertions)]
-        let keep = (self.auto, self.tally);
+        let keep = (self.auto, self.tally, self.clumsy);
         *self = Bout { me: std::mem::take(&mut self.me), weapon: self.weapon, halves, ..Default::default() };
         #[cfg(debug_assertions)]
-        { (self.auto, self.tally) = keep; }
+        { (self.auto, self.tally, self.clumsy) = keep; }
     }
     /// How far the picture has been knocked aside, px.
     pub fn shaken(&self, now: f64, calm: bool) -> Vector2 {
@@ -256,7 +267,7 @@ impl World {
         if click == Some(MouseButton::LEFT) {
             let m = self.mouse_world();
             // Something under the cursor to use, and nobody about who minds.
-            let busy = self.bout.foes.values().any(|f| (f.shown * PX - v2(0.0, 8.0) - m).length() < 24.0);
+            let busy = self.bout.foes.values().any(|f| f.left > 0 && (f.shown * PX - v2(0.0, 8.0) - m).length() < 24.0);
             if !busy && self.aim_click(s, false) { return true; }
             (self.bout.tap, self.bout.mouse) = (true, true);
             return true;
@@ -296,7 +307,7 @@ impl World {
         let me = v2(self.bout.me.f.body.x, self.bout.me.f.body.y);
         let swing_at = |w: &World, slot: u8, want: Vector2| {
             let reach = deed_reach(s, slot, w.bout.me.f.combo);
-            let (x, y) = stick(assist(me, want, reach, w.bout.foes.values().filter(|f| f.def.is_some()).map(|f| (f.at, f.def.map_or(0.0, |d| d.size)))));
+            let (x, y) = stick(assist(me, want, reach, w.bout.foes.values().filter(|f| f.left > 0 && f.def.is_some()).map(|f| (f.at, f.def.map_or(0.0, |d| d.size)))));
             Act::Swing { slot, dx: x, dy: y }
         };
         #[allow(unused_mut)]
@@ -350,7 +361,7 @@ impl World {
         let from = (f.body.x, f.body.y);
         if !matches!(before.blow(kit), Some((_, Phase::Active))) || f.swung(before) { self.audio.at(&b.sound, vec(from) * PX, 0.55); }
         let seen = self.seen();
-        let touched: Vec<EntityId> = self.bout.foes.iter().filter(|(id, v)| s.entities.contains_key(id) && !self.bout.reached.contains(id) && v.last.is_none()
+        let touched: Vec<EntityId> = self.bout.foes.iter().filter(|(id, v)| s.entities.contains_key(id) && !self.bout.reached.contains(id) && v.last.is_none() && v.left > 0
             && v.def.is_some_and(|d| b.shape.touches(from, f.heading(), (v.at.x, v.at.y), d.size))).map(|(id, _)| *id).collect();
         for id in touched {
             self.bout.reached.insert(id);
@@ -358,9 +369,13 @@ impl World {
             let Some(d) = v.def else { continue };
             let stance = v.stance(d, seen);
             let n = harm(w, f.tier, b, d, &stance, from, (v.at.x, v.at.y));
-            let kind = if n == 0 { HitKind::Tink } else if n >= v.left { HitKind::Last } else { HitKind::Hit };
+            // The same rules as the server's: what lets itself be interrupted, and what stands firm in the middle of something.
+            let broke = n > 0 && n < v.left && stance.winding && match d.weight { Weight::Light => true, Weight::Heavy => b.heavy, Weight::Still => false };
+            let kind = if n == 0 { HitKind::Tink } else if n >= v.left { HitKind::Last } else if broke { HitKind::Broke } else { HitKind::Hit };
+            let busy = v.tell.as_ref().is_some_and(|t| (t.from..t.rest).contains(&seen));
+            let light = match d.weight { _ if n == 0 || busy && matches!(kind, HitKind::Hit) => 0.0, Weight::Light => 1.0, Weight::Heavy => 0.35, Weight::Still => 0.0 };
             let away = { let q = v.at - vec(from); if q.length() < 0.05 { vec(f.heading()) } else { q.normalized() } };
-            let push = if n == 0 || d.weight == Weight::Still || d.weight == Weight::Heavy && !b.heavy { Vector2::ZERO } else { away * b.knock * kit.shove };
+            let push = away * b.knock * kit.shove * light;
             self.thump(id, kind, n, push, b.heavy, true);
         }
     }
@@ -469,7 +484,7 @@ impl World {
                 let mine = *by == s.my_entity;
                 let stamp = self.clock.stamp(now);
                 let Some(v) = self.bout.foes.get_mut(foe) else { return };
-                v.left = *left;
+                (v.left, v.real) = (*left, *left);
                 if mine && *kind != HitKind::Last { v.last = None; }
                 // We have felt it already: the real push takes over from ours.
                 let felt = v.hit.is_some_and(|t| now - t < PATIENCE) && mine;
@@ -495,6 +510,7 @@ impl World {
             }
             BoutMsg::Gone { foe, how } => {
                 self.bout.hots.retain(|h| h.foe != *foe);
+                if *how == End::Calm { self.bout.calm.insert(*foe); }
                 let Some(v) = self.bout.foes.remove(foe) else { return };
                 let Some(d) = v.def else { return };
                 let key = if v.half { d.half.as_ref().and_then(|h| h.look.as_deref()).unwrap_or(&d.id) } else { &d.id };
@@ -512,8 +528,10 @@ impl World {
                 self.bout.mates.insert(*who, Mate { since: play, deed: MateDeed::Swing { weapon: *weapon, combo: *combo, dir: *dir } });
             }
             BoutMsg::Hopped { who, .. } => if *who != s.my_entity { let at = px(self, who); self.audio.at("hop", at, 0.3); self.bout.mates.insert(*who, Mate { since: play, deed: MateDeed::Hop }); },
-            BoutMsg::Ouch { who, hazard, left, .. } => {
+            BoutMsg::Ouch { who, hazard, left, halves: _took, .. } => {
                 let at = px(self, who);
+                #[cfg(debug_assertions)]
+                if *who == s.my_entity { self.bout.tally[6] += *_took as u32; self.bout.tally[7] += 1; }
                 if *who == s.my_entity { if !self.bout.me.confirm(*hazard) { self.felt(at); } self.hearts(*left); }
                 else {
                     self.fx.sparks(at - v2(0.0, 12.0), &[0xffffff, 0xffc2c2], 4);
@@ -557,11 +575,13 @@ impl World {
             let v = self.bout.foes.entry(e.id).or_default();
             let at = v2(pose.x, pose.y);
             if v.def.is_none() { (v.def, v.left, v.trail, v.shown) = (content().foes.get(id), *points, *points as f32, at); }
-            // Points that come without a blow: another player's arrival, or a boss that pulls itself together.
-            if v.hit.is_none_or(|t| now - t > PATIENCE) { v.left = *points; }
+            // An entity is sent when somebody comes near, or when a friend makes more of a boss; blows come as messages.
+            if v.came != (*points, *of) { v.came = (*points, *of); (v.left, v.real) = (*points, *points); }
+            if v.hit.is_none_or(|t| now - t > PATIENCE) { v.left = v.real; }
+            if self.bout.calm.contains(&e.id) { (v.left, v.real) = (0, 0); }
             (v.of, v.half, v.at, v.look, v.seen) = (*of, v.half || *half, at, (pose.facing, pose.anim), now);
             v.trail += (v.left as f32 - v.trail) * (1.0 - (-dt * 5.0).exp());
-            if v.last.is_some_and(|t| now - t > PATIENCE) { v.last = None; v.left = *points; }
+            if v.last.is_some_and(|t| now - t > PATIENCE) { v.last = None; }
             let off = v.pushed(now, play);
             let want = at + off;
             if now < v.hold { v.lag = v.shown - want; } else { v.lag *= (-16.0 * dt).exp(); v.shown = want + v.lag; }
@@ -702,6 +722,8 @@ impl World {
     pub(super) fn draw_foe(&mut self, id: EntityId, t: f32, list: &mut SortList) -> f32 {
         let (tick, now, calm) = (self.seen_f(), self.now, self.settings.calm);
         let Some(v) = self.bout.foes.get(&id) else { return 0.0 };
+        // Just settling down: that is drawn with those who go.
+        if self.bout.calm.contains(&id) && self.bout.leaving.iter().any(|l| l.end == End::Calm && now - l.since - l.wait <= 0.55) { return 0.0; }
         let Some(d) = v.def else { return 0.0 };
         let at = (v.shown * PX).round();
         let key = if v.half { d.half.as_ref().and_then(|h| h.look.as_deref()).unwrap_or(&d.id) } else { &d.id };
