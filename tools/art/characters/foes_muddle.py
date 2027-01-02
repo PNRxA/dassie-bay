@@ -179,7 +179,7 @@ class DustBunny(Foe):
             s = (-1, 1)[f]
             self.bunny(cv, X + s, Y - 7, 7.5, 6, "dizzy", ears=(-45 * s - 10, -30 * s + 10), seed=f)
         elif pose == "doze":
-            self.bunny(cv, X, Y - 5 - f * .5, 8.4, 4.4 + f * .5, "shut", ears=(-84, -98), seed=f * .3)
+            self.bunny(cv, X, Y - 5.6 - f * .4, 7.6, 5.4 + f * .5, "shut", ears=(-52, -80), seed=f * .3)
             zed(cv, X + 11, Y - 15 - f * 2)
         elif pose == "gone":        # four balls of fluff that remember having been one
             r = (6.5, 5, 3.4, 1.9)[f]

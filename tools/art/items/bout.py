@@ -152,12 +152,12 @@ def stars():
 
 
 def puff_big():
-    dust = [(a, 19 - 5 * (i % 2), puff(5, 5.5 if i % 2 else 7.5, "white", 1, 3)) for i, a in enumerate(range(10, 370, 36))]
+    dust = [(a, 13 - 4 * (i % 2), puff(5, 3 if i % 2 else 4.2, "white", 1, 3)) for i, a in enumerate(range(10, 370, 36))]
     fr = fly(9, 72, 64, dust)
-    for f, r in ((0, 11), (1, 10)):
+    for f, r in ((0, 7), (1, 5)):
         fr[f].blit(Px(72, 64).ell(36, 32, r, r * .9, "white", 1, 3))
     for f in (4, 5, 6, 7):
-        for i, (x, y) in enumerate(((20, 18), (52, 16), (57, 40), (16, 42))):
+        for i, (x, y) in enumerate(((25, 21), (47, 20), (51, 37), (21, 39))):
             if (f + i) % 3:
                 star(fr[f], x, y - f, 2 if (f + i) % 3 == 1 else 1)
     return fr

@@ -24,7 +24,7 @@
       ["dassington", "Strictly speaking you were defeated by a sock. I shall say it was a large one."]
     ],
     "quarters": [
-      {"id": "sock_drawer", "name": "The Sock Drawer", "floors": [1, 5], "wallpaper": "wall_stripe", "flooring": "floor_plank", "music": "muddle", "boss_music": "muddle_boss", "foes": [["odd_sock", 5, 1], ["dust_bunny", 3, 1], ["teapot_crab", 3, 2], ["brollybat", 3, 3]], "packs": [6, 8], "boss": "old_wardrobe", "arena": "sock_drawer_arena", "loot": [["lost_button", 3], ["loose_thread", 2]], "finds": [[], [], [], [], [{"id": "hat_pterry", "name": "Pterry's hat"}, {"id": "hat_bronwyn", "name": "Bronwyn's hat"}, {"id": "hat_granny", "name": "Granny's hat"}, {"id": "hat_boulder", "name": "Boulder's hat"}, {"id": "hat_coralie", "name": "Coralie's hat"}, {"id": "hat_rexford", "name": "Rexford's hat"}]]}
+      {"id": "sock_drawer", "name": "The Sock Drawer", "floors": [1, 5], "wallpaper": "wall_stripe", "flooring": "floor_dark_plank", "music": "muddle", "boss_music": "muddle_boss", "foes": [["odd_sock", 5, 1], ["dust_bunny", 3, 1], ["teapot_crab", 3, 2], ["brollybat", 3, 3]], "packs": [6, 8], "boss": "old_wardrobe", "arena": "sock_drawer_arena", "loot": [["lost_button", 3], ["loose_thread", 2]], "finds": [[], [], [], [], [{"id": "hat_pterry", "name": "Pterry's hat"}, {"id": "hat_bronwyn", "name": "Bronwyn's hat"}, {"id": "hat_granny", "name": "Granny's hat"}, {"id": "hat_boulder", "name": "Boulder's hat"}, {"id": "hat_coralie", "name": "Coralie's hat"}, {"id": "hat_rexford", "name": "Rexford's hat"}]]}
     ]
   }
 ]
