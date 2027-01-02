@@ -92,8 +92,8 @@ impl World {
 
     /// Fight by itself from now on, or no longer. What came of it so far.
     pub fn brawl(&mut self, how: &str) -> String {
-        // `clumsy`: never gets out of the way.
-        (self.bout.auto, self.bout.clumsy) = (how != "off", how == "clumsy");
+        // `clumsy`: never gets out of the way. `meek`: nor does it hit anybody, or eat.
+        (self.bout.auto, self.bout.clumsy, self.bout.meek) = (how != "off", how == "clumsy" || how == "meek", how == "meek");
         let [settled, hit, felt, late, sat, up, lost, sure] = self.bout.tally;
         format!("settled={settled} got_hit={hit} blows_felt_at_once={felt} blows_felt_late={late} hearts_lost={lost} hits_confirmed={sure} sat={sat} helped={up} halves={}", self.bout.me.f.halves)
     }
@@ -126,11 +126,12 @@ impl World {
         // Nobody about: look where we have not been.
         let Some((at, def)) = near else { return Some((along(self, self.way(s, |t| !self.bout.been.contains(&cell(t)))), Act::None)) };
         let d = at - me;
-        if f.halves <= 4 && f.eat_in == 0 && f.act == ActState::Free && let Some(i) = (0..10u8).find(|i| s.me.inventory.slots.get(*i as usize).and_then(|q| q.as_ref()).is_some_and(|q| healing(content(), &q.item).is_some())) { return Some((stick(-d), Act::Eat { slot: i })); }
+        if self.bout.meek && d.length() < 1.5 { return None; }
+        if !self.bout.meek && f.halves <= 4 && f.eat_in == 0 && f.act == ActState::Free && let Some(i) = (0..10u8).find(|i| s.me.inventory.slots.get(*i as usize).and_then(|q| q.as_ref()).is_some_and(|q| healing(content(), &q.item).is_some())) { return Some((stick(-d), Act::Eat { slot: i })); }
         let size = def.map_or(0.0, |d| d.size);
         let slot = s.me.inventory.slots.iter().position(|q| q.as_ref().and_then(|q| content().item(&q.item)).is_some_and(|d| matches!(d.kind, ItemKind::Weapon { .. })) && s.held().is_none_or(|h| q.as_ref().is_some_and(|q| q.item == h.item))).or_else(|| s.me.inventory.slots.iter().position(|q| q.as_ref().and_then(|q| content().item(&q.item)).is_some_and(|d| matches!(d.kind, ItemKind::Weapon { .. }))))? as u8;
         let go = stick(d);
-        if d.length() < 1.5 + size { return Some((if d.length() < 0.8 + size { (0, 0) } else { go }, Act::Swing { slot, dx: go.0, dy: go.1 })); }
+        if !self.bout.meek && d.length() < 1.5 + size { return Some((if d.length() < 0.8 + size { (0, 0) } else { go }, Act::Swing { slot, dx: go.0, dy: go.1 })); }
         Some((along(self, self.way(s, |t| (t - at).length() < 1.2)), Act::None))
     }
 

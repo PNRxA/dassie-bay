@@ -26,7 +26,7 @@ pub fn warn(p: &mut Painter, l: Layer, area: Rect2, part: f32, alpha: f32, color
         // Every other pixel, like everything here that one can see through.
         if inside(x, y, part.max(0.01)) { 2 } else { 1 }
     };
-    spans(area, class, |x, y, w, c| p.rect(l, x, y, w, 1.0, Color { a: alpha * [0.0, 0.16, 0.42, 0.95][c as usize], ..color }));
+    spans(area, class, |x, y, w, c| p.rect(l, x, y, w, 1.0, Color { a: alpha * [0.0, 0.24, 0.5, 0.95][c as usize], ..color }));
 }
 
 /// The trail of something swung round `at`: a crescent from angle `a0` to `a1`, thin where it began.

@@ -20,7 +20,7 @@ const SHOWN: f32 = 4.0;
 /// Seconds to wait for the server to agree with a hit.
 const PATIENCE: f64 = 0.9;
 const RED: u32 = 0xff6a4d;
-const DEEP_RED: u32 = 0xe0304a;
+const DEEP_RED: u32 = 0xf23a52;
 const STICKY: u32 = 0x8f7fd6;
 
 #[derive(Clone, Copy, Debug)]
@@ -152,6 +152,8 @@ pub struct Bout {
     pub auto: bool,
     #[cfg(debug_assertions)]
     pub clumsy: bool,
+    #[cfg(debug_assertions)]
+    pub meek: bool,
     #[cfg(debug_assertions)]
     pub been: BTreeSet<(i32, i32)>,
     #[cfg(debug_assertions)]
@@ -634,6 +636,13 @@ impl World {
     /// Shapes on the floor, under everybody's feet.
     pub(super) fn draw_hazards(&mut self, area: Rect2, t: f32) {
         let tick = self.seen_f();
+        let Some(map) = self.map else { return };
+        // Only where it would hurt: nothing goes through walls.
+        let free = |o: Vector2, b: Rect2| -> Vec<(i32, i32)> {
+            let (x0, y0, x1, y1) = ((b.position.x / PX).floor() as i32, (b.position.y / PX).floor() as i32, (b.end().x / PX).floor() as i32, (b.end().y / PX).floor() as i32);
+            (y0..=y1).flat_map(|y| (x0..=x1).map(move |x| (x, y))).filter(|t| in_the_open(map, (o.x, o.y), (t.0 as f32 + 0.5, t.1 as f32 + 0.5), 0.5)).collect()
+        };
+        let tile = |x: f32, y: f32| ((x / PX).floor() as i32, (y / PX).floor() as i32);
         for h in &self.bout.hots {
             let (from, strike, to) = (h.from as f64, h.h.from as f64, h.h.to as f64);
             if tick < from { continue; }
@@ -650,6 +659,8 @@ impl World {
                 let (a, b) = (begin, begin + way);
                 let b = Rect2::new(v2(a.x.min(b.x) - r, a.y.min(b.y) - r) * PX, (v2((a.x - b.x).abs(), (a.y - b.y).abs()) + v2(r, r) * 2.0) * PX).grow(1.0);
                 if !area.intersects(b) || tick > to { continue; }
+                let open = free(begin, b);
+                let inside = |x: f32, y: f32, k: f32| inside(x, y, k) && open.contains(&tile(x, y));
                 let part = if tick < strike { ((tick - from) / (strike - from).max(1.0)) as f32 } else { 1.0 };
                 shapes::warn(&mut self.p, self.ground, b, part, if tick < strike { 0.8 } else { 0.5 }, color, inside);
                 continue;
@@ -662,6 +673,8 @@ impl World {
             let b = Rect2::new(v2(o.0 * PX - r, o.1 * PX - r), v2(r, r) * 2.0).grow(1.0);
             if !area.intersects(b) { continue; }
             let inside = |x: f32, y: f32, k: f32| shape.touches(o, d, (o.0 + (x / PX - o.0) / k, o.1 + (y / PX - o.1) / k), 0.0);
+            let open = free(v2(o.0, o.1), b);
+            let inside = |x: f32, y: f32, k: f32| inside(x, y, k) && open.contains(&tile(x, y));
             let (part, a) = if tick < strike { (((tick - from) / (strike - from).max(1.0)) as f32, 1.0) } else { (1.0, if tick < to { 1.35 } else { 0.9 * fade }) };
             // The last moment blinks, or for calm pictures grows darker.
             let a = if tick < strike && strike - tick < 5.0 { if self.settings.calm || (tick as i64) % 2 == 0 { 1.35 } else { 0.9 } } else { a };

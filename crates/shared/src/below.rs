@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::OnceLock;
 
 /// Are the two entrances open? While they are not, nothing in the bay says a word about them (`Content::close`).
-pub const OPEN: bool = false;
+pub const OPEN: bool = true;
 
 fn yes() -> bool { true }
 fn one() -> u32 { 1 }

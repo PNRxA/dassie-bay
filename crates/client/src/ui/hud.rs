@@ -193,7 +193,9 @@ impl Hud {
             ServerMsg::Notice { kind, text, icon } => {
                 let (colour, sound) = match kind { NoticeKind::Info => (col::BLUE, ""), NoticeKind::Good => (col::GREEN, "coin"), NoticeKind::Warn => (col::RED, "ui_error"), NoticeKind::Social => (col::PURPLE, "") };
                 if !sound.is_empty() { push(Queued::Sfx(sound)); }
-                self.toast(icon.clone(), text.clone(), colour);
+                // A hat or a pane found below has no picture of its own: it is the place's.
+                let of = |i: &String| content().places.values().find(|p| p.quarters.iter().flat_map(|q| &q.finds).flatten().any(|f| f.id == *i)).map(|p| format!("icon_{}", p.id));
+                self.toast(icon.as_ref().map(|i| of(i).unwrap_or(i.clone())), text.clone(), colour);
             }
             ServerMsg::Chat { .. } => self.st.borrow_mut().chat_at = now(),
             ServerMsg::Gained(list) => {
@@ -523,14 +525,14 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
         draw_slot(p, sx, y + 4.0 - if on { 1.0 } else { 0.0 }, &Look::stack(st.s.hotbar.get(i).and_then(|s| s.as_ref())));
     }
     if let Some(b) = &st.s.bars {
-        let (hx, hy) = (x + 4.0, y - 4.0);
+        let (hx, hy) = (x + 6.0, y - 6.0);
         bars::hearts(p, hx, hy, &b.hearts);
-        st.kept.borrow_mut().push(r(hx - 2.0, hy - bars::hearts_h() - 2.0, bars::hearts_w(&b.hearts) + 4.0, bars::hearts_h() + 4.0));
-        if b.bite > 0.0 && b.hearts.halves < b.hearts.most { p.text_o(hx + bars::hearts_w(&b.hearts) + 3.0, hy - 9.0, &format!("next bite {:.0} s", b.bite.ceil()), col::CREAM, col::DARK); }
+        st.kept.borrow_mut().push(r(hx - 5.0, hy - bars::hearts_h() - 4.0, bars::hearts_w(&b.hearts) + 9.0, bars::hearts_h() + 8.0));
+        if b.bite > 0.0 && b.hearts.halves < b.hearts.most { p.text_o(hx + bars::hearts_w(&b.hearts) + 8.0, hy - 9.0, &format!("next bite {:.0} s", b.bite.ceil()), col::CREAM, col::DARK); }
         if let Some(k) = b.helping { let bw = 70.0; p.bar(r(((w - bw) / 2.0).floor(), (h * 0.66).floor() - 12.0, bw, 7.0), k, col::GOLD); }
         if let Some(left) = b.sat { bars::sat(p, w, h, left); }
     }
-    let mut line = y - 13.0 - if st.s.bars.is_some() { bars::hearts_h() } else { 0.0 };
+    let mut line = y - 13.0 - if st.s.bars.is_some() { bars::hearts_h() + 8.0 } else { 0.0 };
     let shown = st.hover_slot.or((now() - st.held_at < 2.5).then_some(st.s.held));
     if let Some(s) = shown.and_then(|i| st.s.hotbar.get(i)).and_then(|s| s.as_ref()) {
         p.text_oc(w / 2.0, line, &text::item_name(&s.item), col::CREAM, col::DARK);
@@ -542,7 +544,7 @@ fn hotbar(p: &mut Painter, st: &Shown, w: f32, h: f32) {
         let tw = width(s) + 20.0;
         glass(p, r(((w - tw) / 2.0).floor(), line - 8.0, tw, 17.0), 1.0);
         p.text((w - tw) / 2.0 + 7.0, line - 3.0, &format!("{s}{dots}"), col::CREAM);
-    } else if st.lost && st.s.prompt.is_none() {
+    } else if st.lost && st.s.prompt.is_none() && st.s.bars.is_none() {
         key_row(p, w, (h * 0.72).min(line - 8.0).floor(), &[(super::keys::walk_hint(), "walk"), (super::keys::any_hint("run"), "run")]);
     } else if st.s.prompt.is_none() && st.s.bars.as_ref().is_some_and(|b| b.sat.is_none() && b.floor.as_ref().is_some_and(|f| f.0.ends_with(", 1") && f.1 == 0)) {
         let hint = super::keys::any_hint;

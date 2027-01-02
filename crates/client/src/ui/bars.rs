@@ -49,9 +49,13 @@ pub fn hearts_h() -> f32 { ui_frame("pluck_full").map_or(8.0, |f| f.h as f32) }
 
 pub fn hearts_w(h: &Hearts) -> f32 { h.most.div_ceil(2) as f32 * pitch() }
 
+/// What lies under all of it, whatever there is to see behind: heaps of socks, for one.
+fn plate(p: &mut Painter, q: Rect2) { p.boxed(q, fade(col::DARK, 0.72), fade(col::DARK, 0.45), 3); }
+
 /// From the left at `x`, standing on `y`.
 pub fn hearts(p: &mut Painter, x: f32, y: f32, h: &Hearts) {
     let top = y - hearts_h();
+    plate(p, r(x - 5.0, top - 4.0, hearts_w(h) + 9.0, hearts_h() + 8.0));
     // All of them start when one is lost; the last ones beat.
     let jolt = if !calm() && h.lost < 0.25 { if (h.lost * 24.0) as i32 % 2 == 0 { 1.0 } else { -1.0 } } else { 0.0 };
     for i in 0..h.most.div_ceil(2) {
@@ -67,8 +71,10 @@ pub fn hearts(p: &mut Painter, x: f32, y: f32, h: &Hearts) {
 pub fn big(p: &mut Painter, w: f32, b: &Big) -> Rect2 {
     let bw = (w * 0.42).clamp(150.0, 240.0).floor();
     let x = ((w - bw) / 2.0).floor();
+    let of = b.of.max(1) as f32;
+    plate(p, r(x - 22.0, 3.0, bw + 28.0, 32.0));
     p.title_oc(w / 2.0, 7.0, &b.name, col::CREAM, col::BARK);
-    let (y, of) = (23.0, b.of.max(1) as f32);
+    let y = 23.0;
     p.ui(&format!("boss_{}", b.id), x - 18.0, 17.0);
     p.boxed(r(x - 1.0, y - 1.0, bw + 2.0, 8.0), col::DARK, col::DARK, 2);
     p.rect(r(x + 1.0, y + 1.0, ((bw - 2.0) * (b.trail / of).clamp(0.0, 1.0)).round(), 4.0), col::CREAM);
@@ -77,7 +83,7 @@ pub fn big(p: &mut Painter, w: f32, b: &Big) -> Rect2 {
     p.rect(r(x + 1.0, y + 1.0, n, 1.0), hex(0xffa08c));
     // Half of it, where something happens.
     p.rect(r(x + (bw / 2.0).floor(), y + 1.0, 1.0, 4.0), fade(col::DARK, 0.5));
-    r(x - 2.0, 5.0, bw + 4.0, 26.0)
+    r(x - 22.0, 3.0, bw + 28.0, 32.0)
 }
 
 /// Under the clock: which floor, and what there is left to do on it.
@@ -87,7 +93,7 @@ pub fn floor(p: &mut Painter, x: f32, y: f32, (name, settled, needed): &(String,
     let w = width(name).max(width(&words)) + 12.0;
     let lh = line_h();
     let h = if words.is_empty() { lh + 6.0 } else { lh * 2.0 + 10.0 };
-    p.boxed(r(x, y, w, h), fade(col::DARK, 0.72), fade(col::DARK, 0.45), 3);
+    plate(p, r(x, y, w, h));
     p.text(x + 6.0, y + 5.0, name, col::GOLD);
     if !words.is_empty() {
         p.text(x + 6.0, y + 4.0 + lh, &words, if free { hex(0xb9ecaa) } else { col::CREAM });
