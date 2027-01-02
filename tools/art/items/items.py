@@ -30,7 +30,7 @@ def ids():
             out["tool"] = [f"{a}_{i}" for a, n in re.findall(r"(\w+?)_1\.\.(?:\w+_)?(\d)", body) for i in range(1, int(n) + 1)]
         else:
             body = re.sub(r"\(.*?\)", "", body)
-            out[kind] = re.findall(r"[a-z][a-z_]*", body.lstrip(": "))
+            out[kind] = re.findall(r"[a-z][a-z_0-9]*", body.lstrip(": "))
     return out
 
 
