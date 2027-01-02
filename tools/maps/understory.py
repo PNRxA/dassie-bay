@@ -1,7 +1,7 @@
 """The rooms that floors of the Understory are made of (content/rooms/understory.json), and their Hedge Hall. See docs/UNDERSTORY.md.
 
 A room is 16 x 12. In the drawings a blank is rock, and the first row is the fourth of the room: above it there is only wall.
-Ground: `.` stone, `,` grass, `;` deep green, `-` path, `~` shallow water. Anything else is a thing (THINGS) or a place: `u` the stairs up
+Ground: `.` stone, `,` grass, `;` deep green, `-` a path long grown over (also deep green: tan animals and orange warnings sink into light cobbles), `~` shallow water. Anything else is a thing (THINGS) or a place: `u` the stairs up
 (the middle of three tiles) and `d` the stairs down (the left one of three), `$` the chest, `x` where creatures may wait. What stands on a tile has the
 ground of its left neighbour. Doorways are cut where a neighbour is: at 7 and 8 above and below, on rows 5 to 7 at the sides."""
 import json
@@ -10,7 +10,7 @@ import numpy as np
 
 from lib import ROOT, WALKABLE, Map, load_solids
 
-GROUND = {" ": " ", ".": "c", ",": "g", ";": "j", "-": "p", "~": "w"}
+GROUND = {" ": " ", ".": "c", ",": "g", ";": "j", "-": "j", "~": "w"}
 THINGS = {"P": "cloister_pillar", "B": "cloister_pillar_broken", "U": "fern_urn", "R": "great_root", "H": "hedge_block", "M": "mossy_bench", "O": "boulder_mossy",
           "f": "fern_clump", "t": "tall_grass", "o": "flower_patch", "s": "glow_shroom", "m": "moss_patch", "r": "mushroom_ring", "L": "light_shaft", "l": "lily_pads",
           "T": "cloister_fern", "A": "cloister_arch"}
