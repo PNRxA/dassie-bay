@@ -55,13 +55,17 @@ struct Line {
     /// Steps the server has not answered yet, and hits that were seen in them.
     steps: VecDeque<Sent>,
     hazards: Vec<Hazard>,
+    /// What each creature was last said to be up to.
+    tells: BTreeMap<EntityId, Tell>,
     got: BTreeSet<u32>,
     /// Where creatures were, by tick.
     tracks: BTreeMap<EntityId, BTreeMap<u32, (f32, f32)>>,
-    /// Hits by blow and creature that this client showed, and that the server confirmed.
+    /// Hits by blow and creature: those that this client showed, and those that the server counted.
     shown: BTreeSet<(u32, EntityId)>,
+    counted: BTreeSet<(u32, EntityId)>,
+    /// How many blows were begun here, and there.
     blows: u32,
-    confirmed: u32,
+    there: u32,
     /// Hazards that got us: seen here, and told by the server.
     felt: u32,
     ouch: u32,
@@ -70,8 +74,8 @@ struct Line {
 impl Line {
     fn new(g: &Game, p: PlayerId, rx: Rx, way: (u32, u32), jitter: u32) -> Line {
         let pl = &g.players[&p];
-        Line { p, me: pl.entity, rx, way, jitter, rng: SmallRng::seed_from_u64(5), down: VecDeque::new(), up: VecDeque::new(), seq: 0, f: pl.bout.as_ref().unwrap().f, steps: VecDeque::new(), hazards: vec![], got: BTreeSet::new(),
-            tracks: BTreeMap::new(), shown: BTreeSet::new(), blows: 0, confirmed: 0, felt: 0, ouch: 0 }
+        Line { p, me: pl.entity, rx, way, jitter, rng: SmallRng::seed_from_u64(5), down: VecDeque::new(), up: VecDeque::new(), seq: 0, f: pl.bout.as_ref().unwrap().f, steps: VecDeque::new(), hazards: vec![], tells: BTreeMap::new(), got: BTreeSet::new(),
+            tracks: BTreeMap::new(), shown: BTreeSet::new(), counted: BTreeSet::new(), blows: 0, there: 0, felt: 0, ouch: 0 }
     }
     fn seen(&self, now: u32) -> u32 { now.saturating_sub(self.way.0 + self.jitter + 3) }
     fn late<T>(rng: &mut SmallRng, q: &mut VecDeque<(u32, T)>, now: u32, way: u32, jitter: u32, m: T) {
@@ -87,16 +91,20 @@ impl Line {
 
     /// One tick of both sides. `play` says what the hands do, given what is on the screen.
     fn tick(&mut self, g: &mut Game, play: &mut dyn FnMut(&Line, &Zone, u32) -> (MoveInput, Act)) {
+        let was = bout(g, self.p).f.blows;
         run(g, 1);
         let now = g.tick as u32;
-        for m in drain(&mut self.rx) { Self::late(&mut self.rng, &mut self.down, now, self.way.0, self.jitter, m); }
+        self.there += bout(g, self.p).f.blows.wrapping_sub(was) as u32;
+        for m in drain(&mut self.rx) {
+            if let ServerMsg::Bout(BoutMsg::Hit { by, foe, .. }) = &m && *by == self.me { self.counted.insert((self.there, *foe)); }
+            Self::late(&mut self.rng, &mut self.down, now, self.way.0, self.jitter, m);
+        }
         let zone = zone_of(g, self.p);
         let (z, caps) = (&g.zones[&zone], g.players[&self.p].caps);
         while self.down.front().is_some_and(|m| m.0 <= now) {
             match self.down.pop_front().unwrap().1 {
-                ServerMsg::Bout(BoutMsg::Tell(t)) => self.hazards.extend(t.hazards),
+                ServerMsg::Bout(BoutMsg::Tell(t)) => { self.hazards.extend(&t.hazards); self.tells.insert(t.foe, t); }
                 ServerMsg::Bout(BoutMsg::Void { hazards, .. }) => self.hazards.retain(|h| !hazards.contains(&h.id)),
-                ServerMsg::Bout(BoutMsg::Hit { by, .. }) if by == self.me => self.confirmed += 1,
                 ServerMsg::Bout(BoutMsg::Ouch { who, .. }) if who == self.me => self.ouch += 1,
                 ServerMsg::EnterZone(z) => for e in z.entities { self.tracks.entry(e.id).or_default().insert(now, (e.x, e.y)); },
                 ServerMsg::EntityEnter(e) => { self.tracks.entry(e.id).or_default().insert(now, (e.x, e.y)); }
@@ -112,24 +120,28 @@ impl Line {
         self.seq += 1;
         input.seq = self.seq;
         let seen = self.seen(now);
-        let before = self.f;
-        let mut i = (input, deed(g.c, &g.players[&self.p].save.inventory, act), sticky(&self.hazards, seen, &self.f.body), None);
+        let mut i = (input, deed(g.c, &g.players[&self.p].save.inventory, act), sticky(z.template, &self.hazards, seen, &self.f.body), None);
         self.f = Self::step(z, &caps, self.f, &i);
-        if self.f.swung(&before) { self.blows += 1; }
-        if !self.f.untouchable() && let Some(h) = self.hazards.iter().find(|h| !h.slow && !self.got.contains(&h.id) && h.touches(seen, &self.f.body)) {
+        if !self.f.untouchable() && let Some(h) = self.hazards.iter().find(|h| !h.slow && !self.got.contains(&h.id) && h.touches(z.template, seen, &self.f.body)) {
             self.got.insert(h.id);
             self.felt += 1;
             i.3 = Some((h.pushes(seen, &self.f.body), h.knock));
             self.f.struck(h.pushes(seen, &self.f.body), h.knock);
         }
+        // As on the server, whose count this goes on from: a step that was taken back takes its blow with it.
+        self.blows = self.blows.wrapping_add_signed((self.f.blows.wrapping_sub(self.blows as u8) as i8).into());
         let kit = Kit::of(g.c, Species::Seal);
         if let Some((b, Phase::Active)) = self.f.blow(&kit) {
             for (id, t) in &self.tracks {
                 let (Some(a), Some(b2)) = (t.range(..=seen).next_back(), t.range(seen..).next()) else { continue };
-                let k = if a.0 == b2.0 { 0.0 } else { (seen - a.0) as f32 / (b2.0 - a.0) as f32 };
-                let at = (a.1.0 + (b2.1.0 - a.1.0) * k, a.1.1 + (b2.1.1 - a.1.1) * k);
-                let size = match g.zones[&zone].entities.get(id).map(|e| &e.kind) { Some(EntityKind::Foe { id, .. }) => g.c.foes[id].size, _ => continue };
-                if b.shape.touches((self.f.body.x, self.f.body.y), self.f.heading(), at, size) { self.shown.insert((self.blows, *id)); }
+                let at = between((*a.0, *a.1), (*b2.0, *b2.1), seen);
+                let def = match g.zones[&zone].entities.get(id).map(|e| &e.kind) { Some(EntityKind::Foe { id, .. }) => &g.c.foes[id], _ => continue };
+                if !b.lands(z.template, &self.f, at, def.size) || !self.shown.insert((self.blows, *id)) { continue; }
+                // What it was about to do is off, here as there.
+                let Some(t) = self.tells.get(id).filter(|t| (t.from..t.strike).contains(&seen)) else { continue };
+                let stance = Stance { dir: t.dir, guarded: def.guard.as_ref().is_some_and(|g| g.always), winding: true, soft: 1.0 };
+                let n = harm(kit.weapon(self.f.weapon).unwrap(), self.f.tier, b, def, &stance, (self.f.body.x, self.f.body.y), at);
+                if b.breaks(def.weight, n, true) { self.hazards.retain(|h| !t.hazards.iter().any(|o| o.id == h.id)); }
             }
         }
         self.steps.push_back(i);
@@ -146,7 +158,7 @@ fn wary(l: &Line, z: &Zone, now: u32, going: &mut (i8, i8)) -> (MoveInput, Act) 
         let mut f = l.f;
         (1..=ticks).find(|i| {
             f = step_bout(z.template, &z.blocked, &MoveCaps::default(), &kit, f, &MoveInput { dx, dy, run: true, seq: 0 }, if *i == 1 { deed } else { Deed::None }, false);
-            !f.untouchable() && l.hazards.iter().any(|h| !h.slow && h.touches(seen + i - 1, &f.body))
+            !f.untouchable() && l.hazards.iter().any(|h| !h.slow && h.touches(z.template, seen + i - 1, &f.body))
         }).unwrap_or(99)
     };
     if hurts(Deed::None, (0, 0), 30) == 99 { *going = (0, 0); }
@@ -201,19 +213,24 @@ fn whoever_stands_there_is_hit_as_their_screen_says() {
     }
 }
 
+/// Every blow that touched on the screen counts, and no other does: no tolerance, over any line.
 #[test]
 fn what_looked_like_a_hit_is_one() {
-    for (way, jitter) in LINES {
-        for (weapon, foe) in [("broom_1", "dust_bunny"), ("umbrella_1", "odd_sock"), ("sword_1", "dewlap")] {
+    for at in PLACES {
+        let foes: BTreeSet<&Id> = place(at).quarters.iter().flat_map(|q| q.foes.iter().map(|f| &f.0).chain([&q.boss])).collect();
+        for (foe, weapon, (way, jitter)) in foes.iter().flat_map(|f| ["broom_1", "umbrella_1", "sword_1"].map(|w| (*f, w))).flat_map(|(f, w)| LINES.map(|l| (f, w, l))) {
             let mut g = bay();
-            let (p, rx) = visitor(&mut g, "Ada", "muddle");
+            let (p, rx) = visitor(&mut g, "Ada", at);
             let slot = slot_of(&mut g, p, weapon);
             dispatch(&mut g, p, ClientMsg::Below(BelowMsg::Knocks(Knocks::Feathers)));
-            assert!(go(&mut g, p, place("muddle"), 5));
-            let at = g.players[&p].body;
-            let id = only(&mut g, p, foe, (at.x + 3.0, at.y + 3.0));
+            assert!(go(&mut g, p, place(at), 5));
+            let b = g.players[&p].body;
+            let id = only(&mut g, p, foe, (b.x + 3.0, b.y + 3.0));
             let mut l = Line::new(&g, p, rx, way, jitter);
-            for _ in 0..30 * 60 {
+            let mut ticks = 0;
+            while l.shown.len() < 60 {
+                ticks += 1;
+                assert!(ticks < 30 * 600, "{weapon}, {foe}, {way:?}: only {} hits", l.shown.len());
                 l.tick(&mut g, &mut |l, _, now| {
                     let Some(at) = l.tracks.get(&id).and_then(|t| t.range(..=l.seen(now)).next_back()).map(|t| *t.1) else { return Default::default() };
                     let (x, y) = (at.0 - l.f.body.x, at.1 - l.f.body.y);
@@ -222,11 +239,15 @@ fn what_looked_like_a_hit_is_one() {
                     let input = if d > 1.2 { MoveInput { dx, dy, run: true, ..Default::default() } } else { Default::default() };
                     (input, if d < 1.9 { Act::Swing { slot, dx, dy } } else { Act::None })
                 });
-                // It never tires.
+                // It never tires, and stays what it is.
                 if let Some(f) = floor(&mut g, p).foes.get_mut(&id) { (f.points, f.of) = (9999, 9999); }
             }
-            let shown = l.shown.len() as u32;
-            assert!(shown >= 60 && l.confirmed + shown.div_ceil(100) + 1 >= shown, "{weapon} at {way:?}: {shown} shown, {} counted", l.confirmed);
+            // The blow that is on its way.
+            let done = l.there.min(l.blows).saturating_sub(1);
+            let of = |s: &BTreeSet<(u32, EntityId)>| s.iter().filter(|h| h.0 <= done && h.1 == id).map(|h| h.0).collect::<BTreeSet<u32>>();
+            let (shown, counted) = (of(&l.shown), of(&l.counted));
+            assert_eq!(shown, counted, "{weapon}, {foe}, {way:?}");
+            assert!(shown.len() >= 50);
         }
     }
 }
@@ -453,7 +474,7 @@ fn strike(g: &mut Game, p: PlayerId, id: EntityId, weapon: &str, combo: u8, from
     let w = g.c.bouts.keys().position(|w| w == weapon).unwrap() as u8;
     let f = Fighter { weapon: w, tier: 1, combo, ..Fighter::new(Body { x: from.0, y: from.1, ..Default::default() }, 10) };
     let (fl, z) = (g.below.floors.get_mut(&zone).unwrap(), &g.zones[&zone]);
-    let st = *fl.foes[&id].at(now).unwrap();
+    let st = fl.foes[&id].shown(now).unwrap();
     fl.hit(z, now, (p, me), &kit, &f, &kit.weapon(w).unwrap().blows[combo as usize], id, st);
     fl.say.iter().map(|m| m.1.clone()).collect()
 }
@@ -521,7 +542,7 @@ fn a_puffcap_goes_off_behind_itself() {
     let t = m.iter().find_map(|m| if let BoutMsg::Tell(t) = m { Some(t.clone()) } else { None }).unwrap();
     assert!(t.strike <= g.tick as u32 + 1 && t.hazards.len() == 1);
     let h = t.hazards[0];
-    assert!(h.y > 10.0 && (h.from..h.to).all(|k| !h.touches(k, &from)) && h.to - h.from == 60);
+    assert!(h.y > 10.0 && (h.from..h.to).all(|k| !h.touches(g.zones[&zone_of(&g, p)].template, k, &from)) && h.to - h.from == 60);
 }
 
 #[test]
@@ -660,4 +681,41 @@ fn they_find_their_way_to_whoever_they_are_after() {
             assert!(t.foe == id && g.tick < 400, "{at} {day} {n}: {foe} took {} ticks", g.tick);
         }
     }
+}
+
+/// Arena of a floor, with a wall of one tile put between two open spots, a gap at its end.
+fn thin_wall() -> WorldMap {
+    let rows: Vec<String> = (0..14).map(|y| (0..20).map(|x| if x == 0 || y == 0 || x == 19 || y == 13 || x == 10 && y < 9 { 'W' } else { 'F' }).collect()).collect();
+    WorldMap::from_json(serde_json::json!({"id": "r", "name": "", "width": 20, "height": 14, "ground": rows, "objects": [], "spots": {}}).to_string().as_bytes()).unwrap()
+}
+
+/// No blow of any weapon and no strike of any creature goes through a wall, and each of them does where there is none.
+#[test]
+fn nothing_strikes_through_a_wall() {
+    let (m, c) = (thin_wall(), content());
+    let (west, east) = ((9.7, 4.5), (11.3, 4.5));
+    for blow in c.bouts.values().flat_map(|w| &w.blows) {
+        let f = |x: f32| Fighter { dir: (127, 0), ..Fighter::new(Body { x, y: west.1, ..Default::default() }, 10) };
+        for size in [0.3, 0.5, 0.9, 1.3] {
+            assert!(!blow.lands(&m, &f(west.0), east, size), "{:?}", blow.fx);
+            assert!(!blow.shape.touches(west, (1.0, 0.0), east, size) || blow.lands(&m, &f(2.0), (3.6, 4.5), size));
+        }
+    }
+    let mut met = 0;
+    for (foe, mv) in c.foes.values().flat_map(|f| f.moves.iter().map(move |m| (f, m))) {
+        // It stands to the west, looks east, and is after somebody just behind the wall.
+        let way = mv.way(west, (1.0, 0.0), east, |x, y| airy(&m, x, y));
+        for h in mv.hazards(west, (1.0, 0.0), east, 100, (way.0, way.1)) {
+            // What comes down on a spot is where it is: nothing is between it and whoever stands there.
+            if (h.x, h.y) == east { continue; }
+            let end = (h.from..h.to).find(|t| { let p = h.at(*t as f64); !airy(&m, p.0, p.1) }).unwrap_or(h.to);
+            for (x, y) in (0..40).flat_map(|i| (0..30).map(move |j| (11.01 + i as f32 * 0.1, 3.0 + j as f32 * 0.1))) {
+                let b = Body { x, y, ..Default::default() };
+                let bare = (h.from..end).any(|t| h.shape_at(t as f64).touches(h.at(t as f64), h.dir, (x, y), PLAYER_SIZE));
+                met += bare as u32;
+                assert!(!(h.from..end).any(|t| h.touches(&m, t, &b)), "{} {} at {x} {y}", foe.id, mv.id);
+            }
+        }
+    }
+    assert!(met > 100, "some would have, {met}");
 }

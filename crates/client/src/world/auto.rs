@@ -103,8 +103,8 @@ impl World {
         if f.act == ActState::Sat { return None; }
         let me = v2(f.body.x, f.body.y);
         let stick = |d: Vector2| { let d = if d.length() > 0.01 { d.normalized() * 127.0 } else { d }; (d.x as i8, d.y as i8) };
-        if !self.bout.clumsy && let Some(away) = self.bout.danger(me, seen, 9) {
-            let d = stick([0.0, 0.9, -0.9, 1.6, -1.6, 2.4, -2.4, 3.1].into_iter().map(|a| away.rotated(a)).find(|d| { let q = me + *d * 2.3; self.bout.danger(q, seen, 12).is_none() && self.map.is_some_and(|m| passable(m, &self.blocked, &s.caps, q.x.floor() as i32, q.y.floor() as i32)) }).unwrap_or(away));
+        if !self.bout.clumsy && let Some(map) = self.map && let Some(away) = self.bout.danger(map, me, seen, 9) {
+            let d = stick([0.0, 0.9, -0.9, 1.6, -1.6, 2.4, -2.4, 3.1].into_iter().map(|a| away.rotated(a)).find(|d| { let q = me + *d * 2.3; self.bout.danger(map, q, seen, 12).is_none() && self.map.is_some_and(|m| passable(m, &self.blocked, &s.caps, q.x.floor() as i32, q.y.floor() as i32)) }).unwrap_or(away));
             return Some((d, if f.hop_in == 0 && !f.untouchable() { Act::Hop { dx: d.0, dy: d.1 } } else { Act::None }));
         }
         // Somebody sits there.

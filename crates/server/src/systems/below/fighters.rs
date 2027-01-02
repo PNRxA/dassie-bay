@@ -102,7 +102,7 @@ fn advance(g: &mut Game, p: PlayerId, s: Step) {
     b.heard = now;
     let before = b.f;
     b.f.body = pl.body;
-    let slow = sticky(fl.hazards.iter().map(|h| &h.h), b.seen, &b.f.body);
+    let slow = sticky(z.template, fl.hazards.iter().map(|h| &h.h), b.seen, &b.f.body);
     b.f = step_bout(z.template, &z.blocked, &pl.caps, &kit, b.f, &s.input, deed(c, &pl.save.inventory, s.act), slow);
     if b.f.swung(&before) {
         b.struck.clear();
@@ -116,7 +116,7 @@ fn advance(g: &mut Game, p: PlayerId, s: Step) {
     'ticks: for t in first..=b.seen {
         if b.f.untouchable() { break; }
         for h in &mut fl.hazards {
-            if h.h.slow || h.got.contains(&p) || !h.h.touches(t, &b.f.body) { continue; }
+            if h.h.slow || h.got.contains(&p) || !h.h.touches(z.template, t, &b.f.body) { continue; }
             h.got.push(p);
             let halves = pl.save.below.knocks.takes(h.h.halves).min(b.f.halves);
             let d = h.h.pushes(t, &b.f.body);
@@ -135,9 +135,8 @@ fn advance(g: &mut Game, p: PlayerId, s: Step) {
     pl.body = b.f.body;
 
     if let Some((blow, Phase::Active)) = b.f.blow(&kit) {
-        let (at, d, shape) = ((b.f.body.x, b.f.body.y), b.f.heading(), blow.shape.grown(GOODWILL));
         let hits: Vec<(EntityId, Stand)> = fl.foes.iter().filter(|(id, f)| f.there() && !b.struck.contains(id))
-            .filter_map(|(id, f)| f.at(b.seen).filter(|s| shape.touches(at, d, (s.x, s.y), f.def.size)).map(|s| (*id, *s))).collect();
+            .filter_map(|(id, f)| f.shown(b.seen).filter(|s| blow.lands(z.template, &b.f, (s.x, s.y), f.def.size)).map(|s| (*id, s))).collect();
         for (id, stand) in hits {
             b.struck.push(id);
             fl.hit(z, tick, (p, me), &kit, &b.f, blow, id, stand);

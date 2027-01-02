@@ -43,10 +43,10 @@ impl Boxer {
     pub fn reset(&mut self, body: Body, halves: u8) { *self = Boxer { f: Fighter::new(body, halves), ..Default::default() }; self.before = self.f; }
     /// One step. What hits us is felt at once; the hearts it costs are the server's to take.
     fn go(ring: &Ring, f: Fighter, s: &Sent, hit: &mut BTreeMap<u32, u32>) -> (Fighter, Option<u32>) {
-        let slow = sticky(ring.hazards, s.seen, &f.body);
+        let slow = sticky(ring.map, ring.hazards, s.seen, &f.body);
         let mut n = step_bout(ring.map, ring.blocked, ring.caps, &ring.kit, f, &s.input, s.deed, slow);
         if n.untouchable() { return (n, None); }
-        let Some((t, h)) = (s.from..=s.seen).find_map(|t| ring.hazards.iter().find(|h| !h.slow && !hit.contains_key(&h.id) && h.touches(t, &n.body)).map(|h| (t, h))) else { return (n, None) };
+        let Some((t, h)) = (s.from..=s.seen).find_map(|t| ring.hazards.iter().find(|h| !h.slow && !hit.contains_key(&h.id) && h.touches(ring.map, t, &n.body)).map(|h| (t, h))) else { return (n, None) };
         hit.insert(h.id, s.input.seq);
         // Nobody is sat down before the server has counted.
         let halves = std::mem::replace(&mut n.halves, 1);
@@ -232,9 +232,9 @@ impl Bout {
     fn knock(&mut self, now: f64, px: f32) { if self.shake.is_none_or(|(s, p)| now - s > 0.12 || p <= px) { self.shake = Some((now, px)); } }
     /// Is anything about to happen to somebody who stands there, within so many ticks?
     #[cfg(debug_assertions)]
-    pub fn danger(&self, at: Vector2, tick: u32, ahead: u32) -> Option<Vector2> {
+    pub fn danger(&self, map: &WorldMap, at: Vector2, tick: u32, ahead: u32) -> Option<Vector2> {
         let b = Body { x: at.x, y: at.y, ..Default::default() };
-        self.hots.iter().filter(|h| !h.h.slow).find_map(|h| (tick..=tick + ahead).find(|t| h.h.touches(*t, &b)).map(|t| vec(h.h.pushes(t, &b))))
+        self.hots.iter().filter(|h| !h.h.slow).find_map(|h| (tick..=tick + ahead).find(|t| h.h.touches(map, *t, &b)).map(|t| vec(h.h.pushes(t, &b))))
     }
 }
 
@@ -344,7 +344,7 @@ impl World {
         if f.swung(&before) { self.bout.reached.clear(); }
         if f.ate(&before) { self.fx.play(Fx::Eat, px); self.audio.at("eat", px, 0.7); }
         if hit.is_some() { self.felt(px); }
-        self.land(s, &kit, &f, &before);
+        self.land(map, s, &kit, &f, &before);
         // Let go of whoever we were helping.
         if self.bout.help.is_some() && !self.helping_on(input) { self.bout.help = None; self.out.push(ClientMsg::Below(BelowMsg::HelpUp(None))); }
     }
@@ -355,14 +355,16 @@ impl World {
     }
 
     /// Our blow, as far as it has got: whoever it touches feels it now.
-    fn land(&mut self, s: &ClientState, kit: &Kit, f: &Fighter, before: &Fighter) {
+    fn land(&mut self, map: &WorldMap, s: &ClientState, kit: &Kit, f: &Fighter, before: &Fighter) {
         let Some((b, Phase::Active)) = f.blow(kit) else { return };
         let Some(w) = kit.weapon(f.weapon) else { return };
         let from = (f.body.x, f.body.y);
         if !matches!(before.blow(kit), Some((_, Phase::Active))) || f.swung(before) { self.audio.at(&b.sound, vec(from) * PX, 0.55); }
         let seen = self.seen();
+        // Where they are in the very tick that the server is told, not in between two: it asks the same question of the same places.
+        for (id, v) in &mut self.bout.foes { if let Some(k) = self.tracks.get_mut(id) { let p = k.sample(seen as f64 * TICK_DT as f64); v.at = v2(p.x, p.y); } }
         let touched: Vec<EntityId> = self.bout.foes.iter().filter(|(id, v)| s.entities.contains_key(id) && !self.bout.reached.contains(id) && v.last.is_none() && v.left > 0
-            && v.def.is_some_and(|d| b.shape.touches(from, f.heading(), (v.at.x, v.at.y), d.size))).map(|(id, _)| *id).collect();
+            && v.def.is_some_and(|d| b.lands(map, f, (v.at.x, v.at.y), d.size))).map(|(id, _)| *id).collect();
         for id in touched {
             self.bout.reached.insert(id);
             let Some(v) = self.bout.foes.get(&id) else { continue };
@@ -370,12 +372,14 @@ impl World {
             let stance = v.stance(d, seen);
             let n = harm(w, f.tier, b, d, &stance, from, (v.at.x, v.at.y));
             // The same rules as the server's: what lets itself be interrupted, and what stands firm in the middle of something.
-            let broke = n > 0 && n < v.left && stance.winding && match d.weight { Weight::Light => true, Weight::Heavy => b.heavy, Weight::Still => false };
+            let broke = n < v.left && b.breaks(d.weight, n, stance.winding);
             let kind = if n == 0 { HitKind::Tink } else if n >= v.left { HitKind::Last } else if broke { HitKind::Broke } else { HitKind::Hit };
             let busy = v.tell.as_ref().is_some_and(|t| (t.from..t.rest).contains(&seen));
             let light = match d.weight { _ if n == 0 || busy && matches!(kind, HitKind::Hit) => 0.0, Weight::Light => 1.0, Weight::Heavy => 0.35, Weight::Still => 0.0 };
             let away = { let q = v.at - vec(from); if q.length() < 0.05 { vec(f.heading()) } else { q.normalized() } };
             let push = away * b.knock * kit.shove * light;
+            // What it was about to do is off. The server says the same later.
+            if broke || n >= v.left { self.bout.hots.retain(|h| h.foe != id); }
             self.thump(id, kind, n, push, b.heavy, true);
         }
     }

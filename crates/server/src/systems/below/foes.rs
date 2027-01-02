@@ -125,7 +125,7 @@ fn far(a: At, b: At) -> f32 { (a.0 - b.0).hypot(a.1 - b.1) }
 fn towards(a: At, b: At) -> At { let d = far(a, b); if d < 1e-3 { (0.0, 1.0) } else { ((b.0 - a.0) / d, (b.1 - a.1) / d) } }
 
 /// Can something fly here?
-fn air(z: &Zone, x: f32, y: f32) -> bool { !matches!(z.template.terrain(x.floor() as i32, y.floor() as i32), Terrain::Void | Terrain::Wall | Terrain::Cliff) }
+fn air(z: &Zone, x: f32, y: f32) -> bool { airy(z.template, x, y) }
 fn ground(z: &Zone, x: f32, y: f32) -> bool { passable(z.template, &z.blocked, &MoveCaps::default(), x.floor() as i32, y.floor() as i32) }
 fn can(z: &Zone, flies: bool, x: f32, y: f32) -> bool { if flies { air(z, x, y) } else { ground(z, x, y) } }
 /// Nothing in the way between two points.
@@ -158,7 +158,17 @@ impl Foe {
     pub fn awake(&self) -> bool { self.there() && !matches!(self.mind, Mind::Doze) }
     /// Came out of another, and is no more than a part of it.
     pub fn is_part(&self, id: EntityId) -> bool { self.root != id }
-    pub fn at(&self, tick: u32) -> Option<&Stand> { self.track.get(tick as usize % TRACK).filter(|s| s.tick == tick && tick > 0) }
+    fn at(&self, tick: u32) -> Option<&Stand> { self.track.get(tick as usize % TRACK).filter(|s| s.tick == tick && tick > 0) }
+    /// How a player who sees this tick sees it. Screens get a place with every snapshot and draw a line between two, so it is on that
+    /// line for them, and not where it was for us: as it starts to run that is most of a tile's quarter away.
+    pub fn shown(&self, tick: u32) -> Option<Stand> {
+        let s = *self.at(tick)?;
+        let every = SNAPSHOT_EVERY as u32;
+        let t0 = tick - tick % every;
+        let (Some(a), Some(b)) = (self.at(t0), self.at(t0 + every)) else { return Some(s) };
+        let (x, y) = between((t0, (a.x, a.y)), (t0 + every, (b.x, b.y)), tick);
+        Some(Stand { x, y, ..s })
+    }
     /// Until when it sees stars.
     pub fn dizzy(&self) -> Option<u32> { match self.mind { Mind::Dizzy(t) => Some(t), _ => None } }
 
@@ -383,7 +393,7 @@ impl Floor {
         f.points = f.points.saturating_sub(n);
         let last = f.points == 0;
         let same = matches!(f.mind, Mind::Move(m) if m.no == st.no);
-        let broke = n > 0 && !last && st.stance.winding && same && match f.def.weight { Weight::Light => true, Weight::Heavy => blow.heavy, Weight::Still => false };
+        let broke = !last && same && blow.breaks(f.def.weight, n, st.stance.winding);
         let half = !last && !f.half && f.points <= f.of / 2 && f.def.half.is_some();
         // In the middle of a strike nothing moves it.
         let firm = f.busy(now) && !broke && !last;
@@ -424,7 +434,8 @@ impl Floor {
         self.moves += 1;
         f.dir = (-away.0, -away.1);
         f.mind = Mind::Move(Going { no: self.moves, mv, strike, rest, over, from: at, to: at, ticks: 0, wall: false });
-        self.tell(z, Tell { foe: id, mv: mv as u8, from: now, strike, rest, over, dir: away, hazards });
+        // Nothing winds up here, so there is nothing to interrupt.
+        self.tell(z, Tell { foe: id, mv: mv as u8, from: strike, strike, rest, over, dir: away, hazards });
     }
 
     /// A settled creature goes: what it was, who had a part in it, and whether it was the last of what it came out of.

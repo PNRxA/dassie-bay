@@ -93,8 +93,6 @@ pub const HELP_TICKS: u32 = 45;
 pub const HELP_REACH: f32 = 1.8;
 /// How big a player is for a hazard: a circle round the feet.
 pub const PLAYER_SIZE: f32 = 0.3;
-/// Tiles that the server is more generous than the picture when it asks whether a blow landed.
-pub const GOODWILL: f32 = 0.25;
 /// Ticks: `seen` is at most this far behind the server.
 pub const SEEN_MAX: u32 = 18;
 /// Hearts that everybody has, in halves.
@@ -297,6 +295,53 @@ impl Shape {
     }
 }
 
+/// Is there air over this spot? Walls end what flies, what is swung and what hurts. Furniture, water and holes do not.
+pub fn airy(map: &WorldMap, x: f32, y: f32) -> bool { open((map, x.floor() as i32, y.floor() as i32)) }
+fn open((map, x, y): (&WorldMap, i32, i32)) -> bool { !matches!(map.terrain(x, y), Terrain::Void | Terrain::Wall | Terrain::Cliff) }
+
+/// Does a straight line between two spots stay out of walls? Not between two that touch at a corner either.
+fn unwalled(map: &WorldMap, a: (f32, f32), b: (f32, f32)) -> bool {
+    let (x, y) = (b.0 - a.0, b.1 - a.1);
+    let n = ((x * x + y * y).sqrt() / 0.1).ceil().max(1.0) as u32;
+    let cell = |i: u32| { let t = i as f32 / n as f32; ((a.0 + x * t).floor() as i32, (a.1 + y * t).floor() as i32) };
+    let mut was = cell(0);
+    (0..=n).all(|i| {
+        let c = cell(i);
+        let ok = open((map, c.0, c.1)) && (c.0 == was.0 || c.1 == was.1 || open((map, c.0, was.1)) || open((map, was.0, c.1)));
+        was = c;
+        ok
+    })
+}
+
+/// Is there no wall between a spot and somebody of `size` round `at`? It is enough that a shoulder of one sees a shoulder of the
+/// other round the corner, so that nobody is out of reach whom one can see. Shoulders count only on their own side of a wall.
+pub fn in_the_open(map: &WorldMap, from: (f32, f32), at: (f32, f32), size: f32) -> bool {
+    if unwalled(map, from, at) { return true; }
+    let d = unit(at.0 - from.0, at.1 - from.1);
+    let sides = |p: (f32, f32), r: f32| [p, (p.0 - d.1 * r, p.1 + d.0 * r), (p.0 + d.1 * r, p.1 - d.0 * r)].map(|s| (s, unwalled(map, p, s)));
+    let theirs = sides(at, (size * 0.8).min(0.9));
+    sides(from, PLAYER_SIZE * 0.8).iter().any(|(a, ok)| *ok && theirs.iter().any(|(b, ok)| *ok && unwalled(map, *a, *b)))
+}
+
+impl Blow {
+    /// Does it interrupt a creature of this weight, that it costs `harm` points while it winds up? Then what it was about to do does not
+    /// happen, and nobody is hurt by it: not on the screen of whoever struck it either, before the server says so.
+    pub fn breaks(&self, weight: Weight, harm: u32, winding: bool) -> bool { harm > 0 && winding && match weight { Weight::Light => true, Weight::Heavy => self.heavy, Weight::Still => false } }
+    /// Does this blow of theirs touch somebody of `size` round `at`? The one question for client and server, without any goodwill:
+    /// both ask it of the same step and of the same picture (`between`), so what one sees is what counts.
+    pub fn lands(&self, map: &WorldMap, f: &Fighter, at: (f32, f32), size: f32) -> bool {
+        let from = (f.body.x, f.body.y);
+        self.shape.touches(from, f.heading(), at, size) && in_the_open(map, from, at, size)
+    }
+}
+
+/// Where something is seen in a tick between two snapshots: on the straight line from one to the other.
+pub fn between((t0, a): (u32, (f32, f32)), (t1, b): (u32, (f32, f32)), t: u32) -> (f32, f32) {
+    if t <= t0 || t1 <= t0 { return a; }
+    let k = ((t - t0) as f32 / (t1 - t0) as f32).min(1.0);
+    (a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k)
+}
+
 /// Something that hurts whoever it touches, from one tick to another (`to` is the first tick it is gone), announced as the
 /// creature winds up. Every player is judged by it when their own `seen` passes its ticks, and it gets each of them once.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -328,9 +373,11 @@ impl Hazard {
     pub fn at(&self, tick: f64) -> (f32, f32) { let s = self.age(tick); (self.x + self.vx * s, self.y + self.vy * s) }
     pub fn shape_at(&self, tick: f64) -> Shape { if self.grow == 0.0 { self.shape } else { self.shape.grown(self.grow * self.age(tick)) } }
     fn age(&self, tick: f64) -> f32 { ((tick - self.from as f64).max(0.0) as f32) * TICK_DT }
-    /// Does it touch a player who stands there in this tick?
-    pub fn touches(&self, tick: u32, body: &Body) -> bool {
-        self.on(tick) && self.shape_at(tick as f64).touches(self.at(tick as f64), self.dir, (body.x, body.y), PLAYER_SIZE)
+    /// Does it touch a player who stands there in this tick? Walls keep it off.
+    pub fn touches(&self, map: &WorldMap, tick: u32, body: &Body) -> bool {
+        if !self.on(tick) { return false; }
+        let (from, at) = (self.at(tick as f64), (body.x, body.y));
+        self.shape_at(tick as f64).touches(from, self.dir, at, PLAYER_SIZE) && in_the_open(map, from, at, PLAYER_SIZE)
     }
     /// Where it pushes whoever stands there.
     pub fn pushes(&self, tick: u32, body: &Body) -> (f32, f32) {
@@ -342,7 +389,7 @@ impl Hazard {
 }
 
 /// Is somebody who stands there in this tick slowed down? For `step_bout`, with `seen` as the tick.
-pub fn sticky<'a>(hazards: impl IntoIterator<Item = &'a Hazard>, seen: u32, body: &Body) -> bool { hazards.into_iter().any(|h| h.slow && h.touches(seen, body)) }
+pub fn sticky<'a>(map: &WorldMap, hazards: impl IntoIterator<Item = &'a Hazard>, seen: u32, body: &Body) -> bool { hazards.into_iter().any(|h| h.slow && h.touches(map, seen, body)) }
 
 /// How a player would like it, asked once by whoever keeps the door, and theirs to change at any time.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -465,6 +512,26 @@ mod tests {
         let ring = Shape::Ring { radius: 2.0, width: 0.4 };
         assert!(hits(ring, 0.0, 2.3) && !hits(ring, 0.0, 1.0) && !hits(ring, 0.0, 2.5));
         assert!(hits(ring.grown(1.0), 0.0, 3.0));
+    }
+
+    /// A wall of one tile stops everything, and round a corner whoever one can see can be reached.
+    #[test]
+    fn walls_stop_blows_and_corners_do_not_cheat() {
+        // A wall at x = 10 down to y = 8, and two blocks that touch at a corner.
+        let rows: Vec<String> = (0..16).map(|y| (0..30).map(|x| if x == 0 || y == 0 || x == 29 || y == 15 || x == 10 && y < 9 || (x, y) == (20, 5) || (x, y) == (21, 6) { 'W' } else { 'F' }).collect()).collect();
+        let m = WorldMap::from_json(serde_json::json!({"id": "r", "name": "", "width": 30, "height": 16, "ground": rows, "objects": [], "spots": {}}).to_string().as_bytes()).unwrap();
+        // From anywhere on one side to anywhere on the other, as close as bodies come, however big.
+        for (a, b, size) in (0..40).flat_map(|i| (0..40).flat_map(move |j| [0.2, 0.5, 1.3].map(|s| (1.5 + i as f32 * 0.13, 1.5 + j as f32 * 0.13, s)))) {
+            assert!(!in_the_open(&m, (9.99, a), (11.01, b), size) && !in_the_open(&m, (11.01, a), (9.99, b), size), "{a} {b}");
+        }
+        assert!(!in_the_open(&m, (20.9, 6.1), (21.1, 5.9), 0.3) && !in_the_open(&m, (20.5, 6.5), (21.5, 5.5), 0.3), "not through where two corners meet");
+        // At the end of the wall: a shoulder that shows is enough. Its middle is hidden.
+        let (me, foe) = ((9.5, 9.1), (11.4, 8.75));
+        assert!(!unwalled(&m, me, foe) && in_the_open(&m, me, foe, 0.5));
+        assert!(!in_the_open(&m, me, (11.4, 7.0), 0.5), "but not well behind it");
+        // Along a wall, pressed against it, nothing is in the way.
+        for y in [1.05, 4.0, 8.5] { assert!(in_the_open(&m, (9.95, y), (9.95, y + 1.5), 0.5) && in_the_open(&m, (9.95, y), (8.0, y + 1.0), 0.5)); }
+        assert!(in_the_open(&m, (9.95, 8.9), (11.05, 9.3), 0.4), "round the corner itself");
     }
 
     #[test]
