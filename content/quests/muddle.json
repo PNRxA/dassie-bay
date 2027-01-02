@@ -4,6 +4,7 @@
   "name": "A Polite Knocking",
   "kind": "side",
   "giver": "bronwyn",
+  "below": true,
   "summary": "Somebody is knocking in Clover Meadow, from underneath, and has lovely manners about it. It can wait as long as you like.",
   "requires": [
    {"type": "quest", "quest": "sticks_and_stones"}
@@ -13,7 +14,7 @@
   "steps": [
    {
     "text": "Find the hatch beside the north road, on the edge of Clover Meadow",
-    "goal": {"type": "visit", "region": "cloakroom"}
+    "goal": {"type": "visit", "region": "door_cloakroom"}
    },
    {
     "text": "Take the broom down the stairs, and put ten lost things in their place",
@@ -37,6 +38,7 @@
   "name": "Six Hats",
   "kind": "side",
   "giver": "bronwyn",
+  "below": true,
   "summary": "On the fifth floor of the Muddle stands a wardrobe that nobody has hung anything in for seven years. It is sitting on six hats.",
   "requires": [
    {"type": "quest", "quest": "a_polite_knocking"}

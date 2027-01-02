@@ -1,4 +1,4 @@
 [
   {"id": "broom_2", "station": "workbench", "inputs": [["copper_bar", 5], ["hardwood", 10], ["lost_button", 12], ["broom_1", 1]], "output": "broom_2", "unlock": {"type": "skill", "skill": "pluck", "level": 2}},
-  {"id": "umbrella_2", "station": "workbench", "inputs": [["copper_bar", 5], ["hardwood", 10], ["lost_button", 12], ["umbrella_1", 1]], "output": "umbrella_2", "unlock": {"type": "skill", "skill": "pluck", "level": 2}}
+  {"id": "umbrella_2", "station": "workbench", "inputs": [["copper_bar", 5], ["hardwood", 10], ["lost_button", 6], ["loose_thread", 6], ["umbrella_1", 1]], "output": "umbrella_2", "unlock": {"type": "skill", "skill": "pluck", "level": 2}}
 ]

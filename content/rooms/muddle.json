@@ -121,7 +121,7 @@
     ],
     "objects": [
       {"kind": "sock_heap", "x": 12, "y": 2},
-      {"kind": "sock_heap", "x": 1, "y": 3},
+      {"kind": "sock_heap", "x": 1, "y": 5},
       {"kind": "sock_heap", "x": 3, "y": 5},
       {"kind": "sock_heap", "x": 5, "y": 5},
       {"kind": "sock_heap", "x": 8, "y": 5},
@@ -322,7 +322,7 @@
     "objects": [
       {"kind": "barrel_obj", "x": 4, "y": 2},
       {"kind": "lamp_obj", "x": 14, "y": 2},
-      {"kind": "barrel_obj", "x": 2, "y": 3},
+      {"kind": "barrel_obj", "x": 4, "y": 3},
       {"kind": "washing_line", "x": 4, "y": 4},
       {"kind": "laundry_basket", "x": 5, "y": 6},
       {"kind": "laundry_basket", "x": 8, "y": 6},
