@@ -48,7 +48,7 @@
       ["parker", "hey friend. mushroom got you. happens to the best of us."]
     ],
     "quarters": [
-      {"id": "cloister", "name": "The Cloister", "floors": [1, 5], "wallpaper": "wall_fern", "flooring": "floor_stone", "music": "understory", "boss_music": "understory_boss", "foes": [["dewlap", 5, 1], ["puffcap", 3, 1], ["figbat", 3, 2], ["bark_beetle", 3, 3]], "packs": [7, 9], "boss": "unmown", "arena": "cloister_arena", "loot": [["dew_bead", 3], ["green_thorn", 2]], "finds": [[{"id": "pane_1", "name": "A Blue Pane"}], [{"id": "pane_2", "name": "A Green Pane"}], [{"id": "pane_3", "name": "Another Blue Pane"}], [{"id": "pane_4", "name": "A Pane with a Hand on It"}], [{"id": "pane_5", "name": "An Orange Pane with a Leaf on It"}]]}
+      {"id": "cloister", "name": "The Cloister", "floors": [1, 5], "wallpaper": "wall_fern", "flooring": "floor_stone", "music": "understory", "boss_music": "understory_boss", "foes": [["dewlap", 5, 1], ["puffcap", 3, 1], ["figbat", 3, 2], ["bark_beetle", 3, 3]], "packs": [7, 9], "boss": "unmown", "arena": "cloister_arena", "loot": [["dew_bead", 3], ["green_thorn", 2]], "finds": [[{"id": "pane_1", "name": "a blue pane"}], [{"id": "pane_2", "name": "a green pane"}], [{"id": "pane_3", "name": "another blue pane"}], [{"id": "pane_4", "name": "a pane with a hand on it"}], [{"id": "pane_5", "name": "an orange pane with a leaf on it"}]]}
     ]
   }
 ]

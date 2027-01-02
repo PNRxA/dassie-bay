@@ -4,6 +4,7 @@
   {"id": "cloister_pillar", "name": "Cloister Pillar", "solid": [1, 1], "interact": {"type": "none"}},
   {"id": "cloister_pillar_broken", "name": "Half a Pillar", "solid": [1, 1], "interact": {"type": "none"}},
   {"id": "cloister_arch", "name": "Cloister Arch", "solid": [0, 0], "interact": {"type": "none"}},
+  {"id": "cloister_fern", "name": "Tree Fern", "solid": [1, 1], "interact": {"type": "none"}},
   {"id": "fern_urn", "name": "Fern Urn", "solid": [1, 1], "interact": {"type": "none"}},
   {"id": "light_shaft", "name": "Daylight", "solid": [0, 0], "interact": {"type": "none"}, "over": true, "light": 2},
   {"id": "great_root", "name": "Great Root", "solid": [3, 1], "interact": {"type": "none"}},

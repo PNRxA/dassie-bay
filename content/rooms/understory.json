@@ -129,7 +129,7 @@
    " cccccjggjcccccc",
    "  ccccjggjcccc  ",
    "                "]},
- {"id": "cloister_grove", "place": "understory", "quarter": "cloister", "door": "c", "wall": "C", "objects": [{"kind": "fern_clump", "x": 14, "y": 4}, {"kind": "fern_tree", "x": 2, "y": 6}, {"kind": "tall_grass", "x": 8, "y": 6}, {"kind": "fern_tree", "x": 14, "y": 6}, {"kind": "fern_clump", "x": 2, "y": 8}, {"kind": "flower_patch", "x": 7, "y": 8}, {"kind": "fern_clump", "x": 14, "y": 8}, {"kind": "fern_tree", "x": 3, "y": 9}, {"kind": "fern_tree", "x": 12, "y": 9}], "up": [4, 3], "down": [11, 3], "chest": [12, 10], "foes": [[4, 6], [11, 6], [5, 9], [13, 9]], "ground": [
+ {"id": "cloister_grove", "place": "understory", "quarter": "cloister", "door": "c", "wall": "C", "objects": [{"kind": "fern_clump", "x": 14, "y": 4}, {"kind": "cloister_fern", "x": 2, "y": 6}, {"kind": "tall_grass", "x": 8, "y": 6}, {"kind": "cloister_fern", "x": 14, "y": 6}, {"kind": "fern_clump", "x": 2, "y": 8}, {"kind": "flower_patch", "x": 7, "y": 8}, {"kind": "fern_clump", "x": 14, "y": 8}, {"kind": "cloister_fern", "x": 3, "y": 9}, {"kind": "cloister_fern", "x": 12, "y": 9}], "up": [4, 3], "down": [11, 3], "chest": [12, 10], "foes": [[4, 6], [11, 6], [5, 9], [13, 9]], "ground": [
    "  CCCCCCCCCCCC  ",
    " CCCCCCCCCCCCCCC",
    " CCCCCCCCCCCCCCC",

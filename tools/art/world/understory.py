@@ -5,7 +5,7 @@ import numpy as np
 
 from fixtures import daylight
 from lib import Cv, c, col, mix, rng
-from nature import ROCK, boulder, finish, fol, frond
+from nature import D as NATURE, ROCK, boulder, finish, fol, frond
 
 D = {}
 HEDGE = [col(v) for v in ("jungle0", "jungle1", "jungle2", "jungle3", "grass3")]
@@ -385,6 +385,9 @@ def arch(s, d):
         vine(t, x, y, n, x, f)
     fernlet(t, 4, 68, 7, 1); fernlet(t, 75, 68, 7, 5)
     return finish(t, outline=False)
+
+
+D["cloister_fern"] = lambda s, d: NATURE["fern_tree"]("spring", False)
 
 
 @obj("fern_urn")

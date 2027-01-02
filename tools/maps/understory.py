@@ -13,7 +13,7 @@ from lib import ROOT, WALKABLE, Map, load_solids
 GROUND = {" ": " ", ".": "c", ",": "g", ";": "j", "-": "p", "~": "w"}
 THINGS = {"P": "cloister_pillar", "B": "cloister_pillar_broken", "U": "fern_urn", "R": "great_root", "H": "hedge_block", "M": "mossy_bench", "O": "boulder_mossy",
           "f": "fern_clump", "t": "tall_grass", "o": "flower_patch", "s": "glow_shroom", "m": "moss_patch", "r": "mushroom_ring", "L": "light_shaft", "l": "lily_pads",
-          "T": "fern_tree", "A": "cloister_arch"}
+          "T": "cloister_fern", "A": "cloister_arch"}
 TOP = 3
 
 ROOMS = {

@@ -220,6 +220,7 @@ o("root_stairs_up", (0, 0), (48, 44), 16, flags="F", note="3 tiles wide, its til
 o("cloister_pillar", (1, 1), (28, 64), 6)
 o("cloister_pillar_broken", (1, 1), (36, 40), 6)
 o("cloister_arch", (0, 0), (80, 72), note="5 tiles wide, walk through")
+o("cloister_fern", (1, 1), (56, 56), 20, note="a tree fern that is always in its spring, and nobody's timber")
 o("fern_urn", (1, 1), (32, 40), 8)
 o("light_shaft", (0, 0), (64, 96), 16, flags="OA", light=2)
 o("great_root", (3, 1), (56, 32), 4)
