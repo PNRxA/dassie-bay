@@ -17,6 +17,7 @@ from pathlib import Path  # noqa: E402
 
 import ambience  # noqa: E402
 import blips  # noqa: E402
+import bout  # noqa: E402,F401  registers its sounds with sfx
 import dsp  # noqa: E402
 import sequencer  # noqa: E402
 import sfx  # noqa: E402

@@ -405,6 +405,16 @@ PERCUSSION = {"kick", "brush", "swish", "shaker", "hat", "rim", "block", "drum_l
 WINDS = {"ocarina", "flute", "lowflute", "clarinet", "whistle"}
 
 # gain, pan, reverb send, chorus mix
+def creak(freq, dur, vel, rng):
+    """An old floorboard, never quite the same twice."""
+    import dsp
+    from voices import sample
+    x = dsp.shape(sample("plank_d"), dsp.chain(dsp.highpass(140, 3), dsp.lowpass(4200, 2)))[:int(.78 * dsp.SR)]
+    k = rng.uniform(.82, 1.12)
+    x = np.interp(np.arange(int(len(x) / k)) * k, np.arange(len(x)), x)
+    return dsp.fade_edges(x / np.abs(x).max(), .006, .12) * vel * .8
+
+
 CHANNEL = {
     "guitar": (.80, -.22, .20, 0), "ukulele": (.75, .25, .16, 0), "pizz": (.75, .2, .28, 0), "bass": (.76, 0, .04, 0),
     "kalimba": (.72, .25, .30, 0), "marimba": (.70, .25, .20, 0), "vibes": (.72, -.25, .32, 0), "epiano": (.52, .18, .18, .5),
@@ -415,5 +425,5 @@ CHANNEL = {
     "kick": (.65, 0, .04, 0), "brush": (.90, .08, .14, 0), "swish": (.55, -.1, .1, 0), "shaker": (.85, .35, .1, 0), "hat": (.80, .3, .08, 0),
     "rim": (1.1, -.25, .2, 0), "block": (.5, .4, .25, 0), "drum_lo": (.65, -.1, .14, 0), "drum_mid": (.85, -.3, .18, 0),
     "drum_hi": (.85, .3, .18, 0), "slap": (.6, .25, .16, 0), "clap": (.70, .15, .25, 0), "snap": (.5, -.3, .22, 0), "tamb": (.80, .3, .15, 0),
-    "triangle": (.6, .45, .3, 0), "chimes": (.7, -.3, .45, 0),
+    "triangle": (.6, .45, .3, 0), "chimes": (.7, -.3, .45, 0), "creak": (.42, -.35, .3, 0),
 }

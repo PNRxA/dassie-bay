@@ -29,6 +29,10 @@ countdown, race_go, firework, mail, pot_serve, bell_deep, brush, stamp, trick, a
 The last two groups used to be synthesised, and `sfx.py` still has those versions: the recording is registered later under the same name. To put
 one back, take its function out of the section "Recordings in place of a synthesised sound above" and build that name.
 
+**The Muddle and the Understory** (`bout.py`): swings, hits, hops, every wind-up, the wardrobe, the Unmown, lift and well, and the voices of
+Pegg and Sir Privet (`voice_pegg_1..3`, `voice_privet_1..3`). All synthesised. A wind-up (`wind_*`) lasts exactly as long as the move it announces
+(ticks / 30 s) and rises towards its end, so that one can hop by ear: change both together. Nothing else in the bay may sound like one.
+
 **The neighbours' voices** are in `blips.py`: three syllables each (`sfx/voice_<id>_1..3.wav`), cut from that neighbour's one recording
 `samples/v_*`. `voice` in `content/npcs` says how many letters go to a syllable and how many semitones it may stray; the client picks the syllables
 at random. They are matched by the loudness of a whole line at that pace, so build them again (`build.py voices`) when `every` changes.
@@ -44,6 +48,9 @@ voice changes. The client counts who has really come: nothing for three neighbou
 One tune, the bay theme (`THEME` in `tracks.py`), runs through the whole score. The village and the title sing it outright; each region
 has its own music and then finds the theme in its own key, metre and instruments. Every region has a day and a night arrangement.
 The Sunken Garden (`garden`, `garden_night`) and the ranch (`ranch`, `ranch_night`) do the same; their day version has no suffix, so a map can name it directly.
+Below, `muddle` is the theme on tiptoe, plucked, over a creaking board (`creak` is a recording of ours played as an instrument), `muddle_boss` the same
+mischief in the minor, `cloakroom` the theme sitting down. `understory` is the founders' lullaby gone for a walk, `understory_boss` the same in a hurry,
+`hedge_hall` without the drum.
 Notes, reverb, echo and chorus are all rendered circularly, so a loop's tail is already under its beginning.
 
 `low_tide_round` is a round: in `songs.py` the `ROUND` table lets other singers follow the lead at a distance. Its chart and score in `content/songs/`

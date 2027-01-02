@@ -411,3 +411,71 @@ add("festival", "A", 132, {
     "T": sec("1 | 4 | 6m7 | 3m7 | 2m7 | 57s 57 | 4 5 | 1", {**_fes, "flute": mel(THEME, .76, 1), "reed": mel(THEME, .6, 1, harm=[-2]),
              "marimba": arp("0 1 2 3 2 1 2 1", .5, 57, 76, 4, .44), "strings": pad(57, 74, 3, .42)}),
 }, ["A", "A2", "B", "T", "A2"], reverb="room", swing=.25)
+
+# --- The Muddle: the bay theme on tiptoe, plucked, over a board that creaks ----------------------------------------------------------
+_mud = {"bass": bass("R r 5 r | R r 8 a", hold=.45, vel=.7), "pizz": comp("r x r x:.5 o:.5", 1, 55, 72, 3, .38, .006, .4),
+        "block": drum("..x...x. | ..x..xx.", .3), "shaker": drum("o.-.o.-.", .38), "creak": drum("x....... | ........ | ....o... | ........", .5), "drum_lo": drum("x.......", .36)}
+_mud_bch = "6m7 | 37 | 6m7 | 27 | 4maj7 | 1/3 | 27/#4 | 57s 57"
+_mud_b = "6 r:.5 6:.5 1' r | 7 r:.5 #5:.5 3:2 | 6 r:.5 6:.5 3' r | 2' r:.5 1':.5 6:2 | 1':.5 7:.5 6 r 4 | 5:.5 3:.5 5 r 1' | 2':.5 1':.5 6 r #4 | 5:2 4:.5 2:.5 r"
+add("muddle", "G", 112, {
+    "A": sec(THEME_CH, {**_mud, "pizz": [mel(THEME, .8), _mud["pizz"]]}),
+    "B": sec(_mud_bch, {**_mud, "clarinet": mel(_mud_b, .7), "marimba": arp("0 r 2 r 1 r 3 r", .5, 55, 72, 4, .36, .6)}),
+    "A2": sec(THEME_CH, {**_mud, "pizz": [mel(THEME_TURN, .78), _mud["pizz"]], "clarinet": mel(THEME_TENOR, .5, -1),
+                         "celesta": mel("r:4 | r:3 5':.5 3':.5 | r:4 | r:3 2':.5 7:.5 | r:4 | r:3 2':.5 5':.5 | r:4 | r:4", .36)}),
+    "C": sec("2m9 | 57 | 3m7 | 6m7 | 2m9 | 57 | 1maj9 | 57s", {
+        "felt": mel("4:.5 6:.5 1' r 6 | 5:3 r | 5:.5 7:.5 2' r 7 | 6:3 r | 4:.5 6:.5 1' r 3' | 2':2 7 r | 5:.5 3:.5 5 7:2 | 5:2 r:2", .6), "bass": bass("R:4", hold=.9, vel=.55),
+        "creak": drum("....o... | ........", .46), "block": drum("x....... | ....x.x.", .28), "pad": pad(52, 69, 3, .34)}),
+}, ["A", "B", "A2", "C"], swing=.5, reverb="room", lufs=-19)
+
+_mbo_ch = "1m | 1m7 | b6maj7 | b6maj7 | 4m7 | 4m7 | 57s | 57"
+_mbo_a = ("b3 5:.5 5:1.5 2' | 1':1.5 5:.5 b3:2 | b3 5:.5 b6:1.5 1' | b7:1.5 b6:.5 5:2 | 4 b6:.5 1':1.5 b3' | 2':1.5 1':.5 b6:2 | 5:.75 4:.25 b3 2 5 | 5:.5 7:.5 2' 4' r")
+_mbo = {"bass": bass("R:.5 R:.5 r 5:.5 R:.5 r | R:.5 R:.5 r 8:.5 5:.5 a", hold=.6, vel=.8), "kick": drum("x...x...", .55), "drum_lo": drum("x..x..x. | x..x.xx.", .55),
+        "drum_hi": drum("..x...x. | ..x..x.x", .42), "tamb": drum("-.x.-.x.", .42), "creak": drum("x....... | ........", .5)}
+_mbo_bch = "b6maj7 | b7 | b3maj7 | 4m7 | b6maj7 | b7 | 57s | 57"
+_mbo_b = "1':1.5 b7:.5 b6 1' | 2':3 r | b7:1.5 5:.5 b3 5 | b6:3 r | 1':1.5 b7:.5 b6 b3' | 4':2 2':2 | 1':1.5 2':.5 1':2 | 7:2 5 r"
+add("muddle_boss", "E", 144, {
+    "A": sec(_mbo_ch, {**_mbo, "pizz": [mel(_mbo_a, .85), arp("0 1 2 1 3 1 2 1", .5, 55, 72, 4, .4, .4)], "clarinet": mel(_mbo_a, .6, -1)}),
+    "B": sec(_mbo_bch, {**_mbo, "reed": mel(_mbo_b, .76), "strings": pad(52, 71, 3, .5), "pizz": arp("0 1 2 1 3 1 2 1", .5, 55, 72, 4, .4, .4)}),
+    "A2": sec(_mbo_ch, {**_mbo, "reed": mel(_mbo_a, .72), "clarinet": mel(_mbo_a, .55, -1), "pizz": arp("0 1 2 3 2 1 2 1", .5, 55, 74, 4, .46, .4), "strings": pad(52, 71, 3, .44)}),
+    "C": sec("4m7 | 4m7 | 1m | 1m | b6maj7 | 4m7 | 57s | 57", {          # it has to get its breath back too
+        "pizz": mel("b6:.5 r:.5 1' r:2 | b6:.5 r:.5 1' b3' r | 5:.5 r:.5 b3 r:2 | 5:.5 r:.5 1' b3' r | 1':.5 r:.5 b6 r 1' | b6 r 4 r | 5 r 4 r | 5:.5 5:.5 7 2' 4'", .8),
+        "bass": bass("R r:3", hold=.6, vel=.72), "drum_lo": drum("x....... | x.....xx", .5), "creak": drum("....x... | ........", .55), "block": drum("..x...x.", .34)}),
+}, ["A", "B", "A2", "C"], reverb="room", lufs=-18.5)
+
+# The door is kept, the lamp is lit: the same tune sitting down
+add("cloakroom", "G", 76, {
+    "A": sec(THEME_CH, {"felt": mel(THEME_SOFT, .56), "guitar": arp("0 1 2 3 2:2 r:2", .5, 50, 69, 4, .4, 2.5), "bass": bass("R:3 5", hold=1, vel=.5), "creak": drum("........ | ........ | ....o... | ........", .34)}),
+    "B": sec(_mud_bch, {"clarinet": mel("6:3 1' | 7:2 #5:2 | 6:3 3' | 2':2 6:2 | 1':1.5 7:.5 6:2 | 5:3 r | 2':1.5 1':.5 6:2 | 5:2 4 2", .48), "pad": pad(50, 68, 3, .42),
+                        "guitar": arp("0 2 1 3 r:2", .5, 50, 69, 4, .38, 2.5), "bass": bass("R:4", hold=1, vel=.5)}),
+}, ["A", "B"], human=.012, reverb="room", lufs=-21, tilt=-1)
+
+# --- The Understory: the founders' lullaby, got up and gone for a walk ------------------------------------------------------------------
+UNDER_CH = "1 | 6m7 | 4maj7 | 3m7 | 2m7 | 1/3 | 57s | 57 | 1 | 6m7 | 4maj7 | 2m7 | 4 57 | 1/5 | 57s 57 | 1"
+UNDER = ("3:1.5 3:.5 5 5 | 1':2.5 1':.5 7 | 6:2.5 6:.5 5 | 3:3 r | 4:2.5 4:.5 6 | 5:2.5 5:.5 3 | 2:2.5 2:.5 3 | 2:3 r | "
+         "3:1.5 3:.5 5 5 | 1':2.5 1':.5 2' | 3':2.5 3':.5 1' | 6:3 r | 4 5:.5 6:1.5 1' | 5:2.5 5:.5 3 | 2:1.5 3:.5 7, 2 | 1:3 r")
+UNDER_LOW = ("1:2 3:2 | 3:4 | 1:2 1:2 | 5,:4 | 2:4 | 3:2 1:2 | 1:4 | 7,:4 | 1:2 3:2 | 3:4 | 6:2 3:2 | 4:4 | 1:2 2:2 | 3:4 | 5,:4 | 1:4")
+_und = {"kalimba": arp("0 2 1 3 r 2 1 3 | 0 2 3 1 r 3 2 1", .5, 57, 76, 4, .44, 2), "bass": bass("R 5 R 5 | R 5 8 a", vel=.64, hold=.8), "drum_lo": drum("x...x... | x...x.o.", .5),
+        "drum_hi": drum("..x...xo | ..x..ox.", .36), "shaker": drum("-.o.-.o.", .34)}
+_und_bch = "6m9 | 6m9 | 4maj9 | 4maj9 | 2m9 | 2m9 | 57s | 57"
+_und_b = "r 3' 2' 7 | 1':3 r | r 1' 7 5 | 6:3 r | r 6 1' 3' | 2':1.5 1':.5 6:2 | 5 6 1' 2' | 7:3 r"
+add("understory", "D", 104, {
+    "A": sec(UNDER_CH, {**_und, "flute": mel(UNDER, .76)}),
+    "B": sec(_und_bch, {**_und, "ocarina": mel(_und_b, .66), "strings": pad(54, 73, 3, .4), "marimba": arp("r 2 r 1 r 3 r 2", .5, 55, 72, 4, .34, 1)}),
+    "A2": sec(UNDER_CH, {**_und, "flute": mel(UNDER, .76, harm=[-2]), "lowflute": mel(UNDER_LOW, .46), "guitar": arp("0 1 2 3 2 1 3 2", .5, 50, 69, 4, .36)}),
+    "T": sec(THEME_CH, {**_und, "ocarina": mel(THEME, .7), "strings": pad(54, 73, 3, .4)}),
+}, ["A", "B", "A2", "T"], swing=.2, reverb="hall")
+
+_ubo_ch = "1m | b6maj7 | 4m7 | 5m7 | 4m7 | 1m/b3 | 57s | 57 | 1m | b6maj7 | b3 | 4m7 | 4m7 b7 | 1m/5 | 57s 57 | 1m"
+_ubo_a = UNDER.replace("3'", "b3'").replace("3:", "b3:").replace("3 |", "b3 |").replace("7:", "b7:").replace(" 7 |", " b7 |").replace("6", "b6").replace("7, 2", "7, 2")
+_ubo = {"bass": bass("R:.5 R:.5 5 R:.5 R:.5 5 | R:.5 R:.5 5 8 a", vel=.8, hold=.6), "drum_lo": drum("x.ox.ox. | x.ox.xxo", .58), "drum_mid": drum("..x...x. | ..x..x..", .42), "kick": drum("x...x...", .5),
+        "tamb": drum("-.x.-.x. | -.x.-.xx", .46), "marimba": arp("0 1 2 1 3 1 2 1", .5, 54, 73, 4, .42, .7)}
+add("understory_boss", "D", 146, {
+    "A": sec(_ubo_ch, {**_ubo, "flute": mel(_ubo_a, .8), "strings": pad(45, 64, 3, .55)}),
+    "B": sec(_mbo_bch, {**_ubo, "strings": [mel(_mbo_b, .7, -1), pad(45, 62, 3, .4)], "kalimba": arp("0 2 1 3 2 3 1 2", .5, 60, 79, 4, .46, 1)}),
+    "A2": sec(_ubo_ch, {**_ubo, "flute": mel(_ubo_a, .78), "clarinet": mel(_ubo_a, .55, -1), "strings": pad(45, 64, 3, .55)}),
+}, ["A", "B", "A2"], reverb="hall", lufs=-18.5)
+
+add("hedge_hall", "D", 84, {
+    "A": sec(UNDER_CH, {"lowflute": mel(UNDER, .54), "guitar": arp("0 1 2 3 2:2 r:2", .5, 50, 69, 4, .42, 2.5), "pad": pad(50, 69, 3, .4), "bass": bass("R:3 5", hold=1, vel=.52)}),
+    "B": sec(_und_bch, {"kalimba": mel(_und_b, .5), "pad": pad(50, 69, 3, .45), "guitar": arp("0 2 1 3 r:2", .5, 50, 69, 4, .36, 3), "bass": bass("R:4", hold=1, vel=.5)}),
+}, ["A", "B"], human=.012, reverb="hall", lufs=-20, tilt=-1)
