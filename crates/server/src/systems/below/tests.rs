@@ -204,7 +204,7 @@ fn whoever_stands_there_is_hit_as_their_screen_says() {
 #[test]
 fn what_looked_like_a_hit_is_one() {
     for (way, jitter) in LINES {
-        for (weapon, foe) in [("broom_1", "dust_bunny"), ("umbrella_1", "odd_sock"), ("sword_1", "figbat")] {
+        for (weapon, foe) in [("broom_1", "dust_bunny"), ("umbrella_1", "odd_sock"), ("sword_1", "dewlap")] {
             let mut g = bay();
             let (p, rx) = visitor(&mut g, "Ada", "muddle");
             let slot = slot_of(&mut g, p, weapon);
@@ -626,5 +626,37 @@ fn a_careful_player_settles_a_boss() {
         }
         eprintln!("{at}: {} s, {} hits taken", ticks / 30, l.ouch);
         assert!(ticks > 30 * 12, "{at}: only {ticks} ticks");
+    }
+}
+
+/// Round corners, through doorways and past the furniture.
+#[test]
+fn they_find_their_way_to_whoever_they_are_after() {
+    for at in PLACES {
+        let foes: Vec<&Id> = place(at).quarters[0].foes.iter().map(|f| &f.0).collect();
+        for (day, n) in (0..12).flat_map(|d| (1..=4).map(move |n| (d, n))) {
+            let mut g = bay();
+            let (p, mut rx) = visitor(&mut g, "Ada", at);
+            assert!(g.teleport_spot(p, &floor_zone(at, day, n), "entry"));
+            let spots = floor(&mut g, p).spots.clone();
+            let from = spots[day as usize % spots.len()];
+            // Some nine tiles of walking away from it.
+            let z = &g.zones[&zone_of(&g, p)];
+            let mut way = BTreeMap::from([((from.0 as i32, from.1 as i32), 0)]);
+            let mut todo = VecDeque::from([(from.0 as i32, from.1 as i32)]);
+            while let Some(t) = todo.pop_front() {
+                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    let u = (t.0 + dx, t.1 + dy);
+                    if !way.contains_key(&u) && passable(z.template, &z.blocked, &MoveCaps::default(), u.0, u.1) { way.insert(u, way[&t] + 1); todo.push_back(u); }
+                }
+            }
+            let there = *way.iter().filter(|w| *w.1 == 9).map(|w| w.0).next_back().unwrap();
+            stand(&mut g, p, there.0 as f32 + 0.5, there.1 as f32 + 0.5);
+            let foe = foes[(day + n) as usize % foes.len()];
+            let id = only(&mut g, p, foe, from);
+            floor(&mut g, p).wake(0, p, 0, None);
+            let t = winds_up(&mut g, p, id, &mut rx);
+            assert!(t.foe == id && g.tick < 400, "{at} {day} {n}: {foe} took {} ticks", g.tick);
+        }
     }
 }

@@ -369,6 +369,7 @@ mod tests {
     /// The same below, where bodies are worth more than words.
     #[test]
     fn any_message_below_is_survivable() {
+        use ClientMsg as M;
         let (mut settled, mut carried, mut dropped) = (0, 0, 0);
         for seed in 0..4 {
             let mut r = SmallRng::seed_from_u64(seed);
@@ -384,11 +385,19 @@ mod tests {
                 }
                 let m = any_message(&mut r, &g, p, &mut seq[i]);
                 dispatch(&mut g, p, m);
-                // Beside one of them, or it would be a quiet test.
-                if r.random_range(0..40) == 0 && let Some((x, y)) = g.zones[&g.players[&p].save.zone].entities.values().find(|e| matches!(e.kind, EntityKind::Foe { .. })).map(|e| (e.x, e.y)) {
+                // Beside one of them and with a broom, or it would be a quiet test.
+                let zone = g.players[&p].save.zone.clone();
+                if r.random_range(0..40) == 0 && let Some((e, x, y)) = g.below.floors.get(&zone).and_then(|f| f.foes.iter().find(|f| f.1.there())).map(|(e, f)| (*e, f.x, f.y)) {
                     put(&mut g, p, x, y);
+                    let slot = slot_of(&mut g, p, "broom_2");
                     if let Some(b) = &mut g.players.get_mut(&p).unwrap().bout && b.sat.is_none() { b.f.halves = 1; }
-                    run(&mut g, 60);
+                    if r.random() && let Some(f) = g.below.floors.get_mut(&zone).and_then(|f| f.foes.get_mut(&e)) { f.points = 1; }
+                    for _ in 0..60 {
+                        seq[i] += 1;
+                        let m = M::Step { input: MoveInput { seq: seq[i], ..Default::default() }, seen: g.tick as u32, act: Act::Swing { slot, dx: r.random(), dy: r.random() } };
+                        dispatch(&mut g, p, m);
+                        run(&mut g, 1);
+                    }
                 }
                 if r.random_range(0..3000) == 0 {
                     session::dropped(&mut g, p);

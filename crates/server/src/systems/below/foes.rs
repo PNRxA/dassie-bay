@@ -252,7 +252,7 @@ impl Floor {
     }
 
     /// Those of a pack that doze see somebody, all but one who knows already.
-    fn wake(&mut self, pack: u32, p: PlayerId, now: u32, but: Option<EntityId>) {
+    pub(super) fn wake(&mut self, pack: u32, p: PlayerId, now: u32, but: Option<EntityId>) {
         let mut up = vec![];
         for (id, f) in self.foes.iter_mut().filter(|(id, f)| f.pack == pack && Some(**id) != but && matches!(f.mind, Mind::Doze)) {
             (f.mind, f.target, f.next) = (Mind::Notice(now + NOTICE), Some(p), now + NOTICE);
