@@ -146,7 +146,7 @@ Earth, roots like rafters, small white flowers. Snow in one corner, kept from th
 | 3 | `lamp_spore` (18) | Charms; lamps |
 | 4 | `old_sap` (40) | Tier 3 finery |
 
-- **Furniture, *Overgrown*** (step 1, workbench, recipes with Pluck 1, 2 and 4): `dew_lamp` (6 beads, 1 glass), `mossy_pillar` (4 thorns, 6 stone, 3 moss), `topiary_squire` (10 beads, 8 thorns, 4 hardwood), for which Sir Privet sat. Like all from below they come to Nibbles' shelf later: nobody has to fight for a lamp.
+- **Furniture, *Overgrown*** (step 1, workbench, recipes with Pluck 2, 3 and 4): `dew_lamp` (6 beads, 1 glass), `mossy_pillar` (4 thorns, 6 stone, 3 moss), `topiary_squire` (10 beads, 8 thorns, 4 hardwood), for which Sir Privet sat. Like all from below they come to Nibbles' shelf later: nobody has to fight for a lamp.
 - Dew Beads and thorns are no gifts, no goals and no museum pieces above (tested with everything else from below).
 - Charms are shared with the Muddle; from here come, in step 2, *Beetle's Manners* (a hit from the front while you rest counts half) and *Dry Socks* (puddles do not slow).
 

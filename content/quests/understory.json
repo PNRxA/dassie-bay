@@ -14,14 +14,15 @@
   ],
   "offer": [
    "There's a, um, draught in the ruins. In the north wall, over in the Vale. It smells of mint. There isn't any mint. I looked. I asked.",
-   "And all the ferns there lean towards it. Ferns don't lean towards things. They lean away, and then apologise. Would you go and see? I'd come, but it's... it's quite a dark sort of arch."
+   "And all the ferns there lean towards it. Ferns don't lean towards things. They lean away, and then apologise.",
+   "Would you go and see? I'd come, but it's... it's quite a dark sort of arch."
   ],
   "steps": [
    {
     "text": "Go down through the overgrown archway in the ruins of the Vale",
     "goal": {
      "type": "visit",
-     "region": "hedge_hall"
+     "region": "hedge_hall:entry"
     }
    },
    {
@@ -44,7 +45,8 @@
   "complete": [
    "You smell of it! Mint, and rain, and... is that fig? So it's spring. It's just spring, down there, and it never heard that it was meant to stop.",
    "And they leapt on you? Oh, no, I don't think they're cross. Seedlings do that. You open the shed in March and they all go for the window at once.",
-   "There's a hedge, with a helmet? And he says HALT, and then he says sorry? ... I think I could talk to him. I think I might, one day. Here. It's for your window. It likes to be looked at, but not for long."
+   "There's a hedge, with a helmet? And he says HALT, and then he says sorry? ... I think I could talk to him. I think I might, one day.",
+   "Here. It's for your window. It likes to be looked at, but not for long."
   ],
   "reward": {
    "pebbles": 200,

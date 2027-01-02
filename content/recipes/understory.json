@@ -1,0 +1,6 @@
+[
+  {"id": "sword_2", "station": "workbench", "inputs": [["copper_bar", 5], ["hardwood", 10], ["dew_bead", 12], ["sword_1", 1]], "output": "sword_2", "unlock": {"type": "skill", "skill": "pluck", "level": 2}},
+  {"id": "dew_lamp", "station": "workbench", "inputs": [["dew_bead", 6], ["glass", 1]], "output": "dew_lamp", "unlock": {"type": "skill", "skill": "pluck", "level": 2}},
+  {"id": "mossy_pillar", "station": "workbench", "inputs": [["green_thorn", 4], ["stone", 6], ["moss", 3]], "output": "mossy_pillar", "unlock": {"type": "skill", "skill": "pluck", "level": 3}},
+  {"id": "topiary_squire", "station": "workbench", "inputs": [["dew_bead", 10], ["green_thorn", 8], ["hardwood", 4]], "output": "topiary_squire", "unlock": {"type": "skill", "skill": "pluck", "level": 4}}
+]

@@ -1,0 +1,7 @@
+[
+  {"id": "half_a_drop", "name": "Half a Drop", "desc": "Settle 50 Dewlaps. That makes 100 Dewlets, and they all wanted to come too.", "goal": {"type": "settle", "what": "dewlap", "count": 50}, "reward": {"pebbles": 200}, "below": true},
+  {"id": "strictly_an_inflorescence", "name": "Strictly an Inflorescence", "desc": "See 40 Figbats back to their branch. None was ripe. All said so.", "goal": {"type": "settle", "what": "figbat", "count": 40}, "reward": {"pebbles": 200}, "below": true},
+  {"id": "hold_your_breath", "name": "Hold Your Breath", "desc": "Settle 40 Puffcaps. At least one was a mushroom, and you said sorry.", "goal": {"type": "settle", "what": "puffcap", "count": 40}, "reward": {"pebbles": 200}, "below": true},
+  {"id": "its_bark", "name": "Its Bark", "desc": "Come to an understanding with 25 Bark Beetles. It was all in the horn.", "goal": {"type": "settle", "what": "bark_beetle", "count": 25}, "reward": {"pebbles": 250}, "below": true},
+  {"id": "a_little_off_the_front", "name": "A Little off the Front", "desc": "Cut the Unmown's fringe. It had no idea you were so tall.", "goal": {"type": "settle", "what": "unmown", "count": 1}, "reward": {"pebbles": 300, "title": "Gardener Royal"}, "below": true}
+]

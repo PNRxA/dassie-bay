@@ -8,15 +8,47 @@
     "up": "root_stairs_up",
     "chest": "cloister_chest",
     "stops": [1, 3],
-    "keeper": {"id": "sir_privet", "name": "Sir Privet", "gives": ["sword_1"], "first": ["HALT! Who goes th... Sorry. I've been practising that since the founders. Was it all right? It felt a bit loud.", "You'll want a sword. There's one in me somewhere. Reach in. Left of the nest. No, your left. That's my kidney, or would be.", "Oh! That's been digging into me for ages. Keep it. It suits you. It never suited me, I'm evergreen.", "They mean no harm. They're very young, and nobody's ever visited. They'll want to show you everything at once. Mostly the pointy bits."], "ask": "How shall they come at you? As they come, gently, or with feathers? A knight always asks. I read that on a wall.", "lines": [{"cue": {"type": "boss", "boss": "unmown"}, "text": "You cut its FRINGE? It's been walking into that pillar since before there was a village."}, {"cue": {"type": "found", "count": 1}, "text": "That's from the window! Hold it up. ... I'd forgotten there was blue."}, {"cue": {"type": "carried"}, "text": "You went past quite flat. I saluted. Something fell out of me, but I saluted."}, {"cue": {"type": "back"}, "text": "You've got a leaf on you. ... No, leave it. It looks well."}, {"cue": {"type": "back"}, "text": "Was it perilous? Say it was perilous."}, {"cue": {"type": "company"}, "text": "A whole company of knights! Form a line! Or a hedge. I'm told it's much the same."}, {"cue": {"type": "down"}, "text": "Go boldly! Mind your head! Both, if you can!"}, {"cue": {"type": "down"}, "text": "I'd come with you. I'm more of a standing knight."}]},
+    "keeper": {
+      "id": "sir_privet",
+      "name": "Sir Privet",
+      "gives": ["sword_1"],
+      "ask": "How shall they come at you? As they come, gently, or with feathers? A knight always asks. I read that on a wall.",
+      "first": [
+        "HALT! Who goes th... Sorry. I've been practising that since the founders. Was it all right? It felt a bit loud.",
+        "It's all spring, down there. It came in one year and nobody showed it out. They mean no harm. They're very young, and nobody's ever visited. They'll want to show you everything at once. Mostly the pointy bits.",
+        "You'll want a sword. There's one in me somewhere. Reach in. Left of the nest. No, your left. That's my kidney, or would be.",
+        "Oh! That's been digging into me for ages. Keep it. It suits you. It never suited me, I'm evergreen."
+      ],
+      "lines": [
+        {"cue": {"type": "boss", "boss": "unmown"}, "text": "You cut its FRINGE? It's been walking into that pillar since before there was a village."},
+        {"cue": {"type": "found", "count": 1}, "text": "That's from the window! Hold it up. ... I'd forgotten there was blue."},
+        {"cue": {"type": "found", "count": 5}, "text": "Five panes! Look at the floor. No, don't stand in it. Well, do. It's nice, isn't it? You've gone green."},
+        {"cue": {"type": "carried"}, "text": "You went past quite flat. I saluted. Something fell out of me, but I saluted."},
+        {"cue": {"type": "carried"}, "text": "You're up! I said to the wren, they'll be up. The wren said nothing. She has faith."},
+        {"cue": {"type": "carried"}, "text": "They were so worried about you. The beetle asked. Well, it barked."},
+        {"cue": {"type": "back"}, "text": "You've got a leaf on you. ... No, leave it. It looks well."},
+        {"cue": {"type": "back"}, "text": "Was it perilous? Say it was perilous."},
+        {"cue": {"type": "back"}, "text": "Back already! Or is it late? I go by the moss, and the moss goes by me."},
+        {"cue": {"type": "company"}, "text": "A whole company of knights! Form a line! Or a hedge. I'm told it's much the same."},
+        {"cue": {"type": "company"}, "text": "Two of you! I'd have put out chairs. I am, I think, partly a chair."},
+        {"cue": {"type": "down"}, "text": "Go boldly! Mind your head! Both, if you can!"},
+        {"cue": {"type": "down"}, "text": "I'd come with you. I'm more of a standing knight."},
+        {"cue": {"type": "down"}, "text": "There's writing on the wall at the bottom. KEEP IT, it says. Then it's all ivy. Tidy, I expect. Keep it TIDY. I do try."},
+        {"cue": {"type": "down"}, "text": "The bucket goes to wherever you've been. It won't go further. It's shy."}
+      ]
+    },
     "carriers": [
-      ["boulder", "You were horizontal. Carried you. Lighter than a rock."],
-      ["granny", "You sit there, my pebble. I've brought you a blanket. I've told everybody you won."],
-      ["parker", "hey friend. you were having a lie down. good place for it. bit sudden."],
-      ["coralie", "Found you. Put you back. Something had folded you."]
+      ["clementine", "You were asleep in the moss. I didn't like to... and then I thought, um, damp."],
+      ["twitch", "It BARKED at you?! How many LEGS? Did you COUNT?"],
+      ["boulder", "Found you under a fern. Carried you. And the fern."],
+      ["dassington", "Felled by a fig! Strictly speaking, an inflorescence. I shall put 'fruit'."],
+      ["veloria", "Darling, moss, in the hair, on purpose? No? Then up you come."],
+      ["granny", "There's half a hedge in your jumper, my pebble. Sit. I'll pick it out."],
+      ["rexford", "You fell like a great OAK! Well. Like a shrub. With FEELING!"],
+      ["parker", "hey friend. mushroom got you. happens to the best of us."]
     ],
     "quarters": [
-      {"id": "cloister", "name": "The Cloister", "floors": [1, 5], "wallpaper": "wall_fern", "flooring": "floor_moss", "music": "understory", "boss_music": "understory_boss", "foes": [["dewlap", 5, 1], ["puffcap", 3, 1], ["figbat", 3, 2], ["bark_beetle", 3, 3]], "packs": [7, 9], "boss": "unmown", "arena": "cloister_arena", "loot": [["dew_bead", 3], ["green_thorn", 2]], "finds": [[{"id": "pane_1", "name": "A blue pane"}], [{"id": "pane_2", "name": "A green pane"}], [{"id": "pane_3", "name": "A yellow pane"}], [{"id": "pane_4", "name": "A pane with a hand on it"}], [{"id": "pane_5", "name": "A pane with a leaf on it"}]]}
+      {"id": "cloister", "name": "The Cloister", "floors": [1, 5], "wallpaper": "wall_fern", "flooring": "floor_stone", "music": "understory", "boss_music": "understory_boss", "foes": [["dewlap", 5, 1], ["puffcap", 3, 1], ["figbat", 3, 2], ["bark_beetle", 3, 3]], "packs": [7, 9], "boss": "unmown", "arena": "cloister_arena", "loot": [["dew_bead", 3], ["green_thorn", 2]], "finds": [[{"id": "pane_1", "name": "A Blue Pane"}], [{"id": "pane_2", "name": "A Green Pane"}], [{"id": "pane_3", "name": "Another Blue Pane"}], [{"id": "pane_4", "name": "A Pane with a Hand on It"}], [{"id": "pane_5", "name": "An Orange Pane with a Leaf on It"}]]}
     ]
   }
 ]

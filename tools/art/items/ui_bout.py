@@ -75,6 +75,7 @@ def build():
         ....22
         """, "yellow wood")
     bosses()
+    panes()
 
 
 def bosses():
@@ -110,3 +111,23 @@ def bosses():
         .111111111111.
         .11........11.
         """.replace("2aa3", "2a1a").replace("223", "213"), "wood yellow")
+
+
+def panes():
+    """Glass from the round window of the Hedge Hall, in the order in which it is found."""
+    rim, rim2, rim3 = [(2, 4), (8, 1), (14, 4), (11, 14), (5, 14)], [(1, 6), (6, 1), (14, 9), (9, 14), (4, 12)], [(1, 3), (9, 1), (14, 7), (12, 13), (3, 14)]
+    small = [(3, 3), (12, 2), (13, 12), (4, 14)]
+    for n, (pts, ramp, sign) in enumerate(((rim, "water", None), (rim2, "grass", None), (rim3, "water", None), (small, "ice", "hand"), (rim, "orange", "leaf")), 1):
+        p = Px().poly(pts, ramp, 2)
+        for x, y in list(p.p):
+            if (x, y - 1) not in p.p or (x - 1, y) not in p.p:
+                p.dot(x, y, ramp, 4)
+            elif (x, y + 1) not in p.p or (x + 1, y) not in p.p:
+                p.dot(x, y, ramp, 1)
+            elif (x + y) % 9 < 2:
+                p.dot(x, y, ramp, 3)
+        if sign == "hand":
+            p.dots([(6, 6), (8, 5), (10, 6), (6, 7), (8, 6), (10, 7), (11, 9), (7, 8), (8, 7), (9, 8)], "sand", 3).rect(6, 8, 5, 3, "sand", 2).rect(7, 11, 3, 1, "sand", 1)
+        elif sign == "leaf":
+            p.ell(8, 7.6, 2.6, 3.2, "grass", flat=2).line(8, 5, 8, 12, "grass", 1).dots([(7, 6), (6, 7), (7, 8)], "grass", 3)
+        put(f"pane_{n}", p.outline(("ink", 1)))

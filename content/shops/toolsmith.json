@@ -23,6 +23,7 @@
       {"item": "net_2", "price": 1800, "requires": {"type": "skill", "skill": "bugs", "level": 2}},
       {"item": "broom_2", "price": 2000, "requires": {"type": "skill", "skill": "pluck", "level": 2}},
       {"item": "umbrella_2", "price": 2000, "requires": {"type": "skill", "skill": "pluck", "level": 2}},
+      {"item": "sword_2", "price": 2000, "requires": {"type": "skill", "skill": "pluck", "level": 2}},
       {"item": "axe_3", "price": 8000, "requires": {"type": "skill", "skill": "foraging", "level": 5}},
       {"item": "pickaxe_3", "price": 8000, "requires": {"type": "skill", "skill": "mining", "level": 5}},
       {"item": "watering_can_3", "price": 8000, "requires": {"type": "skill", "skill": "farming", "level": 5}},
