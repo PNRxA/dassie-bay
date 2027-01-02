@@ -15,6 +15,7 @@ import critters  # noqa: E402
 import foes  # noqa: E402
 import ghosts  # noqa: E402
 import herd  # noqa: E402
+import pegg  # noqa: E402
 import planned  # noqa: E402
 import swimmers  # noqa: E402
 import tricks  # noqa: E402
@@ -26,6 +27,7 @@ from portraits import portraits  # noqa: E402
 from sheets import contact  # noqa: E402
 
 OUT = GAME / "characters"
+KEEPERS = ["pegg"]        # things one talks to: a portrait, and an object instead of a sheet
 
 
 def crop(sheet, r, i):
@@ -44,7 +46,7 @@ def check(sheets):
     pets = re.findall(r"([a-z_]+) \(", section("Companions"))
     ambient = re.findall(r"[a-z_]+", section(r"Critters \(ambient\)"))
     want = {f"wear/{w}_{d}" for k in ("head", "neck", "back") for w in kind(f"wearable {k}") for d in ("down", "up", "side")}
-    want |= {f"portraits/{n}" for n in npcs} | {f"critters/bug_{b}" for b in kind("bug")} | {f"critters/{x}" for x in ambient}
+    want |= {f"portraits/{n}" for n in npcs + KEEPERS} | {f"critters/bug_{b}" for b in kind("bug")} | {f"critters/{x}" for x in ambient}
     want |= {f"wear/{w}_{d}" for w in planned.WEAR for d in ("down", "up", "side")} | {f"critters/bug_{b}" for b in planned.DIVES}
     want |= {f"critters/{k}" for k in herd.sprites()}
     want |= {f"critters/{p}_{d}" for p in pets for d in ("down", "up", "side")}
@@ -82,7 +84,7 @@ def main():
     for key, (im, ox, oy) in wear.sprites().items():
         atlas.add(key, im, ox, oy)
     atlas.save()
-    atlas, faces = AtlasBuilder("portraits"), portraits()
+    atlas, faces = AtlasBuilder("portraits"), {**portraits(), "pegg": pegg.portrait()}
     for key, ims in faces.items():
         atlas.add(key, ims)
     atlas.save()
