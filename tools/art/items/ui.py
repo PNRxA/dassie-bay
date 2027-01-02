@@ -1287,6 +1287,8 @@ def together():
 def build(add):
     U.clear()
     panels(), widgets(), icons(), weather(), buffs(), skills(), emotes(), misc(), together()
+    import ui_bout
+    ui_bout.build()
     from logo import logo
     U["logo"] = ([logo()], 0)
     for k, (fr, fps) in U.items():

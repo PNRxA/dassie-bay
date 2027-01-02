@@ -527,6 +527,10 @@ def build(add):
     add("shadow", [sh], 8, 3)
     add("light", [radial(64, (255, 255, 255), 1.5)], 32, 32)
     deep(add)
+    import bout
+    import weapons
+    bout.build(add)
+    weapons.held(add)
 
 
 # -- under the bay -----------------------------------------------------------------------------------

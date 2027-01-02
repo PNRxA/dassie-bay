@@ -12,6 +12,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import wear  # noqa: E402
 import critters  # noqa: E402
+import foes  # noqa: E402
 import ghosts  # noqa: E402
 import herd  # noqa: E402
 import planned  # noqa: E402
@@ -103,6 +104,10 @@ def main():
         atlas.add(key, ims, ox, oy, fps)
     for key, ims in animals.items():
         atlas.add(key, ims, 12, 21, 8)
+    atlas.save()
+    atlas, below = AtlasBuilder("foes", 1024), foes.table()
+    for key, (ims, ox, oy, fps) in below.items():
+        atlas.add(key, ims, ox, oy, fps)
     atlas.save()
     check(sheets)
     if shots:

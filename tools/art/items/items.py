@@ -11,7 +11,7 @@ from palette import RAMPS, c
 from px import OUT, Px
 
 DOC = pathlib.Path(__file__).resolve().parents[3] / "docs" / "IDS.md"
-PARTS = ["nature", "life", "dig", "farm", "food", "wear", "sunken", "ranch", "furnicon"]
+PARTS = ["nature", "life", "dig", "farm", "food", "wear", "sunken", "ranch", "below", "furnicon"]
 
 
 def ids():
