@@ -2,7 +2,7 @@
 import math
 
 from foes import INK, WHITE, Foe, col, dashes, ell, eye, limb, ramp, rows, turn, zed
-from kit import bbox, poly, spans
+from kit import Canvas, bbox, poly, spans
 
 GOLD = "wood:0 yellow:0.5 yellow:1.5 yellow:2 yellow:3"
 CREAM = "wood:1 sand:1 sand:2 sand:3 white:3"
@@ -493,4 +493,254 @@ class Brollybat(Foe):
         cv.flat({(x, y + 2), (x + 2, y + 2)}, WHITE)
 
 
-FOES = {"odd_sock": OddSock(), "dust_bunny": DustBunny(), "teapot_crab": TeapotCrab(), "brollybat": Brollybat()}
+OAK = "wood:0 wood:1 wood:2 wood:3 wood:4"
+OLD = "wood:0 wood:0.5 wood:1 wood:2 wood:3"
+DARK = "ink:0 ink:0 ink:0 ink:1 ink:1"
+
+
+def warp(cv, back, clip=None):
+    """Everything on the canvas moved: `back` says for a new pixel which old one to take."""
+    px, own = {}, {}
+    for y in range(cv.h):
+        for x in range(cv.w):
+            p = back(x, y)
+            p = (math.floor(p[0] + .5), math.floor(p[1] + .5))
+            if p in cv.px and (clip is None or y <= clip):
+                px[x, y], own[x, y] = cv.px[p], cv.own.get(p)
+    cv.px, cv.own = px, own
+
+
+def tip(cv, a, about):
+    """Tipped over by a degrees, clockwise."""
+    warp(cv, lambda x, y: turn([(x, y)], -a, about)[0])
+
+
+class OldWardrobe(Foe):
+    """Nobody has hung anything in it for seven years. The frieze has eyes, the doors are its arms, and the drawer is its mouth."""
+    size, foot = (152, 136), (76, 76)
+    views = ("side", "down", "up")
+    without = ("wind", "act")
+    more = ("wind_slam", "act_slam", "wind_hangers", "act_hangers", "wind_sitdown", "act_sitdown", "rest_sitdown", "act_spill")
+
+    def box(self, cv, x0, x1, y0, y1, r=OAK, **k):
+        m = rows(y0, [(x0, x1)] * (y1 - y0 + 1))
+        cv.part(m, r, **k)
+        return m
+
+    def leaf(self, cv, hx, s, width, a, y0, y1):
+        """One door. hx: its hinge, s: -1 left, 1 right, a: 0 shut, 90 pointing at us, 180 flat out to its side."""
+        k, q = math.cos(math.radians(a)), math.sin(math.radians(a))
+        fx, d = hx - s * width * k, 4 * q
+        if abs(fx - hx) < 1.5:
+            fx = hx + (1.5 if fx >= hx else -1.5)
+        inside_out = k < 0
+        m = poly([(hx, y0), (fx, y0 + d), (fx, y1 + d * 1.3), (hx, y1)])
+        cv.part(m, OLD if inside_out else OAK)
+        n = abs(fx - hx)
+        if n > 5:
+            t = lambda u, v: (hx + (fx - hx) * u, y0 + d * u + (y1 - y0 + d * .3 * u) * v)  # noqa: E731
+            for v0, v1 in ((.1, .44), (.56, .9)):
+                panel = poly([t(.22, v0), t(.78, v0), t(.78, v1), t(.22, v1)])
+                cv.part(panel, OLD if not inside_out else DARK.replace("ink:1", "wood:0"), sep=False)
+        if not inside_out:
+            kx, ky = round(fx + (hx - fx) * .12), round((y0 + y1) / 2 + d)
+            cv.flat({(kx, ky), (kx, ky + 1)}, "yellow:2")
+            cv.dot(kx, ky, "yellow:3")
+
+    def things(self, cv, x0, x1, y0, y1, full=1.0, sock=False, shake=0):
+        """The rail and what hangs on it."""
+        m = self.box(cv, x0, x1, y0, y1, DARK, sep=False)
+        cv.flat({(x, y0 + 2) for x in range(x0, x1 + 1)}, "stone:2")
+        if sock:
+            c = (x0 + x1) // 2
+            cv.part(rows(y0 + 4, [(c - 2, c + 1)] * 6 + [(c - 2, c + 4)] * 3), "red", clip=m)
+            cv.part(rows(y0 + 4, [(c - 2, c + 1)] * 2), GOLD, sep=False)
+            return
+        w = x1 - x0 + 1
+        for i, (ramp_, long) in enumerate((("teal", 12), ("pink", 9), ("yellow", 13), ("water", 10), ("purple", 12))):
+            a = x0 + 1 + round(i * (w - 1) / 5) + (shake if i % 2 else -shake)
+            n = max(2, round((w - 1) / 5) - 1)
+            if i / 5 < full:
+                cv.part(rows(y0 + 3, [(a + n // 2, a + n // 2)] + [(a, a + n - 1)] * long), ramp_, clip=m)
+            elif shake == 0:
+                cv.flat({(a, y0 + 4), (a + 1, y0 + 3), (a + 2, y0 + 4)}, "wood:3", clip=m)
+
+    def eyes(self, cv, x, y, gap, look, aim=0):
+        """Two lamps in the frieze; (x, y) is between them."""
+        for s in (-1, 1):
+            c = x + s * gap - (s > 0)
+            if look in ("shut", "glad", "dizzy"):
+                cv.part(ell(c + .5, y + .5, 3.2, 2.8), OLD if look != "dizzy" else "ink:0 white:1 white:2 white:3 white:3", sep=False)
+                eye(cv, c, y - 1, look)
+                continue
+            cv.part(ell(c + .5, y + .5, 3.4, 3), "wood:0 yellow:1 yellow:2 yellow:3 white:3", sep=False)
+            cv.flat({(c + i + aim, y + j) for i in (0, 1) for j in (-1, 0, 1, 2)}, INK)
+            if look == "cross":         # a lid that slopes down to the middle
+                for i in range(-3, 5):
+                    d = (i if s < 0 else 1 - i) * .5
+                    cv.flat({(c + i, y - 3 + j) for j in range(0, max(1, round(2.2 + d)))}, "wood:1")
+            elif look == "tired":
+                cv.flat({(c + i, y - 3 + j) for i in range(-3, 5) for j in range(0, 4)}, "wood:2")
+            elif look == "wide":
+                cv.dot(c + aim, y - 1, WHITE)
+
+    def front(self, cv, x, y, a=(0, 0), look="open", drawer=0, h=0, full=1.0, sock=False, shake=0, aim=0, tongue=False):
+        """(x, y): the middle of its feet. h: how much taller than it is."""
+        for s in (-1, 1):
+            cv.part(limb([(x + s * 15 - .5, y - 4), (x + s * 16 - .5, y - 1)], 2.2, 2.4), OLD)
+        t = y - 47 - h
+        self.box(cv, x - 19, x + 18, t, y - 4)
+        self.box(cv, x - 17, x + 16, t + 5, t + 14, OLD, sep=False)
+        self.eyes(cv, x, t + 9, 8, look, aim)
+        if max(a) > 8:
+            self.things(cv, x - 17, x + 16, t + 17, y - 14, full, sock, shake)
+        else:
+            self.box(cv, x - 17, x + 16, t + 17, y - 14, DARK, sep=False)
+        # the drawer, and what hangs out of it
+        self.box(cv, x - 15, x + 14, y - 11 + drawer, y - 6 + drawer, OAK if drawer else OLD)
+        cv.flat({(x + i, y - 8 + drawer) for i in range(-3, 3)}, "yellow:1")
+        cv.flat({(x + i, y - 9 + drawer) for i in (-3, 2)}, "yellow:2")
+        if tongue:
+            cv.part(rows(y - 9 + drawer, [(x + 5, x + 8)] * 6 + [(x + 4, x + 9), (x + 5, x + 8), (x + 6, x + 7)]), "red")
+        # the cornice, with a shell in the middle that has lost a piece
+        cv.part(rows(t - 5, [(x - 10, x + 9), (x - 17, x + 16), (x - 22, x + 21), (x - 22, x + 21), (x - 21, x + 20)]), OAK)
+        cv.part(ell(x - .5, t - 5, 5, 3.4), GOLD)
+        cv.flat({(x - 3, t - 5), (x - 1, t - 7), (x + 1, t - 7), (x - 1, t - 5), (x + 2, t - 5)}, "yellow:0")
+        for s, q in ((-1, a[0]), (1, a[1])):
+            self.leaf(cv, x + s * 18 - (s > 0), s, 17, q, t + 17, y - 14)
+
+    def back(self, cv, x, y, a=0, h=0):
+        for s in (-1, 1):
+            if a > 90:
+                self.leaf(cv, x + s * 18 - (s > 0), s, 17, a, y - 31 - h, y - 14)
+        for s in (-1, 1):
+            cv.part(limb([(x + s * 15 - .5, y - 4), (x + s * 16 - .5, y - 1)], 2.2, 2.4), OLD)
+        t = y - 47 - h
+        m = self.box(cv, x - 19, x + 18, t, y - 4, OLD)
+        for q in range(-13, 18, 6):
+            cv.flat({(x + q, v) for v in range(t, y - 3)}, "wood:0", clip=m)
+        self.box(cv, x - 19, x + 18, y - 30 - h, y - 26 - h, OAK)
+        self.box(cv, x - 19, x + 18, y - 12, y - 8, OAK)
+        for q in (-16, 15):
+            for v in (y - 28 - h, y - 10):
+                cv.dot(x + q, v, "stone:3")
+        cv.part(rows(y - 22, [(x - 7, x + 1)] * 6), CREAM)          # somebody's label; no text in pictures
+        cv.flat({(x - 5 + i, y - 20 + j) for j in (0, 2) for i in range(0, 6 - j)}, "sand:0")
+        cv.part(rows(t - 5, [(x - 10, x + 9), (x - 17, x + 16), (x - 22, x + 21), (x - 22, x + 21), (x - 21, x + 20)]), OAK)
+
+    def side(self, cv, x, y, a=0, look="open", drawer=0, h=0, full=1.0, sock=False, shake=0, tongue=False):
+        """Three quarters from its left: a broad flank, and a narrow front that looks to the right."""
+        for q in (-12, 2, 14):
+            cv.part(limb([(x + q, y - 4), (x + q + (1 if q > 0 else 0), y - 1)], 2.1, 2.3), OLD)
+        t = y - 47 - h
+        self.box(cv, x - 15, x - 1, t, y - 4, OLD)
+        for v0, v1 in ((t + 6, t + 21), (t + 25, y - 8)):
+            self.box(cv, x - 12, x - 4, v0, v1, "wood:0 wood:0 wood:0.5 wood:1 wood:2", sep=False)
+        self.box(cv, x, x + 17, t, y - 4)
+        self.box(cv, x + 1, x + 16, t + 5, t + 14, OLD, sep=False)
+        self.eyes(cv, x + 9, t + 9, 4, look, 1)
+        if a > 8:
+            self.things(cv, x + 2, x + 16, t + 17, y - 14, full, sock, shake)
+        self.box(cv, x + 2 + drawer, x + 15 + drawer, y - 11 + drawer // 2, y - 6 + drawer // 2, OAK if drawer else OLD)
+        cv.flat({(x + 7 + i + drawer, y - 8 + drawer // 2) for i in range(4)}, "yellow:1")
+        if tongue:
+            cv.part(rows(y - 8 + drawer // 2, [(x + 11 + drawer, x + 13 + drawer)] * 5 + [(x + 10 + drawer, x + 14 + drawer), (x + 11 + drawer, x + 13 + drawer)]), "red")
+        cv.part(rows(t - 5, [(x - 10, x + 12), (x - 15, x + 17), (x - 18, x + 20), (x - 18, x + 20), (x - 17, x + 19)]), OAK)
+        cv.part(ell(x + 9, t - 5, 3.4, 3.2), GOLD)
+        cv.flat({(x + 8, t - 6), (x + 10, t - 6), (x + 9, t - 4)}, "yellow:0")
+        self.leaf(cv, x + 1, -1, 8, a, t + 17, y - 14)
+        self.leaf(cv, x + 17, 1, 8, a, t + 17, y - 14)
+
+    def fallen(self, cv, view, f=0, look="dizzy", up=0):
+        """On its front, the doors flat out to both sides on the floor."""
+        X, Y = self.foot
+        if view == "side":
+            self.side(cv, X, Y - 1)
+            tip(cv, 90, (X, Y - 1))
+            warp(cv, lambda x, y: (x, y + up))
+            cv2 = Canvas(*self.size)
+            for y0, d in ((Y - 14, -1), (Y + 15, 1)):
+                cv2.part(poly([(X + 15, y0), (X + 33, y0), (X + 30 + d * 4, y0 + d * 9), (X + 12 + d * 4, y0 + d * 9)]), OLD)
+            cv.under(cv2)
+        else:
+            self.back(cv, X, Y, 180 if view == "up" else 0)
+            if view == "down":                          # it lies towards us: feet at the back, cornice in front
+                warp(cv, lambda x, y: (x, 2 * Y - y - 4))
+                cv2 = Canvas(*self.size)
+                for s in (-1, 1):
+                    hx = X + s * 18 - (s > 0)
+                    cv2.part(poly([(hx, Y + 11), (hx + s * 17, Y + 15), (hx + s * 17, Y + 33), (hx, Y + 29)]), OLD)
+                    cv2.part(poly([(hx + s * 4, Y + 15), (hx + s * 13, Y + 17), (hx + s * 13, Y + 29), (hx + s * 4, Y + 27)]), DARK.replace("ink:1", "wood:0"), sep=False)
+                cv.under(cv2)
+
+    def draw(self, cv, pose, f, n, view):
+        X, Y = self.foot
+
+        def stand(a=0, look="open", roll=0, dx=0, dy=0, **k):
+            a = a if isinstance(a, tuple) else (a, a)
+            if view == "down":
+                self.front(cv, X + dx, Y + dy, a, look, **k)
+            elif view == "side":
+                self.side(cv, X + dx, Y + dy, a[1], look, **{q: v for q, v in k.items() if q != "aim"})
+            else:
+                self.back(cv, X + dx, Y + dy, a[1], k.get("h", 0))
+            if roll:
+                tip(cv, roll, (X + (14 if roll > 0 else -14), Y))
+        if pose == "idle":
+            stand(h=f, a=f * 6)
+        elif pose == "move":        # one foot, and then the other
+            stand(roll=(-5, 0, 5, 0)[f], dy=(0, -1, 0, -1)[f], a=(10, 4, 10, 4)[f])
+        elif pose == "wind_slam":   # holds its doors shut, draws itself up, and trembles with it
+            stand(look="cross", h=(1, 3, 5, 6)[f], dx=(0, 0, -1, 1)[f], a=0, drawer=f // 2)
+            if f and view != "side":
+                for s in (-1, 1):
+                    q = X + s * (26 + f * 2)
+                    cv.thin({(q, Y - 30 + j * 6 + i) for j in range(3) for i in range(3)} | {(q - s * 3, Y - 27 + j * 6 + i) for j in range(2) for i in range(3)}, "white:3")
+            elif f:
+                cv.thin({(X + 25 + f, Y - 30 + j * 6 + i) for j in range(3) for i in range(3)}, "white:3")
+        elif pose == "act_slam":    # BANG
+            stand(look="wide", a=(150, 176)[f], h=-2, drawer=3)
+        elif pose == "wind_hangers":    # opens up, and something rattles on the rail
+            stand(look="cross", a=(25, 55, 80, 96)[f], shake=f % 2, dx=-(f == 3), h=f // 2)
+        elif pose == "act_hangers":
+            stand(look="cross", a=(118, 110)[f], full=.4, dy=0, h=-1, drawer=2)
+        elif pose == "wind_sitdown":    # back on its heels, further than is wise
+            q = (3, 7, 11, 13)[f]
+            if view == "side":
+                stand(look="wide", roll=-q, a=f * 4)
+            else:
+                stand(look="wide", h=0, a=f * 4)
+                up, lift = view == "down", q * .55
+                # its front comes off the floor: lower edge up, top away from us
+                warp(cv, (lambda x, y: (X + (x - X) * (1 + (Y - y) * q * .00035), Y - (Y - lift - y) * (1 + q * .012))) if up else
+                     (lambda x, y: (X + (x - X) * (1 - (Y - y) * q * .0003), Y - (Y - y) * (1 - q * .008))))
+                if up:
+                    cv.part(rows(round(Y - lift), [(X - 17, X + 16)] * max(1, round(lift) - 1)), DARK, sep=False)
+            dashes(cv, (X - 26, Y - 1, 4), (X + 24, Y - 1, 4))
+        elif pose == "act_sitdown":
+            if f == 0 and view == "side":
+                self.side(cv, X, Y, 20, "wide")
+                tip(cv, 48, (X + 14, Y))
+            elif f == 0:
+                stand(look="wide", a=20, h=0)
+                k = 1.18 if view == "down" else .8
+                warp(cv, lambda x, y: (X + (x - X) / (1.12 if view == "down" else .94), Y - (Y + (14 if view == "down" else -6) - y) / k))
+            else:
+                self.fallen(cv, view)
+        elif pose == "rest_sitdown":
+            self.fallen(cv, view, f, up=f)
+        elif pose == "act_spill":
+            stand(look="wide", a=(130, 165)[f], full=(.6, 0)[f], drawer=5, tongue=True)
+        elif pose == "rest":        # out of breath, a tie hanging out
+            stand(look="tired", a=28 + f * 10, drawer=4 + f, tongue=True, h=-f)
+        elif pose == "dizzy":
+            s = (-1, 1)[f]
+            stand(look="dizzy", a=(40 + 25 * s, 40 - 25 * s), roll=4 * s, drawer=3)
+        elif pose == "doze":
+            stand(look="shut", h=f)
+            zed(cv, X + 22, Y - 56 - f * 2)
+        elif pose == "gone":        # one sock on the rail, and the doors, softly
+            stand(look="glad" if f else "open", a=(120, 90, 35, 0)[f], sock=True)
+
+
+FOES = {"odd_sock": OddSock(), "dust_bunny": DustBunny(), "teapot_crab": TeapotCrab(), "brollybat": Brollybat(), "old_wardrobe": OldWardrobe()}
