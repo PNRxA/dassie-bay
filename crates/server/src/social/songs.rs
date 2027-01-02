@@ -44,6 +44,8 @@ impl Session {
 /// Seconds from beat 0 to the end of the last note.
 pub fn length(s: &SongDef) -> f32 { s.notes.iter().map(|n| n.0 + n.2).fold(0.0, f32::max) * 60.0 / s.bpm.max(1) as f32 }
 
+/// Are they on a stage with a song?
+pub fn sings(g: &Game, p: PlayerId) -> bool { seat(g, p).is_some() }
 fn seat(g: &Game, p: PlayerId) -> Option<usize> { g.social.songs.sessions.iter().position(|s| s.singers.iter().any(|x| x.0 == p)) }
 
 /// Stepping up to the stage: join a song about to start, or choose one.

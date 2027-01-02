@@ -9,8 +9,17 @@ use std::collections::{BTreeSet, HashMap};
 pub const FIRST: &str = "welcome_to_the_bay";
 const MAX_OFFERS: usize = 3;
 
+/// Seconds that guests wait at a gathering for whoever it is for. After that they have a life, until somebody walks up to the spot.
+const WAITS: u64 = 120;
+/// Tiles from the spot within which somebody has walked up to it, and from which they have gone again.
+const THERE: (f32, f32) = (12.0, 16.0);
+
 #[derive(Default)]
-pub struct State {}
+pub struct State {
+    /// How long everybody is waiting already, by whom for and where.
+    waits: HashMap<(PlayerId, Id), Wait>,
+}
+struct Wait { until: u64, there: bool }
 
 /// AcceptQuest, TrackQuest, DropFavour.
 pub fn handle(g: &mut Game, p: PlayerId, m: ClientMsg) {
@@ -95,8 +104,8 @@ fn favour_open(g: &Game, p: PlayerId, q: &QuestDef) -> bool {
     favours::season_of(q) == Some(t.season()) && q.requires.iter().all(|r| g.meets(p, r))
         && g.save(p).is_some_and(|s| favours::open(g.c, s, t, &|r| g.meets(p, r), &|npc| has_quest(g, p, npc)).contains(&q.id))
 }
-/// Has this neighbour anything but a favour to ask?
-fn has_quest(g: &Game, p: PlayerId, npc: &str) -> bool { g.c.quests.values().any(|q| q.giver == npc && q.kind != QuestKind::Favour && offerable(g, p, q)) }
+/// Has this neighbour anything but a favour to ask? What leads below may be left alone for ever, so it keeps nothing waiting.
+fn has_quest(g: &Game, p: PlayerId, npc: &str) -> bool { g.c.quests.values().any(|q| q.giver == npc && q.kind != QuestKind::Favour && !q.below && offerable(g, p, q)) }
 
 /// How often a favour was done before. 0 for everything else.
 fn times(g: &Game, p: PlayerId, q: &QuestDef) -> u32 { g.save(p).and_then(|s| s.favours.get(&q.id)).map_or(0, |f| f.times) }
@@ -104,8 +113,8 @@ fn times(g: &Game, p: PlayerId, q: &QuestDef) -> u32 { g.save(p).and_then(|s| s.
 /// What this neighbour would like to ask: the story first, then a chapter beside it, which must not wait behind errands. Whoever has anything else to ask keeps the favour for later.
 pub fn offers(g: &Game, p: PlayerId, npc: &str) -> Vec<Id> {
     let mut v: Vec<&QuestDef> = g.c.quests.values().filter(|q| q.giver == npc && offerable(g, p, q)).collect();
-    v.sort_by_key(|q| (q.rank(), match q.kind { QuestKind::Main => 0, QuestKind::Friendship => 1, QuestKind::Side => 2, QuestKind::Favour => 3 }));
-    if v.first().is_some_and(|q| q.kind != QuestKind::Favour) { v.retain(|q| q.kind != QuestKind::Favour); }
+    v.sort_by_key(|q| (q.below, q.rank(), match q.kind { QuestKind::Main => 0, QuestKind::Friendship => 1, QuestKind::Side => 2, QuestKind::Favour => 3 }));
+    if v.iter().any(|q| q.kind != QuestKind::Favour && !q.below) { v.retain(|q| q.kind != QuestKind::Favour); }
     v.into_iter().take(MAX_OFFERS).map(|q| q.id.clone()).collect()
 }
 
@@ -217,21 +226,50 @@ pub fn awaits(g: &Game, p: PlayerId, what: &str) -> bool {
 }
 
 /// Who has been asked to keep whom company, or to come where, by the steps the players here are at.
-pub fn called(g: &Game) -> HashMap<Id, npc::Call> {
+///
+/// Whoever has to be somewhere for a player to go on is there for as long as it takes. Guests only come for a while: when somebody is
+/// first about, whenever they walk up to the spot, and as long as they sing. Nobody's day, and no friend's tale or walk, waits for a page
+/// that somebody has left lying. Between two gatherings they stay where they are, or else go to whoever is nearer to theirs.
+pub fn called(g: &mut Game) -> HashMap<Id, npc::Call> {
     use npc::Call;
+    struct Meeting { p: PlayerId, spot: &'static Id, host: &'static str, guests: &'static [Id], far: f32 }
+    let (c, now) = (g.c, g.tick);
     let mut called = HashMap::new();
-    for p in g.players.values() {
-        for (id, pr) in &p.save.quests.active {
-            let Some(q) = g.c.quests.get(id) else { continue };
+    let mut meetings = vec![];
+    for (p, pl) in &g.players {
+        for (id, pr) in &pl.save.quests.active {
+            let Some(q) = c.quests.get(id) else { continue };
             if let Some((spot, host, guests)) = q.meeting(pr) {
-                let near = p.save.zone == zones::OVERWORLD && g.spot(zones::OVERWORLD, spot).is_some_and(|(x, y)| (p.body.x - x).hypot(p.body.y - y) < npc::GATHER);
-                called.extend(guests.iter().enumerate().filter(|(_, x)| near || *x == host).map(|(k, x)| (x.clone(), Call::At(spot.clone(), k))));
+                let far = g.spot(zones::OVERWORLD, spot).filter(|_| pl.save.zone == zones::OVERWORLD).map_or(f32::MAX, |(x, y)| (pl.body.x - x).hypot(pl.body.y - y));
+                meetings.push(Meeting { p: *p, spot, host, guests, far });
             } else if let Some(s) = q.steps.get(pr.step).filter(|_| !pr.ready) && let Goal::Talk { npc } | Goal::Deliver { npc, .. } = &s.goal {
                 called.extend(s.guests.iter().map(|x| (x.clone(), Call::Beside(npc.clone()))));
             }
             if let Some((spot, npc)) = q.up_late(pr) { called.entry(npc.clone()).or_insert_with(|| Call::Up(spot.clone())); }
         }
     }
+    meetings.sort_by(|a, b| a.far.total_cmp(&b.far).then(a.p.cmp(&b.p)).then(a.spot.cmp(b.spot)));
+    let mut waits = std::mem::take(&mut g.social.quests.waits);
+    waits.retain(|(p, spot), _| meetings.iter().any(|m| m.p == *p && m.spot == spot));
+    for m in meetings.iter().filter(|m| m.far < npc::GATHER) {
+        let w = waits.entry((m.p, m.spot.clone())).or_insert(Wait { until: now + WAITS * TICK_HZ as u64, there: false });
+        let there = m.far < if w.there { THERE.1 } else { THERE.0 };
+        if there && !w.there || super::songs::sings(g, m.p) { w.until = now + WAITS * TICK_HZ as u64; }
+        w.there = there;
+    }
+    for m in waits.iter_mut().filter(|((p, spot), _)| meetings.iter().any(|m| m.p == *p && m.spot == spot && m.far >= npc::GATHER)) { m.1.there = false; }
+    let on = |m: &Meeting| m.far < npc::GATHER && waits.get(&(m.p, m.spot.clone())).is_some_and(|w| now < w.until);
+    let place = |m: &Meeting, x: &str| m.guests.iter().position(|g| g == x).map(|k| Call::At(m.spot.clone(), k));
+    let mut meets: HashMap<Id, Call> = HashMap::new();
+    for m in &meetings { if let Some(at) = place(m, m.host) { meets.entry(m.host.into()).or_insert(at); } }
+    for x in meetings.iter().filter(|m| on(m)).flat_map(|m| m.guests) {
+        if meets.contains_key(x) { continue; }
+        let mut asked = meetings.iter().filter(|m| on(m) && m.guests.contains(x));
+        let first = asked.clone().next();
+        if let Some(at) = asked.find(|m| npc::gathers(g, x) == Some(m.spot)).or(first).and_then(|m| place(m, x)) { meets.insert(x.clone(), at); }
+    }
+    called.extend(meets);
+    g.social.quests.waits = waits;
     called
 }
 
@@ -528,6 +566,75 @@ mod tests {
         dispatch(&mut g, p, ClientMsg::AcceptQuest(id.into()));
         assert!(g.save(p).unwrap().quests.active.is_empty());
         assert!(drain(&mut rx).iter().any(|m| matches!(m, ServerMsg::Notice { text, .. } if text.contains("sorted itself out"))));
+    }
+
+    /// What leads below may be left alone for ever, and keeps nobody from asking for anything else.
+    #[test]
+    fn a_way_down_keeps_no_favour_waiting() {
+        let id = "favour_tilly_spring";
+        let (mut g, p, mut rx) = friends(json!([favour("tilly", "spring", json!({"type": "water", "count": 1})), quest("hatch", json!({"below": true}))]));
+        assert_eq!(talk(&mut g, p, &mut rx, "tilly").offers, [id, "hatch"]);
+        dispatch(&mut g, p, ClientMsg::AcceptQuest(id.into()));
+        assert!(g.save(p).unwrap().quests.active.contains_key(id));
+    }
+
+    const VERSE: &str = "a_verse_of_our_own";
+    /// By day, with these at steps of the last page of the verse.
+    fn singers(at: &[(&str, usize, &str)]) -> (Game, Vec<(PlayerId, Receiver<ServerMsg>)>) {
+        let mut g = Game::with_content(content(), WorldSave { seed: 7, time: (2.0 * 24.0 + 11.0) * 60.0, ..Default::default() });
+        g.world.weather = Weather::Sunny;
+        let who = at.iter().map(|(name, step, spot)| {
+            let (p, rx) = join(&mut g, name);
+            g.save_mut(p).unwrap().quests.active = [(VERSE.to_string(), QuestProgress { step: *step, ..Default::default() })].into();
+            g.teleport_spot(p, zones::OVERWORLD, spot);
+            (p, rx)
+        }).collect();
+        (g, who)
+    }
+    /// How many of the guests are held by it, and how many of them for this spot.
+    fn held(g: &Game, spot: &str) -> (usize, usize) {
+        let all = &g.c.quests[VERSE].steps[0].guests;
+        (all.iter().filter(|n| npc::called(g, n)).count(), all.iter().filter(|n| npc::gathers(g, n).is_some_and(|s| s == spot)).count())
+    }
+
+    /// Everybody comes, and nobody is kept by a page that is left lying; whoever walks up to the stage has them all again.
+    #[test]
+    fn guests_wait_for_a_while_and_come_again() {
+        let (mut g, who) = singers(&[("Ann", 0, "plaza_stage")]);
+        let p = who[0].0;
+        let (x, y) = g.spot(zones::OVERWORLD, "plaza_stage").unwrap();
+        run(&mut g, 30);
+        assert_eq!(held(&g, "plaza_stage"), (24, 24));
+        // She has other things to do in town.
+        g.teleport(p, zones::OVERWORLD, x - 25.0, y);
+        run(&mut g, (WAITS as u32 + 95) * TICK_HZ);
+        assert_eq!(held(&g, "plaza_stage").0, 0, "they have a life");
+        run(&mut g, 60 * TICK_HZ);
+        assert_eq!(held(&g, "plaza_stage").0, 0, "and keep it");
+        g.teleport(p, zones::OVERWORLD, x, y);
+        run(&mut g, 30);
+        assert_eq!(held(&g, "plaza_stage"), (24, 24), "now she means it");
+        // Nor does it help to go to sleep there.
+        run(&mut g, (WAITS as u32 + 95) * TICK_HZ);
+        assert_eq!(held(&g, "plaza_stage").0, 0);
+    }
+
+    /// Two friends at two steps: whoever one of them has to talk to is there, and the others do not run to and fro.
+    #[test]
+    fn friends_at_different_steps_both_find_who_they_need() {
+        for order in [[("Ann", 1, "baobab_roots"), ("Bob", 0, "plaza_stage")], [("Bob", 0, "plaza_stage"), ("Ann", 1, "baobab_roots")]] {
+            let (mut g, who) = singers(&order);
+            let mut was: Option<Vec<Option<Id>>> = None;
+            for i in 0..60 {
+                // They fidget, so that now one is nearer and now the other.
+                for (k, (p, _)) in who.iter().enumerate() { let (x, y) = g.spot(zones::OVERWORLD, order[k].2).unwrap(); g.teleport(*p, zones::OVERWORLD, x + ((i + k) % 2) as f32, y); }
+                run(&mut g, 15);
+                assert_eq!(npc::gathers(&g, "granny").map(|s| s.as_str()), Some("baobab_roots"), "Ann is to talk to her");
+                let now: Vec<Option<Id>> = g.c.quests[VERSE].steps[0].guests.iter().map(|n| npc::gathers(&g, n).cloned()).collect();
+                assert!(was.as_ref().is_none_or(|w| *w == now), "nobody changes their mind");
+                was = Some(now);
+            }
+        }
     }
 
     #[test]

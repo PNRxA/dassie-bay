@@ -176,6 +176,8 @@ pub fn settled(g: &Game, npc: &str) -> Option<(&'static Id, f32, f32)> {
 pub fn reached(g: &Game, npc: &str, spot: &str) -> bool { g.social.npc.actors.get(npc).is_some_and(|a| a.arrived && a.plan.spot == spot) }
 /// Is somebody's quest or the fire waiting for them?
 pub fn called(g: &Game, npc: &str) -> bool { g.social.npc.called.contains_key(npc) }
+/// The spot of the gathering they are at, or on their way to.
+pub fn gathers<'a>(g: &'a Game, npc: &str) -> Option<&'a Id> { match g.social.npc.called.get(npc) { Some((Call::At(spot, _), _)) => Some(spot), _ => None } }
 pub fn lent(g: &Game, npc: &str) -> bool { g.social.npc.lent.contains_key(npc) }
 /// Is there a way from here to there for somebody with this gear?
 pub fn connected(g: &Game, zone: &str, from: (f32, f32), to: (f32, f32), caps: &MoveCaps) -> bool {
