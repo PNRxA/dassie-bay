@@ -240,6 +240,6 @@ def hedge_hall():
     m.put("root_stairs_down", 17, 11); m.put("campfire", 7, 11); m.put("mossy_bench", 4, 11); m.put("unmown_asleep", 13, 12)
     for x, y in ((3, 7), (19, 7)): m.put("cloister_pillar", x, y)
     for x, y in ((2, 9), (8, 14), (14, 14)): m.put("fern_urn", x, y)
-    for x, y in ((5, 5), (20, 9), (4, 12), (18, 13)): m.put("fern_clump", x, y)
+    for x, y in ((5, 5), (20, 9), (4, 12), (18, 12)): m.put("fern_clump", x, y)
     for x, y in ((13, 7), (5, 9), (15, 13)): m.put("flower_patch", x, y)
     return m

@@ -40,8 +40,8 @@
   {"kind": "root_stairs_down", "x": 17, "y": 11},
   {"kind": "fern_clump", "x": 4, "y": 12},
   {"kind": "unmown_asleep", "x": 13, "y": 12},
+  {"kind": "fern_clump", "x": 18, "y": 12},
   {"kind": "flower_patch", "x": 15, "y": 13},
-  {"kind": "fern_clump", "x": 18, "y": 13},
   {"kind": "fern_urn", "x": 8, "y": 14},
   {"kind": "exit_hedge_hall", "x": 11, "y": 14},
   {"kind": "fern_urn", "x": 14, "y": 14}

@@ -1,0 +1,13 @@
+[
+  {"id": "root_stairs_down", "name": "Stairs Down", "solid": [0, 0], "interact": {"type": "stairs", "down": true}, "flat": true},
+  {"id": "window_light", "name": "Light on the Floor", "solid": [0, 0], "interact": {"type": "none"}, "flat": true, "stages": [0, 1, 2, 3, 4, 5]},
+  {"id": "cloister_pillar", "name": "Cloister Pillar", "solid": [1, 1], "interact": {"type": "none"}},
+  {"id": "cloister_pillar_broken", "name": "Half a Pillar", "solid": [1, 1], "interact": {"type": "none"}},
+  {"id": "cloister_arch", "name": "Cloister Arch", "solid": [0, 0], "interact": {"type": "none"}},
+  {"id": "fern_urn", "name": "Fern Urn", "solid": [1, 1], "interact": {"type": "none"}},
+  {"id": "light_shaft", "name": "Daylight", "solid": [0, 0], "interact": {"type": "none"}, "over": true, "light": 2},
+  {"id": "great_root", "name": "Great Root", "solid": [3, 1], "interact": {"type": "none"}},
+  {"id": "mossy_bench", "name": "Mossy Bench", "solid": [2, 1], "interact": {"type": "seat"}},
+  {"id": "hedge_block", "name": "Clipped Hedge", "solid": [1, 1], "interact": {"type": "none"}},
+  {"id": "moss_patch", "name": "Moss", "solid": [0, 0], "interact": {"type": "none"}, "flat": true}
+]

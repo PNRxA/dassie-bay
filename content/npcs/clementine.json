@@ -65,6 +65,8 @@
    {"text": "You're a bit damp. No, stay! The mosses are thrilled.", "player_species": "seal"},
    {"text": "Another hyrax. Do you... are you a loud one, or a quiet one? Either's fine! I'll stand accordingly.", "player_species": "hyrax"},
    {"text": "I found a tree fern in the Vale that's older than the village. I introduced myself. It took a while.", "after_quest": "into_the_ferns"},
+   {"text": "I went as far as the arch. I said good afternoon down the steps. Somebody said HALT, and then somebody said sorry. We both felt better, I think.", "after_quest": "a_draught_of_mint"},
+   {"text": "Did you know it's been spring down there since the founders? One spring. All that time. No wonder it's so, um, pleased to see people.", "after_quest": "a_draught_of_mint"},
    {"text": "I said \"excuse me\" in the store and NIBBLES STOPPED TALKING. I hid behind the rakes afterwards. But I said it.", "after_quest": "clementine_2"},
    {"text": "We got to the end of the song. He started it, I finished it. It's been stuck in my head all week. I'm leaving it there.", "after_quest": "clementine_3"},
    {"text": "I know every tree here. That one's showing off a bit, because you're looking.", "festival": "blossom_picnic"},
