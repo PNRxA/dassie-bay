@@ -551,8 +551,9 @@ impl Run {
         for p in who {
             self.p = *p;
             assert!(self.talk(&q.giver), "{id}: {} is about", q.giver);
+            assert!(quests::offers(&self.g, *p, &q.giver).contains(&q.id), "{id} is offered to {p}, whatever else {} would like", q.giver);
             dispatch(&mut self.g, *p, ClientMsg::AcceptQuest(q.id.clone()));
-            assert!(self.me().quests.active.contains_key(id), "{id} is offered to {p}");
+            assert!(self.me().quests.active.contains_key(id), "{p} takes {id}");
         }
         for (i, step) in q.steps.iter().enumerate() {
             if let Goal::Sing { song, min_score } = &step.goal {

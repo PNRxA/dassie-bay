@@ -101,10 +101,10 @@ fn has_quest(g: &Game, p: PlayerId, npc: &str) -> bool { g.c.quests.values().any
 /// How often a favour was done before. 0 for everything else.
 fn times(g: &Game, p: PlayerId, q: &QuestDef) -> u32 { g.save(p).and_then(|s| s.favours.get(&q.id)).map_or(0, |f| f.times) }
 
-/// What this neighbour would like to ask, story first. Whoever has anything else to ask keeps the favour for later.
+/// What this neighbour would like to ask: the story first, then a chapter beside it, which must not wait behind errands. Whoever has anything else to ask keeps the favour for later.
 pub fn offers(g: &Game, p: PlayerId, npc: &str) -> Vec<Id> {
     let mut v: Vec<&QuestDef> = g.c.quests.values().filter(|q| q.giver == npc && offerable(g, p, q)).collect();
-    v.sort_by_key(|q| match q.kind { QuestKind::Main => 0, QuestKind::Friendship => 1, QuestKind::Side => 2, QuestKind::Favour => 3 });
+    v.sort_by_key(|q| (q.rank(), match q.kind { QuestKind::Main => 0, QuestKind::Friendship => 1, QuestKind::Side => 2, QuestKind::Favour => 3 }));
     if v.first().is_some_and(|q| q.kind != QuestKind::Favour) { v.retain(|q| q.kind != QuestKind::Favour); }
     v.into_iter().take(MAX_OFFERS).map(|q| q.id.clone()).collect()
 }
