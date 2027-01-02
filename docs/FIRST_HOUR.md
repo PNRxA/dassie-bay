@@ -69,6 +69,8 @@ rocks are far apart round the village, and Nibbles' 7 pebbles apiece is the shor
 - **The bridge** takes 1,200 pebbles, 40 wood, 20 planks and 20 stone. That is meant to run past the hour: it is what tomorrow is for.
 
 ## If things go differently
+- **Somebody hears a knocking.** After Sticks and Stones, Bronwyn can also be asked about a hatch in Clover Meadow. It is a side quest like the others, comes after the story in the tracker, and can be left alone for ever. Whoever goes is on the
+  first floor of the Muddle about three minutes later, has been asked how hard the knocks may be, and cannot lose anything there.
 - **It is dark.** Neighbours go home at 21:00 to 23:00. Trees, bugs, digging and fishing do not. Or go to bed.
 - **It rains** (from day 3). The sky waters the crops, and there are bugs in any weather. No step in Act 1 needs sunshine.
 - **The bay is not new.** Mended projects have their own pages (`offer_if_done`, `complete_if_done`), so a latecomer is told the truth and thanked

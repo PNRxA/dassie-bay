@@ -1,8 +1,9 @@
 # Dassie Bay — design
 
 A cozy, seamless multiplayer life sim in pixel art. You arrive by ferry at a run-down bay shared by
-**dinosaurs, seals and hyraxes** (dassies), and with your friends bring it back to life. No fail states, no
-stamina, no lost items: everything is gentle, generous and a bit silly.
+**dinosaurs, seals and hyraxes** (dassies), and with your friends bring it back to life. No stamina, no lost
+items, and no fail states, except in the two places below the bay (the Muddle and the Understory), where you can be sat down:
+that costs the floor you were on and nothing else, and nobody has to go there. Everything is gentle, generous and a bit silly.
 
 Tone: warm, funny, short sentences, sincere under the jokes. British/South African flavoured spelling. Never mean.
 
@@ -50,6 +51,9 @@ Acts: 1 Arrival (village, beach, meadow) → 2 Fern Vale and the bridge (Sun Pea
 - Things done together emit one event each (pot, see-saw, big dig, map, visit). Alone, a barrel, a neighbour or a few more days fill the empty seat.
 - Scenes play on one player's screen only; the world is not touched. A reward is paid once.
 - Two calendars: the bay's year decides about festivals, a player's own days (`min_days`, `stayed`) about anything that says "we know each other".
+- **The places below** (`docs/COMBAT.md`, `docs/UNDERSTORY.md`). What lives there is settled, never hurt: folded, seen to the door, blown away as a puff. None of it ever comes up, and no neighbour is ever in danger.
+  Nothing above may ask for anything from below: no quest, favour, daily, task, album, project or achievement outside its own page (tested). The loot, the floors and the words are the same however hard somebody likes the knocks.
+  It pays a third of what the same minutes pay above, on purpose, with one limit a floor and a day for both places together.
 - Sunbathing on a sun_rock gives Toasty; stacks faster with friends close by. Hyrax piles are encouraged.
 
 ## Architecture
@@ -104,6 +108,9 @@ Every map in `content/maps` is a template for a zone. The overworld and the cave
 - `rooms`: rectangles `[x, y, w, h]`, walls included, which can have a wallpaper and a floor of their own. The first is room 1; everything outside them is room 0, the main one.
 A door is an object `door_<zone>` with a spot of the same name beside it, and neighbours find their way by that name.
 
+**The places below** have a hall (`content/halls`) and floors that are on no disk: `shared/below.rs` puts them together for each day of the year from the rooms in `content/rooms`. Rooms and the Cloakroom are drawn
+as text in `tools/maps/muddle.py`. Walls and floor of a room are the wallpaper and the flooring that its quarter names (`content/places`).
+
 ### Scenes
 `content/scenes`: a cast, a place given as map and spot, and a list of beats (say, walk, face, pose, emote, fx, wait, choice). Offsets are in tiles from the spot. `Facing`,
 `Anim` and `Fx` are written as in Rust (`"Left"`), emotes in snake_case. The client stages puppets; the server knows only who asked and what was chosen.
@@ -137,6 +144,9 @@ tile** (object footprint goes right and up).
   Fish that drift under water are `bug_<id>` too. The herd: `herd_<kind>_<coat>_<down|up|side>` and `herd_<kind>_<coat>_baby_<dir>`, coat 0..5 as in `content/herd`
   (n=4, side faces right).
   Here `ox,oy` = where the creature touches the ground (fliers have `oy` below the sprite, so they hover); draw at the entity's position.
+- `foes`: what lives below (`tools/art/characters/foes.py`; a place adds its own file `foes_<place>.py`). `<id>_doze|_idle|_move|_wind|_act|_rest|_dizzy|_gone`, facing right, and with `_down` and `_up` after that for
+  creatures that are drawn from there as well. `<id>_wind_<pose>`, `_act_<pose>`, `_rest_<pose>` belong to one move (`MoveDef::pose`). `fps` 0 = the frames are spread over the phase, however long it is.
+  Each wind-up has a silhouette of its own and lasts as long as its sound `wind_*`.
 - `ui`: 9-slice panels and widgets: `panel` (24x24, 8 px corners), `panel_dark`, `button`, `button_hover`,
   `button_pressed`, `slot`, `slot_selected`, `bubble` (dialogue), `nameplate`, `bar_bg`, `bar_fill`, `heart_full|half|empty`, `star`,
   `cursor`, `icon_<bag|quest|map|craft|friends|museum|mail|settings|camera|chat|emote|home|clock|pebble|sunstone|fish|bug|fossil|shell|mineral|relic>`,

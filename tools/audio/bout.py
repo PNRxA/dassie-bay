@@ -281,6 +281,18 @@ def foe_folded():
     return mix(.6, (0, fold(1), .4), (.14, fold(2), .45), (.29, thud(150, .08, .6), .6), (.3, tone("kalimba", 81, .3, .5), .3))
 
 
+@sfx(-20)
+def crab_leaves():
+    """The lid on, and off it goes with the whole service."""
+    return mix(1.0, (0, china(1480, .3), .6), (.14, norm(rattle(.75, 20, 34, (700, 1000, 1400), "leaves", .02)) * curve(.75, (0, 1), (1, .05)), .7))
+
+
+@sfx(-21)
+def brolly_shut():
+    """Fwup, the other way round, and the little button."""
+    return mix(.5, (0, norm(whoosh(.2, 1500, 350, "shut", 1.8)), .8), (.03, flutter(.2, 34, 14, 400, 3200, "shut"), .5), (.24, clonk(900, .05), .35), (.24, tone("kalimba", 81, .2, .4), .2))
+
+
 # --- The Old Wardrobe ------------------------------------------------------------------------------------------------------------------------
 
 @sfx(-19)

@@ -15,6 +15,9 @@ NPCS = re.findall(r"^\| ([a-z]+) \|", (ROOT / "docs/IDS.md").read_text(), re.M)[
 BELOW = {"marlow", "dulse"}  # their homes are in the Sunken Garden
 
 
+HALLS = {"cloakroom", "hedge_hall"}     # under the two entrances: a place below each
+
+
 def reached(p, done):
     """`moon_gate@2` is there from the second quarter of the work on, and still when it is finished."""
     return p in done or p.split("@")[0] in done
@@ -181,7 +184,7 @@ class Check:
     def interior(self):
         d, spots = self.d, {k: (int(v["x"]), int(v["y"])) for k, v in self.d["spots"].items()}
         ranch = d["id"].startswith("ranch")
-        for s in ("entry", "pasture", "pot", "shed", "nursery") if ranch else ("entry",) if d.get("dark") or d["id"].startswith("home_") else ("entry", "counter"):
+        for s in ("entry", "pasture", "pot", "shed", "nursery") if ranch else ("entry", "lift") if d["id"] in HALLS else ("entry",) if d.get("dark") or d["id"].startswith("home_") else ("entry", "counter"):
             if s not in spots: self.e("missing spot", s); return
         ex = [o for o in d["objects"] if o["kind"] == ("exit_home" if d["id"].startswith("home") else "exit_ranch" if ranch else f"exit_{d['id']}")]
         if len(ex) != 1: return self.e("needs one exit")
@@ -206,7 +209,7 @@ class Check:
 
 
 def main():
-    maps = {p.stem: json.loads(p.read_text()) for p in (ROOT / "content/maps").glob("*.json")}
+    maps = {p.stem: json.loads(p.read_text()) for f in ("maps", "halls") for p in (ROOT / "content" / f).glob("*.json")}
     err = [f"missing map {z}" for z in ["overworld", *ZONES, *(f"home_{i}" for i in (1, 2, 3, 4)), *(f"ranch_{i}" for i in (1, 2, 3)), "sunken_garden"] if z not in maps]
     for name, d in sorted(maps.items()):
         c = Check(d)

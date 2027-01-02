@@ -53,6 +53,8 @@ STAGES = [
 # What a working player sinks into, in pebbles.
 # After the burrow: what the bay itself saves for once the baobab stands (see `places`).
 AFTER = "grand_baobab"
+# Below: harm a second at tier 1, the share of a fight in which one gets to hit, minutes of walking a floor, and the share of its creatures that most people settle.
+BELOW = dict(harm=12, busy=.3, walk=1.2, settled=.8)
 GOALS = [("a tier 2 tool", 2000), ("home tier 2", 3000), ("a tier 3 tool", 8000), ("home tier 3", 12000), ("home tier 4", 40000)]
 
 
@@ -244,6 +246,34 @@ def extras(res):
     return L
 
 
+def below(totals):
+    """The two places below: what their floors pay at most (`Content::floor_worth`), and how long that takes. Both share one limit a day."""
+    places = [p for p in load("places") if p["id"] == "muddle"] + [p for p in load("places") if p["id"] != "muddle"]
+    if not places: return []
+    foes = {f["id"]: f for f in load("foes")}
+    worth = lambda floor, boss: (30 + 6 * floor) * (2 if boss else 1)
+    L = ["", "| Below, a floor for one player | Creatures | Points in all | Minutes | Pebbles at most | A minute | The same minute above |", "|---|---:|---:|---:|---:|---:|---:|"]
+    above = totals[0] / 24
+    for p in places:
+        for q in p["quarters"]:
+            a, b = q["floors"]
+            pay = took = 0
+            for floor in range(a, b + 1):
+                if floor == b: n, points = 1, foes[q["boss"]]["points"]
+                else:
+                    kinds = [(foes[f], w) for f, w, first in q["foes"] if floor >= first]
+                    every = sum(w for _, w in kinds)
+                    packs = mean(q["packs"]) * BELOW["settled"]
+                    n = packs * sum(f.get("pack", 1) * w for f, w in kinds) / every
+                    points = packs * sum(f.get("pack", 1) * f["points"] * w for f, w in kinds) / every
+                minutes = points / (BELOW["harm"] * BELOW["busy"]) / 60 + BELOW["walk"]
+                pay, took = pay + worth(floor, floor == b), took + minutes
+                name = foes[q["boss"]]["name"] if floor == b else f"{q['name']}, floor {floor}"
+                L.append(f"| {name} | {n:.0f} | {points:.0f} | {minutes:.1f} | {worth(floor, floor == b)} | {worth(floor, floor == b) / minutes:.0f} | {above:.0f} |")
+            L.append(f"| **{q['name']}, all of it** | | | **{took:.0f}** | **{pay}** | **{pay / took:.0f}** | {above:.0f} |")
+    return L
+
+
 def drops_value(d):
     return sum((x["min"] + x["max"]) / 2 * x["chance"] * SELL[x["item"]] for x in d)
 
@@ -324,6 +354,7 @@ def main():
     L += bills(totals)
     L += places(totals)
     L += extras(res)
+    L += below(totals)
     text = "\n".join(L)
     print(text)
     if "--write" in sys.argv:

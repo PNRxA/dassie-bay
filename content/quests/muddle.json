@@ -1,0 +1,60 @@
+[
+ {
+  "id": "a_polite_knocking",
+  "name": "A Polite Knocking",
+  "kind": "side",
+  "giver": "bronwyn",
+  "summary": "Somebody is knocking in Clover Meadow, from underneath, and has lovely manners about it. It can wait as long as you like.",
+  "requires": [
+   {"type": "quest", "quest": "sticks_and_stones"}
+  ],
+  "offer": ["There's a knocking in the meadow, dear. From underneath. Very polite.", "It stops when somebody says \"come in\", and then it starts again, so I don't think that's what it wants.",
+   "There's an old hatch by the north road, on the edge of the clover. I'd go myself, only I've labelled it \"Later\"."],
+  "steps": [
+   {
+    "text": "Find the hatch beside the north road, on the edge of Clover Meadow",
+    "goal": {"type": "visit", "region": "cloakroom"}
+   },
+   {
+    "text": "Take the broom down the stairs, and put ten lost things in their place",
+    "goal": {"type": "settle", "what": "", "count": 10}
+   }
+  ],
+  "complete": ["A hatstand! Down there all this time, minding the door? Oh, and I never so much as sent a card.",
+   "And it's our own things, you say. The socks and all. Well. I don't suppose I'd come when I was called either, after seven years.", "You needn't go again unless you care to, dear. But I do think somebody ought to say good evening to it now and then."],
+  "reward": {
+   "pebbles": 200,
+   "items": [
+    ["pancakes", 2]
+   ],
+   "friendship": [
+    ["bronwyn", 40]
+   ]
+  }
+ },
+ {
+  "id": "six_hats",
+  "name": "Six Hats",
+  "kind": "side",
+  "giver": "bronwyn",
+  "summary": "On the fifth floor of the Muddle stands a wardrobe that nobody has hung anything in for seven years. It is sitting on six hats.",
+  "requires": [
+   {"type": "quest", "quest": "a_polite_knocking"}
+  ],
+  "offer": ["I've been thinking about hats, dear. We all had one, the night of the Big Blow. We hung them up. And in the morning there was nothing to hang them on.",
+   "If that's where the hatstand went, then I wonder whether the hats aren't somewhere about as well. Mine says HAT on it. On the label. So you'd know."],
+  "steps": [
+   {
+    "text": "Ask the Old Wardrobe for the hats, on the fifth floor of the Muddle",
+    "goal": {"type": "settle", "what": "old_wardrobe", "count": 1}
+   }
+  ],
+  "complete": ["Six of them! And mine among them, with the label still on!", "No, no, you leave it where it is. On the third arm, was it? Then that's where I left it. Isn't that a nice thing to know."],
+  "reward": {
+   "pebbles": 300,
+   "friendship": [
+    ["bronwyn", 40]
+   ]
+  }
+ }
+]

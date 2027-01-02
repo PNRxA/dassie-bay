@@ -48,6 +48,11 @@ because everybody is up then, so nobody can come down and not be counted; she ne
 The bell may have hung for a year before a player hears any of this, and they may have met both. So those quests never say that anybody is new: Nerida sends you to ask
 how they have been, and that is always the first time anybody asked.
 
+**Under the meadow.** `a_polite_knocking` (Bronwyn, after sticks_and_stones), then `six_hats`. **Pegg** is a hatstand, and no neighbour: no hearts, no birthday. On the night of the storm Pegg stood in the door of the Town
+Hall with everybody's hats and one very small one, and the wind took all of it. Pegg arrived at the bottom with none and has minded the door of that hole ever since, because that is what one does with a door, and thinks: *I had one job, and eight arms, and I let go.*
+Nobody let go of anything. A hatstand has no hands. What lives down there is lost property that has been nobody's for too long; it wants to be put away, and nobody is beaten, only folded. The hats stay on Pegg, each where it used to hang.
+It is told only to those who go. Nobody above mentions it to those who don't.
+
 **The herd** (three came over the bridge, two went home for their tea, and the big one stayed: `small_thunder`, `a_roof_with_low_beams`, `the_colour_book`) are beasts, not neighbours. They are never eaten, sold or put to work: they shed, moult
 and share. No eggs as food, ever: in this bay an egg hatches into somebody.
 

@@ -192,7 +192,7 @@ o("exit_cloakroom", (0, 0), (32, 32), 8, (0, 0), "F", 2, note="steps in a pool o
 o("pegg pegg_6 pegg_12 pegg_18 pegg_24", (1, 1), (56, 76), 20, flags="A", note="eight arms, and as many hats as the number says")
 o("dumb_waiter", (2, 1), (32, 52), light=1, note="the lift")
 o("hook_rail", (0, 0), (48, 30), note="on a wall, 3 tiles wide")
-o("old_wardrobe_obj", (2, 1), (56, 64), 12, flags="A", note="afterwards, in the Cloakroom")
+o("old_wardrobe_obj", (0, 0), (56, 64), 12, flags="A", note="afterwards, in the Cloakroom")
 o("muddle_stairs", (3, 2), (48, 32), light=1, note="down; the same place as `muddle_stairs_stuck`")
 o("muddle_stairs_stuck", (3, 2), (48, 44), note="under something heavy, until enough has been settled")
 o("muddle_stairs_up", (2, 1), (32, 48), light=2.5, note="against a wall")

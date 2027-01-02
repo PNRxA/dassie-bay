@@ -3,7 +3,7 @@
  "name": "The Cloakroom",
  "width": 21,
  "height": 15,
- "music": "hall",
+ "music": "cloakroom",
  "ground": [
   "                     ",
   " WWWWWWWWWWWWWWWWWWW ",
@@ -21,12 +21,29 @@
   "         FFF         ",
   "                     "
  ],
+ "spots": {"entry": {"x": 10.5, "y": 12.5}, "lift": {"x": 4.5, "y": 4.5}},
  "objects": [
-  {"kind": "exit_cloakroom", "x": 10, "y": 13},
-  {"kind": "pegg", "x": 10, "y": 5},
-  {"kind": "dumb_waiter", "x": 4, "y": 4},
-  {"kind": "muddle_stairs", "x": 15, "y": 4},
-  {"kind": "old_wardrobe_obj", "x": 8, "y": 4}
- ],
- "spots": {"entry": {"x": 10.5, "y": 11.5}, "lift": {"x": 5.0, "y": 5.5}}
+  {"kind": "hook_rail", "x": 5, "y": 2},
+  {"kind": "hook_rail", "x": 12, "y": 2},
+  {"kind": "lamp_obj", "x": 1, "y": 3},
+  {"kind": "dumb_waiter", "x": 3, "y": 3},
+  {"kind": "umbrella_stand", "x": 6, "y": 3},
+  {"kind": "lamp_obj", "x": 19, "y": 3},
+  {"kind": "pegg", "x": 9, "y": 4},
+  {"kind": "old_wardrobe_obj", "x": 17, "y": 4},
+  {"kind": "bench", "x": 2, "y": 7},
+  {"kind": "table_obj", "x": 5, "y": 7},
+  {"kind": "rug_obj", "x": 9, "y": 7},
+  {"kind": "chair_obj", "x": 7, "y": 8},
+  {"kind": "muddle_stairs", "x": 15, "y": 9},
+  {"kind": "bench", "x": 2, "y": 10},
+  {"kind": "rug_obj", "x": 9, "y": 11},
+  {"kind": "hat_boxes", "x": 1, "y": 12},
+  {"kind": "hat_boxes", "x": 2, "y": 12},
+  {"kind": "plant_pot_obj", "x": 7, "y": 12},
+  {"kind": "plant_pot_obj", "x": 13, "y": 12},
+  {"kind": "coat_rack", "x": 14, "y": 12},
+  {"kind": "laundry_basket", "x": 19, "y": 12},
+  {"kind": "exit_cloakroom", "x": 10, "y": 13}
+ ]
 }

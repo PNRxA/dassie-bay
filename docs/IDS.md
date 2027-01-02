@@ -4,6 +4,7 @@ Every content file, atlas and map uses these ids. Add new ones here first; never
 
 ## Items by kind
 **resource** wood, hardwood, palm_wood, sticky_sap, stone, basalt_chunk, clay, coal, copper_ore, iron_ore, gold_ore, copper_bar, iron_bar, gold_bar, glass, sea_glass, driftwood, seaweed, kelp, fern_frond, vine_rope, bamboo, moss, feather, wool_tuft, fabric, plank, brick, ice_shard, ember_dust, stardust, coral_piece, amber_drop, paper, beeswax, message_bottle, tuft_fleece, quill_plume, dapple_cream
+**resource, from the Muddle** lost_button, loose_thread
 **mineral** quartz, amethyst, sunstone_shard, moonstone, opal, jade, garnet, aquamarine, obsidian, topaz, fire_opal, star_sapphire
 **forage** daisy, clover_flower, bluebell, protea, aloe_flower, sea_lavender, snowdrop, moonflower, ember_lily, acacia_blossom, four_leaf_clover, red_mushroom, brown_mushroom, glow_mushroom, frost_mushroom, wild_onion, wild_garlic, pinecone, acorn, chestnut, blackberry, blueberry, raspberry, salt_berry, gooseberry, wild_honey, fern_fiddle, sea_grapes, snow_pea_wild, truffle
 **fruit (kind crop, tag fruit)** apple, orange, banana, coconut, mango, fig, marula, cherry, peach, prickly_pear
@@ -14,6 +15,7 @@ Every content file, atlas and map uses these ids. Add new ones here first; never
 **relic** clay_pot, bronze_bell, old_compass, ship_wheel, stone_tablet, golden_mask, pearl_necklace_old, music_box, star_chart, ancient_whistle, porcelain_seal, sunken_crown, mosaic_tile, old_dive_lamp, founders_cup
 **crops** (seed item is `<id>_seeds`): turnip, carrot, potato, strawberry, parsley, cabbage, tomato, corn, pepper, sunflower, watermelon, blueberry_bush→uses produce blueberry (seed blueberry_seeds), pumpkin, eggplant, grape, yam, wheat, cranberry, winter_squash, snow_radish, frost_kale, ice_lettuce, rooibos, dino_kale, starfruit
 **tool** axe_1..axe_3, pickaxe_1..3, shovel_1..2, hoe_1..2, watering_can_1..3, fishing_rod_1..3, net_1..2 (ids `axe_1` etc.)
+**weapon** broom_1..2, umbrella_1..2 (kinds `broom`, `umbrella`; no use above, where a broom only sweeps)
 **gear** flippers, climbing_claws, lantern, big_satchel
 **food** fruit_salad, berry_jam, honey_toast, garden_salad, tomato_soup, potato_chowder, mushroom_risotto, fish_skewer, grilled_sardines, sushi_roll, seaweed_wrap, clam_chowder, lobster_roll, fish_and_chips, veggie_stew, pumpkin_soup, pumpkin_pie, apple_pie, cherry_tart, strawberry_cake, carrot_cake, blueberry_muffin, corn_bread, pancakes, popcorn, roasted_chestnuts, baked_yam, kelp_noodles, spicy_ramen, coconut_curry, stuffed_pepper, eggplant_parm, fern_quiche, dino_nuggets, egg_shaped_cookie, volcano_cake, snow_cone, mango_smoothie, rooibos_tea, hot_cocoa, moonlight_tea, starfruit_sorbet, sun_rock_sandwich, hyrax_trail_mix, seal_sundae, festival_dumplings, golden_paella, bay_bouillabaisse, cream_scones, berry_fool, cream_chowder
 **gift** friendship_bracelet, flower_bouquet, shell_necklace, plush_dino, plush_seal, plush_hyrax, scented_candle, poetry_book, polished_pebble, wind_chime_small
@@ -36,9 +38,10 @@ ocean, cute, ancient, shiny, garden, beach, fancy, cozy, warm, wood, seafood, di
 
 ## Regions
 pebble_village, burrow_lane, sunrise_beach, clover_meadow, kopje_highlands, fern_vale, whisper_woods, seal_skerries, emberpeak, moonlit_lagoon, open_sea, tide_caves, ember_caves, crystal_grotto, sunken_garden (the last four are places of their own, reached by a door)
+Below: muddle (on no map: a region of its floors).
 
 ## Zones (map template ids)
-overworld, general_store, bakery, tailor, workshop, museum, post_office, town_hall, lighthouse, choir_hall, spa, tide_caves, ember_caves, crystal_grotto, home_1, home_2, home_3, home_4, ranch_1, ranch_2, ranch_3, sunken_garden.
+overworld, general_store, bakery, tailor, workshop, museum, post_office, town_hall, lighthouse, choir_hall, spa, tide_caves, ember_caves, crystal_grotto, home_1, home_2, home_3, home_4, ranch_1, ranch_2, ranch_3, sunken_garden, cloakroom.
 The Sunken Garden has spots `entry`, `bell_rope`, `counter`, `garden_bell`, `marlow_garden`, `home_marlow`, `home_dulse`, `wreck`, `kelp_wood` and `coral_terraces`.
 Ranches have spots `entry`, `pasture` (open ground, where the herd gathers), `shed`, `nursery` and `pot`.
 Every interior has spots `entry` (arrival) and, except burrows, `counter` (NPC working). Extras: workshop `counter` = Stig, `counter_2` = Ankie; museum `wing_<wing>` (fish, bugs, fossils, shells, minerals, relics); lighthouse `lamp_room`; choir_hall `stage`; caves `heart` (innermost shrine), `pool`. Every overworld door has a matching spot `door_<zone>` just below it.
@@ -110,6 +113,12 @@ Their coats are numbers (0 cream, 1 russet, 2 slate, 3 moss, 4 dawn and 5 dusk).
 ## Critters (ambient)
 seagull, crab_critter, butterfly_critter, frog, chick, tiny_dino, sparrow, bee_critter
 
+## The Muddle
+Creatures: odd_sock, dust_bunny, teapot_crab, brollybat; old_wardrobe (boss of sock_drawer).
+Quarters: sock_drawer. Rooms: `sock_drawer_<name>`, and sock_drawer_arena. Keeper: pegg (portrait, no neighbour).
+Hats: hat_pterry, hat_bronwyn, hat_granny, hat_boulder, hat_coralie, hat_rexford.
+Floors are the zones `muddle:<day>:<floor>`. The Cloakroom has spots `entry` and `lift`.
+
 ## Map objects
 Trees (seasonal): oak_tree, pine_tree, birch_tree (Node axe); palm_tree, acacia_tree, fern_tree (tree fern), baobab_small (Node axe). Fruit trees (Pick): apple_tree, orange_tree, cherry_tree, peach_tree, mango_tree, banana_tree, fig_tree, marula_tree, coconut_palm.
 Bushes (Pick): berry_bush, blueberry_wild, raspberry_bush, gooseberry_bush, prickly_pear_cactus, beehive, bamboo_clump (Node axe), kelp_bed (Pick, in water), reed_clump (Pick).
@@ -121,5 +130,7 @@ Fixtures: travel_post, notice_board (DailyBoard), signpost (Sign), mailbox, plaz
 Together: big_pot (Pot), seesaw (Seesaw, 4 tiles wide, drawn as seesaw, seesaw_left or seesaw_right), big_dig (BigDig, 4x3 tiles, drawn as big_dig_0 to big_dig_3; needs its site as `text`), guestbook_obj (Guestbook), bay_book_obj (BayBook, on the counter of the town hall).
 Ranch: door_ranch, exit_ranch, ranch_shed (RanchShed), ranch_nursery (RanchNursery), feed_trough.
 Under water: door_sunken_garden, exit_sunken_garden, project_diving_bell, bell_stall_obj (Shop bell_locker), founders_bell, sunken_arch, kelp_tall, coral_fan, coral_fan_gold, coral_fan_rose, coral_branch, coral_tower, anemone, bubble_vent.
+
+The Muddle: door_cloakroom (the hatch, 3x2 tiles), exit_cloakroom, pegg (Keeper; drawn as pegg, pegg_6, pegg_12, pegg_18, pegg_24), dumb_waiter (Lift), muddle_stairs (Stairs down; drawn as muddle_stairs_stuck until they are free), muddle_stairs_up, lost_chest (LostChest), old_wardrobe_obj (Wardrobe, once it is at peace), hook_rail, sock_heap, sock_heap_small, drawers_tall, umbrella_stand, coat_rack, hat_boxes, washing_line, laundry_basket, ironing_board.
 
 Also `wood_fence_v`. Every `signpost` needs `text` on the map.

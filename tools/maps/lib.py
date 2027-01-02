@@ -366,7 +366,7 @@ class Map:
         return int(lost.sum()) + before - len(self.objects)
 
     # --- output -------------------------------------------------------------
-    def save(self):
+    def save(self, folder="maps"):
         self.objects.sort(key=lambda o: (o["y"], o["x"], o["kind"]))
         doc = {"id": self.id, "name": self.name, "width": self.w, "height": self.h}
         if self.music: doc["music"] = self.music
@@ -381,6 +381,6 @@ class Map:
         doc["objects"] = self.objects
         rows = lambda v: "[\n" + ",\n".join("  " + json.dumps(i, ensure_ascii=False) for i in v) + "\n ]"
         parts = [f' {json.dumps(k)}: {rows(v) if isinstance(v, list) else json.dumps(v, ensure_ascii=False)}' for k, v in doc.items()]
-        out = ROOT / "content/maps"
+        out = ROOT / "content" / folder
         out.mkdir(parents=True, exist_ok=True)
         (out / f"{self.id}.json").write_text("{\n" + ",\n".join(parts) + "\n}\n")

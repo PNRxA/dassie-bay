@@ -1,0 +1,12 @@
+[
+  {"id": "hook_rail", "name": "Hooks", "solid": [0, 0], "interact": {"type": "none"}},
+  {"id": "sock_heap", "name": "Heap of Socks", "solid": [2, 1], "interact": {"type": "none"}},
+  {"id": "sock_heap_small", "name": "Small Heap of Socks", "solid": [1, 1], "interact": {"type": "none"}},
+  {"id": "drawers_tall", "name": "Tall Drawers", "solid": [2, 1], "interact": {"type": "none"}},
+  {"id": "umbrella_stand", "name": "Umbrella Stand", "solid": [1, 1], "interact": {"type": "none"}},
+  {"id": "coat_rack", "name": "Coat Rack", "solid": [3, 1], "interact": {"type": "none"}},
+  {"id": "hat_boxes", "name": "Hat Boxes", "solid": [1, 1], "interact": {"type": "none"}},
+  {"id": "washing_line", "name": "Washing Line", "solid": [0, 0], "interact": {"type": "none"}},
+  {"id": "laundry_basket", "name": "Laundry Basket", "solid": [1, 1], "interact": {"type": "none"}},
+  {"id": "ironing_board", "name": "Ironing Board", "solid": [3, 1], "interact": {"type": "none"}}
+]

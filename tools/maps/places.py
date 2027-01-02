@@ -102,6 +102,14 @@ def lagoon_stage(m):
     for x, y in ((81, 192), (83, 192), (85, 192), (79, 193), (87, 194), (87, 196), (79, 196), (82, 201), (84, 201), (86, 201), (88, 200)): put(m, "flower_patch", x, y, **k)
 
 
+def hatch(m):
+    """Flat in the grass beside the north road, where no crown hides it: whoever is down there knocks."""
+    x, y = 101, 106
+    m.clear(x - 1, y - 2, x + 2, y + 1, LOOSE)
+    m.put("door_cloakroom", x, y)
+    m.spots["door_cloakroom"] = (x, y + 1)
+
+
 def add(m):
     together(m)
     ranch_gate(m)
@@ -109,3 +117,4 @@ def add(m):
     kopje_terrace(m)
     lantern_walk(m)
     lagoon_stage(m)
+    hatch(m)
