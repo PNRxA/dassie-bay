@@ -77,7 +77,7 @@ impl Screen for Compose {
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let me = &cx.s.me;
         let names: Kids = cx.s.world.players.iter().filter(|p| p.id != cx.s.my_id).take(5).map(|p| { let n = p.name.clone(); chip(&text::ellipsize(&p.name, wide(60.0), &width), self.d.to == p.name, move |s: &mut Compose, _| s.d.to = n.clone()) }).collect();
-        let bag: Kids = me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().map(|s| (i as u8, s))).filter(|(_, s)| content().item(&s.item).is_some_and(|d| !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear))).map(|(i, s)| {
+        let bag: Kids = me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().map(|s| (i as u8, s))).filter(|(_, s)| content().item(&s.item).is_some_and(|d| !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Weapon { .. } | ItemKind::Charm { .. }))).map(|(i, s)| {
             let n = self.d.slots.iter().find(|x| x.0 == i).map_or(0, |x| x.1);
             let mut l = Look::stack(Some(s));
             (l.on, l.tick) = (n > 0, n > 0);

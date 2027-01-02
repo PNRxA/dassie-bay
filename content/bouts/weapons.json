@@ -1,0 +1,35 @@
+[
+  {
+    "id": "broom",
+    "name": "Broom",
+    "tiers": [1.0, 1.5, 2.25],
+    "good": [["dust", 1.5]],
+    "blows": [
+      {"shape": {"arc": {"degrees": 130, "radius": 1.7}}, "wind": 3, "active": 3, "rest": 6, "next": 3, "damage": 4, "knock": 1.0, "fx": "Sweep", "sound": "sweep"},
+      {"shape": {"arc": {"degrees": 130, "radius": 1.7}}, "wind": 3, "active": 3, "rest": 6, "next": 3, "damage": 4, "knock": 1.0, "fx": "Sweep", "sound": "sweep"},
+      {"shape": {"circle": {"radius": 1.9}}, "wind": 5, "active": 3, "rest": 10, "next": 3, "damage": 6, "knock": 2.2, "heavy": true, "fx": "Sweep", "sound": "twirl"}
+    ]
+  },
+  {
+    "id": "umbrella",
+    "name": "Umbrella",
+    "tiers": [1.0, 1.5, 2.25],
+    "good": [["flying", 1.5]],
+    "blows": [
+      {"shape": {"line": {"length": 2.6, "width": 0.7}}, "wind": 2, "active": 2, "rest": 6, "next": 3, "damage": 3, "knock": 0.5, "fx": "Poke", "sound": "poke"},
+      {"shape": {"line": {"length": 2.6, "width": 0.7}}, "wind": 2, "active": 2, "rest": 6, "next": 3, "damage": 3, "knock": 0.5, "fx": "Poke", "sound": "poke"},
+      {"shape": {"line": {"length": 3.2, "width": 0.7}}, "wind": 4, "active": 3, "rest": 9, "next": 3, "damage": 6, "knock": 1.6, "lunge": 1.0, "heavy": true, "fx": "Poke", "sound": "lunge"}
+    ]
+  },
+  {
+    "id": "sword",
+    "name": "Sword",
+    "tiers": [1.0, 1.5, 2.25],
+    "winding": 1.5,
+    "blows": [
+      {"shape": {"arc": {"degrees": 100, "radius": 1.4}}, "wind": 2, "active": 2, "rest": 5, "next": 2, "damage": 3, "knock": 0.4, "fx": "Slash", "sound": "slash_1"},
+      {"shape": {"arc": {"degrees": 100, "radius": 1.4}}, "wind": 2, "active": 2, "rest": 5, "next": 2, "damage": 3, "knock": 0.4, "fx": "Slash", "sound": "slash_2"},
+      {"shape": {"arc": {"degrees": 150, "radius": 1.7}}, "wind": 3, "active": 3, "rest": 8, "next": 2, "damage": 5, "knock": 1.4, "heavy": true, "fx": "Slash", "sound": "flourish"}
+    ]
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {"id": "broom_1", "name": "Cloakroom Broom", "desc": "On loan from Pegg. Firm with dust, polite with socks.", "kind": {"type": "weapon", "weapon": "broom", "tier": 1}, "sell": 0, "stack": 1, "tags": [], "rarity": 1},
+  {"id": "broom_2", "name": "Weighted Broom", "desc": "Stig put some weight in the head. The dust has heard.", "kind": {"type": "weapon", "weapon": "broom", "tier": 2}, "sell": 0, "stack": 1, "tags": [], "rarity": 2},
+  {"id": "umbrella_1", "name": "Left Umbrella", "desc": "Somebody left it. It has been practising its lunge ever since.", "kind": {"type": "weapon", "weapon": "umbrella", "tier": 1}, "sell": 0, "stack": 1, "tags": [], "rarity": 1},
+  {"id": "umbrella_2", "name": "Copper Umbrella", "desc": "Copper ribs, and a point to make. Turns in the hand like a good argument.", "kind": {"type": "weapon", "weapon": "umbrella", "tier": 2}, "sell": 0, "stack": 1, "tags": [], "rarity": 2},
+  {"id": "sword_1", "name": "Hedge Sword", "desc": "It has a leaf on it. The leaf does not come off.", "kind": {"type": "weapon", "weapon": "sword", "tier": 1}, "sell": 0, "stack": 1, "tags": [], "rarity": 1},
+  {"id": "sword_2", "name": "Fernblade", "desc": "Copper, with a green edge. It hums near water, a little flat.", "kind": {"type": "weapon", "weapon": "sword", "tier": 2}, "sell": 0, "stack": 1, "tags": [], "rarity": 2},
+  {"id": "lost_button", "name": "Lost Button", "desc": "Off a coat that somebody is still looking for.", "kind": {"type": "resource"}, "sell": 2, "stack": 99, "tags": [], "rarity": 1},
+  {"id": "loose_thread", "name": "Loose Thread", "desc": "Do not pull it. Everybody pulls it.", "kind": {"type": "resource"}, "sell": 4, "stack": 99, "tags": [], "rarity": 1},
+  {"id": "dew_bead", "name": "Dew Bead", "desc": "Yesterday's morning, kept round.", "kind": {"type": "resource"}, "sell": 2, "stack": 99, "tags": [], "rarity": 1},
+  {"id": "green_thorn", "name": "Green Thorn", "desc": "Soft at both ends. It is still learning to be a thorn.", "kind": {"type": "resource"}, "sell": 4, "stack": 99, "tags": [], "rarity": 1}
+]

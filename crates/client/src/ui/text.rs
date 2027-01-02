@@ -46,21 +46,21 @@ pub fn kind_name(k: &ItemKind) -> &'static str {
         ItemKind::Bug => "Bug", ItemKind::Fossil => "Fossil", ItemKind::Relic => "Relic", ItemKind::Seed { .. } => "Seeds", ItemKind::Crop => "Crop",
         ItemKind::Food { .. } => "Food", ItemKind::Tool { .. } => "Tool", ItemKind::Gear => "Gear", ItemKind::Furniture { .. } => "Furniture",
         ItemKind::Wallpaper => "Wallpaper", ItemKind::Flooring => "Flooring", ItemKind::Wearable { .. } => "Clothing", ItemKind::Egg { .. } => "Egg",
-        ItemKind::RecipeCard { .. } => "Recipe card", ItemKind::Gift => "Gift", ItemKind::Quest => "Keepsake", ItemKind::HerdEgg { .. } => "Ranch egg", ItemKind::MapHalf { .. } => "Torn map",
+        ItemKind::RecipeCard { .. } => "Recipe card", ItemKind::Gift => "Gift", ItemKind::Quest => "Keepsake", ItemKind::HerdEgg { .. } => "Ranch egg", ItemKind::MapHalf { .. } => "Torn map", ItemKind::Weapon { .. } => "Weapon", ItemKind::Charm { .. } => "Charm",
     }
 }
 pub fn rarity_name(r: u32) -> &'static str { ["Common", "Common", "Uncommon", "Rare", "Very rare", "Legendary"][r.min(5) as usize] }
 pub fn skill_name(s: Skill) -> &'static str {
     match s {
         Skill::Farming => "Farming", Skill::Fishing => "Fishing", Skill::Foraging => "Foraging", Skill::Mining => "Mining", Skill::Bugs => "Bug catching",
-        Skill::Cooking => "Cooking", Skill::Crafting => "Crafting", Skill::Friendship => "Friendship",
+        Skill::Cooking => "Cooking", Skill::Crafting => "Crafting", Skill::Friendship => "Friendship", Skill::Pluck => "Pluck",
     }
 }
 pub const SKILLS: [Skill; 8] = [Skill::Farming, Skill::Fishing, Skill::Foraging, Skill::Mining, Skill::Bugs, Skill::Cooking, Skill::Crafting, Skill::Friendship];
 pub fn skill_key(s: Skill) -> &'static str {
     match s {
         Skill::Farming => "skill_farming", Skill::Fishing => "skill_fishing", Skill::Foraging => "skill_foraging", Skill::Mining => "skill_mining", Skill::Bugs => "skill_bugs",
-        Skill::Cooking => "skill_cooking", Skill::Crafting => "skill_crafting", Skill::Friendship => "skill_friendship",
+        Skill::Cooking => "skill_cooking", Skill::Crafting => "skill_crafting", Skill::Friendship => "skill_friendship", Skill::Pluck => "skill_pluck",
     }
 }
 pub fn buff_info(b: BuffKind) -> (&'static str, &'static str, &'static str) {
@@ -196,7 +196,7 @@ pub fn goal_count(g: &Goal) -> u32 {
         | Goal::Water { count } | Goal::Craft { count, .. } | Goal::Donate { count } | Goal::Gift { count, .. } | Goal::Place { count } | Goal::Chop { count } | Goal::Mine { count }
         | Goal::Dig { count } | Goal::Contribute { count, .. } | Goal::Race { count, .. } | Goal::Hatch { count } | Goal::Eat { count } | Goal::HelpWater { count } | Goal::Together { count, .. } | Goal::Tend { count }
         | Goal::Herd { count } | Goal::Coats { count } | Goal::Pair { count } | Goal::Albums { count } | Goal::Favours { count }
-        | Goal::Hear { count } | Goal::Tales { count } | Goal::Walks { count, .. } | Goal::BayTasks { count } => *count,
+        | Goal::Hear { count } | Goal::Tales { count } | Goal::Walks { count, .. } | Goal::BayTasks { count } | Goal::Settle { count, .. } => *count,
         Goal::Bond { stage } => *stage,
         Goal::Album { items } => items.len() as u32,
         Goal::Stay { days } => *days,
@@ -204,7 +204,7 @@ pub fn goal_count(g: &Goal) -> u32 {
         Goal::Sing { min_score, .. } => *min_score,
         Goal::Sunbathe { seconds } => *seconds,
         Goal::Friendship { level, .. } => *level,
-        Goal::Talk { .. } | Goal::Visit { .. } | Goal::Emote { .. } => 1,
+        Goal::Talk { .. } | Goal::Visit { .. } | Goal::Emote { .. } | Goal::Floor { .. } => 1,
     }
 }
 /// Who a goal sends you to.

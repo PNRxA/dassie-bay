@@ -27,7 +27,7 @@ pub enum WearSlot { Head, Neck, Back }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Skill { Farming, Fishing, Foraging, Mining, Bugs, Cooking, Crafting, Friendship }
+pub enum Skill { Farming, Fishing, Foraging, Mining, Bugs, Cooking, Crafting, Friendship, /** Fighting, or nearly */ Pluck }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -94,6 +94,14 @@ pub enum ItemKind {
     HerdEgg { herd: Id, days: u32 },
     /// Half of a torn treasure map.
     MapHalf { right: bool },
+    /// `weapon` is a `WeaponDef`. Kept like a tool.
+    Weapon { weapon: Id, tier: u32 },
+    /// Worn below (`Below::charms`).
+    Charm { charm: Id },
+}
+impl ItemKind {
+    /// Theirs for good: never sold, given, thrown away or used up by mistake.
+    pub fn is_tool(&self) -> bool { matches!(self, Self::Tool { .. } | Self::Weapon { .. } | Self::Charm { .. }) }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -349,6 +357,8 @@ pub struct QuestDef {
     pub reward: Reward,
     /// Part of a longer story beside the main one, like the Sunken Garden: comes before any errand.
     #[serde(default)] pub chapter: bool,
+    /// About the places below: the only quests that may have to do with them, and nothing else may ask for one.
+    #[serde(default)] pub below: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -469,6 +479,10 @@ pub enum Goal {
     Bond { stage: u32 },
     /// Tasks for the whole bay that one had a paw in.
     BayTasks { count: u32 },
+    /// Creatures settled below: a `FoeDef` id, `tag:<tag>`, or "" for any. Only where `below` is set, and so is the next one.
+    Settle { what: String, count: u32 },
+    /// The stairs of this floor free, in this place or "" for either.
+    Floor { place: Id, floor: u32 },
 }
 /// How close counts as having found a place.
 pub const NEAR_SPOT: f32 = 7.0;
@@ -557,6 +571,8 @@ pub struct AchievementDef {
     pub desc: String,
     pub goal: Goal,
     pub reward: Reward,
+    /// About the places below: on a page of its own, and worth no sunstones.
+    #[serde(default)] pub below: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -908,6 +924,10 @@ pub struct ObjectDef {
     /// Hung on something bigger that stands on the same tile, and drawn over it. With a `light`, every bulb in the
     /// picture has one of that size.
     #[serde(default)] pub over: bool,
+    /// In a hall: only there for those who have settled this boss, and never solid.
+    #[serde(default)] pub after_boss: Option<Id>,
+    /// In a hall: its picture is `<id>_<n>` if there is one, with the greatest of these numbers that the player has found hats or panes here.
+    #[serde(default)] pub stages: Vec<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -953,6 +973,14 @@ pub enum Interact {
     BayBook,
     RanchShed,
     RanchNursery,
+    /// Keeps the door of a place below, and talks (`PlaceDef::keeper`).
+    Keeper,
+    /// To the floors one has been to, from the hall.
+    Lift,
+    /// Down a floor, or up to the hall. Down is stuck, and solid, until enough is settled; then it is `ObjectState::Depleted`.
+    Stairs { down: bool },
+    /// Once a day for everybody. `Depleted` for whoever had it.
+    LostChest,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -997,6 +1025,13 @@ pub struct Content {
     pub objects: BTreeMap<Id, ObjectDef>,
     /// Keyed by zone template id: "overworld", "museum", "home_1", "ranch_1", ...
     pub maps: BTreeMap<Id, WorldMap>,
+    /// Ways of fighting (see `bout`). `Deed::Swing` counts them in this order.
+    pub bouts: BTreeMap<Id, crate::WeaponDef>,
+    pub foes: BTreeMap<Id, crate::FoeDef>,
+    pub places: BTreeMap<Id, crate::PlaceDef>,
+    pub rooms: BTreeMap<Id, crate::RoomDef>,
+    /// Floors made so far.
+    pub floors: crate::Floors,
 }
 
 fn load_list<T: DeserializeOwned>(name: &str) -> Result<Vec<T>, String> {
@@ -1028,13 +1063,21 @@ pub const BOTTLE_SUNSTONE: u32 = 4;
 impl Content {
     pub fn load() -> Result<Content, String> {
         let mut maps = BTreeMap::new();
-        if let Some(dir) = CONTENT_DIR.get_dir("maps") {
+        // `halls` are written by hand, `maps` by tools/maps.
+        for dir in ["maps", "halls"].iter().filter_map(|d| CONTENT_DIR.get_dir(d)) {
             for f in dir.files().filter(|f| f.path().extension().is_some_and(|e| e == "json")) {
                 let m = WorldMap::from_json(f.contents()).map_err(|e| format!("content/{}: {e}", f.path().display()))?;
-                maps.insert(m.id.clone(), m);
+                let id = m.id.clone();
+                if maps.insert(id.clone(), m).is_some() { return Err(format!("duplicate map `{id}`")); }
             }
         }
-        Ok(Content {
+        let places = load_map("places", |d: &crate::PlaceDef| &d.id)?;
+        let mut c = Content {
+            bouts: load_map("bouts", |d: &crate::WeaponDef| &d.id)?,
+            foes: load_map("foes", |d: &crate::FoeDef| &d.id)?,
+            rooms: load_map("rooms", |d: &crate::RoomDef| &d.id)?,
+            floors: crate::Floors::of(&places),
+            places,
             items: load_map("items", |d: &ItemDef| &d.id)?,
             fish: load_list("fish")?,
             bugs: load_list("bugs")?,
@@ -1062,7 +1105,9 @@ impl Content {
             regions: load_map("regions", |d: &RegionDef| &d.id)?,
             objects: load_map("objects", |d: &ObjectDef| &d.id)?,
             maps,
-        })
+        };
+        if !crate::OPEN { c.close(); }
+        Ok(c)
     }
 
     pub fn item(&self, id: &str) -> Option<&ItemDef> { self.items.get(id) }
@@ -1078,7 +1123,7 @@ impl Content {
     /// May this be used up for a general request ("any fish")? Tools, gear, story things, eggs and legendary finds
     /// (rarity 5) only go when they are asked for by name.
     pub fn spendable(&self, item: &str) -> bool {
-        self.item(item).is_some_and(|d| d.rarity < 5 && !matches!(d.kind, ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Quest | ItemKind::Egg { .. } | ItemKind::HerdEgg { .. } | ItemKind::MapHalf { .. }))
+        self.item(item).is_some_and(|d| d.rarity < 5 && !d.kind.is_tool() && !matches!(d.kind, ItemKind::Gear | ItemKind::Quest | ItemKind::Egg { .. } | ItemKind::HerdEgg { .. } | ItemKind::MapHalf { .. }))
     }
     /// Would `item` be used for `what`, when something is handed over or used up? (`matches` is about what it is.)
     pub fn pays_for(&self, what: &str, item: &str) -> bool {
@@ -1134,7 +1179,7 @@ impl Content {
         Some((map, self.map(map)?.spots.get(spot)?))
     }
     /// Map template behind a zone id ("home:12" uses the owner's tier, resolved by the caller).
-    pub fn map(&self, template: &str) -> Option<&WorldMap> { self.maps.get(template) }
+    pub fn map(&self, template: &str) -> Option<&WorldMap> { self.maps.get(template).or_else(|| self.floors.get(self, template)) }
 }
 
 impl ItemKind {
@@ -1147,7 +1192,7 @@ impl ItemKind {
             Self::Gear => "gear", Self::Furniture { .. } => "furniture", Self::Wallpaper => "wallpaper",
             Self::Flooring => "flooring", Self::Wearable { .. } => "wearable", Self::Egg { .. } => "egg",
             Self::RecipeCard { .. } => "recipe_card", Self::Gift => "gift", Self::Quest => "quest",
-            Self::HerdEgg { .. } => "herd_egg", Self::MapHalf { .. } => "map_half",
+            Self::HerdEgg { .. } => "herd_egg", Self::MapHalf { .. } => "map_half", Self::Weapon { .. } => "weapon", Self::Charm { .. } => "charm",
         }
     }
 }

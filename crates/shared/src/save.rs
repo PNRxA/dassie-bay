@@ -1,7 +1,7 @@
 //! Persistent state. Stored by the server; the owner's `PlayerSave` is also
 //! mirrored to their client section by section (see `ServerMsg::Me`).
 //! Every field is `#[serde(default)]` via the container so old saves load.
-use crate::{BuffKind, Id, Skill, Species, WearSlot, Weather};
+use crate::{BuffKind, Id, Knocks, Skill, Species, WearSlot, Weather};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,7 +9,7 @@ pub type PlayerId = u32;
 
 /// Layout of the save file. An older game would silently drop the fields it doesn't know, so it refuses files with a
 /// higher number. Raise it whenever anything here gets a field (`tests/saves.rs` notices), with an entry in the server's `MIGRATIONS`.
-pub const SAVE_VERSION: usize = 5;
+pub const SAVE_VERSION: usize = 6;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -288,6 +288,57 @@ pub struct PlayerSave {
     pub book_day: u32,
     /// How many lines that day had when they last looked.
     pub book_lines: u32,
+    pub below: Below,
+}
+
+/// What a player has to do with the two places below. Hearts are not kept: they are full again upstairs.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Below {
+    pub knocks: Knocks,
+    /// Somebody has asked them how they would like it.
+    pub asked: bool,
+    /// By place.
+    pub halls: BTreeMap<Id, Hall>,
+    /// The day `paid` is about, counted in dawns.
+    pub day: u32,
+    /// What that day has paid so far, by floor: the same floor of the two places counts as one.
+    pub paid: BTreeMap<u32, Paid>,
+    /// Worn.
+    pub charms: Vec<Id>,
+    pub perks: BTreeSet<Id>,
+    /// Creatures and bosses settled, all told.
+    pub settled: BTreeMap<Id, u32>,
+    /// Hats and panes (`QuarterDef::finds`).
+    pub found: BTreeSet<Id>,
+    /// Day a companion last got them up.
+    pub woken: Option<u32>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Hall {
+    /// Whoever keeps the door has given them what they give.
+    pub met: bool,
+    /// The lift goes as far as this floor. 0: nowhere yet.
+    pub stop: u32,
+    pub deepest: u32,
+    /// Times they came back carried.
+    pub carried: u32,
+}
+
+/// What one floor has paid somebody today.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Paid {
+    /// Creatures that paid.
+    pub foes: u32,
+    /// Pebbles that what they left would sell for.
+    pub worth: u32,
+    pub chest: bool,
+    pub boss: bool,
+    /// The stairs were free, and that was worth something.
+    pub done: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -308,7 +359,7 @@ impl Default for PlayerSave {
             regions_seen: Default::default(), contributed: Default::default(), project_rewards: Default::default(),
             festival_done: Default::default(), gear: Default::default(), play_seconds: 0.0, donated: Default::default(),
             ranch: Default::default(), treasure: None, scenes: Default::default(), keepsakes: Default::default(), arrived_day: None, visits_due: 0, favours: Default::default(),
-            heard: Default::default(), walks: Default::default(), walked_day: None, book_day: 0, book_lines: 0,
+            heard: Default::default(), walks: Default::default(), walked_day: None, book_day: 0, book_lines: 0, below: Default::default(),
         }
     }
 }

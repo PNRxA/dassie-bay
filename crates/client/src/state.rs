@@ -193,6 +193,7 @@ impl ClientState {
             SelfUpdate::Walk { id, times } => { me.walks.insert(id, times); }
             SelfUpdate::OnWalk(w) => self.walk = w,
             SelfUpdate::Around(v) => self.around = v,
+            SelfUpdate::Below(v) => me.below = v,
         }
     }
 }

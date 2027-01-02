@@ -156,7 +156,7 @@ async fn a_bay_of_0_2_0_opens_as_it_was_left() {
     assert_eq!(saved("bay.db.v4.bak", "SELECT save FROM players WHERE id = 1"), before, "the way back");
 }
 
-/// The layout is the same, so nothing is copied or changed: a bay of 0.2.4 is as it was left, and has more to tell.
+/// From before there was anything below. The file as it was is kept, and nobody has anything less.
 #[tokio::test]
 async fn a_bay_of_0_2_4_opens_as_it_was_left() {
     let dir = tempfile::tempdir().unwrap();
@@ -169,10 +169,13 @@ async fn a_bay_of_0_2_4_opens_as_it_was_left() {
         let (_ws, new) = sign_in(&server, who, None).await;
         assert_eq!((new.id, new.pebbles, new.sunstones, &new.quests.done, &new.inventory, &new.friends), (old.id, old.pebbles, old.sunstones, &old.quests.done, &old.inventory, &old.friends));
         assert_eq!((&new.heard, &new.walks, &new.nest, &new.home.placed), (&old.heard, &old.walks, &old.nest, &old.home.placed));
+        assert_eq!((&new.below, &new.skills), (&Below::default(), &old.skills));
     }
     assert!(before[0].quests.done.contains("where_letters_go") && before[0].walks.contains_key("walk_tilly_1") && before[1].heard.contains("tale_nerida"));
     server.shutdown().unwrap();
     for (i, old) in before.iter().enumerate() { assert_eq!(saved(i as u32 + 1).quests.done, old.quests.done); }
+    let version = |f: &str| Connection::open(dir.path().join(f)).unwrap().query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap() as usize;
+    assert_eq!((version("bay.db.v5.bak"), version("bay.db")), (5, SAVE_VERSION));
 }
 
 /// Take away any one field anywhere in a save: what is left must still load, or adding that field would

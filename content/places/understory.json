@@ -1,0 +1,22 @@
+[
+  {
+    "id": "understory",
+    "name": "The Understory",
+    "hall": "hedge_hall",
+    "find": "pane",
+    "stairs": "root_stairs",
+    "up": "root_stairs_up",
+    "chest": "cloister_chest",
+    "stops": [1, 3],
+    "keeper": {"id": "sir_privet", "name": "Sir Privet", "gives": ["sword_1"], "first": ["HALT! Who goes th... Sorry. I've been practising that since the founders. Was it all right? It felt a bit loud.", "You'll want a sword. There's one in me somewhere. Reach in. Left of the nest. No, your left. That's my kidney, or would be.", "Oh! That's been digging into me for ages. Keep it. It suits you. It never suited me, I'm evergreen.", "They mean no harm. They're very young, and nobody's ever visited. They'll want to show you everything at once. Mostly the pointy bits."], "ask": "How shall they come at you? As they come, gently, or with feathers? A knight always asks. I read that on a wall.", "lines": [{"cue": {"type": "boss", "boss": "unmown"}, "text": "You cut its FRINGE? It's been walking into that pillar since before there was a village."}, {"cue": {"type": "found", "count": 1}, "text": "That's from the window! Hold it up. ... I'd forgotten there was blue."}, {"cue": {"type": "carried"}, "text": "You went past quite flat. I saluted. Something fell out of me, but I saluted."}, {"cue": {"type": "back"}, "text": "You've got a leaf on you. ... No, leave it. It looks well."}, {"cue": {"type": "back"}, "text": "Was it perilous? Say it was perilous."}, {"cue": {"type": "company"}, "text": "A whole company of knights! Form a line! Or a hedge. I'm told it's much the same."}, {"cue": {"type": "down"}, "text": "Go boldly! Mind your head! Both, if you can!"}, {"cue": {"type": "down"}, "text": "I'd come with you. I'm more of a standing knight."}]},
+    "carriers": [
+      ["boulder", "You were horizontal. Carried you. Lighter than a rock."],
+      ["granny", "You sit there, my pebble. I've brought you a blanket. I've told everybody you won."],
+      ["parker", "hey friend. you were having a lie down. good place for it. bit sudden."],
+      ["coralie", "Found you. Put you back. Something had folded you."]
+    ],
+    "quarters": [
+      {"id": "cloister", "name": "The Cloister", "floors": [1, 5], "wallpaper": "wall_fern", "flooring": "floor_moss", "music": "understory", "boss_music": "understory_boss", "foes": [["dewlap", 5, 1], ["puffcap", 3, 1], ["figbat", 3, 2], ["bark_beetle", 3, 3]], "packs": [7, 9], "boss": "unmown", "arena": "cloister_arena", "loot": [["dew_bead", 3], ["green_thorn", 2]], "finds": [[{"id": "pane_1", "name": "A blue pane"}], [{"id": "pane_2", "name": "A green pane"}], [{"id": "pane_3", "name": "A yellow pane"}], [{"id": "pane_4", "name": "A pane with a hand on it"}], [{"id": "pane_5", "name": "A pane with a leaf on it"}]]}
+    ]
+  }
+]

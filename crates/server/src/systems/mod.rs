@@ -25,11 +25,11 @@ pub mod zones;
 pub fn dispatch(g: &mut Game, p: PlayerId, m: ClientMsg) {
     use ClientMsg as M;
     if !g.players.contains_key(&p) { return; }
-    if !matches!(m, M::Input(_) | M::Ping(_)) { movement::catch_up(g, p); }
-    if !matches!(m, M::Input(_) | M::Ping(_) | M::Hello { .. } | M::Hold(_)) { g.settle(p); }
+    if !matches!(m, M::Input(_) | M::Step { .. } | M::Ping(_)) { movement::catch_up(g, p); }
+    if !matches!(m, M::Input(_) | M::Step { .. } | M::Ping(_) | M::Hello { .. } | M::Hold(_)) { g.settle(p); }
     match m {
         M::Hello { .. } => {}
-        M::Input(i) => movement::on_input(g, p, i),
+        M::Input(i) | M::Step { input: i, .. } => movement::on_input(g, p, i),
         M::Ping(n) => g.send(p, ServerMsg::Pong(n)),
         M::Chat(text) => chat::say(g, p, &text),
         M::Emote(e) => chat::emote(g, p, e),
@@ -141,7 +141,7 @@ fn entity(g: &mut Game, p: PlayerId, zone: &str, id: EntityId) {
         EntityKind::Bug { .. } => g.notice(p, NoticeKind::Info, "Quick little thing! Swing a net at it."),
         EntityKind::FishShadow { .. } => g.notice(p, NoticeKind::Info, "Ripples... the fish are thick here. Cast a rod!"),
         EntityKind::Herd { .. } => social::ranch::brush(g, p, zone, id),
-        EntityKind::Player { .. } | EntityKind::Critter { .. } => {}
+        EntityKind::Player { .. } | EntityKind::Critter { .. } | EntityKind::Foe { .. } => {}
     }
 }
 

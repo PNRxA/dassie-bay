@@ -158,15 +158,15 @@ impl Bag {
             ItemKind::Furniture { .. } => v.push(primary("Place", move |_: &mut Bag, cx| { cx.act(UiAction::BeginPlace { from: SlotRef::Bag(slot) }); cx.close_all(); })),
             ItemKind::MapHalf { .. } => v.push(primary("Hold it out", move |s: &mut Bag, cx| { use_it(s, cx); cx.close_all(); }).tip("Fits a different half, yours or a friend's beside you")),
             _ if d.id == "message_bottle" => v.push(primary("Open", use_it)),
-            ItemKind::Seed { .. } | ItemKind::Tool { .. } if hand => v.push(primary("Hold", move |_: &mut Bag, cx| { cx.act(UiAction::SetHeldSlot(slot)); cx.close_all(); })),
-            ItemKind::Seed { .. } | ItemKind::Tool { .. } => v.push(primary("To hand", move |s: &mut Bag, cx| if let Some(to) = s.quick(SlotRef::Bag(slot), cx).or(Some(SlotRef::Bag(cx.s.held_slot))) { cx.send(ClientMsg::MoveStack { from: SlotRef::Bag(slot), to, count: 0 }); s.m.sel.press(to); })),
+            ItemKind::Seed { .. } | ItemKind::Tool { .. } | ItemKind::Weapon { .. } if hand => v.push(primary("Hold", move |_: &mut Bag, cx| { cx.act(UiAction::SetHeldSlot(slot)); cx.close_all(); })),
+            ItemKind::Seed { .. } | ItemKind::Tool { .. } | ItemKind::Weapon { .. } => v.push(primary("To hand", move |s: &mut Bag, cx| if let Some(to) = s.quick(SlotRef::Bag(slot), cx).or(Some(SlotRef::Bag(cx.s.held_slot))) { cx.send(ClientMsg::MoveStack { from: SlotRef::Bag(slot), to, count: 0 }); s.m.sel.press(to); })),
             _ => {}
         }
         if st.count > 1 {
             let n = st.count.div_ceil(2);
             v.push(button("Split", move |s: &mut Bag, _| { s.m.carry = Some((SlotRef::Bag(slot), n)); }));
         }
-        if !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear) {
+        if !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Weapon { .. } | ItemKind::Charm { .. }) {
             let armed = (slot, st.item.clone());
             v.push(if self.confirm.as_ref() == Some(&armed) { danger("Really?", move |s: &mut Bag, cx| {
                 // The bag may have changed since the question was drawn.
@@ -340,7 +340,7 @@ impl Screen for GiftPicker {
     fn window(&self) -> Window { Window::Gift }
     fn build(&mut self, cx: &mut Cx) -> Gd<Control> {
         let me = &cx.s.me;
-        let giftable = |i: &str| content().item(i).is_some_and(|d| !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear));
+        let giftable = |i: &str| content().item(i).is_some_and(|d| !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Weapon { .. } | ItemKind::Charm { .. }));
         let mine = |i: &u8| me.inventory.slots.get(*i as usize).and_then(|s| s.as_ref()).is_some_and(|s| giftable(&s.item));
         self.sel.settle(mine, None);
         let kids: Kids = me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().filter(|s| giftable(&s.item)).map(|s| (i as u8, s))).map(|(i, s)| {

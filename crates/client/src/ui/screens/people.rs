@@ -173,7 +173,7 @@ impl Screen for Trade {
         };
         let mut offers = row_of(8, vec![side("You", &self.st.mine, true), side(&self.st.with, &self.st.theirs, false)]);
         offers.set_h_size_flags(godot::classes::control::SizeFlags::SHRINK_CENTER);
-        let tradeable = |i: &str| content().item(i).is_some_and(|d| !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear));
+        let tradeable = |i: &str| content().item(i).is_some_and(|d| !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Weapon { .. } | ItemKind::Charm { .. }));
         let cells: Kids = me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().filter(|s| tradeable(&s.item)).map(|s| (i as u8, s))).map(|(i, s)| {
             let on = self.mine.iter().find(|m| m.0 == i).map_or(0, |m| m.1);
             let mut l = Look::stack(Some(s));

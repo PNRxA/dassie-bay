@@ -36,7 +36,7 @@ impl Screen for Shop {
         let (mut side, mut foot): (Kids, Kids) = (vec![], vec![]);
         let sw = if big() { 188.0 } else { 166.0 };
         let list = if self.selling {
-            let able: Vec<(usize, &Stack)> = me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().map(|s| (i, s))).filter(|(_, s)| c.item(&s.item).is_some_and(|d| d.sell > 0 && !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear))).collect();
+            let able: Vec<(usize, &Stack)> = me.inventory.slots.iter().enumerate().filter_map(|(i, s)| s.as_ref().map(|s| (i, s))).filter(|(_, s)| c.item(&s.item).is_some_and(|d| d.sell > 0 && !matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Weapon { .. } | ItemKind::Charm { .. }))).collect();
             let was = self.sel.get().copied();
             self.sel.settle(|i| able.iter().any(|a| a.0 == *i), able.first().map(|a| a.0));
             let at = self.sel.get().copied();

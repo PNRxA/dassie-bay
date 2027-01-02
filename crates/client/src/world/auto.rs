@@ -56,6 +56,7 @@ impl World {
             EntityKind::Pickup { item, .. } => item == what || what == "pickup",
             EntityKind::DigSpot => what == "dig",
             EntityKind::FishShadow { .. } => what == "ripple",
+            EntityKind::Foe { id, .. } => id == what || what == "foe",
             EntityKind::Companion { id, .. } => id == what || what == "companion",
             EntityKind::Critter { kind } => kind == what,
             EntityKind::Herd { kind, name, .. } => kind == what || name == what || what == "herd",

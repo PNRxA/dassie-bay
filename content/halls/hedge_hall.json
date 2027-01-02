@@ -1,0 +1,34 @@
+{
+ "id": "hedge_hall",
+ "name": "The Hedge Hall",
+ "width": 23,
+ "height": 16,
+ "music": "hall",
+ "ground": [
+  "                       ",
+  " CCCCCCCCCCCCCCCCCCCCC ",
+  " CCCCCCCCCCCCCCCCCCCCC ",
+  " ggggggggggggggggggggg ",
+  " ggggggggggggggggggggg ",
+  " ggggggggggggggggggggg ",
+  " ggggggggggggggggggggg ",
+  " ggggggggggggggggggggg ",
+  " ggggggggggggggggggggg ",
+  " ggggggggggggggggggggg ",
+  " ggggggggggggggggggggg ",
+  " ggggggggggggggggggggg ",
+  " ggggggggggggggggggggg ",
+  " ggggggggggggggggggggg ",
+  "          ggg          ",
+  "                       "
+ ],
+ "objects": [
+  {"kind": "exit_hedge_hall", "x": 11, "y": 14},
+  {"kind": "sir_privet", "x": 11, "y": 5},
+  {"kind": "root_well", "x": 4, "y": 4},
+  {"kind": "root_stairs", "x": 17, "y": 4},
+  {"kind": "round_window", "x": 11, "y": 2},
+  {"kind": "unmown_asleep", "x": 6, "y": 9}
+ ],
+ "spots": {"entry": {"x": 11.5, "y": 12.5}, "lift": {"x": 5.0, "y": 5.5}}
+}

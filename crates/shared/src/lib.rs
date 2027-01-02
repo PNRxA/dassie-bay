@@ -1,5 +1,7 @@
 //! Everything the client and server must agree on: content definitions,
 //! the map format, movement rules, save data and the wire protocol.
+pub mod below;
+pub mod bout;
 pub mod calendar;
 pub mod content;
 pub mod favours;
@@ -10,6 +12,8 @@ pub mod movement;
 pub mod protocol;
 pub mod save;
 
+pub use below::*;
+pub use bout::*;
 pub use calendar::*;
 pub use content::*;
 pub use herd::*;
@@ -20,7 +24,7 @@ pub use protocol::*;
 pub use save::*;
 
 /// Bump on any wire-incompatible change. The server refuses other versions.
-pub const PROTOCOL_VERSION: u32 = 10;
+pub const PROTOCOL_VERSION: u32 = 11;
 pub const DEFAULT_PORT: u16 = 7345;
 /// World pixels per tile. Positions on the wire are in tiles (f32), not pixels.
 pub const TILE_PX: i32 = 16;

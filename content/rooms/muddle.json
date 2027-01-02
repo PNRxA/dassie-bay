@@ -1,0 +1,52 @@
+[
+  {
+    "id": "sock_drawer_1",
+    "place": "muddle",
+    "quarter": "sock_drawer",
+    "ground": [
+      " WWWWWWWWWWWWWW ",
+      " WWWWWWWWWWWWWW ",
+      " FFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFF ",
+      "                "
+    ],
+    "up": [2, 3],
+    "down": [13, 3],
+    "chest": [13, 9],
+    "foes": [[4, 4], [11, 4], [7, 6], [4, 8], [11, 8], [9, 9]]
+  },
+  {
+    "id": "sock_drawer_arena",
+    "place": "muddle",
+    "quarter": "sock_drawer",
+    "ground": [
+      " WWWWWWWWWWWWWWWWWWWW ",
+      " WWWWWWWWWWWWWWWWWWWW ",
+      " FFFFFFFFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFFFFFFFF ",
+      " FFFFFFFFFFFFFFFFFFFF ",
+      "                      "
+    ],
+    "up": [3, 3],
+    "down": [18, 3],
+    "chest": [10, 3],
+    "foes": [[11, 8], [6, 10], [16, 10], [11, 12]]
+  }
+]

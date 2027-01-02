@@ -80,7 +80,7 @@ pub fn fixture() -> Content {
             {"id": "tuftback", "name": "Tuftback", "desc": "", "egg": "tuftback_egg", "produce": "tuft_fleece", "every": 2, "treats": ["apple"], "coats": ["Cream", "Russet", "Slate", "Moss", "Dawn", "Dusk"]},
             {"id": "quillhen", "name": "Quillhen", "desc": "", "egg": "quillhen_egg", "produce": "quill_plume", "every": 1, "treats": ["turnip"], "coats": ["Cream", "Russet", "Slate", "Moss", "Dawn", "Dusk"]},
         ])).into_iter().map(|d| (d.id.clone(), d)).collect(),
-        dives: vec![], scenes: Default::default(),
+        dives: vec![], scenes: Default::default(), bouts: Default::default(), foes: Default::default(), places: Default::default(), rooms: Default::default(), floors: Default::default(),
         crops: list::<CropDef>(json!([
             {"id": "turnip", "name": "Turnip", "seed": "turnip_seeds", "produce": "turnip", "stages": [1, 1], "seasons": ["spring", "summer"], "yields": [1, 1]},
             {"id": "tomato", "name": "Tomato", "seed": "tomato_seeds", "produce": "tomato", "stages": [1, 1], "regrow_days": 2, "seasons": ["spring"], "yields": [2, 2]},

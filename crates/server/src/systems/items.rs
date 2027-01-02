@@ -179,7 +179,7 @@ fn tidy(c: &Content, slots: &mut Vec<Option<Stack>>, keep: usize) {
     let len = slots.len();
     let mut items: Vec<Stack> = slots.drain(len.min(keep)..).flatten().collect();
     let rank = |id: &str| c.item(id).map_or(99, |d| match d.kind {
-        ItemKind::Tool { .. } => 0, ItemKind::Seed { .. } => 1, ItemKind::Food { .. } => 2, ItemKind::Crop => 3, ItemKind::Forage => 4,
+        ItemKind::Tool { .. } | ItemKind::Weapon { .. } | ItemKind::Charm { .. } => 0, ItemKind::Seed { .. } => 1, ItemKind::Food { .. } => 2, ItemKind::Crop => 3, ItemKind::Forage => 4,
         ItemKind::Fish => 5, ItemKind::Bug => 6, ItemKind::Shell => 7, ItemKind::Mineral => 8, ItemKind::Fossil => 9, ItemKind::Relic => 10,
         ItemKind::Resource => 11, ItemKind::Gift => 12, ItemKind::Egg { .. } | ItemKind::HerdEgg { .. } => 13, ItemKind::RecipeCard { .. } => 14,
         ItemKind::Wearable { .. } => 15, ItemKind::Furniture { .. } => 16, ItemKind::Wallpaper => 17, ItemKind::Flooring => 18, _ => 19,
@@ -227,7 +227,7 @@ pub fn stow(g: &mut Game, p: PlayerId) {
 /// Put a whole stack on the ground for anyone to take. At dawn, what is left goes back by post.
 pub fn discard(g: &mut Game, p: PlayerId, slot: u8) {
     let Some(st) = g.slot(p, slot).cloned() else { return };
-    if g.c.item(&st.item).is_some_and(|d| matches!(d.kind, ItemKind::Quest | ItemKind::Tool { .. } | ItemKind::Gear)) {
+    if g.c.item(&st.item).is_some_and(|d| d.kind.is_tool() || matches!(d.kind, ItemKind::Quest | ItemKind::Gear)) {
         return g.notice(p, NoticeKind::Info, "Better hold on to that!");
     }
     if g.take_slot(p, slot, st.count) { super::spawning::drop_item(g, p, &st.item, st.count); }

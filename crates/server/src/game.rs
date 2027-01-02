@@ -215,6 +215,10 @@ pub enum GameEvent {
     SceneSeen { scene: Id },
     /// Had a paw in the day's task for the whole bay, which is done.
     HelpedTheBay,
+    /// A creature below that they had a part in.
+    Settled { foe: Id },
+    /// The stairs of this floor are free, and they were there.
+    FloorDone { place: Id, floor: u32 },
     DayStarted,
     Joined,
 }

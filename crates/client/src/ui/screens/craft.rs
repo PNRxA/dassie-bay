@@ -29,7 +29,7 @@ pub fn makeable(r: &RecipeDef, count: &dyn Fn(&str) -> u32) -> u32 { r.inputs.it
 fn family(k: &ItemKind) -> &'static str {
     match k {
         ItemKind::Food { .. } => "Food", ItemKind::Furniture { .. } | ItemKind::Wallpaper | ItemKind::Flooring => "Home", ItemKind::Wearable { .. } => "Wear",
-        ItemKind::Tool { .. } | ItemKind::Gear => "Tools", ItemKind::Resource | ItemKind::Mineral => "Parts", _ => "Other",
+        ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Weapon { .. } | ItemKind::Charm { .. } => "Tools", ItemKind::Resource | ItemKind::Mineral => "Parts", _ => "Other",
     }
 }
 

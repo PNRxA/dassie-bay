@@ -44,7 +44,7 @@ pub fn merge(slots: &[(u8, u32)]) -> Vec<(u8, u32)> {
 
 /// Tools, gear and story things stay with their owner.
 pub fn keepsake(c: &Content, item: &str) -> bool {
-    c.item(item).is_none_or(|d| matches!(d.kind, ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Quest))
+    c.item(item).is_none_or(|d| d.kind.is_tool() || matches!(d.kind, ItemKind::Gear | ItemKind::Quest))
 }
 
 /// `count` pieces as stacks no bigger than the item allows.

@@ -1,0 +1,32 @@
+{
+ "id": "cloakroom",
+ "name": "The Cloakroom",
+ "width": 21,
+ "height": 15,
+ "music": "hall",
+ "ground": [
+  "                     ",
+  " WWWWWWWWWWWWWWWWWWW ",
+  " WWWWWWWWWWWWWWWWWWW ",
+  " FFFFFFFFFFFFFFFFFFF ",
+  " FFFFFFFFFFFFFFFFFFF ",
+  " FFFFFFFFFFFFFFFFFFF ",
+  " FFFFFFFFFFFFFFFFFFF ",
+  " FFFFFFFFFFFFFFFFFFF ",
+  " FFFFFFFFFFFFFFFFFFF ",
+  " FFFFFFFFFFFFFFFFFFF ",
+  " FFFFFFFFFFFFFFFFFFF ",
+  " FFFFFFFFFFFFFFFFFFF ",
+  " FFFFFFFFFFFFFFFFFFF ",
+  "         FFF         ",
+  "                     "
+ ],
+ "objects": [
+  {"kind": "exit_cloakroom", "x": 10, "y": 13},
+  {"kind": "pegg", "x": 10, "y": 5},
+  {"kind": "dumb_waiter", "x": 4, "y": 4},
+  {"kind": "muddle_stairs", "x": 15, "y": 4},
+  {"kind": "old_wardrobe_obj", "x": 8, "y": 4}
+ ],
+ "spots": {"entry": {"x": 10.5, "y": 11.5}, "lift": {"x": 5.0, "y": 5.5}}
+}

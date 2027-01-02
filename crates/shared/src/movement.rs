@@ -52,9 +52,17 @@ pub fn step(map: &WorldMap, blocked: &Blocked, caps: &MoveCaps, b: Body, i: &Mov
     n.vx += (dx * speed - n.vx) * grip;
     n.vy += (dy * speed - n.vy) * grip;
     if len < 0.01 && n.vx.abs() + n.vy.abs() < 0.05 { n.vx = 0.0; n.vy = 0.0; }
+    carry(map, blocked, caps, n)
+}
+
+/// The same for a body that is moved rather than moving: it goes at exactly this speed, as far as there is room.
+pub fn glide(map: &WorldMap, blocked: &Blocked, caps: &MoveCaps, b: Body, vx: f32, vy: f32) -> Body { carry(map, blocked, caps, Body { vx, vy, ..b }) }
+
+/// Move by the velocity it has.
+fn carry(map: &WorldMap, blocked: &Blocked, caps: &MoveCaps, mut n: Body) -> Body {
     // If already stuck (something was placed on us), let the centre slide across
     // its own tile and onto any passable one, but never deeper into walls.
-    let stuck = !free(map, blocked, caps, b.x, b.y);
+    let stuck = !free(map, blocked, caps, n.x, n.y);
     let can = |fx: f32, fy: f32, x: f32, y: f32| {
         let (t, f) = ((x.floor() as i32, y.floor() as i32), (fx.floor() as i32, fy.floor() as i32));
         free(map, blocked, caps, x, y) || stuck && (t == f || passable(map, blocked, caps, t.0, t.1))

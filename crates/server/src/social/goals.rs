@@ -12,7 +12,7 @@ pub fn target(goal: &Goal) -> u32 {
         | G::Place { count } | G::Chop { count } | G::Mine { count } | G::Dig { count } | G::Contribute { count, .. }
         | G::Race { count, .. } | G::Hatch { count } | G::Eat { count } | G::HelpWater { count } | G::Together { count, .. } | G::Tend { count }
         | G::Herd { count } | G::Coats { count } | G::Pair { count } | G::Albums { count } | G::Favours { count }
-        | G::Hear { count } | G::Tales { count } | G::Walks { count, .. } | G::BayTasks { count } => *count,
+        | G::Hear { count } | G::Tales { count } | G::Walks { count, .. } | G::BayTasks { count } | G::Settle { count, .. } => *count,
         G::Bond { stage } => *stage,
         G::Album { items } => items.len() as u32,
         G::Stay { days } => *days,
@@ -20,7 +20,7 @@ pub fn target(goal: &Goal) -> u32 {
         G::Sing { min_score, .. } => *min_score,
         G::Sunbathe { seconds } => *seconds,
         G::Friendship { level, .. } => *level,
-        G::Talk { .. } | G::Visit { .. } | G::Emote { .. } => 1,
+        G::Talk { .. } | G::Visit { .. } | G::Emote { .. } | G::Floor { .. } => 1,
     }.max(1)
 }
 
@@ -68,6 +68,8 @@ pub fn advance(g: &Game, p: PlayerId, goal: &Goal, had: u32, e: &GameEvent) -> u
         (G::Tend { .. }, E::Tended) => 1,
         (G::Pair { .. }, E::Paired) => 1,
         (G::BayTasks { .. }, E::HelpedTheBay) => 1,
+        (G::Settle { what, .. }, E::Settled { foe }) => g.c.foes.get(foe).is_some_and(|f| f.is(what)) as u32,
+        (G::Floor { place, floor }, E::FloorDone { place: x, floor: n }) => (any(place, x) && floor == n) as u32,
         (G::Friendship { npc, .. }, E::FriendLevel { npc: n, level }) if any(npc, n) => return had.max(*level),
         (G::Emote { near_npc, at }, E::Emoted { .. }) => ((near_npc.is_empty() || npc::near(g, p, near_npc, 5.0)) && (at.is_empty() || at_place(g, p, at))) as u32,
         _ => 0,

@@ -29,6 +29,8 @@ const MIGRATIONS: [&str; SAVE_VERSION] = ["
     -- The tables stay as they are. New in the saves: favours, colours of furniture, a style for each room.
 ", "
     -- The tables stay as they are. New in the saves: what was heard, walks, bonds, tales, the task for the bay, the Bay Book, parties.
+", "
+    -- The tables stay as they are. New in the saves: what a player has to do with the places below.
 "];
 
 pub struct Db { conn: Connection }

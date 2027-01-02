@@ -1,0 +1,4 @@
+[
+  {"id": "muddle", "name": "The Muddle", "desc": "Everything the Big Blow carried off, with ideas of its own by now. Mind the third step.", "music": "muddle", "farmable": false, "decoratable": false},
+  {"id": "understory", "name": "The Understory", "desc": "Old halls that the spring moved into and never left. They are delighted to see you, and show it badly.", "music": "understory", "farmable": false, "decoratable": false}
+]

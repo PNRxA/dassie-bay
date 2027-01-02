@@ -276,6 +276,7 @@ impl Run {
             Goal::Tales { count } => while goals::standing(&self.g, p, goal) < *count { self.sit_by_the_fire()?; },
             Goal::Walks { npc, count } => while goals::standing(&self.g, p, goal) < *count { self.walk_with(npc)?; },
             Goal::Albums { .. } | Goal::Favours { .. } | Goal::Bond { .. } | Goal::BayTasks { .. } => return Err("comes with the others".into()),
+            Goal::Settle { .. } | Goal::Floor { .. } => return Err("only below, where nobody has to go".into()),
             Goal::Stay { days } => self.wait(days.saturating_sub(self.g.days_here(p))),
             Goal::Friendship { .. } => return Err("needs more friendship".into()),
             Goal::Place { count } => { need(self.has("tag:furniture"), "nothing to place")?; many(*count, E::Placed { item: "x".into() }) }

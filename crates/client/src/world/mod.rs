@@ -940,6 +940,12 @@ impl World {
                     // Some of them have something to say.
                     if talks { plates.push((pos - v2(0.0, 40.0), String::new(), None, 0xffffff, e.id, Marker::None, false, figure(pos, 40.0, 0.0))); }
                 }
+                // Until it has a picture: a box as big as it is, that swells as it winds up.
+                EntityKind::Foe { id, .. } => {
+                    let size = content().foes.get(id).map_or(0.4, |f| f.size) * PX * if pose.anim == Anim::Wind { 1.3 } else { 1.0 };
+                    let c = match pose.anim { Anim::Wind => 0xd98a5a, Anim::Act => 0xd9625a, Anim::Dizzy => 0xe8d27a, _ => 0x9a94a0 };
+                    self.p.rect(self.above, (pos.x - size).round(), (pos.y - size * 1.6).round(), (size * 2.0).round(), (size * 1.6).round(), rgba(c, 1.0));
+                }
                 EntityKind::Herd { name, glowing, .. } => {
                     let h = herd::draw(&mut self.actors, &mut self.art, &mut sub, pos, pose, &e.kind, s.my_id, t + phase);
                     if *glowing { herd::glint(&mut self.p, self.above, pos, t + phase); }

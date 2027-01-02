@@ -525,3 +525,43 @@ fn those_who_stay_are_known() {
     for n in k.c.npcs.values() { k.that(n.lines.iter().filter(|l| l.min_days >= 40).count() >= 3, &n.id, "three lines for a friend of a year"); }
     k.done();
 }
+
+/// Nobody has to go below: whatever is asked for anywhere else can be had and done without.
+#[test]
+fn nobody_has_to_go_below() {
+    let c = content();
+    let mut k = check();
+    // Something for it can be had above.
+    let above = |what: &str| !what.is_empty() && !c.items.keys().any(|i| !c.is_below(i) && c.matches(what, i));
+    let asks = |r: &Requirement| match r {
+        Requirement::Quest { quest } => c.quests.get(quest).is_some_and(|q| q.below),
+        Requirement::Skill { skill, .. } => *skill == Skill::Pluck,
+        Requirement::Item { item } => c.is_below(item),
+        Requirement::Achievement { achievement } => c.achievements.get(achievement).is_some_and(|a| a.below),
+        _ => false,
+    };
+    let goal = |g: &Goal| match g {
+        Goal::Settle { .. } | Goal::Floor { .. } => true,
+        Goal::Have { what, .. } | Goal::Deliver { what, .. } | Goal::Catch { what, .. } | Goal::Gather { what, .. } | Goal::Craft { what, .. } => above(what),
+        Goal::Album { items } => items.iter().any(|i| c.is_below(i)),
+        Goal::Visit { region } => c.places.values().any(|p| p.id == *region || p.hall == *region || region.starts_with(&format!("{}:", p.hall)) || *region == format!("door_{}", p.hall)),
+        _ => false,
+    };
+    for q in c.quests.values() {
+        k.that(!q.below || q.kind == QuestKind::Side, &q.id, "a quest from below is a side quest");
+        if q.below { continue; }
+        k.that(!q.steps.iter().any(|s| goal(&s.goal)) && !q.requires.iter().any(asks), &q.id, "needs something from below");
+    }
+    for (at, g, r) in c.dailies.values().map(|d| (&d.id, &d.goal, &d.requires)).chain(c.bay_tasks.values().map(|d| (&d.id, &d.goal, &d.requires))) { k.that(!goal(g) && !r.iter().any(asks), at, "needs something from below"); }
+    for a in c.achievements.values() { k.that(a.below || !goal(&a.goal), &a.id, "needs something from below"); k.that(!a.below || a.reward.sunstones == 0, &a.id, "pays sunstones for going below"); }
+    for p in c.projects.values() { k.that(!p.items.iter().any(|i| c.is_below(&i.0)) && !p.requires.iter().any(asks), &p.id, "needs something from below"); }
+    for i in c.items.keys() { k.that(c.wing(i).is_none() || !c.is_below(i), i, "the museum would need something from below"); }
+    for n in c.npcs.values() { for w in &n.loves { k.that(!above(w), &n.id, &format!("loves `{w}`, which is only below")); } }
+    for r in c.recipes.values() {
+        let from = r.inputs.iter().any(|(w, _)| above(w)) || matches!(r.unlock, Unlock::Skill { skill: Skill::Pluck, .. }) || matches!(&r.unlock, Unlock::Quest { quest } if c.quests.get(quest).is_some_and(|q| q.below));
+        let sold = c.shops.values().any(|s| s.stock.iter().chain(&s.rotating).any(|l| l.item == r.output && !l.requires.as_ref().is_some_and(asks)));
+        k.that(!from || sold || c.is_below(&r.output), &r.id, "made of things from below, so it has the tag `below`, or a shop has it as well");
+    }
+    for s in c.shops.values() { for l in s.stock.iter().chain(&s.rotating) { k.that(!c.places.values().flat_map(|p| &p.quarters).any(|q| q.loot.iter().any(|x| x.0 == l.item)), &s.id, &format!("sells `{}`, which one has to find", l.item)); } }
+    k.done();
+}

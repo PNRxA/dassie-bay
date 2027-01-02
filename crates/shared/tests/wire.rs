@@ -12,7 +12,7 @@ fn registry() -> Registry {
     // Messages, and every enum inside them (the tracer names the ones missing here).
     macro_rules! trace { ($($t:ty)*) => { $(t.trace_type::<$t>(&s).expect(stringify!($t));)* } }
     trace!(Greeting ClientMsg ServerMsg);
-    trace!(Anim BookKind BuffKind CompanionMsg CoopMsg CoopUpdate Currency Emote EntityKind Facing Fx HomeMsg Marker NoticeKind ObjectState Pace RaceMsg RanchMsg SayKind SelfUpdate Skill SlotRef Species Station Target WalkMsg WearSlot Weather WorldUpdate);
+    trace!(Act ActState Anim BelowMsg BookKind BoutMsg BuffKind CompanionMsg CoopMsg CoopUpdate Currency Deed Emote End EntityKind Facing Fx HitKind HomeMsg Knocks Marker NoticeKind ObjectState Pace RaceMsg RanchMsg SayKind SelfUpdate Shape Skill SlotRef Species Station Target WalkMsg WearSlot Weather WorldUpdate);
     t.registry().expect("every variant of every enum was seen")
 }
 

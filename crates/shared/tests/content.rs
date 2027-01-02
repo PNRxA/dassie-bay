@@ -9,6 +9,10 @@ use std::path::PathBuf;
 
 fn root() -> PathBuf { PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..") }
 fn c() -> &'static Content { content() }
+/// While the entrances are closed (`OPEN`), what is only for below needs no picture, no place in IDS.md and no way to get it yet.
+fn later_item(i: &str) -> bool { !OPEN && c().is_below(i) }
+fn later_object(d: &ObjectDef) -> bool { !OPEN && (c().is_below_object(d) || d.after_boss.is_some() || !d.stages.is_empty()) }
+fn later_map(m: &str) -> bool { !OPEN && c().places.values().any(|p| p.hall == m) }
 
 #[derive(Default)]
 struct Problems(Vec<String>);
@@ -137,6 +141,8 @@ fn check_goal(p: &mut Problems, at: &str, g: &Goal) {
         Goal::Tales { count } => ((1..=26).contains(count), "more than there are"),
         Goal::Walks { npc: n, count } => (npc(n) && (1..=if n.is_empty() { 52 } else { 2 }).contains(count), "no such neighbour, or more than there are"),
         Goal::Bond { stage } => ((1..BOND_STAGES.len() as u32).contains(stage), "no such stage"),
+        Goal::Settle { what, count } => (*count > 0 && c.foes.values().any(|f| f.is(what)), "no such creature"),
+        Goal::Floor { place, floor } => (c.places.values().any(|d| (place.is_empty() || d.id == *place) && (1..=d.depth()).contains(floor)), "no such floor"),
         Goal::Friendship { npc: n, level } => (npc(n) && (1..=10).contains(level), "bad friendship"),
     };
     p.need(ok, || format!("{at}: {why}: {g:?}"));
@@ -171,7 +177,7 @@ fn items_are_complete_and_individual() {
         if let Some(o) = descs.insert(&d.desc, &d.id) { p.0.push(format!("{} and {o} share a description", d.id)); }
         p.need((1..=5).contains(&d.rarity), || format!("{}: rarity {}", d.id, d.rarity));
         p.need(d.stack >= 1, || format!("{}: stack 0", d.id));
-        let keep = matches!(d.kind, ItemKind::Tool { .. } | ItemKind::Gear | ItemKind::Quest | ItemKind::Egg { .. } | ItemKind::HerdEgg { .. } | ItemKind::MapHalf { .. });
+        let keep = d.kind.is_tool() || matches!(d.kind, ItemKind::Gear | ItemKind::Quest | ItemKind::Egg { .. } | ItemKind::HerdEgg { .. } | ItemKind::MapHalf { .. });
         // Never in a shop and never given up: a companion's own bed, and the verse the poet wrote for you.
         let keep = keep || d.id == "verse_on_the_wall" || c().companions.values().any(|x| x.bed.as_ref() == Some(&d.id));
         p.need(keep == (d.sell == 0), || format!("{}: sells for {}", d.id, d.sell));
@@ -229,7 +235,7 @@ fn ids_match_the_canonical_list() {
             ItemKind::RecipeCard { recipe } => words.contains("recipe_") && c().recipes.contains_key(recipe),
             _ => words.contains(d.id.as_str()),
         };
-        p.need(ok, || format!("item `{}` is not in IDS.md", d.id));
+        p.need(ok || later_item(&d.id), || format!("item `{}` is not in IDS.md", d.id));
     }
     let mut both = |name: &str, have: Vec<&Id>| {
         if have.is_empty() { return; }
@@ -238,8 +244,8 @@ fn ids_match_the_canonical_list() {
         for h in have { p.need(want.contains(h), || format!("{name}: `{h}` is not in IDS.md")); }
     };
     let c = c();
-    both("Regions", c.regions.keys().collect());
-    both("Zones", c.maps.keys().collect());
+    both("Regions", c.regions.keys().filter(|r| OPEN || !c.places.contains_key(*r)).collect());
+    both("Zones", c.maps.keys().filter(|m| !later_map(m)).collect());
     both("Courses", c.courses.keys().collect());
     both("Shops", c.shops.keys().collect());
     both("Projects", c.projects.keys().collect());
@@ -250,9 +256,9 @@ fn ids_match_the_canonical_list() {
     both("Herd", c.herd.keys().collect());
     for n in c.npcs.keys() { p.need(words.contains(n.as_str()), || format!("npc `{n}` is not in IDS.md")); }
     if !c.npcs.is_empty() { p.need(c.npcs.len() == 26, || format!("{} neighbours", c.npcs.len())); }
-    for o in c.objects.keys() {
+    for (o, d) in &c.objects {
         let family = ["exit_", "project_", "flag_"].iter().any(|f| o.starts_with(f));
-        p.need(family || words.contains(o.as_str()), || format!("object `{o}` is not in IDS.md"));
+        p.need(family || words.contains(o.as_str()) || later_object(d), || format!("object `{o}` is not in IDS.md"));
     }
 }
 
@@ -275,6 +281,10 @@ fn every_item_can_be_obtained() {
     for f in c().festivals.values() { if let FestivalActivity::Hunt { item, .. } = &f.activity { have.insert(item); } }
     // In the chests that torn maps lead to (`coop::maps`).
     have.extend(["beetle_compass", "map_rug"]);
+    for p in c().places.values() {
+        have.extend(p.keeper.gives.iter().map(|i| i.as_str()));
+        for q in &p.quarters { have.extend(q.loot.iter().map(|l| l.0.as_str()).chain(q.chest.iter().map(|d| d.item.as_str()))); }
+    }
     have.extend(c().festivals.values().filter_map(|f| f.encore.as_ref()).map(|e| e.keepsake.as_str()));
     have.extend(c().companions.values().flat_map(|d| d.bed.iter().chain(&d.brings)).map(|i| i.as_str()));
     loop {
@@ -288,7 +298,7 @@ fn every_item_can_be_obtained() {
         if have.len() == before { break; }
     }
     for d in c().items.values() {
-        if !story && matches!(d.kind, ItemKind::Quest | ItemKind::Gear) { continue; }
+        if !story && matches!(d.kind, ItemKind::Quest | ItemKind::Gear) || later_item(&d.id) { continue; }
         p.need(have.contains(d.id.as_str()), || format!("{} cannot be obtained", d.id));
     }
 }
@@ -298,7 +308,7 @@ fn every_item_can_be_obtained() {
 fn every_item_has_a_use() {
     let mut p = Problems::default();
     for d in c().items.values() {
-        if !matches!(d.kind, ItemKind::Resource | ItemKind::Crop | ItemKind::Forage) || d.tags.iter().any(|t| t == "lucky") { continue; }
+        if !matches!(d.kind, ItemKind::Resource | ItemKind::Crop | ItemKind::Forage) || d.tags.iter().any(|t| t == "lucky") || later_item(&d.id) { continue; }
         let used = c().recipes.values().any(|r| r.inputs.iter().any(|(w, _)| c().matches(w, &d.id)))
             || c().projects.values().any(|p| p.items.iter().any(|i| i.0 == d.id));
         p.need(used, || format!("{} is good for nothing", d.id));
@@ -474,7 +484,7 @@ fn there_is_always_something_out_there() {
     let fits = |r: &SpawnRule, region: &str, s: Season, w: Weather| r.fits_place(region, wet(region))
         && (r.seasons.is_empty() || r.seasons.contains(&s)) && (r.weather.is_empty() || r.weather.contains(&w));
     for season in Season::ALL {
-        for region in c().regions.keys() {
+        for region in c().regions.keys().filter(|r| !c().places.contains_key(*r)) {
             for w in [Weather::Sunny, Weather::Rain, Weather::Storm, Weather::Snow, Weather::Fog, Weather::Windy, Weather::Starfall, Weather::Cloudy] {
                 for h in 0..24 {
                     let n = if wet(region) { &c().dives } else { &c().bugs }.iter().filter(|r| fits(r, region, season, w) && hour_in(r.hours, h)).count();
@@ -550,7 +560,7 @@ fn dailies_and_achievements_can_be_done() {
                 Goal::Visit { region } => EARLY.contains(&region.as_str()),
                 Goal::HelpWater { .. } | Goal::Hatch { .. } | Goal::Contribute { .. } | Goal::Donate { .. } | Goal::Have { .. }
                 | Goal::Album { .. } | Goal::Albums { .. } | Goal::Favours { .. }
-                | Goal::Hear { .. } | Goal::Tales { .. } | Goal::Walks { .. } | Goal::Bond { .. } | Goal::BayTasks { .. } => false,
+                | Goal::Hear { .. } | Goal::Tales { .. } | Goal::Walks { .. } | Goal::Bond { .. } | Goal::BayTasks { .. } | Goal::Settle { .. } | Goal::Floor { .. } => false,
                 _ => true,
             };
             p.need(ok, || format!("{at}: not for a newcomer in {}", s.name()));
@@ -568,7 +578,7 @@ fn dailies_and_achievements_can_be_done() {
         prose(&mut p, &at, &a.desc, 10, 160);
         check_goal(&mut p, &at, &a.goal);
         check_reward(&mut p, &at, &a.reward);
-        p.need(a.reward.pebbles + a.reward.sunstones > 0, || format!("{at}: no reward"));
+        p.need(if a.below { a.reward.sunstones == 0 } else { a.reward.pebbles + a.reward.sunstones > 0 }, || format!("{at}: no reward, or sunstones from below"));
         if let Some(t) = &a.reward.title { p.need(titles.insert(t) && t.len() <= 28, || format!("{at}: title {t}")); }
     }
 }
@@ -648,6 +658,7 @@ fn maps_fit_together() {
                     p.need(c.maps.get(&format!("ranch_{t}")).is_some_and(|h| h.spots.contains_key(spot)), || format!("ranch_{t} has no {spot}"));
                 },
                 Interact::Ferry { project, spot } => p.need(c.projects.contains_key(project) && c.place(spot).is_some(), || format!("{}: {} sails to {spot} for {project}", m.id, o.kind)),
+                Interact::Door { .. } if later_object(d) => {}
                 Interact::Door { zone, spot } => p.need(c.maps.get(zone).is_some_and(|z| z.spots.contains_key(spot)), || format!("{}: door {} leads to {zone}/{spot}", m.id, o.kind)),
                 _ => {}
             }
@@ -669,7 +680,7 @@ fn maps_fit_together() {
             p.need(m.spots.contains_key("entry"), || format!("{} has no entry", m.id));
             let enters = c.maps["overworld"].objects.iter().any(|o| matches!(c.objects.get(&o.kind).map(|d| &d.interact),
                 Some(Interact::Door { zone, .. }) if *zone == m.id || home && zone == "home" || ranch && zone == "ranch"));
-            p.need(enters, || format!("nothing leads into {}", m.id));
+            p.need(enters || later_map(&m.id), || format!("nothing leads into {}", m.id));
             p.need(m.music.is_some(), || format!("{} is silent", m.id));
         }
         if m.id.starts_with("home_") {
@@ -679,10 +690,12 @@ fn maps_fit_together() {
         }
     }
     let world = &c.maps["overworld"];
-    for r in c.regions.keys() { p.need(world.region_ids.contains(r) || c.maps.contains_key(r), || format!("{r} is on no map")); }
+    for r in c.regions.keys() { p.need(world.region_ids.contains(r) || c.maps.contains_key(r) || c.places.contains_key(r), || format!("{r} is on no map")); }
     // Everything that does something is somewhere, unlocked or not.
     let placed = placed_kinds();
+    let floors: BTreeSet<&Id> = c.places.values().flat_map(|p| [&p.stairs, &p.up, &p.chest]).collect();
     for d in c.objects.values() {
+        if floors.contains(&d.id) || later_object(d) { continue; }
         if !matches!(d.interact, Interact::None | Interact::Seat | Interact::Pick { .. } | Interact::Node { .. }) {
             p.need(placed.contains(d.id.as_str()), || format!("{} is on no map", d.id));
         }
@@ -859,7 +872,7 @@ fn atlases_have_every_sprite() {
         let shows = |d: &ItemDef| match &d.kind { ItemKind::RecipeCard { recipe } => c.recipes[recipe].output.clone(), _ => d.id.clone() };
         for i in c.items.values().filter(|d| furniture || !matches!(c.items[&shows(d)].kind, ItemKind::Furniture { .. })).map(|d| d.id.as_str()).chain(["unknown"]) {
             // All recipe cards may share one picture.
-            p.need(a.has(i) || i.starts_with("recipe_") && a.has("recipe_card"), || format!("items: {i}"));
+            p.need(a.has(i) || later_item(i) || i.starts_with("recipe_") && a.has("recipe_card"), || format!("items: {i}"));
         }
     }
     if let Some(a) = Atlas::open("furniture") {
@@ -882,7 +895,8 @@ fn atlases_have_every_sprite() {
         for k in ["soil_dry", "soil_wet"] { p.need(a.has(k), || format!("crops: {k}")); }
     }
     if let Some(a) = Atlas::open("objects") {
-        for d in c.objects.values() {
+        for d in c.objects.values().filter(|d| !later_object(d)) {
+            if !d.stages.is_empty() { for n in &d.stages { p.need(a.has(&format!("{}_{n}", d.id)) || a.has(&d.id), || format!("objects: {}_{n}", d.id)); } continue; }
             // House doors are part of the building.
             let cave = CAVES.iter().any(|z| d.id == format!("door_{z}"));
             if d.id.starts_with("door_") && !cave { continue; }
@@ -924,7 +938,34 @@ fn characters_floors_and_music_exist() {
     if any("audio/sfx", "voice_") { for n in c.npcs.values().filter(|n| n.voice.is_some()) { for i in 1..=SYLLABLES { want(format!("audio/sfx/voice_{}_{i}.wav", n.id)); } } }
     if any("audio/songs", "") { for s in c.songs.values() { want(format!("audio/songs/{}.ogg", s.track)); } }
     if any("audio/music", "") {
-        for r in c.regions.values().filter(|r| !c.maps.contains_key(&r.id)) { for t in ["day", "night"] { want(format!("audio/music/{}_{t}.ogg", r.music)); } }
+        for r in c.regions.values().filter(|r| !c.maps.contains_key(&r.id) && !c.places.contains_key(&r.id)) { for t in ["day", "night"] { want(format!("audio/music/{}_{t}.ogg", r.music)); } }
         for m in c.maps.values() { if let Some(s) = &m.music { want(format!("audio/music/{s}.ogg")); } }
+        if OPEN { for q in c.places.values().flat_map(|p| &p.quarters) { for s in [&q.music, &q.boss_music] { want(format!("audio/music/{s}.ogg")); } } }
     }
+}
+
+/// Creatures and weapons look and sound like something. Asked for once the entrances are open.
+#[test]
+fn below_has_pictures_and_sounds() {
+    if !OPEN { return; }
+    let mut p = Problems::default();
+    let c = c();
+    let sound = |s: &str| root().join(format!("game/assets/audio/sfx/{s}.wav")).exists();
+    let (foes, fx, portraits) = (Atlas::open("foes").expect("atlas foes"), Atlas::open("fx").expect("atlas fx"), Atlas::open("portraits").expect("atlas portraits"));
+    for f in c.foes.values() {
+        for look in [Some(&f.id), f.half.as_ref().and_then(|h| h.look.as_ref())].into_iter().flatten() {
+            for pose in ["doze", "idle", "move", "rest", "dizzy", "gone"] { p.need(foes.has(&format!("{look}_{pose}")), || format!("foes: {look}_{pose}")); }
+            for m in &f.moves { for pose in ["wind", "act"] {
+                p.need(foes.has(&format!("{look}_{pose}")) || m.pose.as_ref().is_some_and(|x| foes.has(&format!("{look}_{pose}_{x}"))), || format!("foes: {look}_{pose} for {}", m.id));
+            } }
+        }
+        for m in &f.moves {
+            for s in [&m.sound, &m.strike_sound] { p.need(sound(s), || format!("{} {}: no sound {s}", f.id, m.id)); }
+            if let Some(x) = &m.picture { p.need(fx.has(x), || format!("fx: {x}")); }
+        }
+        p.need(f.sound.is_empty() || sound(&f.sound), || format!("{}: no sound {}", f.id, f.sound));
+        if let Some(g) = &f.guard { p.need(sound(&g.sound), || format!("{}: no sound {}", f.id, g.sound)); }
+    }
+    for w in c.bouts.values() { for b in &w.blows { p.need(sound(&b.sound), || format!("{}: no sound {}", w.id, b.sound)); } }
+    for d in c.places.values() { p.need(portraits.has(&d.keeper.id), || format!("portraits: {}", d.keeper.id)); }
 }

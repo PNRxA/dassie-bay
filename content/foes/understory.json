@@ -1,0 +1,98 @@
+[
+  {
+    "id": "dewlap",
+    "name": "Dewlap",
+    "points": 14,
+    "speed": 2.2,
+    "size": 0.45,
+    "tags": ["dew"],
+    "xp": 3,
+    "into": [["dewlet", 2]],
+    "end": "part",
+    "sound": "splat",
+    "moves": [
+      {"id": "leap", "wind": 20, "strike": 7, "rest": 24, "halves": 1, "range": [0, 3.2], "picture": "splash_ring", "sound": "wind_dewlap", "strike_sound": "splat", "act": {"type": "dash", "tiles": 2.5, "ticks": 4, "lands": {"circle": {"radius": 1.0}}}}
+    ]
+  },
+  {
+    "id": "dewlet",
+    "name": "Dewlet",
+    "points": 4,
+    "speed": 3.0,
+    "size": 0.3,
+    "tags": ["dew"],
+    "xp": 0,
+    "end": "leaves",
+    "sound": "leaves_fall",
+    "moves": [
+      {"id": "leap", "wind": 15, "strike": 5, "rest": 20, "halves": 1, "range": [0, 2], "picture": "splash_small", "sound": "wind_dewlap", "strike_sound": "splat", "act": {"type": "dash", "tiles": 1.5, "ticks": 3, "lands": {"circle": {"radius": 0.7}}}}
+    ]
+  },
+  {
+    "id": "figbat",
+    "name": "Figbat",
+    "points": 10,
+    "speed": 2.8,
+    "size": 0.4,
+    "flies": true,
+    "tags": ["flying", "fruit"],
+    "xp": 4,
+    "keep": 4,
+    "end": "leaves",
+    "sound": "leaves_fall",
+    "moves": [
+      {"id": "seeds", "wind": 21, "strike": 30, "rest": 30, "halves": 1, "range": [0, 5], "picture": "fig_seed", "sound": "wind_figbat", "strike_sound": "seed_spit", "act": {"type": "shots", "count": 3, "spread": 50, "speed": 5, "tiles": 5, "radius": 0.25}}
+    ]
+  },
+  {
+    "id": "puffcap",
+    "name": "Puffcap",
+    "points": 18,
+    "speed": 1.4,
+    "size": 0.45,
+    "tags": ["mushroom"],
+    "xp": 3,
+    "sight": 3,
+    "end": "leaves",
+    "sound": "leaves_fall",
+    "moves": [
+      {"id": "cloud", "wind": 24, "strike": 6, "rest": 30, "halves": 1, "range": [0, 1.6], "picture": "spore_cloud", "bursts": true, "sound": "wind_puffcap", "strike_sound": "puff_cloud", "act": {"type": "strike", "shapes": [[{"circle": {"radius": 1.4}}, 0]], "stay": 60}}
+    ]
+  },
+  {
+    "id": "bark_beetle",
+    "name": "Bark Beetle",
+    "points": 24,
+    "speed": 2.0,
+    "size": 0.5,
+    "weight": "heavy",
+    "tags": ["armoured"],
+    "xp": 5,
+    "guard": {"degrees": 100, "always": false, "sound": "tock"},
+    "end": "leaves",
+    "sound": "leaves_fall",
+    "moves": [
+      {"id": "charge", "wind": 24, "strike": 8, "rest": 30, "halves": 2, "range": [0, 4], "sound": "wind_beetle", "strike_sound": "beetle_charge", "act": {"type": "dash", "tiles": 3.5, "radius": 0.55, "dizzy": 30}}
+    ]
+  },
+  {
+    "id": "unmown",
+    "name": "The Unmown",
+    "points": 180,
+    "speed": 1.8,
+    "size": 1.3,
+    "weight": "still",
+    "tags": ["grass"],
+    "xp": 60,
+    "sight": 12,
+    "boss": true,
+    "end": "calm",
+    "sound": "unmown_purr",
+    "half": {"pause": 30, "haste": 0.75, "calls": [["dewlet", 3]], "look": "unmown_shorn"},
+    "moves": [
+      {"id": "pounce", "wind": 30, "strike": 14, "rest": 30, "halves": 3, "range": [0, 6], "weight": 3, "pose": "pounce", "sound": "wind_pounce", "strike_sound": "unmown_land", "act": {"type": "dash", "tiles": 5, "onto": true, "ticks": 10, "lands": {"circle": {"radius": 1.7}}}},
+      {"id": "shake", "wind": 24, "strike": 36, "rest": 24, "halves": 1, "range": [0, 6], "picture": "burr", "weight": 3, "pose": "shake", "sound": "wind_shake", "strike_sound": "burrs", "act": {"type": "shots", "count": 8, "spread": 360, "speed": 5, "tiles": 6, "radius": 0.3}},
+      {"id": "roll", "wind": 27, "strike": 45, "rest": 30, "halves": 2, "range": [2, 12], "weight": 2, "pose": "roll", "sound": "wind_roll", "strike_sound": "unmown_roll", "act": {"type": "dash", "tiles": 13.5, "radius": 1.2, "dizzy": 60}}
+    ]
+  }
+]

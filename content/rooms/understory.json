@@ -1,0 +1,56 @@
+[
+  {
+    "id": "cloister_1",
+    "place": "understory",
+    "quarter": "cloister",
+    "door": "p",
+    "wall": "C",
+    "ground": [
+      " CCCCCCCCCCCCCC ",
+      " CCCCCCCCCCCCCC ",
+      " pppppppppppppp ",
+      " ppggggggggggpp ",
+      " ppggggggggggpp ",
+      " ppggggggggggpp ",
+      " ppggggggggggpp ",
+      " ppggggggggggpp ",
+      " ppggggggggggpp ",
+      " ppggggggggggpp ",
+      " pppppppppppppp ",
+      "                "
+    ],
+    "up": [2, 3],
+    "down": [13, 3],
+    "chest": [13, 9],
+    "foes": [[4, 4], [11, 4], [7, 6], [4, 8], [11, 8], [9, 9]]
+  },
+  {
+    "id": "cloister_arena",
+    "place": "understory",
+    "quarter": "cloister",
+    "ground": [
+      " CCCCCCCCCCCCCCCCCCCCCC ",
+      " CCCCCCCCCCCCCCCCCCCCCC ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      " gggggggggggggggggggggg ",
+      "                        "
+    ],
+    "up": [3, 3],
+    "down": [20, 3],
+    "chest": [11, 3],
+    "foes": [[12, 9], [6, 11], [18, 11], [12, 14]]
+  }
+]

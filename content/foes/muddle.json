@@ -1,0 +1,83 @@
+[
+  {
+    "id": "odd_sock",
+    "name": "Odd Sock",
+    "points": 12,
+    "speed": 2.6,
+    "size": 0.4,
+    "tags": ["cloth"],
+    "xp": 3,
+    "end": "fold",
+    "sound": "sock_folded",
+    "moves": [
+      {"id": "leap", "wind": 18, "strike": 6, "rest": 24, "halves": 1, "range": [0, 3.2], "sound": "wind_sock", "strike_sound": "sock_leap", "act": {"type": "dash", "tiles": 2.5, "radius": 0.5}}
+    ]
+  },
+  {
+    "id": "dust_bunny",
+    "name": "Dust Bunny",
+    "points": 8,
+    "speed": 3.4,
+    "size": 0.35,
+    "tags": ["dust"],
+    "pack": 3,
+    "xp": 2,
+    "end": "puff",
+    "sound": "puff",
+    "moves": [
+      {"id": "sneeze", "wind": 16, "strike": 3, "rest": 20, "halves": 1, "range": [0, 1.3], "picture": "sneeze", "sound": "wind_bunny", "strike_sound": "sneeze", "act": {"type": "strike", "shapes": [[{"circle": {"radius": 1.1}}, 0]]}}
+    ]
+  },
+  {
+    "id": "teapot_crab",
+    "name": "Teapot Crab",
+    "points": 22,
+    "speed": 1.8,
+    "size": 0.5,
+    "weight": "heavy",
+    "tags": ["china"],
+    "xp": 5,
+    "guard": {"degrees": 90, "always": true, "sound": "tink"},
+    "end": "leave",
+    "sound": "crab_leaves",
+    "moves": [
+      {"id": "scuttle", "wind": 24, "strike": 9, "rest": 30, "halves": 2, "range": [0, 4.5], "sound": "wind_crab", "strike_sound": "crab_scuttle", "act": {"type": "dash", "tiles": 4, "radius": 0.55, "dizzy": 45}}
+    ]
+  },
+  {
+    "id": "brollybat",
+    "name": "Brollybat",
+    "points": 10,
+    "speed": 3.0,
+    "size": 0.4,
+    "flies": true,
+    "tags": ["flying", "cloth"],
+    "xp": 4,
+    "keep": 2.5,
+    "end": "fold",
+    "sound": "brolly_shut",
+    "moves": [
+      {"id": "swoop", "wind": 21, "strike": 8, "rest": 30, "halves": 1, "range": [0, 4.5], "sound": "wind_brolly", "strike_sound": "brolly_swoop", "act": {"type": "dash", "tiles": 4, "radius": 0.5}}
+    ]
+  },
+  {
+    "id": "old_wardrobe",
+    "name": "The Old Wardrobe",
+    "points": 180,
+    "speed": 1.2,
+    "size": 1.1,
+    "weight": "still",
+    "tags": ["wood"],
+    "xp": 60,
+    "sight": 12,
+    "boss": true,
+    "end": "calm",
+    "sound": "wardrobe_shut",
+    "half": {"pause": 24, "calls": [["odd_sock", 3]]},
+    "moves": [
+      {"id": "slam", "wind": 24, "strike": 4, "rest": 30, "halves": 2, "range": [0, 2.8], "pose": "slam", "weight": 3, "sound": "wind_slam", "strike_sound": "wardrobe_slam", "act": {"type": "strike", "shapes": [[{"arc": {"degrees": 100, "radius": 2.5}}, 62], [{"arc": {"degrees": 100, "radius": 2.5}}, -62]]}},
+      {"id": "hangers", "wind": 21, "strike": 30, "rest": 24, "halves": 1, "range": [2, 9], "pose": "hangers", "picture": "hanger", "weight": 3, "sound": "wind_hangers", "strike_sound": "hangers", "act": {"type": "shots", "count": 3, "spread": 50, "speed": 6, "tiles": 6, "radius": 0.35}},
+      {"id": "sitdown", "wind": 30, "strike": 4, "rest": 60, "halves": 3, "range": [0, 3], "pose": "sitdown", "soft": 1.5, "weight": 2, "sound": "wind_sitdown", "strike_sound": "wardrobe_fall", "act": {"type": "strike", "shapes": [[{"line": {"length": 3, "width": 3}}, 0]]}}
+    ]
+  }
+]

@@ -112,6 +112,26 @@ pub enum ClientMsg {
     LanternFor(String),
     /// Answered with `ServerMsg::BayBook`.
     OpenBayBook,
+    /// Below, instead of `Input`: one per fixed tick, standing still included. `seen` is the server tick that was on screen.
+    Step { input: MoveInput, seen: u32, act: Act },
+    Below(BelowMsg),
+}
+
+/// About the two places below (`PlaceDef`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum BelowMsg {
+    /// "As they come, gently, or with feathers?" At any time, anywhere.
+    Knocks(Knocks),
+    /// To one of the stops that `OpenLift` offered.
+    Lift(u32),
+    /// After `BoutMsg::Carried`: to the door of their burrow, rather than staying in the hall.
+    Wake { home: bool },
+    /// Holding on to help this player up. `None`: let go.
+    HelpUp(Option<EntityId>),
+    /// Charms to wear, by slot of the bag.
+    Wear([Option<u8>; 2]),
+    /// One of the two that a level of Pluck offers, instead of the other.
+    Perk(Id),
 }
 
 /// A stroll with a neighbour (`WalkDef`).
@@ -263,6 +283,68 @@ pub enum ServerMsg {
     Say { entity: EntityId, text: String, kind: SayKind },
     /// The whole Bay Book, oldest first. `open`: they are standing at it, so show it.
     BayBook { lines: Vec<BookLine>, open: bool },
+    Bout(BoutMsg),
+    /// Whoever keeps the door has something to say. `ask`: and would like to know how hard the knocks may be.
+    OpenKeeper { place: Id, pages: Vec<String>, ask: bool },
+    OpenLift { place: Id, stops: Vec<u32> },
+}
+
+/// What happens on a floor, to whoever is there. Ticks are the server's.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum BoutMsg {
+    /// On arriving, and when one more is settled. The stairs are free at `needed`. `creatures` is how many there were.
+    Floor { place: Id, floor: u32, settled: u32, needed: u32, creatures: u32 },
+    /// "!": it has seen somebody.
+    Notice(EntityId),
+    /// It winds up. What was announced before for it and hasn't begun is off.
+    Tell(Tell),
+    /// These hazards are off, at once.
+    Void { foe: EntityId, hazards: Vec<u32> },
+    /// `push` is where it slides to from where it is, in tiles.
+    Hit { foe: EntityId, by: EntityId, harm: u32, left: u32, push: (f32, f32), kind: HitKind },
+    /// It sees stars until then, and everything hurts it more.
+    Dizzy { foe: EntityId, until: u32 },
+    /// At half its points, something about it changes (`FoeDef::half`).
+    Half(EntityId),
+    /// Settled, or off for another reason (`by` nobody).
+    Gone { foe: EntityId, how: End },
+    /// Another player's blow or hop: `dir` as in `Act`.
+    Swung { who: EntityId, weapon: u8, combo: u8, dir: (i8, i8) },
+    Hopped { who: EntityId, dir: (i8, i8) },
+    /// A hazard got somebody. `halves` were taken and `left` are there: with feathers none are taken, and it is "oof".
+    Ouch { who: EntityId, hazard: u32, halves: u8, left: u8, push: (f32, f32) },
+    /// Out of hearts. Until this tick a friend can help them up.
+    Sat { who: EntityId, until: u32 },
+    /// Somebody is helping them, and done by this tick. `until` 0: no longer.
+    Help { who: EntityId, by: EntityId, until: u32 },
+    Up { who: EntityId, by: Option<EntityId> },
+    /// To you, in the hall: who brought you, and what they said.
+    Carried { by: Id, line: String },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HitKind {
+    Hit,
+    /// And it stopped winding up.
+    Broke,
+    /// Its guard was in the way.
+    Tink,
+    /// That was the last of it: dizzy, and then `Gone`.
+    Last,
+}
+
+/// What a creature is about to do: move `mv` of its `FoeDef`. It winds up from `from`, strikes from `strike`, rests from `rest` and is itself again at `over`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Tell {
+    pub foe: EntityId,
+    pub mv: u8,
+    pub from: u32,
+    pub strike: u32,
+    pub rest: u32,
+    pub over: u32,
+    /// A unit vector.
+    pub dir: (f32, f32),
+    pub hazards: Vec<Hazard>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -304,6 +386,9 @@ pub enum Fx {
     Hearts, Sparkle, LevelUp, Firework, Lantern, Poof, Note, Teleport, Brush, PotPlop, PotServe, PlankCreak, BellDeep,
     /// A companion's first trick, and the one that answers an emote.
     Trick, SecondTrick,
+    /// Blows, for those who only look on: swept, poked, slashed.
+    Sweep, Poke, Slash,
+    Thump, Tink, Dizzy, Puff,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -345,6 +430,7 @@ pub enum SelfUpdate {
     OnWalk(Option<OnWalk>),
     /// The newest of the Bay Book since you were last here: at most three, sent once on coming in, and only if there are any.
     Around(Vec<BookLine>),
+    Below(Below),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -446,6 +532,8 @@ pub enum EntityKind {
         treated: bool,
         glowing: bool,
     },
+    /// What lives below. `half`: changed for good at half its points (`FoeDef::half`).
+    Foe { id: Id, points: u32, of: u32, half: bool },
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -455,7 +543,10 @@ pub enum Marker { #[default] None, QuestOffer, QuestTurnIn, Birthday }
 pub enum Facing { #[default] Down, Up, Left, Right }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Anim { #[default] Idle, Walk, Run, Swim, Act, Sit, Sleep, Fish, Sing, Climb }
+pub enum Anim { #[default] Idle, Walk, Run, Swim, Act, Sit, Sleep, Fish, Sing, Climb,
+    /// Below only. A player hops or sees stars; a creature winds up, strikes (`Act`), gets its breath back, sees stars or dozes (`Sleep`).
+    Hop, Wind, Rest, Dizzy,
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Snapshot {
@@ -463,6 +554,8 @@ pub struct Snapshot {
     /// Your authoritative body after applying input `ack`.
     pub ack: u32,
     pub body: Body,
+    /// Below: all of you, after `ack`. `None` anywhere else.
+    pub fighter: Option<Fighter>,
     /// Visible entities that moved or changed since the last snapshot.
     pub moved: Vec<(EntityId, f32, f32, Facing, Anim)>,
 }
