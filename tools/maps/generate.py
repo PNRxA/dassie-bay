@@ -7,6 +7,7 @@ import muddle
 import overworld
 import places
 import ranch
+import understory
 import validate
 
 
@@ -17,7 +18,7 @@ def main(only):
         places.add(maps[0])
     maps += [f() for name, f in {**interiors.ALL, **ranch.ALL, **garden.ALL}.items() if not only or name in only]
     for m in maps: m.save()
-    for place in (muddle,):
+    for place in (muddle, understory):
         if not only or place.HALL in only: place.save()
     sys.exit(validate.main())
 

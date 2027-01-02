@@ -38,10 +38,10 @@ def ends_before(a, b):
 NEED = """spawn plaza plaza_bench plaza_stage fountain market dock dock_end baobab baobab_roots beach_fire beach_towels tidepools surf_rock farm_gate farm_field farm_barn
 orchard beehives kopje_top kopje_sunrock kopje_sunrock2 kopje_mine kopje_lookout choir_rocks vale_gate vale_nest vale_swamp vale_ruins vale_falls woods_glade woods_pond
 woods_shrine woods_hollow skerries_dock skerries_ice skerries_igloo skerries_floe ember_foot ember_springs ember_rim ember_forge lagoon_shore lagoon_isle lagoon_glow
-lighthouse_point""".split() + [f"door_{z}" for z in ZONES] + ["door_ranch", "door_sunken_garden", *DIGS] + [f"home_{n}" for n in NPCS if n not in BELOW] + [
+lighthouse_point""".split() + [f"door_{z}" for z in ZONES] + ["door_ranch", "door_sunken_garden", "door_hedge_hall", *DIGS] + [f"home_{n}" for n in NPCS if n not in BELOW] + [
     f"{c}_{i}" for c, n in (("slide", 6), ("dash", 7), ("swim", 6), ("climb", 6), ("jungle", 7)) for i in range(1, n + 1)]
 # What each place may ask of a player. Everything not listed must be reachable on day one with bare paws.
-VALE = {"vale_gate", "vale_nest", "vale_swamp", "vale_ruins", "vale_falls", "ember_foot", "ember_springs", "ember_rim", "ember_forge", "ember_secret", "home_moss", "door_spa"} | {f"jungle_{i}" for i in range(1, 8)}
+VALE = {"vale_gate", "vale_nest", "vale_swamp", "vale_ruins", "vale_falls", "ember_foot", "ember_springs", "ember_rim", "ember_forge", "ember_secret", "home_moss", "door_spa", "door_hedge_hall"} | {f"jungle_{i}" for i in range(1, 8)}
 SWIM = {"lagoon_isle", "skerries_dock", "skerries_ice", "skerries_igloo", "skerries_floe", "home_flop"} | {f"slide_{i}" for i in range(1, 7)} | {f"swim_{i}" for i in range(1, 7)}
 GATES = {**{s: ({"repair_bridge"}, set()) for s in VALE}, **{s: (set(), {"flippers"}) for s in SWIM},
          "door_ember_caves": ({"clear_mine"}, set()), "door_crystal_grotto": ({"moon_gate"}, {"flippers"}), "door_choir_hall": (set(), set())}
@@ -209,9 +209,8 @@ class Check:
 
 
 def main():
-    maps = {p.stem: json.loads(p.read_text()) for f in ("maps", "halls") for p in (ROOT / "content" / f).glob("*.json")
-            if f == "maps" or f"exit_{p.stem}" in IDS}     # a hall counts once it is drawn
-    err = [f"missing map {z}" for z in ["overworld", *ZONES, *(f"home_{i}" for i in (1, 2, 3, 4)), *(f"ranch_{i}" for i in (1, 2, 3)), "sunken_garden"] if z not in maps]
+    maps = {p.stem: json.loads(p.read_text()) for f in ("maps", "halls") for p in (ROOT / "content" / f).glob("*.json")}
+    err = [f"missing map {z}" for z in ["overworld", *ZONES, *(f"home_{i}" for i in (1, 2, 3, 4)), *(f"ranch_{i}" for i in (1, 2, 3)), "sunken_garden", *sorted(HALLS)] if z not in maps]
     for name, d in sorted(maps.items()):
         c = Check(d)
         c.basics()

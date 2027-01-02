@@ -240,6 +240,7 @@ def glow(lit):
 
 for _n in range(6):
     D[f"round_window_{_n}"], D[f"window_light_{_n}"] = window(_n), glow(_n)
+D["round_window"], D["window_light"] = window(0), glow(0)
 
 
 @obj("root_well")
@@ -287,7 +288,7 @@ def stairs(t, down=True):
     t.outline()
 
 
-@obj("root_stairs")
+@obj("root_stairs_down")
 def root_stairs(s, d):
     t = Cv(48, 44); stairs(t)
     for x, y, n in ((8, 8, 12), (37, 8, 9)):
@@ -299,9 +300,11 @@ def root_stairs(s, d):
     return finish(t, outline=False)
 
 
-@obj("root_stairs_stuck")
+@obj("root_stairs")
 def root_stuck(s, d):
-    """The same, and something with no intention of moving lies across it."""
+    """Something with no intention of moving lies across it. `_depleted`: it has let go, and one can go down."""
+    if d:
+        return root_stairs(s, d)
     t = Cv(48, 44); stairs(t)
     q = Cv(48, 44)
     for p, w in (([(0, 34), (16, 10), (47, 16)], 7), ([(3, 12), (26, 34), (46, 30)], 6), ([(20, 4), (16, 24), (30, 40)], 5)):
@@ -448,7 +451,7 @@ def chest(open_):
     return f
 
 
-D["cloister_chest"], D["cloister_chest_open"] = chest(False), chest(True)
+D["cloister_chest"] = lambda s, d: chest(d)(s, d)
 
 
 @obj("mossy_bench")

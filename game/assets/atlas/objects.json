@@ -1180,7 +1180,7 @@
 "ox": 8,
 "oy": 32
 },
-"cloister_chest_open": {
+"cloister_chest_depleted": {
 "x": 393,
 "y": 2477,
 "w": 32,
@@ -5180,7 +5180,17 @@
 "ox": 0,
 "oy": 44
 },
-"root_stairs_stuck": {
+"root_stairs_depleted": {
+"x": 437,
+"y": 2350,
+"w": 48,
+"h": 44,
+"n": 1,
+"fps": 0,
+"ox": 0,
+"oy": 44
+},
+"root_stairs_down": {
 "x": 437,
 "y": 2350,
 "w": 48,
@@ -5197,13 +5207,23 @@
 "h": 44,
 "n": 1,
 "fps": 0,
-"ox": 0,
+"ox": 16,
 "oy": 44
 },
 "root_well": {
 "x": 49,
 "y": 1849,
 "w": 48,
+"h": 64,
+"n": 1,
+"fps": 0,
+"ox": 0,
+"oy": 64
+},
+"round_window": {
+"x": 98,
+"y": 1849,
+"w": 64,
 "h": 64,
 "n": 1,
 "fps": 0,
@@ -5999,6 +6019,16 @@
 "fps": 5,
 "ox": 20,
 "oy": 112
+},
+"window_light": {
+"x": 698,
+"y": 2252,
+"w": 80,
+"h": 48,
+"n": 1,
+"fps": 0,
+"ox": 0,
+"oy": 48
 },
 "window_light_0": {
 "x": 698,

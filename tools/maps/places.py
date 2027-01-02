@@ -110,6 +110,13 @@ def hatch(m):
     m.spots["door_cloakroom"] = (x, y + 1)
 
 
+def archway(m):
+    """In the north wall of the ruins: steps down to the Hedge Hall. It was there all along, with a fern in front of it."""
+    m.clear(294, 110, 296, 112, LOOSE | {"stone_wall", "bamboo_clump"})
+    m.put("door_hedge_hall", 294, 112)
+    m.spots["door_hedge_hall"] = (295, 113)
+
+
 def add(m):
     together(m)
     ranch_gate(m)
@@ -118,3 +125,4 @@ def add(m):
     lantern_walk(m)
     lagoon_stage(m)
     hatch(m)
+    archway(m)
