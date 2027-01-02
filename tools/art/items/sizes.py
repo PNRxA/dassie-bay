@@ -157,6 +157,9 @@ hyrax_pup_bed 1 1 floor 1
 ember_newt_bed 1 1 floor 1 l2
 star_sprite_bed 1 1 floor 1 l3
 verse_on_the_wall 2 1 wall 1 l2
+dew_lamp 1 1 floor 1 l4
+mossy_pillar 1 1 floor 1
+topiary_squire 1 1 floor 1
 """
 SIZES = {}
 for _l in F.split("\n"):

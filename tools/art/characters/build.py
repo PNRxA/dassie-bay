@@ -16,6 +16,7 @@ import foes  # noqa: E402
 import ghosts  # noqa: E402
 import herd  # noqa: E402
 import pegg  # noqa: E402
+import privet  # noqa: E402
 import planned  # noqa: E402
 import swimmers  # noqa: E402
 import tricks  # noqa: E402
@@ -27,7 +28,7 @@ from portraits import portraits  # noqa: E402
 from sheets import contact  # noqa: E402
 
 OUT = GAME / "characters"
-KEEPERS = ["pegg"]        # things one talks to: a portrait, and an object instead of a sheet
+KEEPERS = ["pegg", "sir_privet"]        # things one talks to: a portrait, and an object instead of a sheet
 
 
 def crop(sheet, r, i):
@@ -84,7 +85,7 @@ def main():
     for key, (im, ox, oy) in wear.sprites().items():
         atlas.add(key, im, ox, oy)
     atlas.save()
-    atlas, faces = AtlasBuilder("portraits"), {**portraits(), "pegg": pegg.portrait()}
+    atlas, faces = AtlasBuilder("portraits"), {**portraits(), "pegg": pegg.portrait(), "sir_privet": privet.portrait()}
     for key, ims in faces.items():
         atlas.add(key, ims)
     atlas.save()

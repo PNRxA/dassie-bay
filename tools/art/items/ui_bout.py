@@ -78,6 +78,22 @@ def build():
 
 
 def bosses():
+    # An arch in a wall, and something green looking out
+    p = Px().ell(7.5, 7, 6, 6, "stone", flat=3).rect(2, 7, 12, 7, "stone", 3).rect(2, 7, 1, 7, "stone", 4).rect(13, 7, 1, 7, "stone", 2)
+    p.ell(7.5, 7.5, 3.6, 3.8, "teal", flat=0).rect(4, 8, 8, 6, "teal", 0)
+    p.dots([(4, 2), (11, 2), (2, 5), (13, 5), (2, 10), (13, 10)], "stone", 1)
+    p.rect(5, 12, 6, 1, "stone", 2).rect(4, 13, 8, 1, "stone", 3).dots([(6, 8), (9, 8)], "yellow", 3)
+    p.dots([(2, 3), (3, 2), (4, 1), (3, 3), (11, 1), (12, 2), (12, 3), (13, 4), (7, 0), (8, 0), (8, 1)], "grass", 3).dots([(2, 4), (3, 4), (12, 4), (12, 5), (8, 2), (5, 3)], "grass", 2)
+    put("icon_understory", p.outline())
+    # The Unmown, before anybody has found its eyes
+    p = Px().ell(7.5, 8.4, 6.8, 5.8, "grass", flat=3)
+    p.dots([(3, 2), (4, 1), (4, 2), (11, 2), (12, 1), (12, 2), (3, 3), (12, 3)], "grass", 3)
+    for i, x in enumerate(range(1, 15)):
+        p.line(x, 4 + (i + 1) % 2, x, 8 + (i * 2) % 3, "grass", 4 if i % 3 else 2)
+        p.dot(x, 13 + i % 2, "grass", 2) if 3 < x < 12 else None
+    p.ell(7.5, 10.4, 2.3, 1.4, "brown", flat=1).dot(6, 10, "brown", 4).line(6, 13, 9, 13, "jungle", 0)
+    p.dots([(12, 6), (14, 6), (13, 5), (13, 7)], "white", 3).dot(13, 6, "yellow", 2)
+    put("boss_unmown", p.outline())
     ic("boss_old_wardrobe", """
         .333333333333.
         33322222222222

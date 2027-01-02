@@ -13,12 +13,13 @@ import party
 import sizes
 import terrain
 import together
+import understory
 from lib import ROOT, TILES
 from atlas import OUT, AtlasBuilder
 from sizes import OBJ, SEASONS
 
-DRAW = {**nature.D, **buildings.D, **fixtures.D, **interior.D, **together.D, **garden.D, **party.D, **muddle.D}
-FPS = {"plaza_fountain": 6, "campfire": 8, "furnace_obj": 8, "windmill": 5, "steam_vent": 5, "big_pot": 6, "bubble_vent": 5, "kelp_tall": 3, "anemone": 3, "path_candle_lit": 6, "lantern_afloat": 3, "lantern_far": 3, "old_wardrobe_obj": 1,
+DRAW = {**nature.D, **buildings.D, **fixtures.D, **interior.D, **together.D, **garden.D, **party.D, **muddle.D, **understory.D}
+FPS = {"plaza_fountain": 6, "campfire": 8, "furnace_obj": 8, "windmill": 5, "steam_vent": 5, "big_pot": 6, "bubble_vent": 5, "kelp_tall": 3, "anemone": 3, "path_candle_lit": 6, "lantern_afloat": 3, "lantern_far": 3, "old_wardrobe_obj": 1, "light_shaft": 2, "unmown_asleep": 1,
        **{f"pegg{n}": 3 for n in ("", "_6", "_12", "_18", "_24")}}
 
 

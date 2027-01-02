@@ -22,4 +22,5 @@ question_jar pterrys_satchel little_rolling_pin ink_and_log small_drawer cloudy_
 wall_reef wall_quilt wall_night wall_fern wall_map wall_ember floor_reed floor_shellstone floor_patchwork floor_fern floor_ember floor_ice
 baby_raptor_bed baby_trike_bed baby_ptero_bed seal_pup_bed snow_pup_bed hyrax_pup_bed ember_newt_bed star_sprite_bed verse_on_the_wall
 broom_1 broom_2 umbrella_1 umbrella_2 lost_button loose_thread
+sword_1 sword_2 dew_bead green_thorn dew_lamp mossy_pillar topiary_squire
 """.split()

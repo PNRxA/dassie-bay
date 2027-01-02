@@ -528,8 +528,10 @@ def build(add):
     add("light", [radial(64, (255, 255, 255), 1.5)], 32, 32)
     deep(add)
     import bout
+    import bout_green
     import weapons
     bout.build(add)
+    bout_green.build(add)
     weapons.held(add)
 
 

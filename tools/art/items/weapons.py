@@ -6,6 +6,7 @@ import math
 
 from px import Px
 from reg import put
+from swords import sword
 
 
 class Stick:
@@ -67,7 +68,8 @@ def umbrella(s, tier):
         s.fill(4, 5.4, 2.1, 2.3, lambda u, v: ("orange", 2 if v < 0 else 1))
 
 
-DRAW = {"broom_1": (broom, 1), "broom_2": (broom, 2), "umbrella_1": (umbrella, 1), "umbrella_2": (umbrella, 2)}
+DRAW = {"broom_1": (broom, 1), "broom_2": (broom, 2), "umbrella_1": (umbrella, 1), "umbrella_2": (umbrella, 2),
+        "sword_1": (sword, 1), "sword_2": (sword, 2)}
 
 
 def icon(kind, tier):

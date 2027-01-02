@@ -166,3 +166,6 @@ Generated from `tools/art/items/sizes.py`; the sprites in the `furniture` atlas 
 | ember_newt_bed | 1 | 1 | floor | 1 |  |  | 2 |  |
 | star_sprite_bed | 1 | 1 | floor | 1 |  |  | 3 |  |
 | verse_on_the_wall | 2 | 1 | wall | 1 |  |  | 2 |  |
+| dew_lamp | 1 | 1 | floor | 1 |  |  | 4 |  |
+| mossy_pillar | 1 | 1 | floor | 1 |  |  |  |  |
+| topiary_squire | 1 | 1 | floor | 1 |  |  |  |  |
