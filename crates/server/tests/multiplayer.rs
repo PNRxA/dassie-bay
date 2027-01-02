@@ -40,6 +40,31 @@ async fn guests_are_told_when_the_host_goes_home() {
     assert!(matches!(&m, ServerMsg::Refused { retry: false, reason } if reason == "Gone home."), "{m:?}");
 }
 
+/// They are still walking about when the bay closes. Were the connection reset, Windows would throw the farewell away.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_farewell_arrives_whatever_guests_are_still_saying() {
+    for _ in 0..5 {
+        let server = open(ServerConfig { farewell: Some("Gone home.".into()), ..Default::default() });
+        let mut a = Bot::join(server.addr(), "ann", "Ann").await;
+        let gone = tokio::task::spawn_blocking(move || server.shutdown());
+        for seq in 1..=200 {
+            let m = ClientMsg::Input(MoveInput { seq, dx: 0, dy: 127, run: false });
+            a.ws.send(Message::Binary(encode(&m).into())).await.expect("nobody hangs up before we do");
+            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+        let (mut told, mut closed) = (false, false);
+        while let Some(m) = a.ws.next().await {
+            match m.expect("no reset") {
+                Message::Binary(b) => told |= matches!(decode::<ServerMsg>(&b), Ok(ServerMsg::Refused { retry: false, reason }) if reason == "Gone home."),
+                Message::Close(_) => closed = true,
+                _ => {}
+            }
+        }
+        assert!(told && closed, "told: {told}, closed: {closed}");
+        gone.await.unwrap().unwrap();
+    }
+}
+
 #[tokio::test]
 async fn prediction_matches_the_server() {
     let server = open(ServerConfig::default());

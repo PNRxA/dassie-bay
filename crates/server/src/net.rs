@@ -17,6 +17,7 @@ use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, atomic::{AtomicBool, AtomicU64, Ordering}};
 use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Notify, mpsc};
 use tokio::time::{Instant, timeout};
@@ -30,6 +31,8 @@ const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 const PING_EVERY: Duration = Duration::from_secs(8);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(25);
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long a peer who was told goodbye has to hang up as well.
+const LINGER: Duration = Duration::from_secs(1);
 /// Queued messages before a client counts as stuck.
 const OUTBOX: usize = 8192;
 /// Messages per second and burst; inputs alone are 30 a second.
@@ -145,9 +148,22 @@ type Ws = WebSocketStream<TcpStream>;
 
 async fn refuse(mut ws: Ws, reason: &str, retry: bool) {
     let m = ServerMsg::Refused { reason: reason.into(), retry };
-    let _ = timeout(SEND_TIMEOUT, async {
+    let sent = timeout(SEND_TIMEOUT, async {
         ws.send(Message::Binary(encode(&m).into())).await?;
         ws.close(None).await
+    }).await;
+    if matches!(sent, Ok(Ok(()))) { hang_up(ws.get_mut()).await; }
+}
+
+/// Ends a connection so that what was sent last still arrives. Closing a socket while there is something unread in it, or more
+/// on its way, resets the connection, and then Windows throws away what the other side has not read yet. So we only stop
+/// talking, and listen until they have hung up too, or `LINGER` is over.
+async fn hang_up(stream: &mut TcpStream) {
+    let _ = timeout(LINGER, async {
+        stream.shutdown().await?;
+        let mut unheard = [0; 4096];
+        while stream.read(&mut unheard).await? > 0 {}
+        std::io::Result::Ok(())
     }).await;
 }
 
@@ -241,10 +257,12 @@ async fn connection(net: &Arc<Net>, conn: u64, out: &Notify, stream: TcpStream, 
 
     let (mut allowance, mut last) = (BURST, Instant::now());
     let (mut flooded, mut garbled) = (0, 0);
+    // The writer's half, once the game hung up; `None` in it if the peer stopped taking data.
+    let mut done = None;
+    let mut closing = false;
     loop {
         let m = tokio::select! {
-            // The game hung up, or the peer stopped taking data.
-            _ = &mut writer => break,
+            w = &mut writer => { done = Some(w.ok().flatten()); break }
             m = timeout(IDLE_TIMEOUT, read.next()) => match m { Ok(Some(Ok(m))) => m, _ => break },
         };
         let now = Instant::now();
@@ -260,7 +278,8 @@ async fn connection(net: &Arc<Net>, conn: u64, out: &Notify, stream: TcpStream, 
         match m {
             Message::Binary(b) => match decode::<ClientMsg>(&b) {
                 Ok(ClientMsg::Hello { .. }) => {}
-                Ok(msg) => if net.cmds.send(Cmd::Msg { conn, msg }).await.is_err() { break },
+                // The bay is closing, and about to say so.
+                Ok(msg) => if net.cmds.send(Cmd::Msg { conn, msg }).await.is_err() { closing = true; break },
                 Err(_) => {
                     garbled += 1;
                     if garbled > MAX_GARBLED { break; }
@@ -270,15 +289,17 @@ async fn connection(net: &Arc<Net>, conn: u64, out: &Notify, stream: TcpStream, 
             _ => {}
         }
     }
-    out.close();
+    if !closing { out.close(); }
     let _ = net.cmds.send(Cmd::Gone { conn }).await;
     // Let a farewell (`Refused`) out before the socket goes.
-    if !writer.is_finished() { let _ = timeout(Duration::from_secs(2), &mut writer).await; }
+    if done.is_none() { done = timeout(Duration::from_secs(2), &mut writer).await.ok().map(|w| w.ok().flatten()); }
     writer.abort();
+    if let Some(Ok(mut ws)) = done.flatten().map(|sink| read.reunite(sink)) { hang_up(ws.get_mut()).await; }
     tracing::debug!(conn, "disconnected");
 }
 
-async fn write(mut sink: SplitSink<Ws, Message>, mut rx: mpsc::Receiver<ServerMsg>, out: Outbox) {
+/// Gives its half back when everything has been said, so that the connection can be ended properly.
+async fn write(mut sink: SplitSink<Ws, Message>, mut rx: mpsc::Receiver<ServerMsg>, out: Outbox) -> Option<SplitSink<Ws, Message>> {
     let mut ping = tokio::time::interval(PING_EVERY);
     loop {
         let first = tokio::select! {
@@ -295,11 +316,12 @@ async fn write(mut sink: SplitSink<Ws, Message>, mut rx: mpsc::Receiver<ServerMs
             }
             sink.flush().await
         }).await;
-        if !matches!(sent, Ok(Ok(()))) { return; }
+        if !matches!(sent, Ok(Ok(()))) { return None; }
     }
     // Hanging up on purpose: deliver what was queued, briefly.
-    let _ = timeout(Duration::from_secs(2), async {
+    let said = timeout(Duration::from_secs(2), async {
         while let Ok(m) = rx.try_recv() { sink.feed(Message::Binary(encode(&m).into())).await?; }
         sink.close().await
     }).await;
+    matches!(said, Ok(Ok(()))).then_some(sink)
 }
