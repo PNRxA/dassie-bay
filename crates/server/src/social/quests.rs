@@ -84,7 +84,7 @@ pub fn sync(g: &Game, p: PlayerId) {
     if let Some(s) = g.save(p) { g.send(p, ServerMsg::Me(SelfUpdate::Quests(s.quests.clone()))); }
 }
 
-fn offerable(g: &Game, p: PlayerId, q: &QuestDef) -> bool {
+pub fn offerable(g: &Game, p: PlayerId, q: &QuestDef) -> bool {
     if q.kind == QuestKind::Favour { return favour_open(g, p, q); }
     g.save(p).is_some_and(|s| !s.quests.done.contains(&q.id) && !s.quests.active.contains_key(&q.id)) && q.requires.iter().all(|r| g.meets(p, r))
 }

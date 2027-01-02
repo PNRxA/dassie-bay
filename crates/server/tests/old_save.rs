@@ -156,6 +156,25 @@ async fn a_bay_of_0_2_0_opens_as_it_was_left() {
     assert_eq!(saved("bay.db.v4.bak", "SELECT save FROM players WHERE id = 1"), before, "the way back");
 }
 
+/// The layout is the same, so nothing is copied or changed: a bay of 0.2.4 is as it was left, and has more to tell.
+#[tokio::test]
+async fn a_bay_of_0_2_4_opens_as_it_was_left() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("bay.db");
+    Connection::open(&path).unwrap().execute_batch(include_str!("fixtures/bay_v0_2_4.sql")).unwrap();
+    let saved = |id: u32| -> PlayerSave { serde_json::from_str(&Connection::open(&path).unwrap().query_row("SELECT save FROM players WHERE id = ?1", [id], |r| r.get::<_, String>(0)).unwrap()).unwrap() };
+    let before = [saved(1), saved(2)];
+    let server = start(ServerConfig { db_path: Some(path.clone()), ..Default::default() }).unwrap();
+    for (who, old) in ["ann", "bob"].into_iter().zip(&before) {
+        let (_ws, new) = sign_in(&server, who, None).await;
+        assert_eq!((new.id, new.pebbles, new.sunstones, &new.quests.done, &new.inventory, &new.friends), (old.id, old.pebbles, old.sunstones, &old.quests.done, &old.inventory, &old.friends));
+        assert_eq!((&new.heard, &new.walks, &new.nest, &new.home.placed), (&old.heard, &old.walks, &old.nest, &old.home.placed));
+    }
+    assert!(before[0].quests.done.contains("where_letters_go") && before[0].walks.contains_key("walk_tilly_1") && before[1].heard.contains("tale_nerida"));
+    server.shutdown().unwrap();
+    for (i, old) in before.iter().enumerate() { assert_eq!(saved(i as u32 + 1).quests.done, old.quests.done); }
+}
+
 /// Take away any one field anywhere in a save: what is left must still load, or adding that field would
 /// have made every older save unreadable.
 fn any_field_may_be_new<T: Serialize + DeserializeOwned>(json: &str) {

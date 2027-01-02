@@ -57,7 +57,7 @@ fn explore(g: &Game, p: PlayerId) -> Reach {
     Reach { tiles, regions }
 }
 
-struct Run { /** Stay on this day, whatever is on. */ day: Option<f64>, g: Game, p: PlayerId, reach: Reach, items: BTreeSet<Id>, rx: tokio::sync::mpsc::Receiver<ServerMsg> }
+struct Run { /** Stay on this day, whatever is on. */ day: Option<f64>, g: Game, p: PlayerId, reach: Reach, items: BTreeSet<Id>, rx: tokio::sync::mpsc::Receiver<ServerMsg>, /** What a friend is told. */ friend: Option<tokio::sync::mpsc::Receiver<ServerMsg>> }
 
 impl Run {
     /// A present, reachable map object.
@@ -304,7 +304,7 @@ impl Run {
         self.live(1);
     }
     /// The bay as it is for a player: everything ticks, and what is sent is read.
-    fn live(&mut self, ticks: u32) { run(&mut self.g, ticks); while self.rx.try_recv().is_ok() {} }
+    fn live(&mut self, ticks: u32) { run(&mut self.g, ticks); for rx in [Some(&mut self.rx), self.friend.as_mut()].into_iter().flatten() { while rx.try_recv().is_ok() {} } }
     /// Goes to where a neighbour is now, if that can be walked to.
     fn join_them(&mut self, npc: &str) -> bool {
         let Some((zone, x, y)) = npc::place(&self.g, npc) else { return false };
@@ -523,13 +523,132 @@ fn chats_tales_and_walks_can_be_had() {
     }
 }
 
+/// A bay that version 0.2.4 left behind, where the story was over long ago, and the two who live there.
+fn old_friends() -> (Run, PlayerId) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("bay.db");
+    rusqlite::Connection::open(&path).unwrap().execute_batch(include_str!("../../tests/fixtures/bay_v0_2_4.sql")).unwrap();
+    let old = crate::db::Db::open(&path).unwrap().load().unwrap();
+    let (world, taken) = old.world.unwrap();
+    let mut g = Game::with_content(content(), world);
+    g.spawner.taken = taken;
+    for (_, s) in old.players { g.offline.insert(s.id, s); }
+    let mut enter = |p| {
+        let (out, rx) = Outbox::new(100_000);
+        assert!(crate::systems::session::join(&mut g, p, out));
+        g.settle(p);
+        rx
+    };
+    let (rx, friend) = (enter(1), Some(enter(2)));
+    let (p, reach) = (1, explore(&g, 1));
+    (Run { day: None, g, p, reach, items: ["paper".to_string()].into(), rx, friend }, 2)
+}
+
+impl Run {
+    /// Takes one quest and brings it to its end, everybody in `who` at every step of it. Songs are sung, and with company.
+    fn see_through(&mut self, id: &str, who: &[PlayerId], beside: PlayerId) {
+        let q = &self.g.c.quests[id];
+        for p in who {
+            self.p = *p;
+            assert!(self.talk(&q.giver), "{id}: {} is about", q.giver);
+            dispatch(&mut self.g, *p, ClientMsg::AcceptQuest(q.id.clone()));
+            assert!(self.me().quests.active.contains_key(id), "{id} is offered to {p}");
+        }
+        for (i, step) in q.steps.iter().enumerate() {
+            if let Goal::Sing { song, min_score } = &step.goal {
+                self.p = who[0];
+                let song = if song.is_empty() { "kelp_lullaby" } else { song };
+                self.sing(song, *min_score as u8, beside);
+            } else {
+                for p in who { self.p = *p; self.attempt(&step.goal).unwrap_or_else(|why| panic!("{id}, step {i}, {p}: {why}")); }
+            }
+            // What happened while a friend did theirs is noticed within a second.
+            self.live(TICK_HZ);
+            for p in who { self.p = *p; assert!(self.me().quests.active.get(id).is_some_and(|n| n.step > i || n.ready), "{id}: step {i} is done for {p}: {:?}, heard {:?}", self.me().quests.active.get(id), self.me().heard); }
+        }
+        for p in who {
+            self.p = *p;
+            assert!(self.talk(q.turn_in.as_ref().unwrap_or(&q.giver)), "{id}: somebody to tell");
+            assert!(self.me().quests.done.contains(id), "{id} is over for {p}");
+        }
+    }
+    /// The whole song, on the plaza's stage, with a friend who steps up.
+    fn sing(&mut self, song: &str, score: u8, friend: PlayerId) {
+        let (x, y) = { let (x, y) = self.g.spot("overworld", "plaza_stage").unwrap(); (x - 1.0, y) };
+        for p in [self.p, friend] { self.g.teleport(p, "overworld", x, y); }
+        self.g.world.time = (self.g.world.time / 1440.0).floor() * 1440.0 + 1000.0;
+        self.g.world.weather = Weather::Sunny;
+        let m = &self.g.zones["overworld"].template;
+        let stage = m.objects.iter().position(|o| self.g.c.objects.get(&o.kind).is_some_and(|d| d.interact == Interact::ChoirStage) && (o.x as f32 - x).hypot(o.y as f32 - y) < 8.0).unwrap() as u32;
+        self.live(TICK_HZ);
+        dispatch(&mut self.g, self.p, ClientMsg::StartSong(song.into()));
+        self.live(TICK_HZ);
+        dispatch(&mut self.g, friend, ClientMsg::Interact(Target::Object(stage)));
+        self.live((songs::length(&self.g.c.songs[song]) as u32 + 12) * TICK_HZ);
+        for p in [self.p, friend] { dispatch(&mut self.g, p, ClientMsg::SongResult { song: song.into(), score }); }
+        self.live(1);
+        for p in [self.p, friend] { assert!(self.g.save(p).unwrap().collection.song_best.get(song).is_some_and(|b| *b >= score as u32), "{p} sang {song}"); }
+    }
+}
+
+/// The eighth song and its six quests, for somebody who finished the story in an earlier version, with a friend who has only begun
+/// it, or who is as far as they are.
+#[test]
+fn an_old_bay_finds_a_verse_of_its_own() {
+    const CHAPTER: [&str; 6] = ["verse_with_nothing_in_it", "verse_a_line_each", "verse_three_who_said_no", "verse_far_too_long", "verse_try_it_small", "a_verse_of_our_own"];
+    for both in [false, true] {
+        let (mut r, bob) = old_friends();
+        if both {
+            let ann = r.g.save(1).unwrap().clone();
+            let s = r.g.save_mut(bob).unwrap();
+            (s.quests, s.friends, s.gear, s.skills) = (ann.quests, ann.friends, ann.gear, ann.skills);
+        }
+        let who: &[PlayerId] = if both { &[1, 2] } else { &[1] };
+        let at_first = |r: &Run, p: PlayerId| CHAPTER.iter().filter(|q| quests::offerable(&r.g, p, &r.g.c.quests[**q])).count();
+        assert_eq!((at_first(&r, 1), at_first(&r, bob)), (1, both as usize), "the chapter begins where the story ended");
+        let sung = |g: &mut Game| { let (x, y) = g.spot("overworld", "plaza_stage").unwrap(); g.teleport(1, "overworld", x, y); dispatch(g, 1, ClientMsg::StartSong("verse_of_our_own".into())); g.players[&1].pose == Some(Anim::Sing) };
+        assert!(!sung(&mut r.g), "not before there are words");
+        for id in CHAPTER {
+            let before = r.g.save(1).unwrap().pebbles;
+            r.see_through(id, who, bob);
+            assert!(r.g.save(1).unwrap().pebbles >= before + r.g.c.quests[id].reward.pebbles, "{id} pays");
+        }
+        for p in [1, bob] {
+            let s = r.g.save(p).unwrap();
+            let far = who.contains(&p);
+            assert_eq!(s.collection.titles.iter().any(|t| t == "One of the Voices"), far);
+            let wall = s.inventory.slots.iter().flatten().chain(s.mail.iter().flat_map(|l| &l.attached)).filter(|i| i.item == "verse_on_the_wall").count();
+            assert_eq!(wall, far as usize);
+        }
+    }
+}
+
+/// For the last song and for what comes after it everybody is there, each with a place of their own.
+#[test]
+fn the_whole_bay_comes_to_sing() {
+    let (mut r, bob) = old_friends();
+    let s = r.g.save_mut(1).unwrap();
+    s.quests.done.extend(["verse_far_too_long", "verse_try_it_small"].map(Id::from));
+    s.quests.active.insert("a_verse_of_our_own".into(), Default::default());
+    for (step, spot) in [(0, "plaza_stage"), (1, "baobab_roots")] {
+        r.g.save_mut(1).unwrap().quests.active.get_mut("a_verse_of_our_own").unwrap().step = step;
+        r.morrow(14);
+        let (x, y) = r.g.spot("overworld", spot).unwrap();
+        for p in [1, bob] { r.g.teleport(p, "overworld", x, y); }
+        r.live(TICK_HZ * 90);
+        let guests = &r.g.c.quests["a_verse_of_our_own"].steps[step].guests;
+        let at: Vec<(i32, i32)> = guests.iter().map(|n| { let (z, a, b) = npc::place(&r.g, n).unwrap(); assert!(z == "overworld" && (a - x).hypot(b - y) < 14.0, "{n} is at {z} {a} {b}, not at {spot}"); ((a * 2.0) as i32, (b * 2.0) as i32) }).collect();
+        assert_eq!(at.iter().collect::<BTreeSet<_>>().len(), guests.len(), "{spot}: nobody stands in anybody else");
+    }
+}
+
 /// A new player in this bay.
 fn arrive(world: WorldSave) -> Run {
     let c = content();
     let mut g = Game::with_content(c, WorldSave { seed: 11, bay_name: "Test".into(), ..world });
     let (p, rx) = join(&mut g, "Ada");
     let reach = explore(&g, p);
-    Run { day: None, g, p, reach, items: BTreeSet::new(), rx }
+    Run { day: None, g, p, reach, items: BTreeSet::new(), rx, friend: None }
 }
 
 /// One new player does every quest there is.
