@@ -411,3 +411,16 @@ A daily note from Pegg ("somebody has lost a glove"), a 21st floor without an en
 8. **Tier 3 from Stig for 8,000, as tools?** *Yes.* The same ladder, already understood.
 9. **Companions only watch and wake you?** *Yes*, as in ROUND_FOUR.
 10. **When does it come out?** *Step 1 as a release of its own*, if it feels right. Everybody updates together anyway, and saves go to layout 6, which an older game refuses; the copy beside the save is the way back.
+
+---
+
+## 12. Decided (2027-01-02)
+
+The defaults of part 11 stand, except where this part says otherwise. Where it differs from an earlier part, this part holds.
+
+1. **Two places, one way of fighting.** Besides the Muddle (things, broom and umbrella) there is **the Understory** (`understory`): overgrown old halls under Fern Vale, with *creatures* and *swords*: jellies, bats, mushrooms, beetles and the like. Its plan is `docs/UNDERSTORY.md`.
+2. **Everything in parts 1, 2, 3, 5 and 7 is shared by both:** `bout::step`, hearts, hopping, food, sitting down, helping up, being carried home, Pluck, the three choices, loot for everyone, the limits on what it pays, lift stops, one floor for the bay, floors that change daily. A place is data (`content/places`: entrance, hall, keeper, quarters, rooms, foes, hats or whatever is collected there), not a second copy of the code. Messages, saves and rules take a place, never "the Muddle". Earnings have one limit for both places together, so a second place does not pay twice.
+3. **Swords are a third kind of weapon:** quick, short, three swings. All weapons work in both places. Nobody needs the other place for a weapon that is good enough.
+4. **Nobody is killed.** What lives in the Understory is grown, not born: moss, dew and spores. Beaten, it falls apart into leaves and light and has grown again by morning. No blood, no animals of the kinds that are neighbours.
+5. **Nobody waits for a test by hand.** The owner has said so. The grey box still comes first, because the simulated line (part 8) and a played session at 0, 150 and 250 ms have to be right before the rest is tuned. But art and content for both places are made meanwhile.
+6. **Step 1 is the first quarter of both places:** five floors, four creatures and one boss each.
